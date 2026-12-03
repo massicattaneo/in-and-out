@@ -1,0 +1,168 @@
+# In & Out Belleza
+
+Greenfield `pnpm` monorepo rewrite of the `in-and-out-belleza` platform using Node.js, TypeScript, Hono.js, tRPC, Better Auth, MongoDB (`3.6.23`), SolidJS (with SSR for web), Tailwind CSS, Vite, Vitest, Playwright, and Tauri v2.
+
+See [docs/architecture.md](./docs/architecture.md) for the full architecture and design documents.
+
+---
+
+## Prerequisites
+
+- **Node.js:** `v24.19.0` (managed via `nvm` using `.nvmrc`)
+- **Package Manager:** `pnpm` `>=10` (`12.x`)
+- **Docker:** for running local MongoDB `3.6.23`
+- **Tauri v2 Native Toolchains** _(only needed when running native mobile/desktop builds)_:
+  - Rust & Cargo (`rustc >= 1.92`)
+  - macOS Xcode (for iOS & macOS builds) and/or Android Studio / SDK / NDK (for Android builds)
+
+---
+
+## Initial Setup
+
+1. **Select the Node.js version via `nvm`:**
+
+   ```bash
+   nvm use
+   ```
+
+   _(If `v24.19.0` is not installed yet: `nvm install`.)_
+
+2. **Install workspace dependencies:**
+
+   ```bash
+   pnpm install
+   ```
+
+3. **Create `.env.local` files from `.env.example`:**
+   ```bash
+   cp apps/server/.env.example apps/server/.env.local
+   cp apps/web/.env.example apps/web/.env.local
+   cp apps/mobile/.env.example apps/mobile/.env.local
+   cp apps/desktop/.env.example apps/desktop/.env.local
+   ```
+   > **Note:** `.env.local` files are git-ignored by `.gitignore`. Generate a strong `1` in `apps/server/.env.local` (for example with `openssl rand -base64 32`).
+
+---
+
+## Running MongoDB Locally (Docker)
+
+Production connects directly to an existing MongoDB `3.6` / `3.7.x` instance on EvenNode (see [docs/database.md](./docs/database.md)). Local development runs `mongo:3.6.23` via `docker-compose.yml`:
+
+```bash
+# Start MongoDB 3.6.23 in the background
+docker compose up -d
+
+# View logs
+docker compose logs -f mongo
+
+# Stop MongoDB (keeps persisted volume)
+docker compose down
+```
+
+Default local connection string in `apps/server/.env.local`:
+
+```env
+MONGODB_URI=mongodb://127.0.0.1:27017/in_and_out
+```
+
+---
+
+## Environment Variables & Secrets (`.env.local`)
+
+### `apps/server/.env.local`
+
+| Variable                                                        | Required Now           | Description                                                                                                   |
+| --------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `PORT`                                                          | Yes (default `4000`)   | HTTP port (`process.env.PORT` is injected automatically on EvenNode).                                         |
+| `MONGODB_URI`                                                   | Yes (local dev)        | Local MongoDB URI (`mongodb://127.0.0.1:27017/in_and_out`).                                                   |
+| `BETTER_AUTH_SECRET`                                            | Yes                    | Secret key used by Better Auth to sign cookies/tokens (`openssl rand -base64 32`).                            |
+| `BETTER_AUTH_URL`                                               | Yes                    | Public base URL of `apps/server` (e.g. `http://localhost:4000`).                                              |
+| `CORS_ORIGINS`                                                  | Yes                    | Comma-separated allowed client origins (`http://localhost:3000,http://localhost:5174,http://localhost:5175`). |
+| `APP_CONFIG` / `MONGO_PASSWORD`                                 | Prod only              | EvenNode injects `APP_CONFIG` JSON; set `MONGO_PASSWORD` in EvenNode dashboard instead of `MONGODB_URI`.      |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`                     | When OAuth enabled     | Google OAuth credentials for Better Auth.                                                                     |
+| `APPLE_CLIENT_ID` / `APPLE_CLIENT_SECRET`                       | When OAuth enabled     | Apple Sign-In credentials for Better Auth.                                                                    |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | When Email/OTP enabled | SMTP transport for email verification, password reset, and Email OTP.                                         |
+| `FCM_*` / `APNS_*`                                              | When Push enabled      | Firebase Cloud Messaging (Android) and Apple Push Notification service (iOS) credentials.                     |
+
+### `apps/web/.env.local`
+
+| Variable       | Description                                                  |
+| -------------- | ------------------------------------------------------------ |
+| `PORT`         | SSR web server port (default `3000`).                        |
+| `VITE_API_URL` | Base URL of `apps/server` (default `http://localhost:4000`). |
+
+### `apps/mobile/.env.local` and `apps/desktop/.env.local`
+
+| Variable       | Description                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_API_URL` | Base URL of `apps/server` (default `http://localhost:4000`; use LAN IP / tunnel when testing on physical mobile devices). |
+
+---
+
+## Running Applications in Development
+
+### Start All Apps in Parallel
+
+```bash
+pnpm dev
+```
+
+### Start Individual Apps
+
+- **Backend Server (`apps/server` — `http://localhost:4000`):**
+
+  ```bash
+  pnpm --filter @in-and-out/server dev
+  ```
+
+- **Customer Web SSR (`apps/web` — `http://localhost:3000`):**
+
+  ```bash
+  pnpm --filter @in-and-out/web dev
+  ```
+
+- **Mobile App (`apps/mobile` — Vite `http://localhost:5174` or Tauri Mobile):**
+
+  ```bash
+  # WebView UI only (fast iteration in browser)
+  pnpm --filter @in-and-out/mobile dev
+
+  # Native Tauri iOS / Android dev (requires Xcode / Android SDK)
+  pnpm --filter @in-and-out/mobile tauri ios dev
+  pnpm --filter @in-and-out/mobile tauri android dev
+  ```
+
+- **Desktop App (`apps/desktop` — Vite `http://localhost:5175` or Tauri Desktop):**
+  ```bash
+  # WebView UI only
+  pnpm --filter @in-and-out/desktop dev
+
+  # Native Tauri macOS / Windows window
+  pnpm --filter @in-and-out/desktop tauri dev
+  ```
+
+---
+
+## Testing, Linting & Building
+
+```bash
+# Typecheck all workspaces
+pnpm typecheck
+
+# Lint (ESLint + eslint-plugin-solid) and format check (Prettier)
+pnpm lint
+pnpm format:check
+
+# Build all packages and apps
+pnpm build
+
+# Vitest (all unit + browser component tests)
+pnpm test
+
+# Vitest subsets
+pnpm test:unit
+pnpm test:components
+
+# Playwright E2E (install browsers once with: pnpm exec playwright install)
+pnpm test:e2e
+```

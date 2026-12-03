@@ -1,0 +1,12 @@
+services:
+  mongo:
+    image: mongo:3.6.23
+    container_name: in-and-out-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+volumes:
+  mongo_data:

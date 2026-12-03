@@ -1,0 +1,7 @@
+{
+  "extends": "@in-and-out/tsconfig/node.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["src"]
+}

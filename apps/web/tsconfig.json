@@ -1,0 +1,7 @@
+{
+  "extends": "@in-and-out/tsconfig/solid.json",
+  "compilerOptions": {
+    "types": ["node", "vite/client"]
+  },
+  "include": ["src", "e2e"]
+}

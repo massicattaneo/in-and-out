@@ -9,11 +9,11 @@
 
 The monorepo uses a three-tier automated testing strategy combining **Vitest** (via root `test.projects`) and **Playwright**:
 
-| Layer | Runner | Scope | Environment |
-| --- | --- | --- | --- |
-| **1. Unit & Backend Integration** | **Vitest** | `packages/domain`, `packages/api-client`, `apps/server` (Hono, tRPC, Better Auth, MongoDB `3.6.23`) | Node.js `24`/`26` |
-| **2. Component Tests** | **Vitest Browser Mode** (`@vitest/browser-playwright` + `vitest-browser-solid`) | `packages/ui`, `packages/customer-ui`, SolidJS views across `apps/web`, `apps/mobile`, `apps/desktop` | Headless Chromium (real browser DOM) |
-| **3. End-to-End (E2E)** | **Playwright** (`@playwright/test`) | Full-stack `apps/web` SSR + `apps/server`, plus Vite web-build UI journeys for `apps/mobile` & `apps/desktop` | Chromium (Desktop + Mobile viewports) |
+| Layer                             | Runner                                                                          | Scope                                                                                                         | Environment                           |
+| --------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| **1. Unit & Backend Integration** | **Vitest**                                                                      | `packages/domain`, `packages/api-client`, `apps/server` (Hono, tRPC, Better Auth, MongoDB `3.6.23`)           | Node.js `24`/`26`                     |
+| **2. Component Tests**            | **Vitest Browser Mode** (`@vitest/browser-playwright` + `vitest-browser-solid`) | `packages/ui`, `packages/customer-ui`, SolidJS views across `apps/web`, `apps/mobile`, `apps/desktop`         | Headless Chromium (real browser DOM)  |
+| **3. End-to-End (E2E)**           | **Playwright** (`@playwright/test`)                                             | Full-stack `apps/web` SSR + `apps/server`, plus Vite web-build UI journeys for `apps/mobile` & `apps/desktop` | Chromium (Desktop + Mobile viewports) |
 
 ---
 
@@ -44,6 +44,7 @@ SolidJS components run in **Vitest Browser Mode** using `@vitest/browser-playwri
 Playwright (`@playwright/test`, configured at root `playwright.config.ts`) runs black-box user journeys against live servers:
 
 ### A. Customer Web App (`apps/web` SSR + `apps/server`)
+
 - Boots `apps/server` (connected to test `mongo:3.6.23`) and `apps/web` (Vite/Hono SSR) via Playwright `webServer`.
 - Verifies:
   - Server-side rendered HTML on initial load and seamless client hydration (no hydration mismatches).
@@ -51,10 +52,11 @@ Playwright (`@playwright/test`, configured at root `playwright.config.ts`) runs 
   - **Desktop & Mobile Viewports:** Runs suites against both desktop (`Desktop Chrome`) and mobile device viewports (e.g., `Pixel 7` / `iPhone 14`) to guarantee `apps/web` remains mobile-friendly and validates the shared `packages/customer-ui` experience.
 
 ### B. Tauri UI Flows (`apps/mobile` & `apps/desktop`)
+
 - Because `apps/mobile` (customer + worker views) and `apps/desktop` (3 beauty centers) share pure Vite + SolidJS + Tailwind frontends with thin platform adapters:
   - Playwright tests their **Vite web builds** with a test platform adapter (in-memory Bearer token store and stubbed native capabilities) against the live `apps/server` test backend.
   - Covers role-based routing in `apps/mobile` (customer vs. worker views) and multi-center switching/workflows in `apps/desktop`.
-- *(Native Tauri packaging, deep-link OAuth callbacks, OS keychain storage, and APNs/FCM push notifications are validated separately through platform builds and device/emulator smoke checks.)*
+- _(Native Tauri packaging, deep-link OAuth callbacks, OS keychain storage, and APNs/FCM push notifications are validated separately through platform builds and device/emulator smoke checks.)_
 
 ---
 

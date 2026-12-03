@@ -9,10 +9,10 @@
 
 Both native applications use **Tauri v2** (`@tauri-apps/cli@^2`, `@tauri-apps/api@^2`, Rust / Cargo `1.92.0`) wrapping a **Vite + SolidJS + Tailwind CSS** client-side SPA (no SSR inside Tauri WebViews):
 
-| App | Path | Targets | Users & Views |
-| --- | --- | --- | --- |
-| **Mobile** | `apps/mobile` | **iOS & Android** | Single app with role-based views: **Customer** (reuses shared mobile-friendly customer UI from `apps/web`) and **Worker** (staff schedule, appointments, multi-center context). |
-| **Desktop** | `apps/desktop` | **macOS & Windows** (for the **3 beauty centers**) | Management console for beauty center staff & admins across the 3 locations. |
+| App         | Path           | Targets                                            | Users & Views                                                                                                                                                                   |
+| ----------- | -------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Mobile**  | `apps/mobile`  | **iOS & Android**                                  | Single app with role-based views: **Customer** (reuses shared mobile-friendly customer UI from `apps/web`) and **Worker** (staff schedule, appointments, multi-center context). |
+| **Desktop** | `apps/desktop` | **macOS & Windows** (for the **3 beauty centers**) | Management console for beauty center staff & admins across the 3 locations.                                                                                                     |
 
 ---
 
@@ -34,18 +34,20 @@ To maximize reuse while keeping `apps/web` SSR-safe and Tauri-specific APIs isol
 In Tauri WebViews (`tauri://` / `http://tauri.localhost`), cross-origin cookies are unreliable (especially on iOS `WKWebView`). Therefore, `apps/mobile` and `apps/desktop` authenticate with `apps/server` using **Better Auth Bearer tokens** (see [auth.md](./auth.md)):
 
 ### Token Storage
+
 - **Never store auth/session tokens in WebView `localStorage`.**
 - Store tokens in native OS credential storage (**iOS Keychain**, **Android Keystore**, **macOS Keychain / Windows Credential Manager**) accessed through Rust / Tauri plugins, keeping secrets out of JS WebView storage where possible.
 - Non-sensitive UI preferences (e.g., last selected beauty center, theme) can use `tauri-plugin-store`.
 
 ### Google & Apple OAuth Flow (Mobile & Desktop)
+
 1. User initiates Google or Apple Sign-In from the SolidJS UI.
 2. Tauri opens the system browser / native auth sheet (`tauri-plugin-opener` / ASWebAuthenticationSession / Android Custom Tab) with PKCE.
 3. After OAuth consent on `apps/server`, Better Auth redirects back to a registered custom URI scheme or Universal/App Link (`tauri-plugin-deep-link`, statically configured in `tauri.conf.json`).
 4. On desktop, `tauri-plugin-single-instance` ensures the existing app window intercepts the deep-link callback instead of spawning a second instance.
 5. The app exchanges the callback code for a Better Auth **Bearer token**, persists it in OS secure storage, and attaches `Authorization: Bearer <token>` to all tRPC and auth requests.
 
-*(Implementation choice TBD: evaluate `@daveyplate/better-auth-tauri` + `tauri-plugin-better-auth` vs. a minimal first-party Rust deep-link + OS keyring integration.)*
+_(Implementation choice TBD: evaluate `@daveyplate/better-auth-tauri` + `tauri-plugin-better-auth` vs. a minimal first-party Rust deep-link + OS keyring integration.)_
 
 ---
 

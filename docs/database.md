@@ -23,7 +23,7 @@
   - tRPC input/output contracts
   - Shared TypeScript domain types across `apps/server`, `apps/web`, `apps/mobile`, and `apps/desktop`
 
-*(No ODM such as Mongoose will be used.)*
+_(No ODM such as Mongoose will be used.)_
 
 ---
 
@@ -32,6 +32,7 @@
 Connecting to an existing MongoDB 3.6 instance alongside modern packages imposes two strict rules:
 
 ### 1. Pin `mongodb` Strictly to `6.9.0` (Never `^6.10.0` or `7.x`)
+
 - `mongodb@6.10.0` and `mongodb@7.x` dropped support for Wire Version 6 (MongoDB 3.6) and throw a fatal server selection error requiring MongoDB 4.0+.
 - **`mongodb@6.9.0`** is the last release supporting Wire Version 6 (with deprecation warnings) while still satisfying:
   - Modern Node.js runtime compatibility (**Node.js 24 / 26**)
@@ -39,10 +40,11 @@ Connecting to an existing MongoDB 3.6 instance alongside modern packages imposes
 - Use exact version pinning (`"mongodb": "6.9.0"`, without `^`) and a `pnpm` override if needed to prevent accidental transitive upgrades.
 
 ### 2. Disable Multi-Document Transactions in Better Auth
+
 - Multi-document transactions require MongoDB 4.0+ replica sets and are **not** supported on MongoDB 3.6.
 - `@better-auth/mongo-adapter` must be instantiated **without** the `client` option:
   ```ts
-  mongodbAdapter(db) // Do NOT pass { client } on MongoDB 3.6
+  mongodbAdapter(db); // Do NOT pass { client } on MongoDB 3.6
   ```
 - Keep Better Auth database joins disabled unless explicitly verified against `mongo:3.6.23`.
 

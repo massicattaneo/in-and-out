@@ -21,11 +21,11 @@ Authentication and session management will be handled by **Better Auth (`better-
    - Standard registration, login, email verification, and password reset flows.
 2. **OTP (One-Time Password)**
    - **Email OTP** via Better Auth `emailOTP` plugin (uses our configured SMTP/email transport).
-   - *TBD:* Confirm whether **Phone/SMS OTP** (`phoneNumber` plugin) is also required (note: SMS delivery requires an external SMS gateway).
+   - _TBD:_ Confirm whether **Phone/SMS OTP** (`phoneNumber` plugin) is also required (note: SMS delivery requires an external SMS gateway).
 3. **OAuth Social Login**
    - **Google** (Google Cloud OAuth credentials)
    - **Apple** (Apple Developer Sign in with Apple credentials)
-   - *Note for Tauri (`apps/mobile` and `apps/desktop`):* OAuth flows in native apps will use system browser + custom URL scheme / deep-link callback to exchange credentials cleanly without webview restrictions.
+   - _Note for Tauri (`apps/mobile` and `apps/desktop`):_ OAuth flows in native apps will use system browser + custom URL scheme / deep-link callback to exchange credentials cleanly without webview restrictions.
 
 ---
 
@@ -33,11 +33,11 @@ Authentication and session management will be handled by **Better Auth (`better-
 
 Because our clients run in different environments, `apps/server` supports a **dual-transport session model** with Better Auth:
 
-| Client | Environment | Auth Transport | Notes |
-| --- | --- | --- | --- |
-| `apps/web` | SolidJS SSR (Browser) | **HttpOnly Cookies** | Allows the SSR server to read the session on initial request without hydration flicker, with CSRF protection. |
-| `apps/mobile` | Tauri Mobile (iOS / Android) | **Bearer Token** (Better Auth `bearer` plugin) | Avoids cross-origin `WKWebView`/Android WebView cookie issues; token persisted in native secure storage / OS keychain. |
-| `apps/desktop` | Tauri Desktop (macOS / Windows / Linux) | **Bearer Token** (Better Auth `bearer` plugin) | Avoids custom-origin cookie issues; token persisted in OS keychain / secure Tauri storage. |
+| Client         | Environment                             | Auth Transport                                 | Notes                                                                                                                  |
+| -------------- | --------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`     | SolidJS SSR (Browser)                   | **HttpOnly Cookies**                           | Allows the SSR server to read the session on initial request without hydration flicker, with CSRF protection.          |
+| `apps/mobile`  | Tauri Mobile (iOS / Android)            | **Bearer Token** (Better Auth `bearer` plugin) | Avoids cross-origin `WKWebView`/Android WebView cookie issues; token persisted in native secure storage / OS keychain. |
+| `apps/desktop` | Tauri Desktop (macOS / Windows / Linux) | **Bearer Token** (Better Auth `bearer` plugin) | Avoids custom-origin cookie issues; token persisted in OS keychain / secure Tauri storage.                             |
 
 ---
 
@@ -46,13 +46,15 @@ Because our clients run in different environments, `apps/server` supports a **du
 The platform serves **3 beauty centers**, with distinct account scoping by user type:
 
 ### Customers
+
 - **Single global account:** A customer registers once and uses the same account across all 3 beauty centers (both in `apps/web` and `apps/mobile`).
 - Customers do not belong to a single center; bookings, preferences, and history can span any of the 3 centers.
 
 ### Workers & Center Staff / Admins
+
 - **Multi-center membership:** A worker or admin can operate in **one or more** of the 3 beauty centers (many-to-many user ↔ center relationship).
 - **Center-scoped authorization:** Permissions and operational views are scoped to the user's assigned centers (with an active center context when operating in `apps/mobile` worker views or `apps/desktop`).
-- *Implementation note:* Can be modeled with Better Auth's **Organization** plugin (mapping each beauty center as an organization with center-level roles such as `admin` / `worker`) or a dedicated `center_memberships` collection validated in tRPC middleware. Exact schema and role matrix to be finalized after reviewing `../in-and-out-belleza`.
+- _Implementation note:_ Can be modeled with Better Auth's **Organization** plugin (mapping each beauty center as an organization with center-level roles such as `admin` / `worker`) or a dedicated `center_memberships` collection validated in tRPC middleware. Exact schema and role matrix to be finalized after reviewing `../in-and-out-belleza`.
 
 ---
 

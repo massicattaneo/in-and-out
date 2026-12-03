@@ -32,6 +32,7 @@ in-and-out/
 ```
 
 ### Package Boundaries & Type Sharing
+
 - **`apps/server` → Clients (`AppRouter`):** Client packages import the tRPC `AppRouter` using TypeScript `import type` only (no server runtime code or `mongodb` / `better-auth` server imports leak into client bundles).
 - **Platform-Agnostic UI Packages:** `packages/ui` and `packages/customer-ui` are strictly SSR-safe and Tauri-agnostic (no direct `@tauri-apps/*` imports or unguarded `window`/`document` access).
 
@@ -48,6 +49,7 @@ in-and-out/
 ## 3. Code Quality: TypeScript, ESLint, Prettier & Vitest
 
 ### TypeScript (`packages/tsconfig`)
+
 - Strict TypeScript configuration (`strict: true`, `noUncheckedIndexedAccess: true`, `moduleResolution: "bundler"` / `"NodeNext"` per target).
 - Shared presets:
   - `base.json`: common compiler strictness rules
@@ -55,6 +57,7 @@ in-and-out/
   - `solid.json`: JSX preserve (`jsxImportSource: "solid-js"`) for Vite + SolidJS apps and UI packages
 
 ### Linting & Formatting
+
 - **ESLint (Flat Config, `eslint.config.mjs`):**
   - TypeScript ESLint rules across all workspaces.
   - **`eslint-plugin-solid`** enabled for SolidJS apps and packages (`apps/web`, `apps/mobile`, `apps/desktop`, `packages/ui`, `packages/customer-ui`) to catch Solid reactivity pitfalls (e.g., props destructuring, uncalled signals in JSX).
@@ -62,7 +65,9 @@ in-and-out/
   - Consistent formatting across TS, TSX, JSON, CSS, and Markdown, with `prettier-plugin-tailwindcss` for Tailwind class ordering.
 
 ### Testing (`Vitest` & `Playwright`)
+
 See [Testing Strategy](./testing.md) for the full 3-tier test architecture:
+
 - **Unit & Backend Integration (`Vitest`):** `packages/domain`, `packages/api-client`, `apps/server` (Hono `app.request()`, tRPC `createCaller`, Better Auth, and `mongo:3.6.23` integration).
 - **Component Tests (`Vitest Browser Mode`):** SolidJS components (`packages/ui`, `packages/customer-ui`, app views) rendered in headless Chromium via `@vitest/browser-playwright` + `vitest-browser-solid`.
 - **E2E Tests (`Playwright`):** Full-stack journeys for `apps/web` SSR (desktop & mobile viewports) and Vite UI builds for `apps/mobile` & `apps/desktop` against `apps/server`.
@@ -72,5 +77,6 @@ See [Testing Strategy](./testing.md) for the full 3-tier test architecture:
 ## 4. EvenNode Build & Deployment Packaging
 
 Because EvenNode builds from the repository root and runs single-app Node.js entrypoints listening on `process.env.PORT`:
+
 - `apps/server` and `apps/web` must each produce a clean standalone deployment output (e.g., bundled Node entrypoint or `pnpm --filter <app> --prod deploy <dir>`) so EvenNode can install/start each app independently without full-monorepo overhead.
 - Root `engines.node` targets **Node.js 24 (`>=24`)** / **Node.js 26**.

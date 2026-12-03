@@ -1,0 +1,4 @@
+{
+  "extends": "@in-and-out/tsconfig/solid.json",
+  "include": ["src"]
+}

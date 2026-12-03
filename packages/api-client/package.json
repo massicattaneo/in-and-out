@@ -1,0 +1,23 @@
+{
+  "name": "@in-and-out/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@in-and-out/domain": "workspace:*",
+    "@trpc/client": "catalog:"
+  },
+  "devDependencies": {
+    "@in-and-out/server": "workspace:*",
+    "@in-and-out/tsconfig": "workspace:*",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

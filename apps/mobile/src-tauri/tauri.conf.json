@@ -1,0 +1,24 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "In and Out Mobile",
+  "version": "0.1.0",
+  "identifier": "com.inandout.mobile",
+  "build": {
+    "beforeDevCommand": "pnpm dev",
+    "devUrl": "http://localhost:5174",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "In & Out Belleza",
+        "width": 390,
+        "height": 844
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  }
+}

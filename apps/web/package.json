@@ -1,0 +1,40 @@
+{
+  "name": "@in-and-out/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.19.0"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env.local src/server.ts",
+    "build": "pnpm build:client && pnpm build:server && pnpm build:node",
+    "build:client": "vite build --outDir dist/client",
+    "build:server": "vite build --ssr src/entry-server.tsx --outDir dist/server",
+    "build:node": "tsc -p tsconfig.server.json",
+    "start": "NODE_ENV=production node dist/node/server.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hono/node-server": "catalog:",
+    "@in-and-out/api-client": "workspace:*",
+    "@in-and-out/customer-ui": "workspace:*",
+    "@in-and-out/domain": "workspace:*",
+    "@in-and-out/ui": "workspace:*",
+    "@solidjs/router": "catalog:",
+    "hono": "catalog:",
+    "solid-js": "catalog:"
+  },
+  "devDependencies": {
+    "@in-and-out/tsconfig": "workspace:*",
+    "@tailwindcss/vite": "catalog:",
+    "@types/node": "catalog:",
+    "tailwindcss": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plugin-solid": "catalog:",
+    "vitest": "catalog:"
+  }
+}

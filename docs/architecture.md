@@ -15,6 +15,7 @@ This repository is a ground-up rewrite of the existing `in-and-out-belleza` syst
 ## 2. Technology Stack
 
 ### Core Platform & Tooling
+
 - **Package Manager:** `pnpm` (workspaces)
 - **Runtime:** Node.js **24** (minimum) or preferably **26** (`engines.node` to target Node 24/26; local toolchain currently on `v24.19.0`)
 - **Language:** TypeScript (strict end-to-end type safety)
@@ -24,12 +25,14 @@ This repository is a ground-up rewrite of the existing `in-and-out-belleza` syst
 - **Server & DB Hosting:** EvenNode (`https://www.evennode.com/`) — hosts `apps/server` and the existing MongoDB 3.6 / 3.7.x instance (`apps/web` deployed separately)
 
 ### Backend
+
 - **HTTP Framework:** Hono.js
 - **API Layer:** tRPC (type-safe RPC procedures shared with clients)
 - **Database:** MongoDB 3.6 / 3.7.x (existing production instance) via official `mongodb` driver pinned to `6.9.0` + `zod` — see [Database & Data Layer Design](./database.md)
 - **Authentication:** Better Auth (`better-auth`, self-hosted in `apps/server` with MongoDB adapter) — see [Authentication & Authorization Design](./auth.md)
 
 ### Frontend
+
 - **UI Framework:** SolidJS
 - **Rendering (Web):** SolidJS Server-Side Rendering (SSR)
 - **Styling:** Tailwind CSS
@@ -40,14 +43,15 @@ This repository is a ground-up rewrite of the existing `in-and-out-belleza` syst
 
 The monorepo hosts four primary applications:
 
-| App | Path (Proposed) | Target Users | Tech Stack | Notes |
-| --- | --- | --- | --- | --- |
-| **Server** | `apps/server` | All client apps | Node.js, TypeScript, Hono.js, tRPC, MongoDB | Central API and business services for web, mobile, and desktop. |
-| **Web** | `apps/web` | Customers | SolidJS (SSR), Vite, Tailwind CSS | Customer-facing web application with server-side rendering. |
-| **Mobile** | `apps/mobile` | Customers & Workers | Tauri Mobile, SolidJS, Vite, Tailwind CSS | Single native mobile app serving role-based views for both customers and staff/workers. |
-| **Desktop** | `apps/desktop` | Beauty Center Staff / Admins | Tauri Desktop, SolidJS, Vite, Tailwind CSS | Desktop application for managing the **3 beauty centers**. |
+| App         | Path (Proposed) | Target Users                 | Tech Stack                                  | Notes                                                                                   |
+| ----------- | --------------- | ---------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------- |
+| **Server**  | `apps/server`   | All client apps              | Node.js, TypeScript, Hono.js, tRPC, MongoDB | Central API and business services for web, mobile, and desktop.                         |
+| **Web**     | `apps/web`      | Customers                    | SolidJS (SSR), Vite, Tailwind CSS           | Customer-facing web application with server-side rendering.                             |
+| **Mobile**  | `apps/mobile`   | Customers & Workers          | Tauri Mobile, SolidJS, Vite, Tailwind CSS   | Single native mobile app serving role-based views for both customers and staff/workers. |
+| **Desktop** | `apps/desktop`  | Beauty Center Staff / Admins | Tauri Desktop, SolidJS, Vite, Tailwind CSS  | Desktop application for managing the **3 beauty centers**.                              |
 
 ### Key Application Characteristics
+
 - **Mobile-Friendly Web & Shared Customer UI:** `apps/web` is a mobile-friendly SolidJS SSR app (using custom Vite + SolidJS SSR + Hono, **SSR only for `apps/web`**). Because the customer experience in `apps/mobile` mirrors the mobile web experience, customer UI views, components, and tRPC client logic are shared between `apps/web` and `apps/mobile` via workspace packages — see [Web SSR & Hosting Design](./web-ssr.md).
 - **Unified Mobile App:** `apps/mobile` is a single Tauri Mobile application that dynamically renders shared customer views or worker views based on the authenticated user's role.
 - **Multi-Center Desktop App:** `apps/desktop` supports operations across the 3 beauty centers (location/center context and scoping to be designed during domain modeling).
