@@ -4,3 +4,15 @@ export {
   useCustomerPlatform,
   type CustomerPlatformAdapter,
 } from "./CustomerHomePage";
+export { CartDrawer, type CartDrawerProps } from "./desktop/CartDrawer";
+export { CartProvider, useCart, type CartItem, type CartItemKind } from "./desktop/cartStore";
+export {
+  DesktopCentersSection,
+  type DesktopCentersSectionProps,
+} from "./desktop/DesktopCentersSection";
+export { DesktopFooter } from "./desktop/DesktopFooter";
+export { DesktopHeader, type DesktopHeaderProps } from "./desktop/DesktopHeader";
+export { DesktopHomePage, type DesktopHomePageProps } from "./desktop/DesktopHomePage";
+export { DesktopShell, type DesktopShellProps } from "./desktop/DesktopShell";
+export { COPY, LocaleProvider, useLocale, type Locale, type LocalizedText } from "./desktop/i18n";
+export { MobileBottomBar, type MobileBottomBarProps } from "./desktop/MobileBottomBar";

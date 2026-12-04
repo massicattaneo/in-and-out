@@ -1,3 +1,207 @@
 @import "tailwindcss";
 @source "../src";
 @source "../../customer-ui/src";
+@source "../../../apps/web/src";
+
+@font-face {
+  font-family: "HelveticaNeue";
+  src:
+    url("/assets/fonts/HelveticaNeueLTStd-MdCn.woff2") format("woff2"),
+    url("/assets/fonts/HelveticaNeueLTStd-MdCn.ttf") format("truetype");
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "HelveticaNeue";
+  src:
+    url("/assets/fonts/HelveticaNeueLTStd-Bd.woff2") format("woff2"),
+    url("/assets/fonts/HelveticaNeueLTStd-Bd.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --color-brand-500: #56ab29;
+  --color-brand-700: #36671b;
+  --color-brand-lime: #d3ff00;
+  --color-brand-soft: #d3edc4;
+  --color-ink: #111111;
+  --color-canvas: #eeeeee;
+  --color-surface: #ffffff;
+  --color-muted: #7d7d7d;
+  --color-blush: #feaeff;
+
+  --font-display: "HelveticaNeue", "Helvetica Neue", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: #eeeeee;
+    color: #111111;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #eeeeee;
+    color: #111111;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+@keyframes inout-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes inout-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes inout-drawer-in {
+  from {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes inout-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes inout-pulse-ring {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+@keyframes inout-hero-zoom {
+  from {
+    transform: scale(1.06);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes inout-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@layer utilities {
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .animate-fade-up {
+    animation: inout-fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-fade-up-delay-1 {
+    animation: inout-fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+  }
+
+  .animate-fade-up-delay-2 {
+    animation: inout-fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+  }
+
+  .animate-marquee {
+    display: flex;
+    width: max-content;
+    animation: inout-marquee 32s linear infinite;
+  }
+
+  .animate-marquee:hover {
+    animation-play-state: paused;
+  }
+
+  .animate-drawer-in {
+    animation: inout-drawer-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-backdrop-in {
+    animation: inout-backdrop-in 0.22s ease-out both;
+  }
+
+  .animate-pulse-ring {
+    animation: inout-pulse-ring 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .animate-hero-zoom {
+    animation: inout-hero-zoom 1.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-float {
+    animation: inout-float 4.8s ease-in-out infinite;
+  }
+
+  .card-photo-zoom {
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .group:hover .card-photo-zoom {
+    transform: scale(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-fade-up,
+  .animate-fade-up-delay-1,
+  .animate-fade-up-delay-2,
+  .animate-marquee,
+  .animate-drawer-in,
+  .animate-backdrop-in,
+  .animate-pulse-ring,
+  .animate-hero-zoom,
+  .animate-float {
+    animation: none !important;
+  }
+
+  .card-photo-zoom {
+    transition: none !important;
+  }
+}

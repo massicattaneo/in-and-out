@@ -1,10 +1,11 @@
-import "@in-and-out/ui/styles.css";
-import { CustomerHomePage, CustomerPlatformProvider } from "@in-and-out/customer-ui";
+import { CustomerPlatformProvider, DesktopHomePage, DesktopShell } from "@in-and-out/customer-ui";
 
 export function App() {
   return (
     <CustomerPlatformProvider adapter={{ platform: "web" }}>
-      <CustomerHomePage />
+      <DesktopShell>
+        <DesktopHomePage />
+      </DesktopShell>
     </CustomerPlatformProvider>
   );
 }

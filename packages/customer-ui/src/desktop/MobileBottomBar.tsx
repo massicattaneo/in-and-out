@@ -1,0 +1,214 @@
+import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { isServer } from "solid-js/web";
+import { COPY, useLocale } from "./i18n";
+import { CENTERS } from "./mockCatalog";
+
+export interface MobileBottomBarProps {
+  onBookClick?: () => void;
+  onAccountClick?: () => void;
+}
+
+/** Fixed bottom navigation bar on mobile/tablet viewports (< lg) exposing all items omitted from the compact header. */
+export function MobileBottomBar(props: MobileBottomBarProps) {
+  const { t } = useLocale();
+  const [moreOpen, setMoreOpen] = createSignal(false);
+
+  let containerRef: HTMLDivElement | undefined;
+
+  onMount(() => {
+    if (isServer) return;
+    const handleOutside = (event: MouseEvent) => {
+      if (containerRef && !containerRef.contains(event.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMoreOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    onCleanup(() => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    });
+  });
+
+  return (
+    <div ref={containerRef} class="fixed inset-x-0 bottom-0 z-40 lg:hidden">
+      {/* Upward sheet for Promos, Regala, Beauty Parties, and 3 Centers */}
+      <Show when={moreOpen()}>
+        <div class="animate-fade-up mx-3 mb-2 rounded-2xl border border-white/15 bg-[#111111]/96 p-3 text-[#eeeeee] shadow-2xl backdrop-blur-md">
+          <div class="grid grid-cols-2 gap-2">
+            <a
+              href="#promotions"
+              onClick={() => setMoreOpen(false)}
+              class="flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
+            >
+              <span>{t(COPY.nav.promos)}</span>
+              <span class="rounded-full bg-[#d3ff00] px-1.5 py-0.5 text-[10px] font-bold text-[#111111]">
+                %
+              </span>
+            </a>
+            <a
+              href="#gift"
+              onClick={() => setMoreOpen(false)}
+              class="flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
+            >
+              <span>{t(COPY.nav.gift)}</span>
+              <span class="text-[#feaeff]">→</span>
+            </a>
+            <a
+              href="#beauty-parties"
+              onClick={() => setMoreOpen(false)}
+              class="flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
+            >
+              <span>Beauty Parties</span>
+              <span class="text-stone-400">→</span>
+            </a>
+            <a
+              href="#centers"
+              onClick={() => setMoreOpen(false)}
+              class="flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
+            >
+              <span class="flex items-center gap-1.5">
+                <span class="h-1.5 w-1.5 rounded-full bg-[#56ab29]" />
+                <span>{t(COPY.nav.centers)}</span>
+              </span>
+              <span class="text-stone-400">3</span>
+            </a>
+          </div>
+
+          <div class="mt-2.5 space-y-1 border-t border-white/10 pt-2.5">
+            <For each={CENTERS}>
+              {(center) => (
+                <a
+                  href="#centers"
+                  onClick={() => setMoreOpen(false)}
+                  class="flex items-center justify-between rounded-lg px-2 py-1.5 text-[11px] text-stone-300 hover:bg-white/8"
+                >
+                  <span class="font-medium text-white">{t(center.name)}</span>
+                  <span class="text-[#d3edc4] tabular-nums">{center.openToday}</span>
+                </a>
+              )}
+            </For>
+          </div>
+        </div>
+      </Show>
+
+      <nav
+        aria-label="Mobile navigation"
+        class="border-t border-white/15 bg-[#111111]/95 px-2 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] text-[#eeeeee] shadow-[0_-8px_24px_rgba(0,0,0,0.24)] backdrop-blur-md"
+      >
+        <div class="mx-auto grid max-w-lg grid-cols-5 items-center gap-1">
+          <a
+            href="#treatments"
+            onClick={() => setMoreOpen(false)}
+            class="flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium whitespace-nowrap text-stone-300 transition-colors hover:bg-white/8 hover:text-white"
+          >
+            <svg
+              class="h-4.5 w-4.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              aria-hidden="true"
+            >
+              <path d="M12 3c2.5 3.2 4 5.8 4 8.5a4 4 0 1 1-8 0c0-2.7 1.5-5.3 4-8.5Z" />
+            </svg>
+            <span>{t(COPY.nav.treatmentsShort)}</span>
+          </a>
+
+          <a
+            href="#shop"
+            onClick={() => setMoreOpen(false)}
+            class="flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium whitespace-nowrap text-stone-300 transition-colors hover:bg-white/8 hover:text-white"
+          >
+            <svg
+              class="h-4.5 w-4.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              aria-hidden="true"
+            >
+              <path d="M3 9h18l-1.5 10a2 2 0 0 1-2 1.7H6.5a2 2 0 0 1-2-1.7L3 9Z" />
+              <path d="M8 9V6a4 4 0 0 1 8 0v3" />
+            </svg>
+            <span>{t(COPY.nav.shop)}</span>
+          </a>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMoreOpen(false);
+              props.onBookClick?.();
+            }}
+            class="flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl bg-[#56ab29] px-2 py-2 text-[11px] font-bold whitespace-nowrap text-white shadow-md transition-colors hover:bg-[#36671b]"
+          >
+            <svg
+              class="h-4.5 w-4.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <path d="M16 2v4M8 2v4M3 10h18" />
+            </svg>
+            <span>{t(COPY.nav.bookShort)}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMoreOpen(false);
+              props.onAccountClick?.();
+            }}
+            class="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium whitespace-nowrap text-stone-300 transition-colors hover:bg-white/8 hover:text-white"
+          >
+            <svg
+              class="h-4.5 w-4.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              aria-hidden="true"
+            >
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+            <span>{t(COPY.nav.accountShort)}</span>
+          </button>
+
+          <button
+            type="button"
+            aria-expanded={moreOpen()}
+            onClick={() => setMoreOpen((prev) => !prev)}
+            class={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors ${
+              moreOpen()
+                ? "bg-white/12 text-[#d3ff00]"
+                : "text-stone-300 hover:bg-white/8 hover:text-white"
+            }`}
+          >
+            <svg
+              class="h-4.5 w-4.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              aria-hidden="true"
+            >
+              <circle cx="5" cy="12" r="1.5" fill="currentColor" />
+              <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+              <circle cx="19" cy="12" r="1.5" fill="currentColor" />
+            </svg>
+            <span>{t(COPY.nav.more)}</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+  );
+}

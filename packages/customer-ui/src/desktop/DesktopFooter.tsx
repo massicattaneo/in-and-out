@@ -1,0 +1,140 @@
+import { InOutLogo } from "@in-and-out/ui";
+import { createSignal, For, Show } from "solid-js";
+import { COPY, useLocale } from "./i18n";
+import { CENTERS } from "./mockCatalog";
+
+/** Full multi-column desktop footer with Málaga studios, navigation, newsletter, and legal details. */
+export function DesktopFooter() {
+  const { t } = useLocale();
+  const [email, setEmail] = createSignal("");
+  const [subscribed, setSubscribed] = createSignal(false);
+
+  const handleSubscribe = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (!email().trim()) return;
+    setSubscribed(true);
+    setEmail("");
+  };
+
+  return (
+    <footer class="bg-[#111111] text-[#eeeeee]">
+      <div class="mx-auto max-w-7xl px-6 py-16 xl:px-8">
+        <div class="grid grid-cols-1 gap-12 md:grid-cols-2 lg:grid-cols-12">
+          <div class="lg:col-span-4">
+            <InOutLogo tone="light" size="md" />
+            <p class="mt-4 max-w-sm text-sm leading-relaxed text-stone-400">
+              {t(COPY.footer.tagline)}
+            </p>
+            <div class="mt-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs text-stone-200">
+              <span class="text-[#d3ff00]">★★★★★</span>
+              <span>4.9 · Málaga</span>
+            </div>
+          </div>
+
+          <div class="lg:col-span-2">
+            <h3 class="text-xs font-semibold tracking-widest text-stone-400 uppercase">
+              {t(COPY.footer.exploreTitle)}
+            </h3>
+            <ul class="mt-4 space-y-2.5 text-sm text-stone-300">
+              <li>
+                <a href="#treatments" class="transition-colors hover:text-[#56ab29]">
+                  {t(COPY.nav.treatments)}
+                </a>
+              </li>
+              <li>
+                <a href="#promotions" class="transition-colors hover:text-[#56ab29]">
+                  {t(COPY.promos.eyebrow)}
+                </a>
+              </li>
+              <li>
+                <a href="#shop" class="transition-colors hover:text-[#56ab29]">
+                  {t(COPY.nav.shop)}
+                </a>
+              </li>
+              <li>
+                <a href="#gift" class="transition-colors hover:text-[#56ab29]">
+                  {t(COPY.nav.gift)}
+                </a>
+              </li>
+              <li>
+                <a href="#beauty-parties" class="transition-colors hover:text-[#56ab29]">
+                  Beauty Parties
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div class="lg:col-span-3">
+            <h3 class="text-xs font-semibold tracking-widest text-stone-400 uppercase">
+              {t(COPY.footer.centersTitle)}
+            </h3>
+            <ul class="mt-4 space-y-3 text-sm">
+              <For each={CENTERS}>
+                {(center) => (
+                  <li class="text-stone-300">
+                    <a href="#centers" class="font-medium text-white hover:text-[#56ab29]">
+                      {t(center.name)}
+                    </a>
+                    <div class="text-xs text-stone-400">{center.address}</div>
+                    <div class="text-xs text-stone-500">
+                      {center.phone} · {center.openToday}
+                    </div>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </div>
+
+          <div class="lg:col-span-3">
+            <h3 class="text-xs font-semibold tracking-widest text-stone-400 uppercase">
+              {t(COPY.footer.newsletterTitle)}
+            </h3>
+            <p class="mt-4 text-xs leading-relaxed text-stone-400">
+              {t(COPY.footer.newsletterDesc)}
+            </p>
+            <Show
+              when={!subscribed()}
+              fallback={
+                <div class="mt-4 rounded-xl border border-[#56ab29]/40 bg-[#56ab29]/15 px-4 py-3 text-xs font-medium text-[#d3edc4]">
+                  {t(COPY.footer.newsletterSuccess)}
+                </div>
+              }
+            >
+              <form onSubmit={handleSubscribe} class="mt-4 flex gap-2">
+                <input
+                  type="email"
+                  required
+                  value={email()}
+                  onInput={(e) => setEmail(e.currentTarget.value)}
+                  placeholder={t(COPY.footer.newsletterPlaceholder)}
+                  class="min-w-0 flex-1 rounded-xl border border-white/15 bg-white/8 px-3.5 py-2.5 text-xs text-white placeholder:text-stone-500 focus:border-[#56ab29] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  class="shrink-0 cursor-pointer rounded-xl bg-[#56ab29] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#36671b]"
+                >
+                  {t(COPY.footer.newsletterButton)}
+                </button>
+              </form>
+            </Show>
+          </div>
+        </div>
+
+        <div class="mt-14 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-8 text-xs text-stone-400 md:flex-row md:items-center">
+          <p>HIDIME BELLEZA S.L · 29002 Málaga · CIF B93140986</p>
+          <div class="flex flex-wrap items-center gap-6">
+            <a href="#top" class="transition-colors hover:text-white">
+              {t(COPY.footer.workWithUs)}
+            </a>
+            <a href="#top" class="transition-colors hover:text-white">
+              {t(COPY.footer.privacy)}
+            </a>
+            <a href="#top" class="transition-colors hover:text-white">
+              {t(COPY.footer.terms)}
+            </a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}

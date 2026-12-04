@@ -1,0 +1,514 @@
+import { InOutLogo } from "@in-and-out/ui";
+import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { isServer } from "solid-js/web";
+import { useCart } from "./cartStore";
+import { COPY, useLocale } from "./i18n";
+import { CENTERS, PROMO_ITEMS, SHOP_PRODUCTS, TREATMENT_CATEGORIES } from "./mockCatalog";
+
+export interface DesktopHeaderProps {
+  onBookClick?: () => void;
+  onAccountClick?: () => void;
+}
+
+interface SearchHit {
+  id: string;
+  title: string;
+  meta: string;
+  price?: number;
+  image: string;
+  action: "book" | "add";
+}
+
+const QUICK_TAGS = [
+  { es: "Hilo", en: "Threading" },
+  { es: "Indiba", en: "Indiba" },
+  { es: "Faciales", en: "Facials" },
+  { es: "Natura Bissé", en: "Natura Bissé" },
+] as const;
+
+/** Sticky desktop header with centered single-line navigation and full-width expanding search bar. */
+export function DesktopHeader(props: DesktopHeaderProps) {
+  const { locale, setLocale, t } = useLocale();
+  const { totalCount, openDrawer, addItem } = useCart();
+
+  const [centersOpen, setCentersOpen] = createSignal(false);
+  const [searchOpen, setSearchOpen] = createSignal(false);
+  const [searchQuery, setSearchQuery] = createSignal("");
+
+  let headerRef: HTMLElement | undefined;
+  let centersRef: HTMLDivElement | undefined;
+  let searchInputRef: HTMLInputElement | undefined;
+
+  onMount(() => {
+    if (isServer) return;
+    const handleOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (centersRef && !centersRef.contains(target)) {
+        setCentersOpen(false);
+      }
+      if (headerRef && !headerRef.contains(target)) {
+        setSearchOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setCentersOpen(false);
+        setSearchOpen(false);
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCentersOpen(false);
+        setSearchOpen(true);
+        queueMicrotask(() => searchInputRef?.focus());
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    onCleanup(() => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    });
+  });
+
+  const toggleSearch = () => {
+    setCentersOpen(false);
+    setSearchOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        queueMicrotask(() => searchInputRef?.focus());
+      }
+      return next;
+    });
+  };
+
+  const searchHits = createMemo<SearchHit[]>(() => {
+    const query = searchQuery().trim().toLowerCase();
+    if (!query) return [];
+
+    const categoryHits: SearchHit[] = TREATMENT_CATEGORIES.filter(
+      (cat) =>
+        t(cat.title).toLowerCase().includes(query) ||
+        t(cat.description).toLowerCase().includes(query),
+    ).map((cat) => ({
+      id: cat.id,
+      title: t(cat.title),
+      meta: `${cat.count} ${t(COPY.categories.treatmentsCount)}`,
+      image: cat.image,
+      action: "book",
+    }));
+
+    const promoHits: SearchHit[] = PROMO_ITEMS.filter(
+      (promo) =>
+        t(promo.title).toLowerCase().includes(query) ||
+        t(promo.subtitle).toLowerCase().includes(query),
+    ).map((promo) => ({
+      id: promo.id,
+      title: t(promo.title),
+      meta: t(promo.tag),
+      price: promo.price,
+      image: promo.image,
+      action: "add",
+    }));
+
+    const productHits: SearchHit[] = SHOP_PRODUCTS.filter(
+      (product) =>
+        t(product.title).toLowerCase().includes(query) ||
+        product.brand.toLowerCase().includes(query),
+    ).map((product) => ({
+      id: product.id,
+      title: t(product.title),
+      meta: product.brand,
+      price: product.price,
+      image: product.image,
+      action: "add",
+    }));
+
+    return [...categoryHits, ...promoHits, ...productHits].slice(0, 6);
+  });
+
+  const handleSelectHit = (hit: SearchHit) => {
+    setSearchOpen(false);
+    setSearchQuery("");
+
+    if (hit.action === "book") {
+      props.onBookClick?.();
+      return;
+    }
+
+    const promo = PROMO_ITEMS.find((p) => p.id === hit.id);
+    if (promo) {
+      addItem({
+        id: promo.id,
+        kind: "treatment",
+        title: promo.title,
+        subtitle: promo.tag,
+        price: promo.price,
+        image: promo.image,
+      });
+      return;
+    }
+
+    const product = SHOP_PRODUCTS.find((p) => p.id === hit.id);
+    if (product) {
+      addItem({
+        id: product.id,
+        kind: "product",
+        title: product.title,
+        subtitle: { es: product.brand, en: product.brand },
+        price: product.price,
+        image: product.image,
+      });
+    }
+  };
+
+  return (
+    <header
+      ref={headerRef}
+      class="sticky top-0 z-40 border-b border-white/10 bg-[#111111]/95 text-[#eeeeee] backdrop-blur-md"
+    >
+      <div class="mx-auto flex h-18 max-w-[1440px] items-center justify-between gap-3 px-6 xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:px-8">
+        {/* Left: Brand logo */}
+        <div class="flex shrink-0 items-center justify-self-start">
+          <a
+            href="#top"
+            class="shrink-0 transition-opacity hover:opacity-90"
+            aria-label="In&Out Belleza Home"
+          >
+            <InOutLogo tone="light" size="sm" />
+          </a>
+        </div>
+
+        {/* Center: Single-line navigation */}
+        <nav
+          class="hidden shrink-0 items-center gap-0.5 justify-self-center whitespace-nowrap lg:flex"
+          aria-label="Primary"
+        >
+          <a
+            href="#treatments"
+            class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            {t(COPY.nav.treatments)}
+          </a>
+          <a
+            href="#promotions"
+            class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            {t(COPY.nav.promos)}
+          </a>
+          <a
+            href="#shop"
+            class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            {t(COPY.nav.shop)}
+          </a>
+          <a
+            href="#gift"
+            class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            {t(COPY.nav.gift)}
+          </a>
+          <a
+            href="#beauty-parties"
+            class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            Beauty Parties
+          </a>
+
+          <div class="relative shrink-0" ref={centersRef}>
+            <button
+              type="button"
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
+              aria-expanded={centersOpen()}
+              onClick={() => {
+                setSearchOpen(false);
+                setCentersOpen((prev) => !prev);
+              }}
+            >
+              <span>{t(COPY.nav.centers)}</span>
+              <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-[#56ab29]" aria-hidden="true" />
+              <svg
+                class="h-3.5 w-3.5 shrink-0 opacity-70"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  fill-rule="evenodd"
+                  d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                  clip-rule="evenodd"
+                />
+              </svg>
+            </button>
+
+            <Show when={centersOpen()}>
+              <div class="animate-fade-up absolute top-full left-1/2 mt-2 w-88 -translate-x-1/2 rounded-2xl border border-stone-200 bg-white p-3 text-[#111111] shadow-2xl">
+                <div class="mb-2 flex items-center justify-between px-2 pt-1">
+                  <span class="text-xs font-semibold tracking-wider text-[#7d7d7d] uppercase">
+                    Málaga · 3 {t(COPY.nav.centers)}
+                  </span>
+                  <a
+                    href="#centers"
+                    class="text-xs font-medium text-[#36671b] hover:underline"
+                    onClick={() => setCentersOpen(false)}
+                  >
+                    {t(COPY.nav.hoursLabel)} →
+                  </a>
+                </div>
+                <div class="space-y-1">
+                  <For each={CENTERS}>
+                    {(center) => (
+                      <a
+                        href="#centers"
+                        onClick={() => setCentersOpen(false)}
+                        class="flex items-start justify-between gap-3 rounded-xl p-2.5 transition-colors hover:bg-[#eeeeee]"
+                      >
+                        <div>
+                          <div class="text-sm font-semibold text-[#111111]">{t(center.name)}</div>
+                          <div class="text-xs text-[#7d7d7d]">{center.address}</div>
+                        </div>
+                        <span class="shrink-0 rounded-full bg-[#d3edc4] px-2 py-0.5 text-[11px] font-medium text-[#36671b]">
+                          {center.openToday}
+                        </span>
+                      </a>
+                    )}
+                  </For>
+                </div>
+              </div>
+            </Show>
+          </div>
+        </nav>
+
+        {/* Right: Actions cluster */}
+        <div class="flex shrink-0 items-center gap-1.5 justify-self-end whitespace-nowrap">
+          <button
+            type="button"
+            onClick={toggleSearch}
+            aria-label={t(COPY.nav.searchPlaceholder)}
+            aria-expanded={searchOpen()}
+            title={t(COPY.nav.searchPlaceholder)}
+            class={`inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border transition-colors ${
+              searchOpen()
+                ? "border-[#56ab29] bg-[#56ab29] text-white"
+                : "border-white/15 bg-white/5 text-stone-300 hover:border-white/30 hover:text-white"
+            }`}
+          >
+            <svg
+              class="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+          </button>
+
+          <div
+            class="inline-flex h-9 shrink-0 items-center rounded-xl border border-white/15 bg-white/5 p-0.5 text-xs font-semibold"
+            role="group"
+            aria-label="Language switcher"
+          >
+            <button
+              type="button"
+              onClick={() => setLocale("es")}
+              aria-pressed={locale() === "es"}
+              class={`cursor-pointer rounded-lg px-2 py-1 whitespace-nowrap transition-colors ${
+                locale() === "es" ? "bg-[#56ab29] text-white" : "text-stone-300 hover:text-white"
+              }`}
+            >
+              ES
+            </button>
+            <button
+              type="button"
+              onClick={() => setLocale("en")}
+              aria-pressed={locale() === "en"}
+              class={`cursor-pointer rounded-lg px-2 py-1 whitespace-nowrap transition-colors ${
+                locale() === "en" ? "bg-[#56ab29] text-white" : "text-stone-300 hover:text-white"
+              }`}
+            >
+              EN
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => props.onAccountClick?.()}
+            aria-label={t(COPY.nav.account)}
+            title={t(COPY.nav.account)}
+            class="hidden h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/15 bg-white/5 text-stone-200 transition-colors hover:border-white/35 hover:text-white lg:inline-flex"
+          >
+            <svg
+              class="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              aria-hidden="true"
+            >
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            onClick={openDrawer}
+            aria-label={t(COPY.nav.cart)}
+            class="relative inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-white/10 px-2.5 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-white/20"
+          >
+            <svg
+              class="h-4 w-4 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              aria-hidden="true"
+            >
+              <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+              <path d="M3 6h18" />
+              <path d="M16 10a4 4 0 0 1-8 0" />
+            </svg>
+            <span class="hidden sm:inline">{t(COPY.nav.cart)}</span>
+            <Show when={totalCount() > 0}>
+              <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#d3ff00] px-1.5 text-[11px] font-bold text-[#111111] tabular-nums">
+                {totalCount()}
+              </span>
+            </Show>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => props.onBookClick?.()}
+            class="hidden h-9 shrink-0 cursor-pointer items-center rounded-xl bg-[#56ab29] px-3.5 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#36671b] lg:inline-flex"
+          >
+            {t(COPY.nav.booking)}
+          </button>
+        </div>
+      </div>
+
+      {/* Full-width expanding search bar integrated inside header */}
+      <div
+        class={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
+          searchOpen()
+            ? "grid-rows-[1fr] border-t border-white/10 opacity-100"
+            : "pointer-events-none grid-rows-[0fr] opacity-0"
+        }`}
+        aria-hidden={!searchOpen()}
+      >
+        <div class="overflow-hidden">
+          <div class="mx-auto max-w-[1440px] px-6 py-5 xl:px-8">
+            <div class="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/8 px-4 py-3 transition-colors focus-within:border-[#56ab29] focus-within:bg-white/12">
+              <svg
+                class="h-5 w-5 shrink-0 text-[#56ab29]"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input
+                ref={searchInputRef}
+                type="search"
+                tabIndex={searchOpen() ? 0 : -1}
+                value={searchQuery()}
+                onInput={(e) => setSearchQuery(e.currentTarget.value)}
+                placeholder={t(COPY.nav.searchPlaceholder)}
+                aria-label={t(COPY.nav.searchPlaceholder)}
+                class="w-full bg-transparent text-sm text-white placeholder:text-stone-400 focus:outline-none md:text-base"
+              />
+              <Show when={searchQuery().trim().length > 0}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    searchInputRef?.focus();
+                  }}
+                  class="shrink-0 cursor-pointer rounded-lg px-2 py-1 text-xs text-stone-300 transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  ×
+                </button>
+              </Show>
+              <button
+                type="button"
+                onClick={() => setSearchOpen(false)}
+                aria-label={t(COPY.nav.searchClose)}
+                class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-stone-300 transition-colors hover:bg-white/15 hover:text-white"
+              >
+                <span>ESC</span>
+              </button>
+            </div>
+
+            <Show
+              when={searchQuery().trim().length > 0}
+              fallback={
+                <div class="mt-3 flex flex-wrap items-center gap-2">
+                  <span class="mr-1 text-xs font-medium text-stone-400">
+                    {t(COPY.nav.searchSuggestions)}:
+                  </span>
+                  <For each={QUICK_TAGS}>
+                    {(tag) => (
+                      <button
+                        type="button"
+                        tabIndex={searchOpen() ? 0 : -1}
+                        onClick={() => {
+                          setSearchQuery(t(tag));
+                          searchInputRef?.focus();
+                        }}
+                        class="cursor-pointer rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-stone-200 transition-colors hover:border-[#56ab29] hover:bg-[#56ab29]/20 hover:text-white"
+                      >
+                        {t(tag)}
+                      </button>
+                    )}
+                  </For>
+                </div>
+              }
+            >
+              <div class="mt-4">
+                <Show
+                  when={searchHits().length > 0}
+                  fallback={
+                    <p class="py-3 text-sm text-stone-400">
+                      {t(COPY.nav.searchEmpty)} “{searchQuery()}”
+                    </p>
+                  }
+                >
+                  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <For each={searchHits()}>
+                      {(hit) => (
+                        <button
+                          type="button"
+                          onClick={() => handleSelectHit(hit)}
+                          class="flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-2.5 text-left transition-colors hover:border-[#56ab29]/60 hover:bg-white/10"
+                        >
+                          <img
+                            src={hit.image}
+                            alt={hit.title}
+                            class="h-12 w-12 shrink-0 rounded-xl object-cover"
+                          />
+                          <div class="min-w-0 flex-1">
+                            <div class="truncate text-sm font-medium text-white">{hit.title}</div>
+                            <div class="text-xs text-stone-400">{hit.meta}</div>
+                          </div>
+                          <Show when={hit.price !== undefined}>
+                            <span class="shrink-0 text-sm font-semibold text-[#d3ff00] tabular-nums">
+                              {hit.price} €
+                            </span>
+                          </Show>
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                </Show>
+              </div>
+            </Show>
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+}
