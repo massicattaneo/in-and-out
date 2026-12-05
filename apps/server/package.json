@@ -12,6 +12,7 @@
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env.local src/index.ts",
     "db:import:prod": "tsx --env-file-if-exists=.env.local src/scripts/import-prod-db.ts",
+    "db:sanitize:legacy": "tsx --env-file-if-exists=.env.local src/scripts/sanitize-legacy-db.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",

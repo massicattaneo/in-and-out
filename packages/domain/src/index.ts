@@ -33,3 +33,10 @@ export function canOperateInCenter(
 ): boolean {
   return memberships.some((membership) => membership.centerId === centerId);
 }
+
+export * from "./schemas/catalog.js";
+export * from "./schemas/collections.js";
+export * from "./schemas/commerce.js";
+export * from "./schemas/primitives.js";
+export * from "./schemas/scheduling.js";
+export * from "./schemas/studio.js";

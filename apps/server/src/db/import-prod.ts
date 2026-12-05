@@ -1,6 +1,11 @@
 import type { Db, Document } from "mongodb";
 import { buildEvenNodeMongoUri } from "../config/env.js";
 import { connectMongo } from "./mongo.js";
+import {
+  SANITIZABLE_COLLECTIONS,
+  sanitizeCollection,
+  type SanitizableCollection,
+} from "./sanitize-legacy.js";
 
 /** Legacy production collections cloned from `../in-and-out-belleza`. */
 export const LEGACY_PROD_COLLECTIONS = [
@@ -37,6 +42,7 @@ export interface ImportCliOptions {
   help: boolean;
   dryRun: boolean;
   all: boolean;
+  sanitize: boolean;
   allowNonLocalTarget: boolean;
   batchSize: number;
   collections?: string[];
@@ -67,6 +73,7 @@ export function parseImportArgs(argv: readonly string[]): ImportCliOptions {
     help: false,
     dryRun: false,
     all: false,
+    sanitize: false,
     allowNonLocalTarget: false,
     batchSize: 1000,
     exclude: [],
@@ -81,6 +88,8 @@ export function parseImportArgs(argv: readonly string[]): ImportCliOptions {
       options.dryRun = true;
     } else if (arg === "--all") {
       options.all = true;
+    } else if (arg === "--sanitize") {
+      options.sanitize = true;
     } else if (arg === "--allow-non-local-target") {
       options.allowNonLocalTarget = true;
     } else if (arg.startsWith("--collections=")) {
@@ -274,6 +283,7 @@ Options:
   --collections=a,b,c      Import only the listed collections
   --exclude=a,b            Skip the listed collections
   --all                    Discover all non-system collections from production
+  --sanitize               Normalize legacy type discrepancies after importing
   --batch-size=1000        Insert batch size (default: 1000)
   --prod-uri=<uri>         Override production MongoDB URI
   --target-uri=<uri>       Override target MongoDB URI
@@ -318,6 +328,22 @@ export async function runProdDbImport(
       } else {
         console.info(
           `${prefix} ${name}: ${result.insertedCount}/${result.sourceCount} docs copied (${result.durationMs}ms)`,
+        );
+      }
+    }
+
+    if (options.sanitize && !options.dryRun) {
+      const importedSet = new Set(collections);
+      const toSanitize = SANITIZABLE_COLLECTIONS.filter((name) =>
+        importedSet.has(name),
+      ) as SanitizableCollection[];
+      for (const name of toSanitize) {
+        const sanitized = await sanitizeCollection(target.db, name, {
+          dryRun: false,
+          batchSize: options.batchSize,
+        });
+        console.info(
+          `[sanitize] ${name}: ${sanitized.modifiedCount}/${sanitized.matchedCount} docs normalized`,
         );
       }
     }

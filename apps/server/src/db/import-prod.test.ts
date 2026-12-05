@@ -67,6 +67,7 @@ describe("import-prod helpers", () => {
       help: false,
       dryRun: true,
       all: true,
+      sanitize: false,
       allowNonLocalTarget: false,
       batchSize: 500,
       collections: ["centers", "treatments"],

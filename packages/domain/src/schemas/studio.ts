@@ -1,0 +1,90 @@
+import { z } from "zod";
+import { equipmentCodeSchema, legacyCenterIdSchema, mongoIdSchema } from "./primitives.js";
+
+export const centerGoogleInfoSchema = z.object({
+  latitude: z.string(),
+  longitude: z.string(),
+  placeId: z.string(),
+  embedSrc: z.string(),
+});
+
+/** Document schema for the `centers` collection. */
+export const centerDocSchema = z.object({
+  _id: mongoIdSchema,
+  id: legacyCenterIdSchema,
+  index: z.number(),
+  label: z.string().min(1),
+  color: z.string(),
+  address: z.string(),
+  phone: z.string(),
+  mobile: z.string(),
+  closed: z.boolean(),
+  physical: z.boolean(),
+  billRef: z.string(),
+  bbvaRef: z.string().nullable(),
+  rooms: z.array(z.string()),
+  google: centerGoogleInfoSchema,
+});
+export type CenterDoc = z.infer<typeof centerDocSchema>;
+
+export const workerTreatmentCapabilitySchema = z.object({
+  id: z.string().min(1),
+  duration: z.number(),
+});
+
+/** Document schema for the `workers` collection. */
+export const workerDocSchema = z.object({
+  _id: mongoIdSchema,
+  id: z.string().min(1),
+  index: z.number(),
+  label: z.string().min(1),
+  fullName: z.string(),
+  email: z.string().optional(),
+  photo: z.string(),
+  breakTimeDuration: z.number(),
+  isWaitingList: z.boolean(),
+  autoAcceptHours: z.boolean().optional(),
+  totalHolidays: z.number().optional(),
+  deleted: z.boolean().optional(),
+  ip: z.string().optional(),
+  treatments: z.array(workerTreatmentCapabilitySchema),
+});
+export type WorkerDoc = z.infer<typeof workerDocSchema>;
+
+export const equipmentInstallationSchema = z.object({
+  centerId: z.string().min(1),
+  quantity: z.number(),
+  rooms: z.array(z.string()),
+});
+
+/** Document schema for the `equipments` collection. */
+export const equipmentDocSchema = z.object({
+  _id: mongoIdSchema,
+  id: equipmentCodeSchema,
+  label: z.string().min(1),
+  installations: z.array(equipmentInstallationSchema),
+  deleted: z.boolean().optional(),
+});
+export type EquipmentDoc = z.infer<typeof equipmentDocSchema>;
+
+/** Document schema for the `processes` collection. */
+export const processDocSchema = z.object({
+  _id: mongoIdSchema,
+  processId: z.number(),
+  summary: z.string(),
+  duration: z.number(),
+  treatments: z.array(z.string()),
+  deleted: z.boolean().optional(),
+});
+export type ProcessDoc = z.infer<typeof processDocSchema>;
+
+/** Document schema for the `settings` collection. */
+export const settingsDocSchema = z.object({
+  _id: mongoIdSchema,
+  freeChargeLimit: z.number(),
+  sendingCharge: z.number(),
+  bookingOnlineEnabled: z.boolean(),
+  cashAdjustments: z.record(z.string(), z.number()),
+  minDaysHolidayRequest: z.number(),
+});
+export type SettingsDoc = z.infer<typeof settingsDocSchema>;
