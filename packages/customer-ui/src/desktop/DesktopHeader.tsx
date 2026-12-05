@@ -5,7 +5,9 @@ import { useCart } from "./cartStore";
 import { getCenterDisplayName, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
-import { PROMO_ITEMS, SHOP_PRODUCTS, TREATMENT_CATEGORIES } from "./mockCatalog";
+import { PROMO_ITEMS, SHOP_PRODUCTS } from "./mockCatalog";
+import { resolveTreatmentImage } from "./treatmentHelpers";
+import { useTreatments } from "./treatmentsStore";
 
 export interface DesktopHeaderProps {
   onBookClick?: () => void;
@@ -33,6 +35,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
   const { locale, setLocale, t } = useLocale();
   const { totalCount, openDrawer, addItem } = useCart();
   const { centers } = useCenters();
+  const { treatments } = useTreatments();
 
   const [centersOpen, setCentersOpen] = createSignal(false);
   const [searchOpen, setSearchOpen] = createSignal(false);
@@ -88,17 +91,21 @@ export function DesktopHeader(props: DesktopHeaderProps) {
     const query = searchQuery().trim().toLowerCase();
     if (!query) return [];
 
-    const categoryHits: SearchHit[] = TREATMENT_CATEGORIES.filter(
-      (cat) =>
-        t(cat.title).toLowerCase().includes(query) ||
-        t(cat.description).toLowerCase().includes(query),
-    ).map((cat) => ({
-      id: cat.id,
-      title: t(cat.title),
-      meta: `${cat.count} ${t(COPY.categories.treatmentsCount)}`,
-      image: cat.image,
-      action: "book",
-    }));
+    const treatmentHits: SearchHit[] = treatments()
+      .filter(
+        (tr) =>
+          tr.title.toLowerCase().includes(query) ||
+          tr.type.toLowerCase().includes(query) ||
+          tr.description.toLowerCase().includes(query),
+      )
+      .map((tr) => ({
+        id: tr.id,
+        title: tr.title,
+        meta: `${tr.type} · ${tr.averageDuration} ${t(COPY.categories.durationMin)}`,
+        price: tr.promoPrice ?? tr.price,
+        image: resolveTreatmentImage(tr),
+        action: "book",
+      }));
 
     const promoHits: SearchHit[] = PROMO_ITEMS.filter(
       (promo) =>
@@ -126,7 +133,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
       action: "add",
     }));
 
-    return [...categoryHits, ...promoHits, ...productHits].slice(0, 6);
+    return [...treatmentHits, ...promoHits, ...productHits].slice(0, 6);
   });
 
   const handleSelectHit = (hit: SearchHit) => {

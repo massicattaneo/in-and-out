@@ -19,16 +19,18 @@ export const publicProcedure = t.procedure
   .use(getTrpcLoggerMiddleware(t))
   .use(async ({ next, ...opts }) => {
     const preStep = opts.ctx.orchestrator.step({
-      name: "dbCheck",
+      name: "mongodb",
+      options: { retries: 0 },
       execute: () => {
-        if (!opts.ctx.db)
+        if (!opts.ctx.db) {
           return errAsync(
             apiError({
-              message: "",
+              message: "Database connection unavailable",
               code: "INTERNAL_SERVER_ERROR",
               service: "Database",
             }),
           );
+        }
         return okAsync(opts.ctx.db);
       },
     });

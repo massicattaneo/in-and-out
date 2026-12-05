@@ -1,4 +1,4 @@
-import type { PublicCenter } from "@in-and-out/domain";
+import type { PublicCenter, PublicTreatment } from "@in-and-out/domain";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-solid";
 import { DesktopHomePage } from "./DesktopHomePage";
@@ -43,10 +43,39 @@ const SAMPLE_CENTERS: PublicCenter[] = [
 
 const loadSampleCenters = async () => SAMPLE_CENTERS;
 
+const SAMPLE_TREATMENTS: PublicTreatment[] = [
+  {
+    id: "TRT-47",
+    type: "Depilación con Hilo",
+    title: "Cejas con hilo",
+    price: 12,
+    position: 1,
+    photo: "",
+    description: "Diseño milimétrico de cejas con hilo.",
+    canBookOnline: true,
+    averageDuration: 20,
+  },
+  {
+    id: "TRT-10",
+    type: "Biologique Recherche",
+    title: "Higiene Facial Biologique",
+    price: 75,
+    promoPrice: 65,
+    promotionTitle: "Especial Biologique",
+    position: 2,
+    photo: "",
+    description: "Limpieza e hidratación profunda.",
+    canBookOnline: true,
+    averageDuration: 75,
+  },
+];
+
+const loadSampleTreatments = async () => SAMPLE_TREATMENTS;
+
 describe("DesktopHomePage + DesktopShell", () => {
-  it("switches between Spanish and English, renders centers, and opens CartDrawer when adding a product", async () => {
+  it("switches between Spanish and English, renders centers and treatments, and opens CartDrawer when adding a product", async () => {
     const screen = render(() => (
-      <DesktopShell fetchCenters={loadSampleCenters}>
+      <DesktopShell fetchCenters={loadSampleCenters} fetchTreatments={loadSampleTreatments}>
         <DesktopHomePage />
       </DesktopShell>
     ));
@@ -54,6 +83,20 @@ describe("DesktopHomePage + DesktopShell", () => {
     await expect
       .element(screen.getByRole("heading", { level: 1, name: /BELLEZA DE PRECISIÓN/i }))
       .toBeVisible();
+
+    await expect
+      .element(screen.getByRole("heading", { level: 4, name: "Cejas con hilo" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { level: 4, name: "Higiene Facial Biologique" }))
+      .toBeVisible();
+    await screen.getByRole("button", { name: "Biologique Recherche (1)" }).click();
+    await expect
+      .element(screen.getByRole("heading", { level: 4, name: "Higiene Facial Biologique" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { level: 4, name: "Cejas con hilo" }))
+      .not.toBeInTheDocument();
 
     await expect.element(screen.getByRole("button", { name: "In&Out Salitre" })).toBeVisible();
     await screen.getByRole("button", { name: "In&Out Buenaventura" }).click();

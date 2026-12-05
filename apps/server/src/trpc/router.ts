@@ -5,6 +5,11 @@ import {
   deriveWeeklyHoursByCenter,
   fetchActivePhysicalCenters,
 } from "../repositories/centers.js";
+import {
+  buildPublicTreatments,
+  fetchActiveTreatmentPromotions,
+  fetchActiveTreatments,
+} from "../repositories/treatments.js";
 import { publicProcedure, router } from "./trpc.js";
 
 function fromMongoPromise<T>(promise: Promise<T>, message: string): ResultAsync<T, ApiError> {
@@ -19,11 +24,6 @@ function fromMongoPromise<T>(promise: Promise<T>, message: string): ResultAsync<
 }
 
 export const appRouter = router({
-  health: router({
-    check: publicProcedure.query(() => ({
-      ok: true as const,
-    })),
-  }),
   centers: router({
     list: publicProcedure.query(({ ctx }) => {
       return unwrapOrThrowTRPC(
@@ -31,23 +31,47 @@ export const appRouter = router({
           .step({
             name: "centers",
             parallel: true,
-            execute: ({ dbCheck }) =>
+            execute: ({ mongodb }) =>
               fromMongoPromise(
-                fetchActivePhysicalCenters(dbCheck),
+                fetchActivePhysicalCenters(mongodb),
                 "Failed to load beauty centers",
               ),
           })
           .step({
             name: "weeklyHours",
             parallel: true,
-            execute: ({ dbCheck }) =>
+            execute: ({ mongodb }) =>
               fromMongoPromise(
-                deriveWeeklyHoursByCenter(dbCheck),
+                deriveWeeklyHoursByCenter(mongodb),
                 "Failed to load weekly opening hours",
               ),
           })
           .run()
           .map(({ centers, weeklyHours }) => buildPublicCenters(centers, weeklyHours)),
+      );
+    }),
+  }),
+  treatments: router({
+    list: publicProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "treatments",
+            parallel: true,
+            execute: ({ mongodb }) =>
+              fromMongoPromise(fetchActiveTreatments(mongodb), "Failed to load treatments"),
+          })
+          .step({
+            name: "promotions",
+            parallel: true,
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                fetchActiveTreatmentPromotions(mongodb),
+                "Failed to load active promotions",
+              ),
+          })
+          .run()
+          .map(({ treatments, promotions }) => buildPublicTreatments(treatments, promotions)),
       );
     }),
   }),

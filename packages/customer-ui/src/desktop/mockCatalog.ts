@@ -1,14 +1,5 @@
 import type { LocalizedText } from "./i18n";
 
-export interface TreatmentCategory {
-  id: string;
-  title: LocalizedText;
-  description: LocalizedText;
-  count: number;
-  promoCount: number;
-  image: string;
-}
-
 export interface PromoShowcaseItem {
   id: string;
   tag: LocalizedText;
@@ -76,53 +67,6 @@ export const PROMO_ITEMS: PromoShowcaseItem[] = [
     },
     price: 135,
     originalPrice: 165,
-    image: "/assets/images/treatment-body.jpg",
-  },
-];
-
-export const TREATMENT_CATEGORIES: TreatmentCategory[] = [
-  {
-    id: "threading",
-    title: { es: "Depilación con Hilo", en: "Eyebrow Threading" },
-    description: {
-      es: "Precisión milimétrica para cejas y rostro sin dañar la piel.",
-      en: "Millimetric brow and facial shaping gentle on sensitive skin.",
-    },
-    count: 14,
-    promoCount: 3,
-    image: "/assets/images/treatment-threading.jpg",
-  },
-  {
-    id: "indiba",
-    title: { es: "Indiba Facial & Corporal", en: "Indiba Face & Body" },
-    description: {
-      es: "Radiofrecuencia regenerativa pro-ionic para firmeza y colágeno.",
-      en: "Pro-ionic regenerative radiofrequency for elasticity and glow.",
-    },
-    count: 18,
-    promoCount: 4,
-    image: "/assets/images/treatment-indiba.jpg",
-  },
-  {
-    id: "facials",
-    title: { es: "Faciales de Autor", en: "Signature Facials" },
-    description: {
-      es: "Higiene profunda, Biologique Recherche y protocolos Natura Bissé.",
-      en: "Deep cleansing, Biologique Recherche, and Natura Bissé rituals.",
-    },
-    count: 34,
-    promoCount: 5,
-    image: "/assets/images/treatment-facial.jpg",
-  },
-  {
-    id: "body",
-    title: { es: "Corporales & Masajes", en: "Body & Massage" },
-    description: {
-      es: "Masajes relajantes, descontracturantes, peeling e hidratación.",
-      en: "Relaxing, deep-tissue massages, body scrubs, and wraps.",
-    },
-    count: 27,
-    promoCount: 2,
     image: "/assets/images/treatment-body.jpg",
   },
 ];

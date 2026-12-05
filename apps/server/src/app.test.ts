@@ -55,6 +55,40 @@ function createFakeDb(): Db {
           }),
         };
       }
+      if (name === "treatments") {
+        return {
+          find: () => ({
+            sort: () => ({
+              toArray: async () => [
+                {
+                  _id: "641f447ae6e56816dae570cd",
+                  id: "TRT-101",
+                  type: "Lpg",
+                  title: "Lpg Corporal",
+                  price: 65,
+                  position: 1,
+                  photo: "",
+                  description: "Tratamiento corporal",
+                  canBookOnline: true,
+                  creation: 1511391600000,
+                  active: true,
+                  averageDuration: 90,
+                  equipments: ["EQUI-2"],
+                  needRoom: true,
+                  deleted: false,
+                },
+              ],
+            }),
+          }),
+        };
+      }
+      if (name === "promotions") {
+        return {
+          find: () => ({
+            toArray: async () => [],
+          }),
+        };
+      }
       throw new Error(`Unexpected collection: ${name}`);
     },
   } as unknown as Db;
@@ -67,12 +101,6 @@ describe("server app", () => {
 
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({ ok: true, service: "in-and-out-server" });
-  });
-
-  it("handles tRPC health.check procedure", async () => {
-    const caller = createTestCaller();
-
-    await expect(caller.health.check()).resolves.toEqual({ ok: true });
   });
 
   it("throws INTERNAL_SERVER_ERROR on centers.list when db is unavailable", async () => {
@@ -96,6 +124,24 @@ describe("server app", () => {
         rooms: ["Cera"],
         google: { latitude: "36.7", longitude: "-4.4", placeId: "p0", embedSrc: "e0" },
         weeklyHours: [],
+      },
+    ]);
+  });
+
+  it("loads treatments.list via orchestrator parallel steps when db is available", async () => {
+    const caller = createTestCaller(createFakeDb());
+
+    await expect(caller.treatments.list()).resolves.toEqual([
+      {
+        id: "TRT-101",
+        type: "Lpg",
+        title: "Lpg Corporal",
+        price: 65,
+        position: 1,
+        photo: "",
+        description: "Tratamiento corporal",
+        canBookOnline: true,
+        averageDuration: 90,
       },
     ]);
   });

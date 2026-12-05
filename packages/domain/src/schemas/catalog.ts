@@ -30,6 +30,22 @@ export const treatmentDocSchema = z.object({
 });
 export type TreatmentDoc = z.infer<typeof treatmentDocSchema>;
 
+/** Public-facing treatment DTO exposed to customer applications (omits internal operational fields). */
+export const publicTreatmentSchema = z.object({
+  id: treatmentCodeSchema,
+  type: z.string().min(1),
+  title: z.string().min(1),
+  price: z.number(),
+  promoPrice: z.number().optional(),
+  promotionTitle: z.string().optional(),
+  position: z.number(),
+  photo: z.string(),
+  description: z.string(),
+  canBookOnline: z.boolean(),
+  averageDuration: z.number(),
+});
+export type PublicTreatment = z.infer<typeof publicTreatmentSchema>;
+
 /** Document schema for the `products` collection. */
 export const productDocSchema = z.object({
   _id: mongoIdSchema,

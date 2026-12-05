@@ -4,8 +4,9 @@ import { useCart } from "./cartStore";
 import { getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { DesktopCentersSection } from "./DesktopCentersSection";
+import { DesktopTreatmentsSection } from "./DesktopTreatmentsSection";
 import { COPY, useLocale } from "./i18n";
-import { PARTNER_BRANDS, PROMO_ITEMS, SHOP_PRODUCTS, TREATMENT_CATEGORIES } from "./mockCatalog";
+import { PARTNER_BRANDS, PROMO_ITEMS, SHOP_PRODUCTS } from "./mockCatalog";
 
 export interface DesktopHomePageProps {
   onBookClick?: (context?: string) => void;
@@ -220,60 +221,8 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
         </div>
       </section>
 
-      {/* 3. TREATMENT CATEGORIES (4-COLUMN VISUAL GRID) */}
-      <section id="treatments" class="bg-white py-20">
-        <div class="mx-auto max-w-7xl px-6 xl:px-8">
-          <div class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-            <div>
-              <p class="text-xs font-semibold tracking-[0.2em] text-[#36671b] uppercase">
-                {t(COPY.categories.eyebrow)}
-              </p>
-              <h2 class="font-display mt-2 text-3xl font-bold tracking-tight uppercase md:text-4xl">
-                {t(COPY.categories.title)}
-              </h2>
-            </div>
-            <p class="max-w-md text-sm text-[#7d7d7d]">{t(COPY.categories.subtitle)}</p>
-          </div>
-
-          <div class="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            <For each={TREATMENT_CATEGORIES}>
-              {(cat) => (
-                <div class="group relative flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-3xl bg-[#111111] text-white shadow-sm">
-                  <img
-                    src={cat.image}
-                    alt={t(cat.title)}
-                    class="card-photo-zoom absolute inset-0 h-full w-full object-cover"
-                  />
-                  <div class="absolute inset-0 bg-gradient-to-t from-black/88 via-black/25 to-transparent" />
-
-                  <div class="relative z-10 p-6">
-                    <div class="flex items-center gap-2 text-[11px] font-semibold">
-                      <span class="rounded-full bg-white/15 px-2.5 py-0.5 backdrop-blur-xs">
-                        {cat.count} {t(COPY.categories.treatmentsCount)}
-                      </span>
-                      <span class="rounded-full bg-[#56ab29] px-2.5 py-0.5 text-white">
-                        {cat.promoCount} {t(COPY.categories.inPromo)}
-                      </span>
-                    </div>
-                    <h3 class="font-display mt-3 text-2xl font-bold uppercase">{t(cat.title)}</h3>
-                    <p class="mt-1.5 text-xs leading-relaxed text-stone-300">
-                      {t(cat.description)}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => props.onBookClick?.(cat.id)}
-                      class="mt-4 inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-[#d3ff00] transition-transform duration-200 group-hover:translate-x-1"
-                    >
-                      <span>{t(COPY.categories.exploreCategory)}</span>
-                      <span>→</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </For>
-          </div>
-        </div>
-      </section>
+      {/* 3. TREATMENT CATEGORIES & LIVE CATALOG */}
+      <DesktopTreatmentsSection onBookTreatment={(id) => props.onBookClick?.(id)} />
 
       {/* 4. REGALA BELLEZA SHOWCASE (50/50 DARK CONTRAST) */}
       <section id="gift" class="relative overflow-hidden bg-[#111111] py-20 text-[#eeeeee]">

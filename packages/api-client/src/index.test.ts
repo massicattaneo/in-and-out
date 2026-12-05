@@ -4,7 +4,7 @@ import { createApiClient } from "./index.js";
 describe("createApiClient", () => {
   it("normalizes trailing slashes and forwards auth headers", async () => {
     const mockFetch = vi.fn<typeof fetch>(async () => {
-      return new Response(JSON.stringify([{ result: { data: { ok: true } } }]), {
+      return new Response(JSON.stringify([{ result: { data: [] } }]), {
         status: 200,
         headers: { "content-type": "application/json" },
       });
@@ -17,8 +17,8 @@ describe("createApiClient", () => {
       getHeaders: () => ({ Authorization: "Bearer test-token" }),
     });
 
-    const res = await client.health.check.query();
-    expect(res).toEqual({ ok: true });
+    const res = await client.centers.list.query();
+    expect(res).toEqual([]);
     expect(mockFetch).toHaveBeenCalledTimes(1);
 
     const [url, init] = mockFetch.mock.calls[0]!;

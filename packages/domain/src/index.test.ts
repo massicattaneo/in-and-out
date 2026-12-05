@@ -3,6 +3,7 @@ import {
   beautyCenterSchema,
   canOperateInCenter,
   publicCenterSchema,
+  publicTreatmentSchema,
   userRoleSchema,
   type CenterMembership,
 } from "./index.js";
@@ -64,6 +65,35 @@ describe("domain schemas", () => {
     expect(parsed.weeklyHours).toEqual([{ dayOfWeek: 1, open: "09:30", close: "20:00" }]);
     expect("billRef" in parsed).toBe(false);
     expect("bbvaRef" in parsed).toBe(false);
+    expect("_id" in parsed).toBe(false);
+  });
+
+  it("validates public treatment DTO and strips internal operational fields", () => {
+    const parsed = publicTreatmentSchema.parse({
+      _id: "61546afe46050e003668c1b4",
+      id: "TRT-47",
+      type: "Depilación con Hilo",
+      title: "Cejas con hilo",
+      price: 12,
+      promoPrice: 10.2,
+      promotionTitle: "Promo Cejas",
+      position: 1,
+      photo: "",
+      description: "Diseño de cejas",
+      canBookOnline: true,
+      creation: 1700000000000,
+      active: true,
+      averageDuration: 20,
+      equipments: ["EQUI-2"],
+      needRoom: true,
+      deleted: false,
+    });
+
+    expect(parsed.id).toBe("TRT-47");
+    expect(parsed.promoPrice).toBe(10.2);
+    expect("equipments" in parsed).toBe(false);
+    expect("needRoom" in parsed).toBe(false);
+    expect("creation" in parsed).toBe(false);
     expect("_id" in parsed).toBe(false);
   });
 });
