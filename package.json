@@ -19,7 +19,8 @@
     "test:watch": "vitest",
     "test:unit": "vitest run --project domain --project api-client --project server",
     "test:components": "vitest run --project ui --project customer-ui",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "db:import:prod": "pnpm --filter @in-and-out/server db:import:prod"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

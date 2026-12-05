@@ -18,13 +18,17 @@ export interface ServerEnv {
   authBaseUrl: string;
 }
 
+/** Builds a MongoDB connection URI from EvenNode's APP_CONFIG JSON and password. */
+export function buildEvenNodeMongoUri(appConfigJson: string, password = ""): string | undefined {
+  const parsed = evenNodeAppConfigSchema.parse(JSON.parse(appConfigJson));
+  if (!parsed.mongo) return undefined;
+  return `mongodb://${encodeURIComponent(parsed.mongo.user)}:${encodeURIComponent(password)}@${parsed.mongo.hostString}`;
+}
+
 export function resolveMongoUri(env: NodeJS.ProcessEnv = process.env): string {
   if (env.APP_CONFIG) {
-    const parsed = evenNodeAppConfigSchema.parse(JSON.parse(env.APP_CONFIG));
-    if (parsed.mongo) {
-      const password = env.MONGO_PASSWORD ?? "";
-      return `mongodb://${encodeURIComponent(parsed.mongo.user)}:${encodeURIComponent(password)}@${parsed.mongo.hostString}`;
-    }
+    const uri = buildEvenNodeMongoUri(env.APP_CONFIG, env.MONGO_PASSWORD ?? "");
+    if (uri) return uri;
   }
 
   return env.MONGODB_URI ?? "mongodb://127.0.0.1:27017/in_and_out";
