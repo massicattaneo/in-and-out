@@ -4,6 +4,8 @@ import { cors } from "hono/cors";
 import type { Db } from "mongodb";
 import type { AuthInstance } from "./auth/auth.js";
 import { appRouter } from "./trpc/router.js";
+import { getPinoLogger } from "@in-and-out/domain";
+import { randomUUID } from "crypto";
 
 export interface CreateAppOptions {
   auth?: AuthInstance;
@@ -14,7 +16,7 @@ export interface CreateAppOptions {
 export function createApp(options: CreateAppOptions = {}) {
   const app = new Hono();
   const corsOrigins = options.corsOrigins ?? ["http://localhost:3000", "http://localhost:5173"];
-
+  const logger = getPinoLogger({ prettier: true });
   app.use(
     "*",
     cors({
@@ -49,6 +51,8 @@ export function createApp(options: CreateAppOptions = {}) {
           headers: c.req.raw.headers,
           session,
           db: options.db ?? null,
+          logger,
+          requestId: randomUUID(),
         };
       },
     });

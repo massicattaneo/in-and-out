@@ -12,7 +12,8 @@
   },
   "dependencies": {
     "@in-and-out/domain": "workspace:*",
-    "@trpc/client": "catalog:"
+    "@trpc/client": "catalog:",
+    "neverthrow": "catalog:"
   },
   "devDependencies": {
     "@in-and-out/server": "workspace:*",

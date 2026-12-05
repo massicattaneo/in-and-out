@@ -3,6 +3,7 @@ import {
   centerDocSchema,
   publicCenterSchema,
   type CenterDayHours,
+  type CenterDoc,
   type PublicCenter,
 } from "@in-and-out/domain";
 import type { Db } from "mongodb";
@@ -18,9 +19,9 @@ export function formatDecimalHour(decimalHour: number): string {
   return `${String(adjustedHours).padStart(2, "0")}:${String(adjustedMinutes).padStart(2, "0")}`;
 }
 
-async function deriveWeeklyHoursByCenter(
+export async function deriveWeeklyHoursByCenter(
   db: Db,
-  nowMs: number,
+  nowMs = Date.now(),
 ): Promise<Map<number, CenterDayHours[]>> {
   const result = new Map<number, CenterDayHours[]>();
   const calendarsCol = db.collection("calendars");
@@ -73,18 +74,36 @@ async function deriveWeeklyHoursByCenter(
   return result;
 }
 
+/** Fetches and validates active physical beauty center documents from MongoDB. */
+export async function fetchActivePhysicalCenters(db: Db): Promise<CenterDoc[]> {
+  const rawCenters = await db
+    .collection("centers")
+    .find({ closed: false, physical: true })
+    .sort({ index: 1 })
+    .toArray();
+
+  return rawCenters.map((raw) => centerDocSchema.parse(raw));
+}
+
+/** Projects center documents and derived weekly hours into public DTOs. */
+export function buildPublicCenters(
+  centers: readonly CenterDoc[],
+  hoursByCenter: ReadonlyMap<number, CenterDayHours[]>,
+): PublicCenter[] {
+  return centers.map((center) =>
+    publicCenterSchema.parse({
+      ...center,
+      weeklyHours: hoursByCenter.get(center.index) ?? [],
+    }),
+  );
+}
+
 /** Fetches active physical beauty centers from MongoDB with derived weekly opening hours. */
 export async function listPublicCenters(db: Db, nowMs = Date.now()): Promise<PublicCenter[]> {
-  const [rawCenters, hoursByCenter] = await Promise.all([
-    db.collection("centers").find({ closed: false, physical: true }).sort({ index: 1 }).toArray(),
+  const [centers, hoursByCenter] = await Promise.all([
+    fetchActivePhysicalCenters(db),
     deriveWeeklyHoursByCenter(db, nowMs),
   ]);
 
-  return rawCenters.map((raw) => {
-    const center = centerDocSchema.parse(raw);
-    return publicCenterSchema.parse({
-      ...center,
-      weeklyHours: hoursByCenter.get(center.index) ?? [],
-    });
-  });
+  return buildPublicCenters(centers, hoursByCenter);
 }

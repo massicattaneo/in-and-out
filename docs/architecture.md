@@ -19,6 +19,7 @@ This repository is a ground-up rewrite of the existing `in-and-out-belleza` syst
 - **Package Manager:** `pnpm` (workspaces)
 - **Runtime:** Node.js **24** (minimum) or preferably **26** (`engines.node` to target Node 24/26; local toolchain currently on `v24.19.0`)
 - **Language:** TypeScript (strict end-to-end type safety)
+- **Error Handling:** `neverthrow` (`Result` / `ResultAsync` for explicit, type-safe error handling across shared packages and apps)
 - **Bundler / Dev Server:** Vite
 - **Testing:** Vitest (unit, integration & browser component tests) + Playwright (E2E) — see [Testing Strategy](./testing.md)
 - **Native Shell Toolchain:** Tauri (Rust / Cargo `1.92.0`)

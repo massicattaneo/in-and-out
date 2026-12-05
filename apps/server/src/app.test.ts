@@ -1,7 +1,64 @@
+import { getPinoLogger } from "@in-and-out/domain";
+import type { Db } from "mongodb";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
 import { resolveMongoUri } from "./config/env.js";
 import { appRouter } from "./trpc/router.js";
+
+function createTestCaller(db: Db | null = null) {
+  return appRouter.createCaller({
+    headers: new Headers(),
+    session: null,
+    db,
+    requestId: "test-request-id",
+    logger: getPinoLogger({ prettier: false }),
+  });
+}
+
+function createFakeDb(): Db {
+  return {
+    collection(name: string) {
+      if (name === "centers") {
+        return {
+          find: () => ({
+            sort: () => ({
+              toArray: async () => [
+                {
+                  _id: "640f8baea6ec0f3ec1f7132d",
+                  id: "salitre",
+                  index: 0,
+                  label: "Salitre",
+                  color: "#cdfaff",
+                  address: "C. Salitre, 11",
+                  phone: "951 131 460",
+                  mobile: "633 909 103",
+                  closed: false,
+                  physical: true,
+                  billRef: "14",
+                  bbvaRef: "14",
+                  rooms: ["Cera"],
+                  google: { latitude: "36.7", longitude: "-4.4", placeId: "p0", embedSrc: "e0" },
+                },
+              ],
+            }),
+          }),
+        };
+      }
+      if (name === "calendars") {
+        return {
+          find: () => ({
+            sort: () => ({
+              limit: () => ({
+                next: async () => null,
+              }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected collection: ${name}`);
+    },
+  } as unknown as Db;
+}
 
 describe("server app", () => {
   it("responds to /health", async () => {
@@ -13,23 +70,34 @@ describe("server app", () => {
   });
 
   it("handles tRPC health.check procedure", async () => {
-    const caller = appRouter.createCaller({
-      headers: new Headers(),
-      session: null,
-      db: null,
-    });
+    const caller = createTestCaller();
 
     await expect(caller.health.check()).resolves.toEqual({ ok: true });
   });
 
   it("throws INTERNAL_SERVER_ERROR on centers.list when db is unavailable", async () => {
-    const caller = appRouter.createCaller({
-      headers: new Headers(),
-      session: null,
-      db: null,
-    });
+    const caller = createTestCaller();
 
     await expect(caller.centers.list()).rejects.toThrow("Database connection unavailable");
+  });
+
+  it("loads centers.list via orchestrator parallel steps when db is available", async () => {
+    const caller = createTestCaller(createFakeDb());
+
+    await expect(caller.centers.list()).resolves.toEqual([
+      {
+        id: "salitre",
+        index: 0,
+        label: "Salitre",
+        color: "#cdfaff",
+        address: "C. Salitre, 11",
+        phone: "951 131 460",
+        mobile: "633 909 103",
+        rooms: ["Cera"],
+        google: { latitude: "36.7", longitude: "-4.4", placeId: "p0", embedSrc: "e0" },
+        weeklyHours: [],
+      },
+    ]);
   });
 
   it("parses EvenNode APP_CONFIG for MongoDB connection string", () => {

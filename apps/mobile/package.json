@@ -18,6 +18,7 @@
     "@in-and-out/ui": "workspace:*",
     "@solidjs/router": "catalog:",
     "@tauri-apps/api": "catalog:",
+    "neverthrow": "catalog:",
     "solid-js": "catalog:"
   },
   "devDependencies": {

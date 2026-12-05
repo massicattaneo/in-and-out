@@ -16,6 +16,17 @@ type RenderFn = (
   options?: { headers?: Headers },
 ) => Promise<{ head: string; html: string }>;
 
+/** Returns true for browser metadata or static asset paths that should not trigger SSR. */
+function isNonPagePath(requestPath: string): boolean {
+  return requestPath.startsWith("/.well-known/") || path.posix.extname(requestPath) !== "";
+}
+
+function injectSsrHtml(template: string, rendered: { head: string; html: string }): string {
+  return template
+    .replace("<!--ssr-head-->", rendered.head)
+    .replace("<!--ssr-outlet-->", rendered.html);
+}
+
 async function createWebServer() {
   const hono = new Hono();
 
@@ -32,11 +43,9 @@ async function createWebServer() {
     hono.use("/assets/*", serveStatic({ root: "./dist/client" }));
 
     hono.get("*", async (c) => {
+      if (isNonPagePath(c.req.path)) return c.notFound();
       const rendered = await render(c.req.url, { headers: c.req.raw.headers });
-      const html = template
-        .replace("<!--ssr-head-->", rendered.head)
-        .replace("<!--ssr-outlet-->", rendered.html);
-      return c.html(html);
+      return c.html(injectSsrHtml(template, rendered));
     });
 
     const listener = getRequestListener(hono.fetch);
@@ -55,6 +64,7 @@ async function createWebServer() {
   });
 
   hono.get("*", async (c) => {
+    if (isNonPagePath(c.req.path)) return c.notFound();
     const url = c.req.path;
     const rawTemplate = await fs.readFile(path.resolve(appRoot, "index.html"), "utf-8");
     const template = await vite.transformIndexHtml(url, rawTemplate);
@@ -62,10 +72,7 @@ async function createWebServer() {
       render: RenderFn;
     };
     const rendered = await render(c.req.url, { headers: c.req.raw.headers });
-    const html = template
-      .replace("<!--ssr-head-->", rendered.head)
-      .replace("<!--ssr-outlet-->", rendered.html);
-    return c.html(html);
+    return c.html(injectSsrHtml(template, rendered));
   });
 
   const listener = getRequestListener(hono.fetch);

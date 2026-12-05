@@ -24,6 +24,7 @@
     "@in-and-out/ui": "workspace:*",
     "@solidjs/router": "catalog:",
     "hono": "catalog:",
+    "neverthrow": "catalog:",
     "solid-js": "catalog:"
   },
   "devDependencies": {

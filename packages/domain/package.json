@@ -11,10 +11,14 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@trpc/server": "catalog:",
+    "neverthrow": "catalog:",
+    "pino": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@in-and-out/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

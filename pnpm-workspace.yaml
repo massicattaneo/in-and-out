@@ -19,6 +19,8 @@ catalog:
   "better-auth": "^1.7.29"
   "hono": "^4.13.23"
   "mongodb": "6.9.0"
+  "neverthrow": "^8.2.0"
+  "pino": "^10.4.0"
   "solid-js": "^1.9.20"
   "tailwindcss": "^4.3.5"
   "tsx": "^4.23.15"

@@ -26,11 +26,14 @@
     "better-auth": "catalog:",
     "hono": "catalog:",
     "mongodb": "catalog:",
+    "neverthrow": "catalog:",
+    "pino": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@in-and-out/tsconfig": "workspace:*",
     "@types/node": "catalog:",
+    "pino-pretty": "^13.2.0",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
