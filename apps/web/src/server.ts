@@ -11,7 +11,10 @@ const isProduction = process.env.NODE_ENV === "production";
 const appRoot = isProduction ? path.resolve(__dirname, "../..") : path.resolve(__dirname, "..");
 const port = Number(process.env.PORT ?? "3000");
 
-type RenderFn = (url: string) => Promise<{ head: string; html: string }>;
+type RenderFn = (
+  url: string,
+  options?: { headers?: Headers },
+) => Promise<{ head: string; html: string }>;
 
 async function createWebServer() {
   const hono = new Hono();
@@ -29,7 +32,7 @@ async function createWebServer() {
     hono.use("/assets/*", serveStatic({ root: "./dist/client" }));
 
     hono.get("*", async (c) => {
-      const rendered = await render(c.req.url);
+      const rendered = await render(c.req.url, { headers: c.req.raw.headers });
       const html = template
         .replace("<!--ssr-head-->", rendered.head)
         .replace("<!--ssr-outlet-->", rendered.html);
@@ -58,7 +61,7 @@ async function createWebServer() {
     const { render } = (await vite.ssrLoadModule("/src/entry-server.tsx")) as {
       render: RenderFn;
     };
-    const rendered = await render(c.req.url);
+    const rendered = await render(c.req.url, { headers: c.req.raw.headers });
     const html = template
       .replace("<!--ssr-head-->", rendered.head)
       .replace("<!--ssr-outlet-->", rendered.html);

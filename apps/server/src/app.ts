@@ -1,11 +1,13 @@
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import type { Db } from "mongodb";
 import type { AuthInstance } from "./auth/auth.js";
 import { appRouter } from "./trpc/router.js";
 
 export interface CreateAppOptions {
   auth?: AuthInstance;
+  db?: Db;
   corsOrigins?: string[];
 }
 
@@ -46,6 +48,7 @@ export function createApp(options: CreateAppOptions = {}) {
         return {
           headers: c.req.raw.headers,
           session,
+          db: options.db ?? null,
         };
       },
     });

@@ -16,6 +16,7 @@ async function bootstrap() {
 
   const app = createApp({
     auth,
+    db,
     corsOrigins: env.corsOrigins,
   });
 

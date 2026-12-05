@@ -1,9 +1,11 @@
 import { InOutLogo } from "@in-and-out/ui";
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, onCleanup, onMount, Show, Suspense } from "solid-js";
 import { isServer } from "solid-js/web";
 import { useCart } from "./cartStore";
+import { getCenterDisplayName, getCenterTodayHours } from "./centerHelpers";
+import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
-import { CENTERS, PROMO_ITEMS, SHOP_PRODUCTS, TREATMENT_CATEGORIES } from "./mockCatalog";
+import { PROMO_ITEMS, SHOP_PRODUCTS, TREATMENT_CATEGORIES } from "./mockCatalog";
 
 export interface DesktopHeaderProps {
   onBookClick?: () => void;
@@ -30,6 +32,7 @@ const QUICK_TAGS = [
 export function DesktopHeader(props: DesktopHeaderProps) {
   const { locale, setLocale, t } = useLocale();
   const { totalCount, openDrawer, addItem } = useCart();
+  const { centers } = useCenters();
 
   const [centersOpen, setCentersOpen] = createSignal(false);
   const [searchOpen, setSearchOpen] = createSignal(false);
@@ -242,37 +245,41 @@ export function DesktopHeader(props: DesktopHeaderProps) {
 
             <Show when={centersOpen()}>
               <div class="animate-fade-up absolute top-full left-1/2 mt-2 w-88 -translate-x-1/2 rounded-2xl border border-stone-200 bg-white p-3 text-[#111111] shadow-2xl">
-                <div class="mb-2 flex items-center justify-between px-2 pt-1">
-                  <span class="text-xs font-semibold tracking-wider text-[#7d7d7d] uppercase">
-                    Málaga · 3 {t(COPY.nav.centers)}
-                  </span>
-                  <a
-                    href="#centers"
-                    class="text-xs font-medium text-[#36671b] hover:underline"
-                    onClick={() => setCentersOpen(false)}
-                  >
-                    {t(COPY.nav.hoursLabel)} →
-                  </a>
-                </div>
-                <div class="space-y-1">
-                  <For each={CENTERS}>
-                    {(center) => (
-                      <a
-                        href="#centers"
-                        onClick={() => setCentersOpen(false)}
-                        class="flex items-start justify-between gap-3 rounded-xl p-2.5 transition-colors hover:bg-[#eeeeee]"
-                      >
-                        <div>
-                          <div class="text-sm font-semibold text-[#111111]">{t(center.name)}</div>
-                          <div class="text-xs text-[#7d7d7d]">{center.address}</div>
-                        </div>
-                        <span class="shrink-0 rounded-full bg-[#d3edc4] px-2 py-0.5 text-[11px] font-medium text-[#36671b]">
-                          {center.openToday}
-                        </span>
-                      </a>
-                    )}
-                  </For>
-                </div>
+                <Suspense>
+                  <div class="mb-2 flex items-center justify-between px-2 pt-1">
+                    <span class="text-xs font-semibold tracking-wider text-[#7d7d7d] uppercase">
+                      Málaga · {centers().length} {t(COPY.nav.centers)}
+                    </span>
+                    <a
+                      href="#centers"
+                      class="text-xs font-medium text-[#36671b] hover:underline"
+                      onClick={() => setCentersOpen(false)}
+                    >
+                      {t(COPY.nav.hoursLabel)} →
+                    </a>
+                  </div>
+                  <div class="space-y-1">
+                    <For each={centers()}>
+                      {(center) => (
+                        <a
+                          href="#centers"
+                          onClick={() => setCentersOpen(false)}
+                          class="flex items-start justify-between gap-3 rounded-xl p-2.5 transition-colors hover:bg-[#eeeeee]"
+                        >
+                          <div>
+                            <div class="text-sm font-semibold text-[#111111]">
+                              {getCenterDisplayName(center)}
+                            </div>
+                            <div class="text-xs text-[#7d7d7d]">{center.address}</div>
+                          </div>
+                          <span class="shrink-0 rounded-full bg-[#d3edc4] px-2 py-0.5 text-[11px] font-medium text-[#36671b]">
+                            {getCenterTodayHours(center, locale()) ?? center.phone}
+                          </span>
+                        </a>
+                      )}
+                    </For>
+                  </div>
+                </Suspense>
               </div>
             </Show>
           </div>

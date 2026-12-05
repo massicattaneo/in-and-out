@@ -7,6 +7,12 @@ export {
 export { CartDrawer, type CartDrawerProps } from "./desktop/CartDrawer";
 export { CartProvider, useCart, type CartItem, type CartItemKind } from "./desktop/cartStore";
 export {
+  CentersProvider,
+  useCenters,
+  type CentersContextValue,
+  type CentersProviderProps,
+} from "./desktop/centersStore";
+export {
   DesktopCentersSection,
   type DesktopCentersSectionProps,
 } from "./desktop/DesktopCentersSection";

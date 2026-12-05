@@ -27,6 +27,29 @@ export const centerDocSchema = z.object({
 });
 export type CenterDoc = z.infer<typeof centerDocSchema>;
 
+/** Opening hours for a single day of the week (0 = Sunday .. 6 = Saturday). */
+export const centerDayHoursSchema = z.object({
+  dayOfWeek: z.number().int().min(0).max(6),
+  open: z.string(),
+  close: z.string(),
+});
+export type CenterDayHours = z.infer<typeof centerDayHoursSchema>;
+
+/** Public-facing beauty center DTO exposed to customer applications (omits internal billing refs). */
+export const publicCenterSchema = z.object({
+  id: legacyCenterIdSchema,
+  index: z.number(),
+  label: z.string().min(1),
+  color: z.string(),
+  address: z.string(),
+  phone: z.string(),
+  mobile: z.string(),
+  rooms: z.array(z.string()),
+  google: centerGoogleInfoSchema,
+  weeklyHours: z.array(centerDayHoursSchema),
+});
+export type PublicCenter = z.infer<typeof publicCenterSchema>;
+
 export const workerTreatmentCapabilitySchema = z.object({
   id: z.string().min(1),
   duration: z.number(),

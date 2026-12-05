@@ -1,8 +1,10 @@
+import type { ApiClient } from "@in-and-out/api-client";
 import { createContext, useContext, type Accessor, type ParentProps } from "solid-js";
 import { Button } from "@in-and-out/ui";
 
 export interface CustomerPlatformAdapter {
   platform: "web" | "mobile";
+  apiClient?: ApiClient;
   onSignInRequest?: () => void;
 }
 

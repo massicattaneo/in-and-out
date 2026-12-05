@@ -1,7 +1,8 @@
-import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, For, onCleanup, onMount, Show, Suspense } from "solid-js";
 import { isServer } from "solid-js/web";
+import { getCenterDisplayName, getCenterTodayHours } from "./centerHelpers";
+import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
-import { CENTERS } from "./mockCatalog";
 
 export interface MobileBottomBarProps {
   onBookClick?: () => void;
@@ -10,7 +11,8 @@ export interface MobileBottomBarProps {
 
 /** Fixed bottom navigation bar on mobile/tablet viewports (< lg) exposing all items omitted from the compact header. */
 export function MobileBottomBar(props: MobileBottomBarProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const { centers } = useCenters();
   const [moreOpen, setMoreOpen] = createSignal(false);
 
   let containerRef: HTMLDivElement | undefined;
@@ -76,24 +78,32 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
                 <span class="h-1.5 w-1.5 rounded-full bg-[#56ab29]" />
                 <span>{t(COPY.nav.centers)}</span>
               </span>
-              <span class="text-stone-400">3</span>
+              <Suspense>
+                <span class="text-stone-400">{centers().length}</span>
+              </Suspense>
             </a>
           </div>
 
-          <div class="mt-2.5 space-y-1 border-t border-white/10 pt-2.5">
-            <For each={CENTERS}>
-              {(center) => (
-                <a
-                  href="#centers"
-                  onClick={() => setMoreOpen(false)}
-                  class="flex items-center justify-between rounded-lg px-2 py-1.5 text-[11px] text-stone-300 hover:bg-white/8"
-                >
-                  <span class="font-medium text-white">{t(center.name)}</span>
-                  <span class="text-[#d3edc4] tabular-nums">{center.openToday}</span>
-                </a>
-              )}
-            </For>
-          </div>
+          <Suspense>
+            <Show when={centers().length > 0}>
+              <div class="mt-2.5 space-y-1 border-t border-white/10 pt-2.5">
+                <For each={centers()}>
+                  {(center) => (
+                    <a
+                      href="#centers"
+                      onClick={() => setMoreOpen(false)}
+                      class="flex items-center justify-between rounded-lg px-2 py-1.5 text-[11px] text-stone-300 hover:bg-white/8"
+                    >
+                      <span class="font-medium text-white">{getCenterDisplayName(center)}</span>
+                      <span class="text-[#d3edc4] tabular-nums">
+                        {getCenterTodayHours(center, locale()) ?? center.phone}
+                      </span>
+                    </a>
+                  )}
+                </For>
+              </div>
+            </Show>
+          </Suspense>
         </div>
       </Show>
 

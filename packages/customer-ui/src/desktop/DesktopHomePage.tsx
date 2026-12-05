@@ -1,15 +1,11 @@
 import { Button, InOutLogo } from "@in-and-out/ui";
-import { For, Show } from "solid-js";
+import { For, Show, Suspense } from "solid-js";
 import { useCart } from "./cartStore";
+import { getCenterTodayHours } from "./centerHelpers";
+import { useCenters } from "./centersStore";
 import { DesktopCentersSection } from "./DesktopCentersSection";
 import { COPY, useLocale } from "./i18n";
-import {
-  CENTERS,
-  PARTNER_BRANDS,
-  PROMO_ITEMS,
-  SHOP_PRODUCTS,
-  TREATMENT_CATEGORIES,
-} from "./mockCatalog";
+import { PARTNER_BRANDS, PROMO_ITEMS, SHOP_PRODUCTS, TREATMENT_CATEGORIES } from "./mockCatalog";
 
 export interface DesktopHomePageProps {
   onBookClick?: (context?: string) => void;
@@ -18,8 +14,9 @@ export interface DesktopHomePageProps {
 
 /** Editorial desktop web home page tailored for widescreen viewports (distinct from mobile UI). */
 export function DesktopHomePage(props: DesktopHomePageProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const { addItem, items } = useCart();
+  const { centers } = useCenters();
 
   const isInCart = (id: string) => items().some((item) => item.id === id);
 
@@ -101,33 +98,42 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
           </div>
         </div>
 
-        {/* Bottom glass strip: 3 Málaga studios */}
-        <div class="animate-fade-up-delay-1 relative z-10 border-t border-white/15 bg-black/45 backdrop-blur-md">
-          <div class="mx-auto grid max-w-[1440px] grid-cols-1 divide-y divide-white/10 px-6 sm:grid-cols-3 sm:divide-x sm:divide-y-0 xl:px-8">
-            <For each={CENTERS}>
-              {(center) => (
-                <a
-                  href="#centers"
-                  class="group flex items-center justify-between gap-4 py-4 transition-colors hover:bg-white/5 sm:px-6 first:sm:pl-0 last:sm:pr-0"
-                >
-                  <div>
-                    <div class="flex items-center gap-2 text-xs font-bold tracking-wide text-white uppercase group-hover:text-[#d3ff00]">
-                      <span class="h-1.5 w-1.5 rounded-full bg-[#56ab29]" />
-                      <span>{center.district}</span>
-                    </div>
-                    <div class="mt-0.5 text-xs text-stone-300">{center.address}</div>
-                  </div>
-                  <div class="shrink-0 text-right">
-                    <div class="text-[11px] text-stone-400">{t(COPY.hero.nextSlotLabel)}</div>
-                    <div class="font-display text-base font-bold text-[#d3ff00] tabular-nums">
-                      {center.nextSlot}
-                    </div>
-                  </div>
-                </a>
-              )}
-            </For>
-          </div>
-        </div>
+        {/* Bottom glass strip: Málaga studios from DB */}
+        <Suspense>
+          <Show when={centers().length > 0}>
+            <div class="animate-fade-up-delay-1 relative z-10 border-t border-white/15 bg-black/45 backdrop-blur-md">
+              <div class="mx-auto grid max-w-[1440px] grid-cols-1 divide-y divide-white/10 px-6 sm:grid-cols-3 sm:divide-x sm:divide-y-0 xl:px-8">
+                <For each={centers()}>
+                  {(center) => {
+                    const todayHours = () => getCenterTodayHours(center, locale());
+                    return (
+                      <a
+                        href="#centers"
+                        class="group flex items-center justify-between gap-4 py-4 transition-colors hover:bg-white/5 sm:px-6 first:sm:pl-0 last:sm:pr-0"
+                      >
+                        <div>
+                          <div class="flex items-center gap-2 text-xs font-bold tracking-wide text-white uppercase group-hover:text-[#d3ff00]">
+                            <span class="h-1.5 w-1.5 rounded-full bg-[#56ab29]" />
+                            <span>{center.label}</span>
+                          </div>
+                          <div class="mt-0.5 text-xs text-stone-300">{center.address}</div>
+                        </div>
+                        <div class="shrink-0 text-right">
+                          <div class="text-[11px] text-stone-400">
+                            {todayHours() ? t(COPY.hero.todayHoursLabel) : t(COPY.centers.phone)}
+                          </div>
+                          <div class="font-display text-base font-bold text-[#d3ff00] tabular-nums">
+                            {todayHours() ?? center.phone}
+                          </div>
+                        </div>
+                      </a>
+                    );
+                  }}
+                </For>
+              </div>
+            </div>
+          </Show>
+        </Suspense>
       </section>
 
       {/* 2. BENTO PROMOTIONS & NEW ARRIVALS */}

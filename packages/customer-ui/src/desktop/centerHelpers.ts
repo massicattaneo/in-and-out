@@ -1,0 +1,118 @@
+import type { PublicCenter } from "@in-and-out/domain";
+import type { Locale, LocalizedText } from "./i18n";
+
+const CENTER_IMAGES: Record<string, string> = {
+  salitre: "/assets/images/hero-salon.jpg",
+  buenaventura: "/assets/images/treatment-facial.jpg",
+  portanueva: "/assets/images/treatment-body.jpg",
+};
+
+const DEFAULT_CENTER_IMAGE = "/assets/images/hero-salon.jpg";
+
+const WEEKDAY_NAMES: Record<number, LocalizedText> = {
+  0: { es: "Domingo", en: "Sunday" },
+  1: { es: "Lunes", en: "Monday" },
+  2: { es: "Martes", en: "Tuesday" },
+  3: { es: "Miércoles", en: "Wednesday" },
+  4: { es: "Jueves", en: "Thursday" },
+  5: { es: "Viernes", en: "Friday" },
+  6: { es: "Sábado", en: "Saturday" },
+};
+
+const MADRID_WEEKDAY_TO_INDEX: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
+const DISPLAY_DAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
+
+export function getCenterDisplayName(center: PublicCenter): string {
+  return `In&Out ${center.label}`;
+}
+
+export function getCenterImage(centerId: string): string {
+  return CENTER_IMAGES[centerId] ?? DEFAULT_CENTER_IMAGE;
+}
+
+export function getCenterMapsUrl(center: PublicCenter): string {
+  const { placeId, latitude, longitude } = center.google;
+  if (placeId && center.address) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(center.address)}&query_place_id=${encodeURIComponent(placeId)}`;
+  }
+  if (latitude && longitude) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${latitude},${longitude}`)}`;
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(center.address || center.label)}`;
+}
+
+/** Resolves day of week (0 = Sunday .. 6 = Saturday) in Málaga (Europe/Madrid) for SSR parity. */
+export function getMadridDayOfWeek(date = new Date()): number {
+  const shortDay = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Madrid",
+    weekday: "short",
+  }).format(date);
+  return MADRID_WEEKDAY_TO_INDEX[shortDay] ?? date.getDay();
+}
+
+export function isCenterOpenToday(center: PublicCenter, date = new Date()): boolean | null {
+  if (center.weeklyHours.length === 0) return null;
+  const today = getMadridDayOfWeek(date);
+  return center.weeklyHours.some((entry) => entry.dayOfWeek === today);
+}
+
+export function getCenterTodayHours(
+  center: PublicCenter,
+  locale: Locale,
+  date = new Date(),
+): string | null {
+  if (center.weeklyHours.length === 0) return null;
+  const today = getMadridDayOfWeek(date);
+  const entry = center.weeklyHours.find((h) => h.dayOfWeek === today);
+  if (!entry) {
+    return locale === "es" ? "Cerrado" : "Closed";
+  }
+  return `${entry.open} – ${entry.close}`;
+}
+
+/** Groups consecutive Mon–Sun days sharing identical hours into concise localized schedule rows. */
+export function getCenterScheduleRows(
+  center: PublicCenter,
+): Array<{ day: LocalizedText; hours: LocalizedText }> {
+  if (center.weeklyHours.length === 0) return [];
+
+  const byDay = new Map(center.weeklyHours.map((h) => [h.dayOfWeek, `${h.open} – ${h.close}`]));
+  const groups: Array<{ startDay: number; endDay: number; hoursText: string | null }> = [];
+
+  for (const day of DISPLAY_DAY_ORDER) {
+    const hoursText = byDay.get(day) ?? null;
+    const prev = groups[groups.length - 1];
+    if (prev && prev.hoursText === hoursText) {
+      prev.endDay = day;
+    } else {
+      groups.push({ startDay: day, endDay: day, hoursText });
+    }
+  }
+
+  return groups.map((group) => {
+    const startName = WEEKDAY_NAMES[group.startDay]!;
+    const endName = WEEKDAY_NAMES[group.endDay]!;
+    const day: LocalizedText =
+      group.startDay === group.endDay
+        ? startName
+        : {
+            es: `${startName.es} – ${endName.es}`,
+            en: `${startName.en} – ${endName.en}`,
+          };
+
+    const hours: LocalizedText = group.hoursText
+      ? { es: group.hoursText, en: group.hoursText }
+      : { es: "Cerrado", en: "Closed" };
+
+    return { day, hours };
+  });
+}

@@ -1,11 +1,13 @@
 import { InOutLogo } from "@in-and-out/ui";
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show, Suspense } from "solid-js";
+import { getCenterDisplayName, getCenterTodayHours } from "./centerHelpers";
+import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
-import { CENTERS } from "./mockCatalog";
 
 /** Full multi-column desktop footer with Málaga studios, navigation, newsletter, and legal details. */
 export function DesktopFooter() {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const { centers } = useCenters();
   const [email, setEmail] = createSignal("");
   const [subscribed, setSubscribed] = createSignal(false);
 
@@ -68,21 +70,27 @@ export function DesktopFooter() {
             <h3 class="text-xs font-semibold tracking-widest text-stone-400 uppercase">
               {t(COPY.footer.centersTitle)}
             </h3>
-            <ul class="mt-4 space-y-3 text-sm">
-              <For each={CENTERS}>
-                {(center) => (
-                  <li class="text-stone-300">
-                    <a href="#centers" class="font-medium text-white hover:text-[#56ab29]">
-                      {t(center.name)}
-                    </a>
-                    <div class="text-xs text-stone-400">{center.address}</div>
-                    <div class="text-xs text-stone-500">
-                      {center.phone} · {center.openToday}
-                    </div>
-                  </li>
-                )}
-              </For>
-            </ul>
+            <Suspense>
+              <ul class="mt-4 space-y-3 text-sm">
+                <For each={centers()}>
+                  {(center) => {
+                    const todayHours = () => getCenterTodayHours(center, locale());
+                    return (
+                      <li class="text-stone-300">
+                        <a href="#centers" class="font-medium text-white hover:text-[#56ab29]">
+                          {getCenterDisplayName(center)}
+                        </a>
+                        <div class="text-xs text-stone-400">{center.address}</div>
+                        <div class="text-xs text-stone-500">
+                          {center.phone}
+                          <Show when={todayHours()}>{(hours) => ` · ${hours()}`}</Show>
+                        </div>
+                      </li>
+                    );
+                  }}
+                </For>
+              </ul>
+            </Suspense>
           </div>
 
           <div class="lg:col-span-3">

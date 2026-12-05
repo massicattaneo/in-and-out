@@ -16,9 +16,20 @@ describe("server app", () => {
     const caller = appRouter.createCaller({
       headers: new Headers(),
       session: null,
+      db: null,
     });
 
     await expect(caller.health.check()).resolves.toEqual({ ok: true });
+  });
+
+  it("throws INTERNAL_SERVER_ERROR on centers.list when db is unavailable", async () => {
+    const caller = appRouter.createCaller({
+      headers: new Headers(),
+      session: null,
+      db: null,
+    });
+
+    await expect(caller.centers.list()).rejects.toThrow("Database connection unavailable");
   });
 
   it("parses EvenNode APP_CONFIG for MongoDB connection string", () => {

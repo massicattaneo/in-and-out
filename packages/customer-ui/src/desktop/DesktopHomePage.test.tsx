@@ -1,18 +1,64 @@
+import type { PublicCenter } from "@in-and-out/domain";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-solid";
 import { DesktopHomePage } from "./DesktopHomePage";
 import { DesktopShell } from "./DesktopShell";
 
+const SAMPLE_CENTERS: PublicCenter[] = [
+  {
+    id: "salitre",
+    index: 0,
+    label: "Salitre",
+    color: "#cdfaff",
+    address: "C. Salitre, 11, 29002 Málaga",
+    phone: "951 131 460",
+    mobile: "633 909 103",
+    rooms: ["Cera", "Faciales"],
+    google: {
+      latitude: "36.7137894",
+      longitude: "-4.4268794",
+      placeId: "ChIJB7Rj8ZD3cg0R6eAKD3N_mD4",
+      embedSrc: "",
+    },
+    weeklyHours: [{ dayOfWeek: 1, open: "09:30", close: "20:00" }],
+  },
+  {
+    id: "buenaventura",
+    index: 2,
+    label: "Buenaventura",
+    color: "#ffcdcd",
+    address: "C. Prta Buenaventura, 4, 29008 Málaga",
+    phone: "951 387 919",
+    mobile: "695 685 291",
+    rooms: ["Microblading", "Faciales"],
+    google: {
+      latitude: "36.723974",
+      longitude: "-4.420582",
+      placeId: "ChIJncIbQTX3cg0RYv19-GiRmJ4",
+      embedSrc: "",
+    },
+    weeklyHours: [{ dayOfWeek: 1, open: "10:00", close: "20:00" }],
+  },
+];
+
+const loadSampleCenters = async () => SAMPLE_CENTERS;
+
 describe("DesktopHomePage + DesktopShell", () => {
-  it("switches between Spanish and English and opens CartDrawer when adding a product", async () => {
+  it("switches between Spanish and English, renders centers, and opens CartDrawer when adding a product", async () => {
     const screen = render(() => (
-      <DesktopShell>
+      <DesktopShell fetchCenters={loadSampleCenters}>
         <DesktopHomePage />
       </DesktopShell>
     ));
 
     await expect
       .element(screen.getByRole("heading", { level: 1, name: /BELLEZA DE PRECISIÓN/i }))
+      .toBeVisible();
+
+    await expect.element(screen.getByRole("button", { name: "In&Out Salitre" })).toBeVisible();
+    await screen.getByRole("button", { name: "In&Out Buenaventura" }).click();
+    await expect
+      .element(screen.getByRole("heading", { level: 3, name: "In&Out Buenaventura" }))
       .toBeVisible();
 
     await screen.getByRole("button", { name: "EN", exact: true }).click();

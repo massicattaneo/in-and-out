@@ -1,19 +1,4 @@
-import type { BeautyCenterSlug } from "@in-and-out/domain";
 import type { LocalizedText } from "./i18n";
-
-export interface CenterProfile {
-  slug: BeautyCenterSlug;
-  name: LocalizedText;
-  district: string;
-  address: string;
-  phone: string;
-  mobile: string;
-  nextSlot: string;
-  openToday: string;
-  schedule: Array<{ day: LocalizedText; hours: LocalizedText }>;
-  mapsUrl: string;
-  image: string;
-}
 
 export interface TreatmentCategory {
   id: string;
@@ -45,78 +30,6 @@ export interface ShopProductItem {
   image: string;
   badge?: LocalizedText;
 }
-
-export const CENTERS: readonly [CenterProfile, ...CenterProfile[]] = [
-  {
-    slug: "center-1",
-    name: { es: "In&Out Centro · Soho", en: "In&Out Centro · Soho" },
-    district: "Málaga Centro",
-    address: "C/ Córdoba, 8 · 29001 Málaga",
-    phone: "952 00 11 22",
-    mobile: "600 11 22 33",
-    nextSlot: "12:15",
-    openToday: "09:30 – 20:30",
-    schedule: [
-      {
-        day: { es: "Lunes – Viernes", en: "Monday – Friday" },
-        hours: { es: "09:30 – 20:30", en: "09:30 – 20:30" },
-      },
-      {
-        day: { es: "Sábados", en: "Saturday" },
-        hours: { es: "10:00 – 15:00", en: "10:00 – 15:00" },
-      },
-      { day: { es: "Domingos", en: "Sunday" }, hours: { es: "Cerrado", en: "Closed" } },
-    ],
-    mapsUrl: "https://maps.google.com/?q=Malaga+Centro",
-    image: "/assets/images/hero-salon.jpg",
-  },
-  {
-    slug: "center-2",
-    name: { es: "In&Out Teatinos", en: "In&Out Teatinos" },
-    district: "Teatinos",
-    address: "Av. Plutarco, 42 · 29010 Málaga",
-    phone: "952 00 44 55",
-    mobile: "600 44 55 66",
-    nextSlot: "13:00",
-    openToday: "10:00 – 20:30",
-    schedule: [
-      {
-        day: { es: "Lunes – Viernes", en: "Monday – Friday" },
-        hours: { es: "10:00 – 20:30", en: "10:00 – 20:30" },
-      },
-      {
-        day: { es: "Sábados", en: "Saturday" },
-        hours: { es: "10:00 – 14:30", en: "10:00 – 14:30" },
-      },
-      { day: { es: "Domingos", en: "Sunday" }, hours: { es: "Cerrado", en: "Closed" } },
-    ],
-    mapsUrl: "https://maps.google.com/?q=Teatinos+Malaga",
-    image: "/assets/images/treatment-facial.jpg",
-  },
-  {
-    slug: "center-3",
-    name: { es: "In&Out Málaga Este", en: "In&Out Málaga Este" },
-    district: "El Limonar",
-    address: "P.º Salvador Rueda, 15 · 29016 Málaga",
-    phone: "952 00 77 88",
-    mobile: "600 77 88 99",
-    nextSlot: "16:30",
-    openToday: "09:30 – 20:00",
-    schedule: [
-      {
-        day: { es: "Lunes – Viernes", en: "Monday – Friday" },
-        hours: { es: "09:30 – 20:00", en: "09:30 – 20:00" },
-      },
-      {
-        day: { es: "Sábados", en: "Saturday" },
-        hours: { es: "10:00 – 14:00", en: "10:00 – 14:00" },
-      },
-      { day: { es: "Domingos", en: "Sunday" }, hours: { es: "Cerrado", en: "Closed" } },
-    ],
-    mapsUrl: "https://maps.google.com/?q=Limonar+Malaga",
-    image: "/assets/images/treatment-body.jpg",
-  },
-];
 
 export const PROMO_ITEMS: PromoShowcaseItem[] = [
   {

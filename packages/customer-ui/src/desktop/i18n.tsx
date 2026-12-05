@@ -100,6 +100,7 @@ export const COPY = {
       en: "Private suites · Tailored skin consultation",
     },
     nextSlotLabel: { es: "Próximo hueco hoy", en: "Next slot today" },
+    todayHoursLabel: { es: "Horario hoy", en: "Hours today" },
   },
   promos: {
     eyebrow: { es: "Selección del mes", en: "Monthly curation" },
@@ -169,8 +170,17 @@ export const COPY = {
     phone: { es: "Teléfono", en: "Phone" },
     mobile: { es: "WhatsApp / Móvil", en: "Mobile / WhatsApp" },
     scheduleTitle: { es: "Horario de apertura", en: "Opening hours" },
+    roomsTitle: { es: "Cabinas", en: "Suites" },
     bookHere: { es: "Reservar en este centro", en: "Book at this center" },
     directions: { es: "Cómo llegar", en: "Get directions" },
+    closedToday: { es: "Cerrado hoy", en: "Closed today" },
+    loading: { es: "Cargando centros...", en: "Loading studios..." },
+    error: {
+      es: "No pudimos cargar los centros en este momento.",
+      en: "We couldn't load the studios right now.",
+    },
+    retry: { es: "Reintentar", en: "Retry" },
+    empty: { es: "No hay centros disponibles.", en: "No studios available." },
   },
   footer: {
     tagline: {
