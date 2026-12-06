@@ -1,6 +1,7 @@
 import {
   apiError,
   bookingAvailabilityInputSchema,
+  cancelBookingInputSchema,
   createBookingInputSchema,
   newsPageInputSchema,
   unwrapOrThrowTRPC,
@@ -14,7 +15,11 @@ import {
   buildPublicBeautyParties,
   fetchActiveBeautyParties,
 } from "../repositories/beautyParties.js";
-import { createCustomerBooking, fetchBookingAvailability } from "../repositories/booking.js";
+import {
+  cancelCustomerBooking,
+  createCustomerBooking,
+  fetchBookingAvailability,
+} from "../repositories/booking.js";
 import {
   buildPublicBonuses,
   fetchActiveBonusCards,
@@ -435,6 +440,17 @@ export const appRouter = router({
           })
           .run()
           .map(({ booking }) => booking),
+      );
+    }),
+    cancel: protectedProcedure.input(cancelBookingInputSchema).mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "cancellation",
+            execute: ({ mongodb, customer }) => cancelCustomerBooking(mongodb, customer, input),
+          })
+          .run()
+          .map(({ cancellation }) => cancellation),
       );
     }),
   }),

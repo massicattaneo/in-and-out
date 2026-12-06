@@ -141,7 +141,15 @@ describe("DesktopAccountPage", () => {
     ));
 
     await expect.element(screen.getByText(/Historial de centros vinculado/i)).toBeVisible();
+    await expect.element(screen.getByText(/No tienes próximas citas programadas/i)).toBeVisible();
+
+    await screen.getByRole("tab", { name: /^Citas pasadas/i }).click();
     await expect.element(screen.getByText("Cejas con hilo")).toBeVisible();
+    await expect.element(screen.getByText(/20 min/)).toBeVisible();
+    await expect.element(screen.getByText(/Marta/)).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: /Cancelar cita/i }))
+      .not.toBeInTheDocument();
 
     await screen.getByRole("tab", { name: /Mis bonos/i }).click();
     await expect.element(screen.getByText("Hilo Cejas (5 sesiones)")).toBeVisible();
@@ -158,5 +166,266 @@ describe("DesktopAccountPage", () => {
 
     expect(updateProfileMutate).toHaveBeenCalledTimes(1);
     await expect.element(screen.getByText(/Perfil actualizado correctamente/i)).toBeVisible();
+  });
+
+  it("cancels upcoming client appointments via confirmation modal with optional reason", async () => {
+    const futureStart = Date.now() + 86_400_000;
+    const cancelBookingMutate = vi.fn().mockImplementation(async ({ bookingId }) => ({
+      id: bookingId,
+      cancelled: true as const,
+    }));
+
+    const apiClient = {
+      account: {
+        updateProfile: { mutate: vi.fn() },
+      },
+      booking: {
+        cancel: { mutate: cancelBookingMutate },
+      },
+    } as unknown as ApiClient;
+
+    const overviewWithFutureBookings: CustomerAccountOverview = {
+      bookings: [
+        {
+          id: "bkg-future-1",
+          summary: "Cejas con hilo",
+          start: futureStart,
+          end: futureStart + 15 * 60_000,
+          duration: 0.25,
+          treatments: ["TRT-47"],
+          workerName: "Marta",
+          centerLabel: "Salitre",
+          source: "client",
+        },
+        {
+          id: "bkg-future-2",
+          summary: "Limpieza facial",
+          start: futureStart + 3600_000,
+          end: futureStart + 7200_000,
+          duration: 1,
+          treatments: ["TRT-101"],
+          workerName: "Laura",
+          centerLabel: "Echegaray",
+          source: "client",
+        },
+        {
+          id: "bkg-past-1",
+          summary: "Pedicura pasada",
+          start: Date.now() - 86_400_000,
+          end: Date.now() - 86_400_000 + 45 * 60_000,
+          duration: 0.75,
+          treatments: ["TRT-49"],
+          workerName: "Lucia",
+          centerLabel: "Salitre",
+          source: "client",
+        },
+        {
+          id: "bkg-admin-1",
+          summary: "Cita reservada en centro",
+          start: futureStart + 7200_000,
+          end: futureStart + 9000_000,
+          duration: 30,
+          treatments: ["TRT-48"],
+          workerName: null,
+          centerLabel: "Teatinos",
+          source: "admin",
+        },
+      ],
+      bonuses: [],
+      orders: [],
+    };
+
+    const history = createMemoryHistory();
+    history.set({ value: "/es/mi-cuenta" });
+
+    const screen = render(() => (
+      <CustomerPlatformProvider adapter={{ platform: "web", apiClient }}>
+        <MemoryRouter
+          history={history}
+          root={(routeProps) => (
+            <DesktopShell
+              initialLocale="es"
+              initialAuth={{
+                authenticated: true,
+                user: SAMPLE_USER,
+                providers: { google: false, apple: false },
+              }}
+              initialCenters={[]}
+              initialTreatments={[]}
+              initialMostRequested={[]}
+              initialBonuses={[]}
+            >
+              {routeProps.children}
+            </DesktopShell>
+          )}
+        >
+          <Route
+            path="/es/mi-cuenta"
+            component={() => <DesktopAccountPage initialOverview={overviewWithFutureBookings} />}
+          />
+        </MemoryRouter>
+      </CustomerPlatformProvider>
+    ));
+
+    // Past appointment must stay in Citas pasadas tab and worker names must not be shown
+    await expect.element(screen.getByText("Pedicura pasada")).not.toBeInTheDocument();
+    await expect.element(screen.getByText(/Marta/)).not.toBeInTheDocument();
+    await expect.element(screen.getByText(/Laura/)).not.toBeInTheDocument();
+    await expect.element(screen.getByText(/15 min/)).toBeVisible();
+    await expect.element(screen.getByText(/60 min/)).toBeVisible();
+
+    // Only the 2 client-booked upcoming appointments render cancel buttons (admin shows hint)
+    const cancelButtons = screen.getByRole("button", { name: /Cancelar cita/i });
+    await expect.element(cancelButtons.nth(0)).toBeVisible();
+    await expect.element(cancelButtons.nth(1)).toBeVisible();
+    await expect.element(screen.getByText(/llámanos para cambios/i)).toBeVisible();
+
+    // 1. Confirm cancellation WITHOUT writing a reason (motivation is optional)
+    await cancelButtons.nth(0).click();
+    await expect.element(screen.getByRole("dialog")).toBeVisible();
+    await expect.element(screen.getByLabelText(/Motivo de la cancelación/i)).toBeVisible();
+    await screen.getByRole("button", { name: /Confirmar cancelación/i }).click();
+
+    expect(cancelBookingMutate).toHaveBeenCalledWith({ bookingId: "bkg-future-1" });
+    await expect
+      .element(screen.getByText(/Tu cita ha sido cancelada correctamente/i))
+      .toBeVisible();
+    await expect.element(screen.getByText("Cejas con hilo")).not.toBeInTheDocument();
+
+    // 2. Confirm cancellation WITH an optional reason
+    await screen.getByRole("button", { name: /Cancelar cita/i }).click();
+    await screen.getByLabelText(/Motivo de la cancelación/i).fill("Me ha surgido un imprevisto");
+    await screen.getByRole("button", { name: /Confirmar cancelación/i }).click();
+
+    expect(cancelBookingMutate).toHaveBeenCalledWith({
+      bookingId: "bkg-future-2",
+      motivation: "Me ha surgido un imprevisto",
+    });
+    await expect.element(screen.getByText("Limpieza facial")).not.toBeInTheDocument();
+  });
+
+  it("shows a compact reminder banner under header on any page when an appointment is within 72h", async () => {
+    const soonStart = Date.now() + 48 * 60 * 60 * 1000;
+    const overviewQuery = vi.fn().mockResolvedValue({
+      bookings: [
+        {
+          id: "bkg-soon",
+          summary: "Manicura Spa",
+          start: soonStart,
+          end: soonStart + 45 * 60_000,
+          duration: 45,
+          treatments: ["TRT-12"],
+          workerName: "Marta",
+          centerLabel: "Salitre",
+          source: "client",
+        },
+      ],
+      bonuses: [],
+      orders: [],
+    });
+
+    const apiClient = {
+      account: {
+        overview: { query: overviewQuery },
+      },
+    } as unknown as ApiClient;
+
+    const history = createMemoryHistory();
+    history.set({ value: "/es/tratamientos" });
+
+    const screen = render(() => (
+      <CustomerPlatformProvider adapter={{ platform: "web", apiClient }}>
+        <MemoryRouter
+          history={history}
+          root={(routeProps) => (
+            <DesktopShell
+              initialLocale="es"
+              initialAuth={{
+                authenticated: true,
+                user: SAMPLE_USER,
+                providers: { google: false, apple: false },
+              }}
+              initialCenters={[]}
+              initialTreatments={[]}
+              initialMostRequested={[]}
+              initialBonuses={[]}
+            >
+              {routeProps.children}
+            </DesktopShell>
+          )}
+        >
+          <Route path="/es/tratamientos" component={() => <div>Catalogo de tratamientos</div>} />
+        </MemoryRouter>
+      </CustomerPlatformProvider>
+    ));
+
+    await expect.element(screen.getByRole("status")).toBeVisible();
+    await expect.element(screen.getByText(/Próxima cita:/i)).toBeVisible();
+    await expect.element(screen.getByText(/Manicura Spa/i)).toBeVisible();
+    await expect.element(screen.getByText(/mañana/i)).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("link", { name: /Ver cita/i }))
+      .toHaveAttribute("href", "/es/mi-cuenta");
+    expect(overviewQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not show the reminder banner when the next appointment is more than 72h away", async () => {
+    const laterStart = Date.now() + 96 * 60 * 60 * 1000;
+    const overviewQuery = vi.fn().mockResolvedValue({
+      bookings: [
+        {
+          id: "bkg-later",
+          summary: "Limpieza lejana",
+          start: laterStart,
+          end: laterStart + 60 * 60_000,
+          duration: 60,
+          treatments: ["TRT-101"],
+          workerName: null,
+          centerLabel: "Echegaray",
+          source: "client",
+        },
+      ],
+      bonuses: [],
+      orders: [],
+    });
+
+    const apiClient = {
+      account: {
+        overview: { query: overviewQuery },
+      },
+    } as unknown as ApiClient;
+
+    const history = createMemoryHistory();
+    history.set({ value: "/es" });
+
+    const screen = render(() => (
+      <CustomerPlatformProvider adapter={{ platform: "web", apiClient }}>
+        <MemoryRouter
+          history={history}
+          root={(routeProps) => (
+            <DesktopShell
+              initialLocale="es"
+              initialAuth={{
+                authenticated: true,
+                user: SAMPLE_USER,
+                providers: { google: false, apple: false },
+              }}
+              initialCenters={[]}
+              initialTreatments={[]}
+              initialMostRequested={[]}
+              initialBonuses={[]}
+            >
+              {routeProps.children}
+            </DesktopShell>
+          )}
+        >
+          <Route path="/es" component={() => <div>Portada</div>} />
+        </MemoryRouter>
+      </CustomerPlatformProvider>
+    ));
+
+    await expect.element(screen.getByText("Portada")).toBeVisible();
+    expect(overviewQuery).toHaveBeenCalledTimes(1);
+    await expect.element(screen.getByText(/Próxima cita:/i)).not.toBeInTheDocument();
   });
 });

@@ -3,6 +3,7 @@ import {
   bookingAvailabilityResponseSchema,
   bookingDocSchema,
   calendarDocSchema,
+  cancelBookingResponseSchema,
   centerDocSchema,
   closureDocSchema,
   createdBookingResponseSchema,
@@ -18,6 +19,8 @@ import {
   type BookingDoc,
   type BookingSlot,
   type CalendarDoc,
+  type CancelBookingInput,
+  type CancelBookingResponse,
   type CenterDoc,
   type ClosureDoc,
   type CreateBookingInput,
@@ -853,16 +856,7 @@ export function createCustomerBooking(
                 google: center.google,
               },
             },
-            session: {
-              cookie: {
-                httpOnly: true,
-                originalMaxAge: 0,
-                path: "/",
-                secure: false,
-              },
-              userId: customer.id,
-              email: customer.email,
-            },
+            session: buildBookingLogSession(customer),
           })
           .catch(() => {});
 
@@ -918,6 +912,161 @@ export function createCustomerBooking(
           service: "mongodb",
           originalError: error,
         }),
+    );
+  });
+}
+
+function buildBookingLogSession(customer: AuthSessionUser) {
+  return {
+    cookie: {
+      httpOnly: true,
+      originalMaxAge: 0,
+      path: "/",
+      secure: false,
+    },
+    userId: customer.id,
+    email: customer.email,
+  };
+}
+
+function buildBookingIdFilter(bookingId: string) {
+  const cleanId = bookingId.trim();
+  if (ObjectId.isValid(cleanId)) {
+    return {
+      $or: [{ _id: new ObjectId(cleanId) }, { _id: cleanId as unknown as ObjectId }],
+    };
+  }
+  return { _id: cleanId as unknown as ObjectId };
+}
+
+function isBookingOwnedByCustomer(
+  booking: Record<string, unknown>,
+  customer: AuthSessionUser,
+): boolean {
+  const bookingEmail = typeof booking.email === "string" ? booking.email.trim().toLowerCase() : "";
+  if (bookingEmail && bookingEmail === customer.email.trim().toLowerCase()) {
+    return true;
+  }
+  const bookingClientId =
+    booking.clientId !== undefined && booking.clientId !== null ? String(booking.clientId) : "";
+  if (!bookingClientId) return false;
+  return (
+    bookingClientId === customer.id ||
+    (Boolean(customer.legacyUserId) && bookingClientId === customer.legacyUserId)
+  );
+}
+
+/**
+ * Cancels an upcoming client-booked appointment and records an audit log entry.
+ */
+export function cancelCustomerBooking(
+  db: Db,
+  customer: AuthSessionUser,
+  input: CancelBookingInput,
+  options: { nowMs?: number } = {},
+): ResultAsync<CancelBookingResponse, ApiError> {
+  if (!customer.emailVerified) {
+    return errAsync(
+      apiError({
+        code: "FORBIDDEN",
+        message: "Verify your email address before cancelling appointments",
+        service: "booking",
+      }),
+    );
+  }
+
+  const nowMs = options.nowMs ?? Date.now();
+  const idFilter = buildBookingIdFilter(input.bookingId);
+  const bookingsCol = db.collection("bookings");
+
+  return ResultAsync.fromPromise(bookingsCol.findOne(idFilter), (error) =>
+    apiError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Failed to load appointment booking",
+      service: "mongodb",
+      originalError: error,
+    }),
+  ).andThen((rawBooking) => {
+    if (!rawBooking) {
+      return errAsync(
+        apiError({
+          code: "NOT_FOUND",
+          message: "Appointment booking not found",
+          service: "booking",
+        }),
+      );
+    }
+
+    const booking = rawBooking as Record<string, unknown>;
+    if (!isBookingOwnedByCustomer(booking, customer)) {
+      return errAsync(
+        apiError({
+          code: "FORBIDDEN",
+          message: "You do not have permission to cancel this appointment",
+          service: "booking",
+        }),
+      );
+    }
+
+    if (booking.source === "admin") {
+      return errAsync(
+        apiError({
+          code: "FORBIDDEN",
+          message: "Studio-created appointments cannot be cancelled online",
+          service: "booking",
+        }),
+      );
+    }
+
+    if (typeof booking.start === "number" && booking.start <= nowMs) {
+      return errAsync(
+        apiError({
+          code: "BAD_REQUEST",
+          message: "Past or already started appointments cannot be cancelled",
+          service: "booking",
+        }),
+      );
+    }
+
+    const motivation = input.motivation?.trim();
+
+    return ResultAsync.fromPromise(
+      (async () => {
+        const deleteRes = await bookingsCol.deleteOne(idFilter);
+        if (deleteRes.deletedCount === 0) {
+          throw new Error("BOOKING_DELETE_MISSING");
+        }
+
+        await db
+          .collection("bookings-logs")
+          .insertOne({
+            timestamp: nowMs,
+            action: "delete",
+            source: "client-web",
+            event: booking,
+            ...(motivation ? { motivation } : {}),
+            session: buildBookingLogSession(customer),
+          })
+          .catch(() => {});
+
+        return cancelBookingResponseSchema.parse({
+          id: input.bookingId.trim(),
+          cancelled: true,
+        });
+      })(),
+      (error) =>
+        error instanceof Error && error.message === "BOOKING_DELETE_MISSING"
+          ? apiError({
+              code: "NOT_FOUND",
+              message: "Appointment booking not found",
+              service: "booking",
+            })
+          : apiError({
+              code: "INTERNAL_SERVER_ERROR",
+              message: "Failed to cancel appointment booking",
+              service: "mongodb",
+              originalError: error,
+            }),
     );
   });
 }

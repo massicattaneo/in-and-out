@@ -584,6 +584,7 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
 
       availabilityCache.clear();
       setConfirmedBooking(result);
+      void auth.refreshNextBooking();
     } catch (err) {
       const msg = err && typeof err === "object" && "message" in err ? String(err.message) : "";
       if (

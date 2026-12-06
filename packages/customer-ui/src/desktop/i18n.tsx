@@ -898,16 +898,22 @@ export const COPY = {
     verifyOtpPrompt: { es: "Código enviado a tu email", en: "Code sent to your email" },
     verifyConfirmButton: { es: "Confirmar código", en: "Confirm code" },
     tabs: {
-      bookings: { es: "Mis citas", en: "Bookings" },
+      bookings: { es: "Citas", en: "Appointments" },
+      pastBookings: { es: "Citas pasadas", en: "Past appointments" },
       bonuses: { es: "Mis bonos", en: "My packs" },
       orders: { es: "Pedidos", en: "Orders" },
       profile: { es: "Perfil", en: "Profile" },
     },
     loadingOverview: { es: "Cargando tu historial...", en: "Loading your studio history..." },
     noBookings: {
-      es: "Aún no tienes citas registradas con esta cuenta.",
-      en: "You don't have any bookings linked to this account yet.",
+      es: "No tienes próximas citas programadas.",
+      en: "You have no upcoming appointments scheduled.",
     },
+    noPastBookings: {
+      es: "Todavía no tienes citas pasadas registradas.",
+      en: "You don't have any past appointments recorded yet.",
+    },
+    bookNowCta: { es: "Reservar cita", en: "Book appointment" },
     noBonuses: {
       es: "No tienes bonos activos en este momento.",
       en: "You don't have any treatment packs yet.",
@@ -938,12 +944,48 @@ export const COPY = {
       es: "Perfil actualizado correctamente.",
       en: "Profile updated successfully.",
     },
+    cancelBookingButton: { es: "Cancelar cita", en: "Cancel booking" },
+    cancelAdminOnlyHint: {
+      es: "Reservada en centro · llámanos para cambios",
+      en: "Studio booking · contact studio to change",
+    },
+    cancelModalTitle: {
+      es: "¿Cancelar esta cita?",
+      en: "Cancel this appointment?",
+    },
+    cancelModalSubtitle: {
+      es: "Esta acción liberará tu franja horaria de inmediato. Si lo deseas, puedes contarnos brevemente el motivo.",
+      en: "This will release your time slot right away. If you'd like, you can briefly tell us why.",
+    },
+    cancelReasonLabel: {
+      es: "Motivo de la cancelación (opcional)",
+      en: "Cancellation reason (optional)",
+    },
+    cancelReasonPlaceholder: {
+      es: "Ej. Me ha surgido un imprevisto y reservaré otro día...",
+      en: "E.g. Something came up and I'll rebook for another day...",
+    },
+    cancelConfirmButton: { es: "Confirmar cancelación", en: "Confirm cancellation" },
+    cancelCancellingButton: { es: "Cancelando...", en: "Cancelling..." },
+    cancelKeepButton: { es: "Mantener cita", en: "Keep appointment" },
+    cancelSuccessNotice: {
+      es: "Tu cita ha sido cancelada correctamente.",
+      en: "Your appointment has been cancelled.",
+    },
+    cancelErrorNotice: {
+      es: "No se pudo cancelar la cita. Inténtalo de nuevo o contacta con tu centro.",
+      en: "Could not cancel the appointment. Please try again or contact your studio.",
+    },
     signInRequiredTitle: { es: "Accede a tu área privada", en: "Sign in to your account" },
     signInRequiredDesc: {
       es: "Inicia sesión para consultar tus citas, bonos y pedidos en los 3 centros.",
       en: "Sign in to view your bookings, treatment packs, and orders across all 3 studios.",
     },
     signInRequiredCta: { es: "Ir al acceso de clientas", en: "Go to client sign in" },
+    upcomingReminderPrefix: { es: "Próxima cita:", en: "Next appointment:" },
+    upcomingReminderToday: { es: "hoy", en: "today" },
+    upcomingReminderTomorrow: { es: "mañana", en: "tomorrow" },
+    upcomingReminderAction: { es: "Ver cita", en: "View" },
   },
   booking: {
     seoTitle: {

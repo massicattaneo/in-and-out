@@ -1,4 +1,10 @@
-import type { AuthSessionUser, CustomerAccountOverview } from "@in-and-out/domain";
+import type {
+  AuthSessionUser,
+  CancelBookingInput,
+  CancelBookingResponse,
+  CustomerAccountOverview,
+  CustomerBookingSummary,
+} from "@in-and-out/domain";
 import { Button } from "@in-and-out/ui";
 import { RouterContext } from "@solidjs/router";
 import {
@@ -6,11 +12,14 @@ import {
   createResource,
   createSignal,
   For,
+  onCleanup,
+  onMount,
   Show,
   Suspense,
   useContext,
   type Accessor,
 } from "solid-js";
+import { isServer } from "solid-js/web";
 import { useCustomerPlatform } from "../CustomerHomePage";
 import { useAuth } from "./authStore";
 import { COPY, useLocale } from "./i18n";
@@ -18,18 +27,19 @@ import { SeoHead } from "./seo";
 import {
   formatEuroPrice,
   getAccountBasePath,
+  getBookingBasePath,
   getBonusesBasePath,
   getGiftBasePath,
   getGiftCardHref,
   getLoginBasePath,
-  getTreatmentsBasePath,
 } from "./treatmentHelpers";
 
-export type AccountTabId = "bookings" | "bonuses" | "orders" | "profile";
+export type AccountTabId = "bookings" | "pastBookings" | "bonuses" | "orders" | "profile";
 
 export interface DesktopAccountPageProps {
   initialOverview?: CustomerAccountOverview;
   fetchOverview?: () => Promise<CustomerAccountOverview>;
+  cancelBooking?: (input: CancelBookingInput) => Promise<CancelBookingResponse>;
 }
 
 const EMPTY_OVERVIEW: CustomerAccountOverview = {
@@ -48,6 +58,108 @@ function formatDateTime(timestamp: number, locale: "es" | "en"): string {
   } catch {
     return String(timestamp);
   }
+}
+
+function getBookingDurationMinutes(booking: CustomerBookingSummary): number {
+  if (booking.end > booking.start) {
+    return Math.round((booking.end - booking.start) / 60_000);
+  }
+  if (booking.duration > 0) {
+    return booking.duration <= 12
+      ? Math.round(booking.duration * 60)
+      : Math.round(booking.duration);
+  }
+  return 0;
+}
+
+interface BookingListPanelProps {
+  bookings: Accessor<CustomerBookingSummary[]>;
+  loading: Accessor<boolean>;
+  allowCancel: boolean;
+  emptyText: string;
+  showBookCta?: boolean;
+  cancelSuccess?: Accessor<boolean>;
+  onRequestCancel?: (booking: CustomerBookingSummary) => void;
+}
+
+function BookingListPanel(props: BookingListPanelProps) {
+  const { locale, t } = useLocale();
+
+  return (
+    <div class="rounded-3xl border border-stone-200 bg-white p-6 shadow-xs">
+      <Show when={props.allowCancel && props.cancelSuccess?.()}>
+        <div class="mb-4 rounded-xl border border-[#82be63] bg-[#d3edc4]/40 px-4 py-3 text-sm text-[#2d5816]">
+          {t(COPY.account.cancelSuccessNotice)}
+        </div>
+      </Show>
+      <Show
+        when={!props.loading()}
+        fallback={<p class="text-sm text-[#7d7d7d]">{t(COPY.account.loadingOverview)}</p>}
+      >
+        <Show
+          when={props.bookings().length > 0}
+          fallback={
+            <div class="py-8 text-center">
+              <p class="text-sm text-[#7d7d7d]">{props.emptyText}</p>
+              <Show when={props.showBookCta}>
+                <a
+                  href={getBookingBasePath(locale())}
+                  class="mt-4 inline-flex rounded-xl bg-[#56ab29] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#36671b]"
+                >
+                  {t(COPY.account.bookNowCta)}
+                </a>
+              </Show>
+            </div>
+          }
+        >
+          <div class="space-y-3">
+            <For each={props.bookings()}>
+              {(booking) => (
+                <div class="flex flex-col justify-between gap-3 rounded-2xl border border-stone-200 p-4 sm:flex-row sm:items-center">
+                  <div>
+                    <div class="text-sm font-semibold text-[#111111]">
+                      {booking.summary || booking.treatments.join(", ")}
+                    </div>
+                    <div class="mt-1 text-xs text-[#7d7d7d]">
+                      {formatDateTime(booking.start, locale())} ·{" "}
+                      {getBookingDurationMinutes(booking)} min
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                    <Show when={booking.centerLabel}>
+                      {(center) => (
+                        <span class="rounded-full bg-[#d3edc4] px-3 py-1 text-xs font-semibold text-[#36671b]">
+                          {center()}
+                        </span>
+                      )}
+                    </Show>
+                    <Show when={props.allowCancel}>
+                      <Show
+                        when={booking.source !== "admin"}
+                        fallback={
+                          <span class="text-[11px] font-medium text-[#7d7d7d]">
+                            {t(COPY.account.cancelAdminOnlyHint)}
+                          </span>
+                        }
+                      >
+                        <button
+                          type="button"
+                          onClick={() => props.onRequestCancel?.(booking)}
+                          class="cursor-pointer rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-semibold text-[#7d7d7d] transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700"
+                        >
+                          {t(COPY.account.cancelBookingButton)}
+                        </button>
+                      </Show>
+                    </Show>
+                  </div>
+                </div>
+              )}
+            </For>
+          </div>
+        </Show>
+      </Show>
+    </div>
+  );
 }
 
 interface DesktopAccountPortalProps extends DesktopAccountPageProps {
@@ -77,6 +189,24 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
   const [savingProfile, setSavingProfile] = createSignal(false);
   const [profileSaved, setProfileSaved] = createSignal(false);
   const [profileError, setProfileError] = createSignal<string | null>(null);
+
+  const [cancelledBookingIds, setCancelledBookingIds] = createSignal<string[]>([]);
+  const [bookingToCancel, setBookingToCancel] = createSignal<CustomerBookingSummary | null>(null);
+  const [cancelReason, setCancelReason] = createSignal("");
+  const [cancellingBooking, setCancellingBooking] = createSignal(false);
+  const [cancelError, setCancelError] = createSignal<string | null>(null);
+  const [cancelSuccess, setCancelSuccess] = createSignal(false);
+
+  onMount(() => {
+    if (isServer) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && bookingToCancel() && !cancellingBooking()) {
+        closeCancelModal();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    onCleanup(() => document.removeEventListener("keydown", handleKeyDown));
+  });
 
   createEffect(() => {
     const currentUser = user();
@@ -109,6 +239,74 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
     if (props.initialOverview !== undefined) return props.initialOverview;
     if (!shouldFetchOverview()) return EMPTY_OVERVIEW;
     return overviewResource.error ? EMPTY_OVERVIEW : (overviewResource() ?? EMPTY_OVERVIEW);
+  };
+
+  const visibleBookings = () => {
+    const cancelled = new Set(cancelledBookingIds());
+    return overview().bookings.filter((booking) => !cancelled.has(booking.id));
+  };
+
+  const upcomingBookings = () => {
+    const now = Date.now();
+    return visibleBookings()
+      .filter((booking) => booking.start > now)
+      .sort((a, b) => a.start - b.start);
+  };
+
+  const pastBookings = () => {
+    const now = Date.now();
+    return visibleBookings()
+      .filter((booking) => booking.start <= now)
+      .sort((a, b) => b.start - a.start);
+  };
+
+  const openCancelModal = (booking: CustomerBookingSummary) => {
+    setBookingToCancel(booking);
+    setCancelReason("");
+    setCancelError(null);
+    setCancelSuccess(false);
+  };
+
+  const closeCancelModal = () => {
+    if (cancellingBooking()) return;
+    setBookingToCancel(null);
+    setCancelReason("");
+    setCancelError(null);
+  };
+
+  const confirmCancelBooking = async (event: SubmitEvent) => {
+    event.preventDefault();
+    const target = bookingToCancel();
+    if (!target || cancellingBooking()) return;
+
+    const cancelMutate = props.cancelBooking ?? platform().apiClient?.booking?.cancel?.mutate;
+    if (!cancelMutate) {
+      setCancelError(t(COPY.account.cancelErrorNotice));
+      return;
+    }
+
+    setCancellingBooking(true);
+    setCancelError(null);
+
+    try {
+      const trimmedReason = cancelReason().trim();
+      await cancelMutate({
+        bookingId: target.id,
+        ...(trimmedReason ? { motivation: trimmedReason } : {}),
+      });
+      setCancelledBookingIds((prev) => (prev.includes(target.id) ? prev : [...prev, target.id]));
+      setBookingToCancel(null);
+      setCancelReason("");
+      setCancelSuccess(true);
+      void auth.refreshNextBooking();
+      if (props.initialOverview === undefined) {
+        void refetchOverview();
+      }
+    } catch (err) {
+      setCancelError(err instanceof Error ? err.message : t(COPY.account.cancelErrorNotice));
+    } finally {
+      setCancellingBooking(false);
+    }
   };
 
   const handleRequestEmailVerification = async () => {
@@ -295,7 +493,8 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
         <For
           each={
             [
-              ["bookings", COPY.account.tabs.bookings, overview().bookings.length],
+              ["bookings", COPY.account.tabs.bookings, upcomingBookings().length],
+              ["pastBookings", COPY.account.tabs.pastBookings, pastBookings().length],
               ["bonuses", COPY.account.tabs.bonuses, overview().bonuses.length],
               ["orders", COPY.account.tabs.orders, overview().orders.length],
               ["profile", COPY.account.tabs.profile, null],
@@ -329,54 +528,27 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
         </For>
       </div>
 
-      {/* Bookings Tab */}
+      {/* Upcoming Bookings Tab */}
       <Show when={activeTab() === "bookings"}>
-        <div class="rounded-3xl border border-stone-200 bg-white p-6 shadow-xs">
-          <Show
-            when={!overviewResource.loading}
-            fallback={<p class="text-sm text-[#7d7d7d]">{t(COPY.account.loadingOverview)}</p>}
-          >
-            <Show
-              when={overview().bookings.length > 0}
-              fallback={
-                <div class="py-8 text-center">
-                  <p class="text-sm text-[#7d7d7d]">{t(COPY.account.noBookings)}</p>
-                  <a
-                    href={getTreatmentsBasePath(locale())}
-                    class="mt-4 inline-flex rounded-xl bg-[#56ab29] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#36671b]"
-                  >
-                    {t(COPY.account.exploreTreatments)}
-                  </a>
-                </div>
-              }
-            >
-              <div class="space-y-3">
-                <For each={overview().bookings}>
-                  {(booking) => (
-                    <div class="flex flex-col justify-between gap-3 rounded-2xl border border-stone-200 p-4 sm:flex-row sm:items-center">
-                      <div>
-                        <div class="text-sm font-semibold text-[#111111]">
-                          {booking.summary || booking.treatments.join(", ")}
-                        </div>
-                        <div class="mt-1 text-xs text-[#7d7d7d]">
-                          {formatDateTime(booking.start, locale())} · {booking.duration} min
-                          <Show when={booking.workerName}>{(worker) => ` · ${worker()}`}</Show>
-                        </div>
-                      </div>
-                      <Show when={booking.centerLabel}>
-                        {(center) => (
-                          <span class="self-start rounded-full bg-[#d3edc4] px-3 py-1 text-xs font-semibold text-[#36671b] sm:self-auto">
-                            {center()}
-                          </span>
-                        )}
-                      </Show>
-                    </div>
-                  )}
-                </For>
-              </div>
-            </Show>
-          </Show>
-        </div>
+        <BookingListPanel
+          bookings={upcomingBookings}
+          loading={() => overviewResource.loading}
+          allowCancel={true}
+          emptyText={t(COPY.account.noBookings)}
+          showBookCta={true}
+          cancelSuccess={cancelSuccess}
+          onRequestCancel={openCancelModal}
+        />
+      </Show>
+
+      {/* Past Bookings Tab */}
+      <Show when={activeTab() === "pastBookings"}>
+        <BookingListPanel
+          bookings={pastBookings}
+          loading={() => overviewResource.loading}
+          allowCancel={false}
+          emptyText={t(COPY.account.noPastBookings)}
+        />
       </Show>
 
       {/* Bonuses Tab */}
@@ -641,6 +813,102 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
             </Button>
           </div>
         </form>
+      </Show>
+
+      {/* Cancel Booking Confirmation Modal */}
+      <Show when={bookingToCancel()}>
+        {(target) => (
+          <div
+            class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cancel-booking-modal-title"
+          >
+            <button
+              type="button"
+              aria-label={t(COPY.account.cancelKeepButton)}
+              onClick={closeCancelModal}
+              class="animate-backdrop-in fixed inset-0 cursor-pointer bg-black/60 backdrop-blur-xs"
+            />
+
+            <form
+              onSubmit={confirmCancelBooking}
+              class="animate-fade-up relative z-10 w-full max-w-md overflow-hidden rounded-3xl border border-black/10 bg-white shadow-2xl"
+            >
+              <div class="bg-[#111111] px-6 py-5 text-[#eeeeee]">
+                <h3
+                  id="cancel-booking-modal-title"
+                  class="font-serif text-xl leading-tight font-normal text-white"
+                >
+                  {t(COPY.account.cancelModalTitle)}
+                </h3>
+                <p class="mt-1.5 text-xs leading-relaxed text-[#eeeeee]/75">
+                  {t(COPY.account.cancelModalSubtitle)}
+                </p>
+              </div>
+
+              <div class="space-y-4 p-6">
+                <div class="rounded-2xl border border-stone-200 bg-[#eeeeee]/45 p-3.5">
+                  <div class="text-sm font-semibold text-[#111111]">
+                    {target().summary || target().treatments.join(", ")}
+                  </div>
+                  <div class="mt-1 text-xs text-[#555555]">
+                    {formatDateTime(target().start, locale())}
+                    <Show when={target().centerLabel}>{(center) => ` · ${center()}`}</Show>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    for="cancel-booking-reason"
+                    class="block text-xs font-semibold tracking-wide text-[#555555] uppercase"
+                  >
+                    {t(COPY.account.cancelReasonLabel)}
+                  </label>
+                  <textarea
+                    id="cancel-booking-reason"
+                    rows={3}
+                    maxLength={500}
+                    value={cancelReason()}
+                    onInput={(e) => setCancelReason(e.currentTarget.value)}
+                    placeholder={t(COPY.account.cancelReasonPlaceholder)}
+                    disabled={cancellingBooking()}
+                    class="mt-1.5 w-full resize-none rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#7d7d7d]/70 focus:border-[#56ab29] focus:outline-none disabled:opacity-60"
+                  />
+                </div>
+
+                <Show when={cancelError()}>
+                  {(err) => (
+                    <div class="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+                      {err()}
+                    </div>
+                  )}
+                </Show>
+
+                <div class="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row sm:justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={cancellingBooking()}
+                    onClick={closeCancelModal}
+                    class="px-4 py-2 text-xs font-semibold sm:text-sm"
+                  >
+                    {t(COPY.account.cancelKeepButton)}
+                  </Button>
+                  <button
+                    type="submit"
+                    disabled={cancellingBooking()}
+                    class="inline-flex cursor-pointer items-center justify-center rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+                  >
+                    {cancellingBooking()
+                      ? t(COPY.account.cancelCancellingButton)
+                      : t(COPY.account.cancelConfirmButton)}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        )}
       </Show>
     </div>
   );

@@ -1,7 +1,13 @@
 import { createAuthApiClient, type AuthApiClient } from "@in-and-out/api-client";
-import type { AuthMeResponse, AuthProviders, AuthSessionUser } from "@in-and-out/domain";
+import type {
+  AuthMeResponse,
+  AuthProviders,
+  AuthSessionUser,
+  CustomerBookingSummary,
+} from "@in-and-out/domain";
 import {
   createContext,
+  createEffect,
   createMemo,
   createResource,
   createSignal,
@@ -12,6 +18,20 @@ import {
 import { isServer } from "solid-js/web";
 import { useCustomerPlatform } from "../CustomerHomePage";
 
+export const UPCOMING_BOOKING_REMINDER_WINDOW_MS = 72 * 60 * 60 * 1000;
+
+/** Picks the earliest upcoming appointment starting within the next 72 hours. */
+export function pickUpcomingBookingWithinReminderWindow(
+  bookings: readonly CustomerBookingSummary[],
+  nowMs: number = Date.now(),
+): CustomerBookingSummary | null {
+  const cutoff = nowMs + UPCOMING_BOOKING_REMINDER_WINDOW_MS;
+  const upcoming = bookings
+    .filter((booking) => booking.start > nowMs && booking.start <= cutoff)
+    .sort((a, b) => a.start - b.start);
+  return upcoming[0] ?? null;
+}
+
 export interface AuthContextValue {
   user: Accessor<AuthSessionUser | null>;
   authenticated: Accessor<boolean>;
@@ -19,6 +39,8 @@ export interface AuthContextValue {
   loading: Accessor<boolean>;
   error: Accessor<unknown>;
   authClient: Accessor<AuthApiClient | null>;
+  nextBooking: Accessor<CustomerBookingSummary | null>;
+  refreshNextBooking: () => Promise<void>;
   refetch: () => Promise<void>;
   setAuthenticatedUser: (user: AuthSessionUser | null) => void;
   signOut: () => Promise<void>;
@@ -39,6 +61,8 @@ const defaultAuthContext: AuthContextValue = {
   loading: () => false,
   error: () => undefined,
   authClient: () => null,
+  nextBooking: () => null,
+  refreshNextBooking: async () => {},
   refetch: async () => {},
   setAuthenticatedUser: () => {},
   signOut: async () => {},
@@ -49,12 +73,19 @@ const AuthContext = createContext<AuthContextValue>(defaultAuthContext);
 export interface AuthProviderProps extends ParentProps {
   initialAuth?: AuthMeResponse;
   fetchAuth?: () => Promise<AuthMeResponse>;
+  initialNextBooking?: CustomerBookingSummary | null;
+  fetchNextBooking?: () => Promise<CustomerBookingSummary | null>;
 }
 
 /** Provides SSR-compatible customer session state, OAuth availability, and Better Auth actions. */
 export function AuthProvider(props: AuthProviderProps) {
   const platform = useCustomerPlatform();
   const [overrideAuth, setOverrideAuth] = createSignal<AuthMeResponse | undefined>(undefined);
+  const [fetchedNextBooking, setFetchedNextBooking] = createSignal<CustomerBookingSummary | null>(
+    null,
+  );
+  const [hasExplicitRefresh, setHasExplicitRefresh] = createSignal(false);
+  let nextBookingRequestId = 0;
 
   const shouldFetch = () => {
     if (props.initialAuth !== undefined) return false;
@@ -86,11 +117,54 @@ export function AuthProvider(props: AuthProviderProps) {
     return createAuthApiClient({ baseUrl });
   });
 
+  const loadNextBooking = async () => {
+    const reqId = ++nextBookingRequestId;
+    const current = resolvedAuth();
+    if (!current.authenticated || !current.user?.emailVerified) {
+      setFetchedNextBooking(null);
+      return;
+    }
+
+    try {
+      let next: CustomerBookingSummary | null = null;
+      if (props.fetchNextBooking) {
+        next = await props.fetchNextBooking();
+        next = next ? pickUpcomingBookingWithinReminderWindow([next]) : null;
+      } else {
+        const overviewQuery = platform().apiClient?.account?.overview?.query;
+        if (!overviewQuery) return;
+        const overview = await overviewQuery();
+        next = pickUpcomingBookingWithinReminderWindow(overview.bookings);
+      }
+      if (reqId === nextBookingRequestId) {
+        setHasExplicitRefresh(true);
+        setFetchedNextBooking(next);
+      }
+    } catch {
+      if (reqId === nextBookingRequestId) {
+        setFetchedNextBooking(null);
+      }
+    }
+  };
+
+  createEffect(() => {
+    const current = resolvedAuth();
+    if (!current.authenticated || !current.user?.emailVerified) {
+      nextBookingRequestId += 1;
+      setFetchedNextBooking(null);
+      return;
+    }
+    if (isServer) return;
+    if (props.initialNextBooking !== undefined && !hasExplicitRefresh()) return;
+    void loadNextBooking();
+  });
+
   const handleRefetch = async () => {
     setOverrideAuth(undefined);
     if (shouldFetch()) {
       await refetch();
     }
+    await loadNextBooking();
   };
 
   const handleSetAuthenticatedUser = (nextUser: AuthSessionUser | null) => {
@@ -107,6 +181,9 @@ export function AuthProvider(props: AuthProviderProps) {
     if (client) {
       await client.signOut();
     }
+    nextBookingRequestId += 1;
+    setHasExplicitRefresh(true);
+    setFetchedNextBooking(null);
     const currentProviders = resolvedAuth().providers;
     setOverrideAuth({
       authenticated: false,
@@ -117,6 +194,17 @@ export function AuthProvider(props: AuthProviderProps) {
       await refetch();
       setOverrideAuth(undefined);
     }
+  };
+
+  const resolvedNextBooking = (): CustomerBookingSummary | null => {
+    const current = resolvedAuth();
+    if (!current.authenticated || !current.user) return null;
+    if (props.initialNextBooking !== undefined && !hasExplicitRefresh()) {
+      return props.initialNextBooking
+        ? pickUpcomingBookingWithinReminderWindow([props.initialNextBooking])
+        : null;
+    }
+    return fetchedNextBooking();
   };
 
   const value: AuthContextValue = {
@@ -134,6 +222,8 @@ export function AuthProvider(props: AuthProviderProps) {
       return resource.error;
     },
     authClient,
+    nextBooking: resolvedNextBooking,
+    refreshNextBooking: loadNextBooking,
     refetch: handleRefetch,
     setAuthenticatedUser: handleSetAuthenticatedUser,
     signOut: handleSignOut,

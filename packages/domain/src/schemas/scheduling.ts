@@ -205,3 +205,15 @@ export const createdBookingResponseSchema = z.object({
   workerName: z.string().nullable(),
 });
 export type CreatedBookingResponse = z.infer<typeof createdBookingResponseSchema>;
+
+export const cancelBookingInputSchema = z.object({
+  bookingId: z.string().trim().min(1),
+  motivation: z.string().trim().max(500).optional(),
+});
+export type CancelBookingInput = z.infer<typeof cancelBookingInputSchema>;
+
+export const cancelBookingResponseSchema = z.object({
+  id: z.string().min(1),
+  cancelled: z.literal(true),
+});
+export type CancelBookingResponse = z.infer<typeof cancelBookingResponseSchema>;

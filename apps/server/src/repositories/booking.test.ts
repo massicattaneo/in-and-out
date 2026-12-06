@@ -13,6 +13,7 @@ import type { Db } from "mongodb";
 import { describe, expect, it, vi } from "vitest";
 import type { AuthMailer } from "../auth/mailer.js";
 import {
+  cancelCustomerBooking,
   computeBookingAvailability,
   createCustomerBooking,
   fetchBookingAvailability,
@@ -431,5 +432,169 @@ describe("booking availability repository", () => {
     if (conflictRes.isErr()) {
       expect(conflictRes.error.code).toBe("CONFLICT");
     }
+  });
+
+  it("cancelCustomerBooking deletes owned upcoming client bookings with optional motivation and blocks invalid targets", async () => {
+    const nowMs = Date.UTC(2026, 11, 6, 10, 0, 0);
+    const futureStart = Date.UTC(2026, 11, 10, 11, 0, 0);
+    const pastStart = Date.UTC(2026, 11, 1, 11, 0, 0);
+
+    const bookingsStore: Array<Record<string, unknown>> = [
+      {
+        _id: "641f447ae6e56816dae57111",
+        summary: "Cejas con hilo",
+        start: futureStart,
+        end: futureStart + 20 * 60_000,
+        email: "lucia@example.com",
+        clientId: "",
+        source: "client",
+      },
+      {
+        _id: "641f447ae6e56816dae57222",
+        summary: "Manicura",
+        start: futureStart,
+        end: futureStart + 30 * 60_000,
+        email: "lucia@example.com",
+        clientId: "",
+        source: "client",
+      },
+      {
+        _id: "641f447ae6e56816dae57333",
+        summary: "Cita de otra persona",
+        start: futureStart,
+        end: futureStart + 30 * 60_000,
+        email: "other@example.com",
+        clientId: "",
+        source: "client",
+      },
+      {
+        _id: "641f447ae6e56816dae57444",
+        summary: "Cita creada en centro",
+        start: futureStart,
+        end: futureStart + 30 * 60_000,
+        email: "lucia@example.com",
+        clientId: "",
+        source: "admin",
+      },
+      {
+        _id: "641f447ae6e56816dae57555",
+        summary: "Cita pasada",
+        start: pastStart,
+        end: pastStart + 30 * 60_000,
+        email: "lucia@example.com",
+        clientId: "",
+        source: "client",
+      },
+    ];
+    const deletedLogs: Array<Record<string, unknown>> = [];
+
+    const matchesIdFilter = (docId: unknown, filter: Record<string, unknown>) => {
+      if ("$or" in filter && Array.isArray(filter.$or)) {
+        return filter.$or.some(
+          (clause) => String((clause as Record<string, unknown>)._id) === String(docId),
+        );
+      }
+      return String(filter._id) === String(docId);
+    };
+
+    const fakeDb = {
+      collection(name: string) {
+        if (name === "bookings") {
+          return {
+            findOne: async (filter: Record<string, unknown>) =>
+              bookingsStore.find((item) => matchesIdFilter(item._id, filter)) ?? null,
+            deleteOne: async (filter: Record<string, unknown>) => {
+              const index = bookingsStore.findIndex((item) => matchesIdFilter(item._id, filter));
+              if (index === -1) return { deletedCount: 0 };
+              bookingsStore.splice(index, 1);
+              return { deletedCount: 1 };
+            },
+          };
+        }
+        if (name === "bookings-logs") {
+          return {
+            insertOne: async (doc: Record<string, unknown>) => {
+              deletedLogs.push(doc);
+              return { insertedId: `log-${deletedLogs.length}` };
+            },
+          };
+        }
+        throw new Error(`Unexpected collection: ${name}`);
+      },
+    } as unknown as Db;
+
+    const customer: AuthSessionUser = {
+      id: "ba-1",
+      email: "lucia@example.com",
+      name: "Lucía",
+      surname: "Navarro",
+      phone: "600111222",
+      emailVerified: true,
+      role: "customer",
+      legacyUserId: null,
+      preferredLocale: "es",
+      notifications: null,
+    };
+
+    // Cancel without giving a reason (reason is optional)
+    const noReasonRes = await cancelCustomerBooking(
+      fakeDb,
+      customer,
+      { bookingId: "641f447ae6e56816dae57111", motivation: "   " },
+      { nowMs },
+    );
+    expect(noReasonRes.isOk()).toBe(true);
+    if (noReasonRes.isOk()) {
+      expect(noReasonRes.value).toEqual({
+        id: "641f447ae6e56816dae57111",
+        cancelled: true,
+      });
+    }
+    expect(deletedLogs[0]?.action).toBe("delete");
+    expect(deletedLogs[0]?.source).toBe("client-web");
+    expect("motivation" in (deletedLogs[0] ?? {})).toBe(false);
+
+    // Cancel with an explicit reason
+    const withReasonRes = await cancelCustomerBooking(
+      fakeDb,
+      customer,
+      { bookingId: "641f447ae6e56816dae57222", motivation: "  Cambio de planes  " },
+      { nowMs },
+    );
+    expect(withReasonRes.isOk()).toBe(true);
+    expect(deletedLogs[1]?.motivation).toBe("Cambio de planes");
+
+    // Reject other user's booking, admin-created booking, past booking, and missing booking
+    const otherRes = await cancelCustomerBooking(
+      fakeDb,
+      customer,
+      { bookingId: "641f447ae6e56816dae57333" },
+      { nowMs },
+    );
+    expect(otherRes.isErr() && otherRes.error.code).toBe("FORBIDDEN");
+
+    const adminRes = await cancelCustomerBooking(
+      fakeDb,
+      customer,
+      { bookingId: "641f447ae6e56816dae57444" },
+      { nowMs },
+    );
+    expect(adminRes.isErr() && adminRes.error.code).toBe("FORBIDDEN");
+
+    const pastRes = await cancelCustomerBooking(
+      fakeDb,
+      customer,
+      { bookingId: "641f447ae6e56816dae57555" },
+      { nowMs },
+    );
+    expect(pastRes.isErr() && pastRes.error.code).toBe("BAD_REQUEST");
+
+    const missingRes = await cancelCustomerBooking(
+      fakeDb,
+      customer,
+      { bookingId: "641f447ae6e56816dae57999" },
+      { nowMs },
+    );
+    expect(missingRes.isErr() && missingRes.error.code).toBe("NOT_FOUND");
   });
 });

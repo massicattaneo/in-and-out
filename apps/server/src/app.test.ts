@@ -740,4 +740,80 @@ describe("server app", () => {
     expect(availability.centers).toHaveLength(1);
     expect(availability.centers[0]?.centerId).toBe("salitre");
   });
+
+  it("rejects unauthenticated booking.cancel and allows authenticated cancellation", async () => {
+    const baseDb = createFakeDb();
+    const unauthCaller = createTestCaller(baseDb);
+    await expect(
+      unauthCaller.booking.cancel({ bookingId: "641f447ae6e56816dae57111" }),
+    ).rejects.toThrow("Authentication required");
+
+    const logs: Array<Record<string, unknown>> = [];
+    let bookingPresent = true;
+    const cancelDb = {
+      collection(name: string) {
+        if (name === "bookings") {
+          return {
+            findOne: async () =>
+              bookingPresent
+                ? {
+                    _id: "641f447ae6e56816dae57111",
+                    email: "lucia@example.com",
+                    clientId: "",
+                    start: Date.now() + 86_400_000,
+                    end: Date.now() + 88_000_000,
+                    source: "client",
+                  }
+                : null,
+            deleteOne: async () => {
+              if (!bookingPresent) return { deletedCount: 0 };
+              bookingPresent = false;
+              return { deletedCount: 1 };
+            },
+          };
+        }
+        if (name === "bookings-logs") {
+          return {
+            insertOne: async (doc: Record<string, unknown>) => {
+              logs.push(doc);
+              return { insertedId: "log-1" };
+            },
+          };
+        }
+        return baseDb.collection(name);
+      },
+    } as unknown as Db;
+
+    const authCaller = createTestCaller(cancelDb, {
+      session: {
+        session: {
+          id: "sess-1",
+          userId: "ba-1",
+          token: "tok-1",
+          expiresAt: new Date(Date.now() + 3600_000),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        user: {
+          id: "ba-1",
+          email: "lucia@example.com",
+          name: "Lucia",
+          emailVerified: true,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      } as unknown as TrpcContext["session"],
+    });
+
+    const result = await authCaller.booking.cancel({
+      bookingId: "641f447ae6e56816dae57111",
+    });
+    expect(result).toEqual({
+      id: "641f447ae6e56816dae57111",
+      cancelled: true,
+    });
+    expect(bookingPresent).toBe(false);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]?.action).toBe("delete");
+  });
 });

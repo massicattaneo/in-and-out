@@ -271,6 +271,19 @@ function buildOrderClientMatch(customer: AuthSessionUser): Record<string, unknow
   return { $or: clauses };
 }
 
+function resolveBookingDurationMinutes(doc: Document): number {
+  const start = typeof doc.start === "number" ? doc.start : 0;
+  const end = typeof doc.end === "number" ? doc.end : 0;
+  if (start > 0 && end > start) {
+    return Math.round((end - start) / 60_000);
+  }
+  if (typeof doc.duration === "number" && Number.isFinite(doc.duration) && doc.duration > 0) {
+    // Legacy bookings persist `duration` in hours (e.g. 0.25 = 15 min, 1 = 60 min).
+    return Math.round(doc.duration * 60);
+  }
+  return 0;
+}
+
 function mapBookingDoc(doc: Document): CustomerBookingSummary | null {
   const id = doc._id ? String(doc._id) : "";
   if (!id) return null;
@@ -280,12 +293,15 @@ function mapBookingDoc(doc: Document): CustomerBookingSummary | null {
     workerName = cleanOptionalString((doc.worker as { label?: unknown }).label);
   }
 
+  const start = typeof doc.start === "number" ? doc.start : 0;
+  const end = typeof doc.end === "number" ? doc.end : 0;
+
   return {
     id,
     summary: typeof doc.summary === "string" ? doc.summary : "",
-    start: typeof doc.start === "number" ? doc.start : 0,
-    end: typeof doc.end === "number" ? doc.end : 0,
-    duration: typeof doc.duration === "number" ? doc.duration : 0,
+    start,
+    end,
+    duration: resolveBookingDurationMinutes(doc),
     treatments: Array.isArray(doc.treatments)
       ? doc.treatments.filter((item): item is string => typeof item === "string")
       : [],

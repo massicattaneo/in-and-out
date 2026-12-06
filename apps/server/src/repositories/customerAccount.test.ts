@@ -86,6 +86,17 @@ function createAccountFakeDb() {
                     source: "client",
                     worker: { label: "Marta" },
                   },
+                  {
+                    _id: "bkg-2",
+                    summary: "Pedicura Permanente",
+                    start: 1735002000000,
+                    end: 1735005600000,
+                    duration: 1,
+                    treatments: ["TRT-50"],
+                    label: "Salitre",
+                    source: "client",
+                    worker: { label: "Laura" },
+                  },
                 ],
               }),
             }),
@@ -190,8 +201,10 @@ describe("customerAccount repository", () => {
     });
 
     const overview = await fetchCustomerAccountOverview(db, customer);
-    expect(overview.bookings).toHaveLength(1);
+    expect(overview.bookings).toHaveLength(2);
     expect(overview.bookings[0]?.workerName).toBe("Marta");
+    expect(overview.bookings[0]?.duration).toBe(20);
+    expect(overview.bookings[1]?.duration).toBe(60);
     expect(overview.bonuses[0]?.remainingTreatments).toBe(4);
     expect(overview.orders[0]?.gifts[0]?.id).toBe("ord-1-0");
   });

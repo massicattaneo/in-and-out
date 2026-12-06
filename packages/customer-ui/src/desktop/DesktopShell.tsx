@@ -1,5 +1,6 @@
 import type {
   AuthMeResponse,
+  CustomerBookingSummary,
   HomeHighlights,
   PublicBeautyParty,
   PublicBonus,
@@ -8,8 +9,8 @@ import type {
   PublicTreatment,
 } from "@in-and-out/domain";
 import { RouterContext } from "@solidjs/router";
-import { createEffect, useContext, type ParentProps } from "solid-js";
-import { AuthProvider } from "./authStore";
+import { createEffect, Show, useContext, type ParentProps } from "solid-js";
+import { AuthProvider, useAuth } from "./authStore";
 import { BeautyPartiesProvider } from "./beautyPartiesStore";
 import { BonusesProvider } from "./bonusesStore";
 import { CartDrawer } from "./CartDrawer";
@@ -18,16 +19,19 @@ import { CentersProvider } from "./centersStore";
 import { DesktopFooter } from "./DesktopFooter";
 import { DesktopHeader } from "./DesktopHeader";
 import { HomeHighlightsProvider } from "./homeHighlightsStore";
-import { LocaleProvider, useLocale, type Locale } from "./i18n";
+import { COPY, LocaleProvider, useLocale, type Locale } from "./i18n";
 import { MobileBottomBar } from "./MobileBottomBar";
 import { ProductsProvider } from "./productsStore";
 import { SeoProvider, type SeoCollector } from "./seo";
+import { getAccountBasePath } from "./treatmentHelpers";
 import { TreatmentsProvider } from "./treatmentsStore";
 
 export interface DesktopShellProps extends ParentProps {
   initialLocale?: Locale;
   initialAuth?: AuthMeResponse;
   fetchAuth?: () => Promise<AuthMeResponse>;
+  initialNextBooking?: CustomerBookingSummary | null;
+  fetchNextBooking?: () => Promise<CustomerBookingSummary | null>;
   initialCenters?: PublicCenter[];
   fetchCenters?: () => Promise<PublicCenter[]>;
   initialSelectedCenterId?: string | null;
@@ -68,13 +72,112 @@ function RouterLocaleSync() {
   return null;
 }
 
+function formatReminderTime(
+  startMs: number,
+  locale: Locale,
+  todayLabel: string,
+  tomorrowLabel: string,
+): string {
+  try {
+    const timeZone = "Europe/Madrid";
+    const intlLocale = locale === "en" ? "en-GB" : "es-ES";
+    const dayFmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    const nowMs = Date.now();
+    const bookingDay = dayFmt.format(new Date(startMs));
+    const todayDay = dayFmt.format(new Date(nowMs));
+    const tomorrowDay = dayFmt.format(new Date(nowMs + 24 * 60 * 60 * 1000));
+    const timeLabel = new Intl.DateTimeFormat(intlLocale, {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(startMs));
+
+    let dayLabel: string;
+    if (bookingDay === todayDay) {
+      dayLabel = todayLabel;
+    } else if (bookingDay === tomorrowDay) {
+      dayLabel = tomorrowLabel;
+    } else {
+      dayLabel = new Intl.DateTimeFormat(intlLocale, {
+        timeZone,
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+      }).format(new Date(startMs));
+    }
+
+    return `${dayLabel} · ${timeLabel}`;
+  } catch {
+    return "";
+  }
+}
+
+function UpcomingBookingBanner() {
+  const { locale, t } = useLocale();
+  const auth = useAuth();
+
+  return (
+    <Show when={auth.nextBooking()}>
+      {(booking) => (
+        <div
+          role="status"
+          aria-live="polite"
+          class="border-b border-[#56ab29]/20 bg-[#e6f4dd] text-[#234510]"
+        >
+          <div class="mx-auto flex max-w-[1440px] items-center justify-center gap-2 px-4 py-1 text-xs leading-tight sm:px-6">
+            <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-[#56ab29]" aria-hidden="true" />
+            <p class="truncate">
+              <span class="font-semibold">{t(COPY.account.upcomingReminderPrefix)}</span>{" "}
+              <span>
+                {formatReminderTime(
+                  booking().start,
+                  locale(),
+                  t(COPY.account.upcomingReminderToday),
+                  t(COPY.account.upcomingReminderTomorrow),
+                )}
+              </span>
+              <Show when={booking().summary}>
+                {(summary) => (
+                  <>
+                    {" "}
+                    · <span class="font-medium">{summary()}</span>
+                  </>
+                )}
+              </Show>
+              <Show when={booking().centerLabel}>
+                {(center) => <span class="hidden sm:inline"> ({center()})</span>}
+              </Show>
+            </p>
+            <a
+              href={getAccountBasePath(locale())}
+              class="shrink-0 font-semibold text-[#2d5816] underline decoration-[#56ab29]/50 underline-offset-2 transition-colors hover:text-[#111111]"
+            >
+              {t(COPY.account.upcomingReminderAction)} →
+            </a>
+          </div>
+        </div>
+      )}
+    </Show>
+  );
+}
+
 /** Root desktop web layout combining locale context, SEO metadata context, cart state, centers store, treatments store, sticky header, main viewport, footer, mobile bottom bar, and slide-over bag. */
 export function DesktopShell(props: DesktopShellProps) {
   return (
     <SeoProvider collector={props.seoCollector}>
       <LocaleProvider initialLocale={props.initialLocale}>
         <RouterLocaleSync />
-        <AuthProvider initialAuth={props.initialAuth} fetchAuth={props.fetchAuth}>
+        <AuthProvider
+          initialAuth={props.initialAuth}
+          fetchAuth={props.fetchAuth}
+          initialNextBooking={props.initialNextBooking}
+          fetchNextBooking={props.fetchNextBooking}
+        >
           <CentersProvider
             initialCenters={props.initialCenters}
             fetchCenters={props.fetchCenters}
@@ -113,6 +216,7 @@ export function DesktopShell(props: DesktopShellProps) {
                             onBookClick={props.onBookClick}
                             onAccountClick={props.onAccountClick}
                           />
+                          <UpcomingBookingBanner />
                           <main class="flex-1">{props.children}</main>
                           <DesktopFooter />
                           <MobileBottomBar
