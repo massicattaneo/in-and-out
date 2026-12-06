@@ -1,5 +1,17 @@
-import type { PublicBonus, PublicBonusTreatment, PublicTreatment } from "@in-and-out/domain";
+import type {
+  PublicBonus,
+  PublicBonusTreatment,
+  PublicProduct,
+  PublicTreatment,
+} from "@in-and-out/domain";
 import type { Locale, LocalizedText } from "./i18n";
+import {
+  findProductBrandBySlug,
+  findProductBySlugs,
+  getProductBrandHref,
+  getProductHref,
+  getProductsBasePath,
+} from "./productHelpers";
 
 export type TreatmentSpecialtyId = "threading" | "indiba" | "facials" | "body";
 
@@ -173,6 +185,8 @@ export function detectLocaleFromPath(pathname: string): Locale {
     pathname.startsWith("/en/") ||
     pathname === "/treatments" ||
     pathname.startsWith("/treatments/") ||
+    pathname === "/products" ||
+    pathname.startsWith("/products/") ||
     pathname === "/packs" ||
     pathname.startsWith("/packs/") ||
     pathname === "/bonuses" ||
@@ -480,13 +494,14 @@ export function getPrimaryCategorySlugForSpecialty(
   return tabs.find((tab) => tab.specialtyId === specialtyId)?.slug;
 }
 
-/** Maps a current path (home, treatments, category, or treatment detail) to its equivalent URL in `targetLocale`. */
+/** Maps a current path (home, treatments, products, category, or detail) to its equivalent URL in `targetLocale`. */
 export function buildAlternateLocalePath(
   pathname: string,
   search: string,
   hash: string,
   targetLocale: Locale,
   treatments: readonly PublicTreatment[],
+  products: readonly PublicProduct[] = [],
 ): string {
   const cleanPath = pathname.replace(/\/+$/, "") || "/";
   const segments = cleanPath.split("/").filter(Boolean);
@@ -553,6 +568,29 @@ export function buildAlternateLocalePath(
     }
 
     return `${getTreatmentsBasePath(targetLocale)}${search}${hash}`;
+  }
+
+  if (section === "productos" || section === "products") {
+    const brandSlug = withoutLocale[1];
+    const productSlug = withoutLocale[2];
+
+    if (brandSlug && productSlug) {
+      const matched = findProductBySlugs(products, brandSlug, productSlug, currentLocale);
+      if (matched) {
+        return `${getProductHref(matched, products, targetLocale)}${search}${hash}`;
+      }
+      const matchedBrand = findProductBrandBySlug(products, brandSlug, currentLocale);
+      if (matchedBrand) {
+        return `${getProductBrandHref(matchedBrand, targetLocale)}/${productSlug}${search}${hash}`;
+      }
+    } else if (brandSlug) {
+      const matchedBrand = findProductBrandBySlug(products, brandSlug, currentLocale);
+      if (matchedBrand) {
+        return `${getProductBrandHref(matchedBrand, targetLocale)}${search}${hash}`;
+      }
+    }
+
+    return `${getProductsBasePath(targetLocale)}${search}${hash}`;
   }
 
   return `${getLocaleBasePath(targetLocale)}${search}${hash}`;

@@ -24,6 +24,13 @@ import {
 } from "../repositories/customerAccount.js";
 import { fetchPublicGiftByOrderAndIndex } from "../repositories/gifts.js";
 import {
+  buildBestSellingProducts,
+  buildPublicProducts,
+  fetchActiveProductPromotions,
+  fetchActiveProducts,
+  fetchTopSoldProductIds,
+} from "../repositories/products.js";
+import {
   buildMostRequestedTreatments,
   buildPublicTreatments,
   fetchActiveTreatmentPromotions,
@@ -250,6 +257,70 @@ export const appRouter = router({
             .map(({ gift }) => gift),
         );
       }),
+  }),
+  products: router({
+    list: publicProcedure.query(({ ctx }) => {
+      const authenticated = Boolean(ctx.session?.user);
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "products",
+            parallel: true,
+            execute: ({ mongodb }) =>
+              fromMongoPromise(fetchActiveProducts(mongodb), "Failed to load products"),
+          })
+          .step({
+            name: "promotions",
+            parallel: true,
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                fetchActiveProductPromotions(mongodb),
+                "Failed to load active product promotions",
+              ),
+          })
+          .run()
+          .map(({ products, promotions }) =>
+            buildPublicProducts(products, promotions, { authenticated }),
+          ),
+      );
+    }),
+    bestSellers: publicProcedure.query(({ ctx }) => {
+      const authenticated = Boolean(ctx.session?.user);
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "products",
+            parallel: true,
+            execute: ({ mongodb }) =>
+              fromMongoPromise(fetchActiveProducts(mongodb), "Failed to load products"),
+          })
+          .step({
+            name: "promotions",
+            parallel: true,
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                fetchActiveProductPromotions(mongodb),
+                "Failed to load active product promotions",
+              ),
+          })
+          .step({
+            name: "salesCounts",
+            parallel: true,
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                fetchTopSoldProductIds(mongodb),
+                "Failed to load product sales popularity",
+              ),
+          })
+          .run()
+          .map(({ products, promotions, salesCounts }) =>
+            buildBestSellingProducts(products, promotions, salesCounts, {
+              authenticated,
+              limit: 5,
+            }),
+          ),
+      );
+    }),
   }),
 });
 

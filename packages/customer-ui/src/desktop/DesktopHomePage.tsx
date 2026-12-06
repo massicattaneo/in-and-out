@@ -7,6 +7,9 @@ import { DesktopCentersSection } from "./DesktopCentersSection";
 import { DesktopTreatmentsSection } from "./DesktopTreatmentsSection";
 import { COPY, useLocale } from "./i18n";
 import { PARTNER_BRANDS, PROMO_ITEMS, SHOP_PRODUCTS } from "./mockCatalog";
+import { ProductCard } from "./ProductCard";
+import { getProductsBasePath } from "./productHelpers";
+import { useProducts } from "./productsStore";
 import { SeoHead } from "./seo";
 import { getGiftBasePath, getLocaleBasePath, getTreatmentsBasePath } from "./treatmentHelpers";
 
@@ -20,6 +23,13 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
   const { locale, t } = useLocale();
   const { addItem, items } = useCart();
   const { centers, selectCenter } = useCenters();
+  const productsStore = useProducts();
+
+  const liveShowcaseProducts = () => {
+    const best = productsStore.bestSellers();
+    if (best.length > 0) return best.slice(0, 4);
+    return productsStore.products().slice(0, 4);
+  };
 
   const isInCart = (id: string) => items().some((item) => item.id === id);
 
@@ -342,7 +352,15 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
                 {t(COPY.shop.title)}
               </h2>
             </div>
-            <p class="max-w-md text-sm text-[#7d7d7d]">{t(COPY.shop.subtitle)}</p>
+            <div class="flex flex-col items-start gap-2 md:items-end">
+              <p class="max-w-md text-sm text-[#7d7d7d] md:text-right">{t(COPY.shop.subtitle)}</p>
+              <a
+                href={getProductsBasePath(locale())}
+                class="text-sm font-semibold text-[#111111] underline decoration-[#56ab29] decoration-2 underline-offset-4 hover:text-[#36671b]"
+              >
+                {t(COPY.shop.viewAllCta)} →
+              </a>
+            </div>
           </div>
         </div>
 
@@ -359,74 +377,89 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
           </div>
         </div>
 
-        <div class="mx-auto mt-10 grid max-w-7xl grid-cols-1 gap-6 px-6 sm:grid-cols-2 lg:grid-cols-4 xl:px-8">
-          <For each={SHOP_PRODUCTS}>
-            {(product) => (
-              <article class="group flex flex-col overflow-hidden rounded-3xl border border-black/8 bg-white shadow-xs transition-shadow hover:shadow-md">
-                <div class="relative aspect-square overflow-hidden bg-[#eeeeee]">
-                  <img
-                    src={product.image}
-                    alt={t(product.title)}
-                    class="card-photo-zoom h-full w-full object-cover"
-                  />
-                  <Show when={product.badge}>
-                    {(badge) => (
-                      <span class="absolute top-3 left-3 rounded-full bg-[#111111] px-2.5 py-1 text-[10px] font-bold tracking-wider text-[#d3ff00] uppercase">
-                        {t(badge())}
-                      </span>
-                    )}
-                  </Show>
-                </div>
+        <Suspense>
+          <Show
+            when={liveShowcaseProducts().length > 0}
+            fallback={
+              <div class="mx-auto mt-10 grid max-w-7xl grid-cols-1 gap-6 px-6 sm:grid-cols-2 lg:grid-cols-4 xl:px-8">
+                <For each={SHOP_PRODUCTS}>
+                  {(product) => (
+                    <article class="group flex flex-col overflow-hidden rounded-3xl border border-black/8 bg-white shadow-xs transition-shadow hover:shadow-md">
+                      <div class="relative aspect-square overflow-hidden bg-[#eeeeee]">
+                        <img
+                          src={product.image}
+                          alt={t(product.title)}
+                          class="card-photo-zoom h-full w-full object-cover"
+                        />
+                        <Show when={product.badge}>
+                          {(badge) => (
+                            <span class="absolute top-3 left-3 rounded-full bg-[#111111] px-2.5 py-1 text-[10px] font-bold tracking-wider text-[#d3ff00] uppercase">
+                              {t(badge())}
+                            </span>
+                          )}
+                        </Show>
+                      </div>
 
-                <div class="flex flex-1 flex-col justify-between p-5">
-                  <div>
-                    <div class="text-[11px] font-semibold tracking-wider text-[#36671b] uppercase">
-                      {product.brand}
-                    </div>
-                    <h3 class="mt-1 text-base font-bold text-[#111111]">{t(product.title)}</h3>
-                    <p class="mt-0.5 text-xs text-[#7d7d7d]">{t(product.subtitle)}</p>
-                  </div>
+                      <div class="flex flex-1 flex-col justify-between p-5">
+                        <div>
+                          <div class="text-[11px] font-semibold tracking-wider text-[#36671b] uppercase">
+                            {product.brand}
+                          </div>
+                          <h3 class="mt-1 text-base font-bold text-[#111111]">
+                            {t(product.title)}
+                          </h3>
+                          <p class="mt-0.5 text-xs text-[#7d7d7d]">{t(product.subtitle)}</p>
+                        </div>
 
-                  <div class="mt-5 flex items-center justify-between border-t border-stone-100 pt-4">
-                    <div class="flex items-baseline gap-2">
-                      <span class="font-display text-xl font-bold text-[#111111] tabular-nums">
-                        {product.price} €
-                      </span>
-                      <Show when={product.originalPrice}>
-                        {(orig) => (
-                          <span class="text-xs text-[#7d7d7d] tabular-nums line-through">
-                            {orig()} €
-                          </span>
-                        )}
-                      </Show>
-                    </div>
+                        <div class="mt-5 flex items-center justify-between border-t border-stone-100 pt-4">
+                          <div class="flex items-baseline gap-2">
+                            <span class="font-display text-xl font-bold text-[#111111] tabular-nums">
+                              {product.price} €
+                            </span>
+                            <Show when={product.originalPrice}>
+                              {(orig) => (
+                                <span class="text-xs text-[#7d7d7d] tabular-nums line-through">
+                                  {orig()} €
+                                </span>
+                              )}
+                            </Show>
+                          </div>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        addItem({
-                          id: product.id,
-                          kind: "product",
-                          title: product.title,
-                          subtitle: { es: product.brand, en: product.brand },
-                          price: product.price,
-                          image: product.image,
-                        })
-                      }
-                      class={`cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
-                        isInCart(product.id)
-                          ? "bg-[#d3edc4] text-[#36671b]"
-                          : "bg-[#111111] text-white hover:bg-[#56ab29]"
-                      }`}
-                    >
-                      {isInCart(product.id) ? t(COPY.shop.added) : t(COPY.shop.addToCart)}
-                    </button>
-                  </div>
-                </div>
-              </article>
-            )}
-          </For>
-        </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              addItem({
+                                id: product.id,
+                                kind: "product",
+                                title: product.title,
+                                subtitle: { es: product.brand, en: product.brand },
+                                price: product.price,
+                                image: product.image,
+                              })
+                            }
+                            class={`cursor-pointer rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                              isInCart(product.id)
+                                ? "bg-[#d3edc4] text-[#36671b]"
+                                : "bg-[#111111] text-white hover:bg-[#56ab29]"
+                            }`}
+                          >
+                            {isInCart(product.id) ? t(COPY.shop.added) : t(COPY.shop.addToCart)}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  )}
+                </For>
+              </div>
+            }
+          >
+            <div class="mx-auto mt-10 grid max-w-7xl grid-cols-1 gap-6 px-6 sm:grid-cols-2 lg:grid-cols-4 xl:px-8">
+              <For each={liveShowcaseProducts()}>
+                {(product, index) => <ProductCard product={product} rank={index() + 1} />}
+              </For>
+            </div>
+          </Show>
+        </Suspense>
       </section>
 
       {/* 6. BEAUTY PARTIES & STUDIOS MOSAIC */}

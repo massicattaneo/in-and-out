@@ -45,4 +45,5 @@ export * from "./orchestrator/getPinoLogger.js";
 export * from "./orchestrator/getTrpcLoggerMiddleware.js";
 export * from "./orchestrator/unwrapOrThrowTRPC.js";
 export * from "./pricing/bonusPricing.js";
+export * from "./pricing/productVisibility.js";
 export * from "./security/waf.js";

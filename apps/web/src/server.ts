@@ -67,6 +67,36 @@ function registerLocaleRedirects(hono: Hono) {
     return c.redirect(`/en${parsed.pathname}${parsed.search}`, 301);
   });
 
+  hono.get("/productos", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/productos${search}`, 301);
+  });
+
+  hono.get("/productos/*", (c) => {
+    const parsed = new URL(c.req.url);
+    return c.redirect(`/es${parsed.pathname}${parsed.search}`, 301);
+  });
+
+  hono.get("/tienda", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/productos${search}`, 301);
+  });
+
+  hono.get("/products", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/products${search}`, 301);
+  });
+
+  hono.get("/products/*", (c) => {
+    const parsed = new URL(c.req.url);
+    return c.redirect(`/en${parsed.pathname}${parsed.search}`, 301);
+  });
+
+  hono.get("/shop", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/products${search}`, 301);
+  });
+
   hono.get("/bonos", (c) => {
     const search = new URL(c.req.url).search;
     return c.redirect(`/es/bonos${search}`, 301);

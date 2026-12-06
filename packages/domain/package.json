@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./pricing": "./src/pricing/bonusPricing.ts"
+    "./pricing": "./src/pricing/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

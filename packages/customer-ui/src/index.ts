@@ -65,6 +65,23 @@ export {
   DesktopTreatmentDetailPage,
   type DesktopTreatmentDetailPageProps,
 } from "./desktop/DesktopTreatmentDetailPage";
+export { DesktopProductsPage, type DesktopProductsPageProps } from "./desktop/DesktopProductsPage";
+export {
+  DesktopProductCategoryPage,
+  type DesktopProductCategoryPageProps,
+} from "./desktop/DesktopProductCategoryPage";
+export {
+  DesktopProductDetailPage,
+  type DesktopProductDetailPageProps,
+} from "./desktop/DesktopProductDetailPage";
+export { ProductCard, type ProductCardProps } from "./desktop/ProductCard";
+export {
+  ProductsProvider,
+  useProducts,
+  type ProductsContextValue,
+  type ProductsProviderProps,
+} from "./desktop/productsStore";
+export { getProductsBasePath } from "./desktop/productHelpers";
 export {
   renderSeoHeadTags,
   SeoHead,

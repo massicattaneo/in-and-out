@@ -188,6 +188,61 @@ function createFakeDb(): Db {
           }),
         };
       }
+      if (name === "products") {
+        const docs = [
+          {
+            _id: "641330445f758bb19ef320d2",
+            id: "PRD-84",
+            created: 1583017200000,
+            brand: "Biologique Recherche",
+            category: "Labios",
+            position: 1,
+            title: "Biologique Recherche: Biokiss",
+            quantity: "15ml",
+            price: 54.37,
+            description: "Bálsamo nutritivo de labios.",
+            photo: "/google/drive/productos/desktop.biokiss-15ml.jpg",
+            available: true,
+            color: "",
+            online: true,
+            launchDate: 1583017200000,
+            visibility: true,
+          },
+          {
+            _id: "641330445f758bb19ef320d3",
+            id: "PRD-129",
+            created: 1583017200000,
+            brand: "Natura Bisse",
+            category: "Serum",
+            position: 2,
+            title: "Natura Bisse: C+C Vitamin Complex",
+            quantity: "30ml",
+            price: 94,
+            description: "Sérum antioxidante.",
+            photo: "/google/drive/productos/desktop.cc-complex.jpg",
+            available: true,
+            color: "",
+            online: true,
+            launchDate: 1583017200000,
+            visibility: true,
+          },
+        ];
+        return {
+          find: () => ({
+            toArray: async () => docs,
+            sort: () => ({
+              toArray: async () => docs,
+            }),
+          }),
+        };
+      }
+      if (name === "cash") {
+        return {
+          aggregate: () => ({
+            toArray: async () => [{ _id: "PRD-129", count: 9 }],
+          }),
+        };
+      }
       throw new Error(`Unexpected collection: ${name}`);
     },
   } as unknown as Db;
@@ -302,6 +357,45 @@ describe("server app", () => {
       cart: [{ id: "TRT-101", used: false }],
       credit: { amount: 50, used: false },
     });
+  });
+
+  it("loads products.list and products.bestSellers with Biologique Recherche price redacted for guests and visible when signed in", async () => {
+    const guestCaller = createTestCaller(createFakeDb());
+    const guestList = await guestCaller.products.list();
+    expect(guestList).toHaveLength(2);
+    expect(guestList[0]?.id).toBe("PRD-84");
+    expect(guestList[0]?.priceRequiresAuth).toBe(true);
+    expect(guestList[0]?.price).toBeUndefined();
+    expect(guestList[1]?.id).toBe("PRD-129");
+    expect(guestList[1]?.priceRequiresAuth).toBe(false);
+    expect(guestList[1]?.price).toBe(94);
+
+    const guestBest = await guestCaller.products.bestSellers();
+    expect(guestBest.map((p) => p.id)).toEqual(["PRD-129", "PRD-84"]);
+    expect(guestBest[1]?.price).toBeUndefined();
+
+    const authCaller = createTestCaller(createFakeDb(), {
+      session: {
+        session: {
+          id: "sess-1",
+          userId: "ba-1",
+          token: "tok",
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+        user: {
+          id: "ba-1",
+          email: "lucia@example.com",
+          name: "Lucia",
+          emailVerified: true,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      } as unknown as TrpcContext["session"],
+    });
+    const authList = await authCaller.products.list();
+    expect(authList[0]?.price).toBe(54.37);
   });
 
   it("serves a PDF gift preview from /api/gift-pdf/preview", async () => {

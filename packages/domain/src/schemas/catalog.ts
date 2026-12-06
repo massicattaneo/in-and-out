@@ -61,6 +61,21 @@ export const publicTreatmentSchema = z.object({
 });
 export type PublicTreatment = z.infer<typeof publicTreatmentSchema>;
 
+/** Localized product fields stored for additional languages (e.g. English). */
+export const productTranslationSchema = z.object({
+  brand: z.string().min(1),
+  category: z.string(),
+  title: z.string().min(1),
+  quantity: z.string(),
+  description: z.string(),
+});
+export type ProductTranslation = z.infer<typeof productTranslationSchema>;
+
+export const productTranslationsSchema = z.object({
+  en: productTranslationSchema,
+});
+export type ProductTranslations = z.infer<typeof productTranslationsSchema>;
+
 /** Document schema for the `products` collection. */
 export const productDocSchema = z.object({
   _id: mongoIdSchema,
@@ -79,9 +94,30 @@ export const productDocSchema = z.object({
   online: z.boolean(),
   launchDate: z.number(),
   visibility: z.boolean(),
+  translations: productTranslationsSchema.optional(),
   deleted: z.boolean().optional(),
 });
 export type ProductDoc = z.infer<typeof productDocSchema>;
+
+/** Public-facing product DTO exposed to customer applications (omits internal fields and redacts protected prices when unauthenticated). */
+export const publicProductSchema = z.object({
+  id: productCodeSchema,
+  brand: z.string().min(1),
+  category: z.string(),
+  position: z.number(),
+  title: z.string().min(1),
+  quantity: z.string(),
+  price: z.number().optional(),
+  promoPrice: z.number().optional(),
+  promotionTitle: z.string().optional(),
+  priceRequiresAuth: z.boolean(),
+  description: z.string(),
+  photo: z.string(),
+  color: z.string(),
+  launchDate: z.number(),
+  translations: productTranslationsSchema.optional(),
+});
+export type PublicProduct = z.infer<typeof publicProductSchema>;
 
 export const promotionDiscountRuleSchema = z.object({
   quantity: z.number(),

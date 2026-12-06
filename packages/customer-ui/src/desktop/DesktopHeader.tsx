@@ -11,6 +11,7 @@ import {
   useContext,
 } from "solid-js";
 import { isServer } from "solid-js/web";
+import { useCustomerPlatform } from "../CustomerHomePage";
 import { useAuth } from "./authStore";
 import { useBonuses } from "./bonusesStore";
 import { useCart } from "./cartStore";
@@ -18,6 +19,16 @@ import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from 
 import { useCenters } from "./centersStore";
 import { COPY, useLocale, type Locale } from "./i18n";
 import { PROMO_ITEMS, SHOP_PRODUCTS } from "./mockCatalog";
+import {
+  getLocalizedProductBrand,
+  getLocalizedProductCategory,
+  getLocalizedProductTitle,
+  getProductHref,
+  getProductsBasePath,
+  isProductPriceVisible,
+  resolveProductImage,
+} from "./productHelpers";
+import { useProducts } from "./productsStore";
 import {
   buildAlternateLocalePath,
   getAccountBasePath,
@@ -80,7 +91,9 @@ export function DesktopHeader(props: DesktopHeaderProps) {
   };
   const { centers, selectCenter } = useCenters();
   const { treatments } = useTreatments();
+  const { products } = useProducts();
   const { bonuses } = useBonuses();
+  const platform = useCustomerPlatform();
   const router = useContext(RouterContext);
 
   const switchLocale = (next: Locale) => {
@@ -93,6 +106,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
         router.location.hash,
         next,
         treatments(),
+        products(),
       );
       if (nextPath !== currentFull) {
         router.navigatorFactory()(nextPath);
@@ -191,18 +205,48 @@ export function DesktopHeader(props: DesktopHeaderProps) {
       action: "add",
     }));
 
-    const productHits: SearchHit[] = SHOP_PRODUCTS.filter(
-      (product) =>
-        t(product.title).toLowerCase().includes(query) ||
-        product.brand.toLowerCase().includes(query),
-    ).map((product) => ({
-      id: product.id,
-      title: t(product.title),
-      meta: product.brand,
-      price: product.price,
-      image: product.image,
-      action: "add",
-    }));
+    const liveProducts = products();
+    const productHits: SearchHit[] =
+      liveProducts.length > 0
+        ? liveProducts
+            .filter((product) => {
+              const title = getLocalizedProductTitle(product, currentLocale).toLowerCase();
+              const brand = getLocalizedProductBrand(product, currentLocale).toLowerCase();
+              const cat = getLocalizedProductCategory(product, currentLocale).toLowerCase();
+              return (
+                title.includes(query) ||
+                brand.includes(query) ||
+                cat.includes(query) ||
+                product.title.toLowerCase().includes(query) ||
+                product.brand.toLowerCase().includes(query)
+              );
+            })
+            .map((product) => {
+              const canSeePrice = isProductPriceVisible(product, auth.authenticated());
+              return {
+                id: product.id,
+                title: getLocalizedProductTitle(product, currentLocale),
+                meta: canSeePrice
+                  ? getLocalizedProductBrand(product, currentLocale)
+                  : `${getLocalizedProductBrand(product, currentLocale)} · ${t(COPY.productsPage.membersOnlyBadge)}`,
+                price: canSeePrice ? (product.promoPrice ?? product.price) : undefined,
+                image: resolveProductImage(product, platform().apiBaseUrl),
+                href: getProductHref(product, liveProducts, currentLocale),
+                action: "navigate",
+              };
+            })
+        : SHOP_PRODUCTS.filter(
+            (product) =>
+              t(product.title).toLowerCase().includes(query) ||
+              product.brand.toLowerCase().includes(query),
+          ).map((product) => ({
+            id: product.id,
+            title: t(product.title),
+            meta: product.brand,
+            price: product.price,
+            image: product.image,
+            action: "add",
+          }));
 
     const bonusHits: SearchHit[] = bonuses()
       .filter((bonus) => {
@@ -305,7 +349,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
             {t(COPY.nav.promos)}
           </a>
           <a
-            href={`${getLocaleBasePath(locale())}#shop`}
+            href={getProductsBasePath(locale())}
             class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
           >
             {t(COPY.nav.shop)}

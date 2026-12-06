@@ -6,6 +6,7 @@ import { cors } from "hono/cors";
 import type { Db } from "mongodb";
 import type { AuthInstance } from "./auth/auth.js";
 import { registerGiftPdfRoute } from "./routes/giftPdf.js";
+import { registerMediaProxyRoutes } from "./routes/mediaProxy.js";
 import { registerWafMiddleware } from "./security/wafMiddleware.js";
 import { appRouter } from "./trpc/router.js";
 
@@ -47,6 +48,7 @@ export function createApp(options: CreateAppOptions = {}) {
   });
 
   registerGiftPdfRoute(app, { db: options.db, webOrigin, logger });
+  registerMediaProxyRoutes(app);
 
   if (options.auth) {
     const auth = options.auth;

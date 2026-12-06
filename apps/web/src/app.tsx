@@ -7,6 +7,9 @@ import {
   DesktopGiftCardPage,
   DesktopGiftPage,
   DesktopHomePage,
+  DesktopProductCategoryPage,
+  DesktopProductDetailPage,
+  DesktopProductsPage,
   DesktopShell,
   DesktopTreatmentCategoryPage,
   DesktopTreatmentDetailPage,
@@ -76,6 +79,12 @@ export function App(props: AppProps = {}) {
           path="/es/tratamientos/:categorySlug/:treatmentSlug"
           component={DesktopTreatmentDetailPage}
         />
+        <Route path="/es/productos" component={DesktopProductsPage} />
+        <Route path="/es/productos/:categorySlug" component={DesktopProductCategoryPage} />
+        <Route
+          path="/es/productos/:categorySlug/:productSlug"
+          component={DesktopProductDetailPage}
+        />
         <Route path="/en" component={DesktopHomePage} />
         <Route path="/en/packs" component={DesktopBonusesPage} />
         <Route path="/en/login" component={DesktopAuthPage} />
@@ -87,6 +96,12 @@ export function App(props: AppProps = {}) {
         <Route
           path="/en/treatments/:categorySlug/:treatmentSlug"
           component={DesktopTreatmentDetailPage}
+        />
+        <Route path="/en/products" component={DesktopProductsPage} />
+        <Route path="/en/products/:categorySlug" component={DesktopProductCategoryPage} />
+        <Route
+          path="/en/products/:categorySlug/:productSlug"
+          component={DesktopProductDetailPage}
         />
         <Route path="*" component={() => <Navigate href="/es" />} />
       </Router>

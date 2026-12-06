@@ -109,6 +109,36 @@ describe("COLLECTION_SCHEMAS", () => {
     expect(treatment.id).toBe("TRT-47");
     expect(treatment.translations?.en.title).toBe("Eyebrow shaping & threading");
 
+    const product = COLLECTION_SCHEMAS.products.parse({
+      _id: fakeObjectId("641330445f758bb19ef320d2"),
+      id: "PRD-84",
+      created: 1583017200000,
+      brand: "Biologique Recherche",
+      category: "Labios",
+      position: 3,
+      title: "Biologique Recherche: Biokiss",
+      quantity: "15ml",
+      price: 54.37,
+      description: "Bálsamo nutritivo, protector y reparador.",
+      photo: "/google/drive/productos/desktop.biokiss-15ml.jpg",
+      available: true,
+      color: "",
+      online: true,
+      launchDate: 1583017200000,
+      visibility: true,
+      translations: {
+        en: {
+          brand: "Biologique Recherche",
+          category: "Lips",
+          title: "Biologique Recherche: Biokiss",
+          quantity: "15ml",
+          description: "Nourishing, protective, and repairing lip balm.",
+        },
+      },
+    });
+    expect(product.id).toBe("PRD-84");
+    expect(product.translations?.en.category).toBe("Lips");
+
     const bonusCard = COLLECTION_SCHEMAS.bonusCards.parse({
       _id: fakeObjectId("641f447be6e56816dae57200"),
       id: "TAR-25",

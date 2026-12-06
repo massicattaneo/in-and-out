@@ -4,6 +4,7 @@ import { isServer } from "solid-js/web";
 import { useCustomerPlatform } from "../CustomerHomePage";
 import { useCart } from "./cartStore";
 import { COPY, useLocale } from "./i18n";
+import { getProductsBasePath } from "./productHelpers";
 import {
   buildGiftPdfPreviewUrl,
   formatEuroPrice,
@@ -117,7 +118,7 @@ export function CartDrawer(props: CartDrawerProps) {
                   </h3>
                   <p class="mt-1.5 max-w-xs text-sm text-[#7d7d7d]">{t(COPY.cart.emptyDesc)}</p>
                   <a
-                    href={`/${locale()}#shop`}
+                    href={getProductsBasePath(locale())}
                     onClick={closeDrawer}
                     class="mt-6 inline-flex items-center rounded-xl bg-[#111111] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-black"
                   >
