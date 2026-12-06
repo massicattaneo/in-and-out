@@ -1,8 +1,10 @@
 import type { PublicTreatment } from "@in-and-out/domain";
+import { calculateBonusBundlePricing } from "@in-and-out/domain/pricing";
 import { Button, InOutLogo } from "@in-and-out/ui";
 import { createEffect, createMemo, createSignal, For, Show, Suspense } from "solid-js";
 import { isServer } from "solid-js/web";
 import { useCustomerPlatform } from "../CustomerHomePage";
+import { useBonuses } from "./bonusesStore";
 import { useCart } from "./cartStore";
 import { COPY, useLocale } from "./i18n";
 import { SeoHead } from "./seo";
@@ -57,6 +59,7 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
   const { locale, t } = useLocale();
   const platform = useCustomerPlatform();
   const treatmentsStore = useTreatments();
+  const { bonuses } = useBonuses();
   const { giftDraft, setGiftDraft, resetGiftDraft, addItem } = useCart();
 
   const [searchQuery, setSearchQuery] = createSignal("");
@@ -100,8 +103,24 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
     return result;
   });
 
-  const treatmentsTotal = createMemo(() =>
-    Math.round(groupedSelected().reduce((sum, item) => sum + item.lineTotal, 0) * 100) / 100,
+  const bundlePricing = createMemo(() =>
+    calculateBonusBundlePricing(
+      groupedSelected().map((item) => ({
+        id: item.id,
+        unitPrice: item.unitPrice,
+        quantity: item.quantity,
+      })),
+      bonuses(),
+    ),
+  );
+
+  const treatmentsOriginalTotal = () => bundlePricing().originalTotal;
+  const treatmentsDiscount = () => bundlePricing().discount;
+  const appliedBonuses = () => bundlePricing().appliedBonuses;
+  const treatmentsTotal = () => bundlePricing().finalTotal;
+
+  const giftOriginalTotal = createMemo(
+    () => Math.round((treatmentsOriginalTotal() + giftDraft().credit) * 100) / 100,
   );
 
   const giftTotal = createMemo(
@@ -300,6 +319,8 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
         en: summaryEn || COPY.gift.previewLabel.en,
       },
       price: giftTotal(),
+      originalPrice: treatmentsDiscount() > 0 ? giftOriginalTotal() : undefined,
+      appliedBonuses: appliedBonuses().length > 0 ? appliedBonuses() : undefined,
       image: "/assets/images/promo-editorial.jpg",
       giftConfig: {
         name: recipient,
@@ -355,9 +376,7 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
               <div class="mt-5 flex flex-wrap items-center gap-2 text-xs">
                 <Show
                   when={summaryText()}
-                  fallback={
-                    <span class="text-stone-400">{t(COPY.giftPage.emptyPreviewHint)}</span>
-                  }
+                  fallback={<span class="text-stone-400">{t(COPY.giftPage.emptyPreviewHint)}</span>}
                 >
                   {(summary) => (
                     <span class="rounded-full bg-[#d3edc4]/15 px-3 py-1 font-semibold text-[#d3edc4]">
@@ -486,7 +505,7 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
         title={t(COPY.giftPage.seoTitle)}
         description={t(COPY.giftPage.seoDesc)}
         canonicalPath={getGiftBasePath(locale())}
-        alternates={{ es: "/es/regala", en: "/en/gift" }}
+        alternates={{ es: "/es/regala-belleza", en: "/en/gift-beauty" }}
         image="/assets/images/promo-editorial.jpg"
       />
 
@@ -605,262 +624,287 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
                       giftDraft().activeStep === 0 ? "translate-y-0" : "-translate-y-2"
                     }`}
                   >
-                  <p class="text-sm text-[#7d7d7d]">{t(COPY.giftPage.step1Desc)}</p>
+                    <p class="text-sm text-[#7d7d7d]">{t(COPY.giftPage.step1Desc)}</p>
 
-                  {/* Credit Amount Pills (0 or 50..150) */}
-                  <div>
-                    <div class="flex items-center justify-between gap-2">
-                      <label class="text-xs font-bold tracking-wider text-[#111111] uppercase">
-                        {t(COPY.giftPage.creditLabel)}
-                      </label>
-                      <Show when={giftDraft().credit > 0}>
-                        <span class="rounded-full bg-[#d3edc4] px-2.5 py-0.5 text-xs font-bold text-[#36671b] tabular-nums">
-                          {formatEuroPrice(giftDraft().credit)}
-                        </span>
-                      </Show>
-                    </div>
-                    <div class="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
-                      <For each={CREDIT_OPTIONS}>
-                        {(amount) => {
-                          const selected = () => giftDraft().credit === amount;
-                          return (
-                            <button
-                              type="button"
-                              aria-pressed={selected()}
-                              onClick={() => setCreditAmount(amount)}
-                              class={`cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold transition-all tabular-nums ${
-                                selected()
-                                  ? "border-[#111111] bg-[#111111] text-[#d3ff00] shadow-xs"
-                                  : "border-black/10 bg-[#f7f7f6] text-[#111111] hover:border-[#56ab29]/50 hover:bg-white"
-                              }`}
-                            >
-                              {amount === 0
-                                ? t(COPY.giftPage.creditNone)
-                                : formatEuroPrice(amount)}
-                            </button>
-                          );
-                        }}
-                      </For>
-                    </div>
-                  </div>
-
-                  {/* Treatments Search & Catalog Picker */}
-                  <div class="border-t border-stone-100 pt-6">
-                    <label
-                      for="gift-treatment-search"
-                      class="block text-xs font-bold tracking-wider text-[#111111] uppercase"
-                    >
-                      {t(COPY.giftPage.treatmentsLabel)}
-                    </label>
-
-                    <div class="mt-3 flex items-center gap-2.5 rounded-2xl border border-black/12 bg-[#f7f7f6] px-4 py-2.5 focus-within:border-[#56ab29] focus-within:bg-white">
-                      <svg
-                        class="h-4 w-4 shrink-0 text-[#56ab29]"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        aria-hidden="true"
-                      >
-                        <circle cx="11" cy="11" r="8" />
-                        <path d="m21 21-4.3-4.3" />
-                      </svg>
-                      <input
-                        id="gift-treatment-search"
-                        type="search"
-                        value={searchQuery()}
-                        onInput={(e) => setSearchQuery(e.currentTarget.value)}
-                        placeholder={t(COPY.giftPage.treatmentsSearchPlaceholder)}
-                        class="w-full bg-transparent text-sm text-[#111111] placeholder:text-[#7d7d7d] focus:outline-none"
-                      />
-                    </div>
-
-                    {/* Category filter pills */}
-                    <Show when={categoryTabs().length > 0}>
-                      <div class="mt-3 flex flex-wrap gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedCategory("all")}
-                          class={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
-                            selectedCategory() === "all"
-                              ? "bg-[#111111] text-white"
-                              : "bg-[#eeeeee] text-[#555555] hover:text-[#111111]"
-                          }`}
-                        >
-                          {t(COPY.categories.allFilter)}
-                        </button>
-                        <For each={categoryTabs().slice(0, 7)}>
-                          {(cat) => (
-                            <button
-                              type="button"
-                              onClick={() => setSelectedCategory(cat.type)}
-                              class={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
-                                selectedCategory() === cat.type
-                                  ? "bg-[#56ab29] text-white"
-                                  : "bg-[#eeeeee] text-[#555555] hover:text-[#111111]"
-                              }`}
-                            >
-                              {cat.displayType}
-                            </button>
-                          )}
-                        </For>
-                      </div>
-                    </Show>
-
-                    {/* Available treatments list */}
-                    <div class="mt-3 max-h-64 space-y-2 overflow-y-auto pr-1">
-                      <Show
-                        when={!isLoading() || treatments().length > 0}
-                        fallback={
-                          <div class="rounded-2xl border border-dashed border-stone-200 p-6 text-center text-xs text-[#7d7d7d]">
-                            {t(COPY.categories.loading)}
-                          </div>
-                        }
-                      >
-                        <Show
-                          when={filteredCatalog().length > 0}
-                          fallback={
-                            <div class="rounded-2xl border border-dashed border-stone-200 p-6 text-center text-xs text-[#7d7d7d]">
-                              {t(COPY.categories.empty)}
-                            </div>
-                          }
-                        >
-                          <For each={filteredCatalog()}>
-                            {(tr) => {
-                              const effective = tr.promoPrice ?? tr.price;
-                              const title = () => getLocalizedTreatmentTitle(tr, locale());
-                              const type = () => getLocalizedTreatmentType(tr, locale());
-                              return (
-                                <div class="flex items-center justify-between gap-3 rounded-2xl border border-stone-200/80 bg-[#fafaf9] px-4 py-3 transition-colors hover:border-[#56ab29]/45 hover:bg-white">
-                                  <div class="min-w-0 flex-1">
-                                    <div class="text-[11px] font-semibold text-[#36671b] uppercase">
-                                      {type()} · {tr.averageDuration} {t(COPY.categories.durationMin)}
-                                    </div>
-                                    <div class="truncate text-sm font-semibold text-[#111111]">
-                                      {title()}
-                                    </div>
-                                  </div>
-
-                                  <div class="flex shrink-0 items-center gap-3">
-                                    <div class="text-right">
-                                      <span class="font-display text-base font-bold text-[#111111] tabular-nums">
-                                        {formatEuroPrice(effective)}
-                                      </span>
-                                      <Show
-                                        when={
-                                          tr.promoPrice !== undefined && tr.promoPrice < tr.price
-                                        }
-                                      >
-                                        <span class="block text-[11px] text-[#7d7d7d] tabular-nums line-through">
-                                          {formatEuroPrice(tr.price)}
-                                        </span>
-                                      </Show>
-                                    </div>
-                                    <button
-                                      type="button"
-                                      onClick={() => addTreatmentId(tr.id)}
-                                      aria-label={`${t(COPY.giftPage.addTreatment)} ${title()}`}
-                                      class="cursor-pointer rounded-xl bg-[#111111] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#56ab29]"
-                                    >
-                                      + {t(COPY.giftPage.addTreatment)}
-                                    </button>
-                                  </div>
-                                </div>
-                              );
-                            }}
-                          </For>
+                    {/* Credit Amount Pills (0 or 50..150) */}
+                    <div>
+                      <div class="flex items-center justify-between gap-2">
+                        <label class="text-xs font-bold tracking-wider text-[#111111] uppercase">
+                          {t(COPY.giftPage.creditLabel)}
+                        </label>
+                        <Show when={giftDraft().credit > 0}>
+                          <span class="rounded-full bg-[#d3edc4] px-2.5 py-0.5 text-xs font-bold text-[#36671b] tabular-nums">
+                            {formatEuroPrice(giftDraft().credit)}
+                          </span>
                         </Show>
-                      </Show>
-                    </div>
-                  </div>
-
-                  {/* Selected treatments summary with quantity steppers */}
-                  <div class="border-t border-stone-100 pt-5">
-                    <h3 class="text-xs font-bold tracking-wider text-[#111111] uppercase">
-                      {t(COPY.giftPage.selectedTreatmentsTitle)}
-                    </h3>
-                    <Show
-                      when={groupedSelected().length > 0}
-                      fallback={
-                        <p class="mt-2 rounded-2xl border border-dashed border-stone-200 bg-[#fafaf9] px-4 py-4 text-xs text-[#7d7d7d]">
-                          {t(COPY.giftPage.noTreatmentsSelected)}
-                        </p>
-                      }
-                    >
-                      <ul class="mt-3 space-y-2.5">
-                        <For each={groupedSelected()}>
-                          {(entry) => {
-                            const title = () =>
-                              getLocalizedTreatmentTitle(entry.treatment, locale());
-                            const type = () =>
-                              getLocalizedTreatmentType(entry.treatment, locale());
+                      </div>
+                      <div class="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
+                        <For each={CREDIT_OPTIONS}>
+                          {(amount) => {
+                            const selected = () => giftDraft().credit === amount;
                             return (
-                              <li class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#56ab29]/25 bg-[#d3edc4]/25 px-4 py-3">
-                                <div class="min-w-0 flex-1">
-                                  <span class="text-[10px] font-semibold tracking-wider text-[#36671b] uppercase">
-                                    {type()}
-                                  </span>
-                                  <p class="truncate text-sm font-bold text-[#111111]">{title()}</p>
-                                </div>
-
-                                <div class="flex items-center gap-3">
-                                  <div class="inline-flex items-center rounded-xl border border-stone-300 bg-white">
-                                    <button
-                                      type="button"
-                                      aria-label={`Remove one ${title()}`}
-                                      onClick={() => decrementTreatmentId(entry.id)}
-                                      class="cursor-pointer px-2.5 py-1 text-sm font-semibold text-[#111111] hover:bg-stone-100"
-                                    >
-                                      −
-                                    </button>
-                                    <span class="px-2 text-xs font-bold tabular-nums">
-                                      {entry.quantity}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      aria-label={`Add one ${title()}`}
-                                      onClick={() => addTreatmentId(entry.id)}
-                                      class="cursor-pointer px-2.5 py-1 text-sm font-semibold text-[#111111] hover:bg-stone-100"
-                                    >
-                                      +
-                                    </button>
-                                  </div>
-                                  <span class="min-w-[64px] text-right font-display text-base font-bold text-[#111111] tabular-nums">
-                                    {formatEuroPrice(entry.lineTotal)}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    aria-label={`Delete ${title()}`}
-                                    onClick={() => removeTreatmentAll(entry.id)}
-                                    class="cursor-pointer rounded-lg p-1 text-xs text-[#7d7d7d] transition-colors hover:bg-white hover:text-[#111111]"
-                                  >
-                                    ✕
-                                  </button>
-                                </div>
-                              </li>
+                              <button
+                                type="button"
+                                aria-pressed={selected()}
+                                onClick={() => setCreditAmount(amount)}
+                                class={`cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold tabular-nums transition-all ${
+                                  selected()
+                                    ? "border-[#111111] bg-[#111111] text-[#d3ff00] shadow-xs"
+                                    : "border-black/10 bg-[#f7f7f6] text-[#111111] hover:border-[#56ab29]/50 hover:bg-white"
+                                }`}
+                              >
+                                {amount === 0
+                                  ? t(COPY.giftPage.creditNone)
+                                  : formatEuroPrice(amount)}
+                              </button>
                             );
                           }}
                         </For>
-                      </ul>
-                    </Show>
-                  </div>
-
-                  {/* Step 1 footer */}
-                  <div class="flex flex-wrap items-center justify-between gap-4 border-t border-stone-200 pt-5">
-                    <div>
-                      <p class="text-xs text-[#7d7d7d]">{t(COPY.giftPage.giftPriceLabel)}</p>
-                      <p class="font-display text-3xl font-bold text-[#111111] tabular-nums">
-                        {formatEuroPrice(giftTotal())}
-                      </p>
+                      </div>
                     </div>
-                    <Button
-                      variant="brand"
-                      disabled={giftTotal() <= 0}
-                      onClick={() => setStep(1)}
-                    >
-                      {t(COPY.giftPage.nextStep)} →
-                    </Button>
-                  </div>
+
+                    {/* Treatments Search & Catalog Picker */}
+                    <div class="border-t border-stone-100 pt-6">
+                      <label
+                        for="gift-treatment-search"
+                        class="block text-xs font-bold tracking-wider text-[#111111] uppercase"
+                      >
+                        {t(COPY.giftPage.treatmentsLabel)}
+                      </label>
+
+                      <div class="mt-3 flex items-center gap-2.5 rounded-2xl border border-black/12 bg-[#f7f7f6] px-4 py-2.5 focus-within:border-[#56ab29] focus-within:bg-white">
+                        <svg
+                          class="h-4 w-4 shrink-0 text-[#56ab29]"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          aria-hidden="true"
+                        >
+                          <circle cx="11" cy="11" r="8" />
+                          <path d="m21 21-4.3-4.3" />
+                        </svg>
+                        <input
+                          id="gift-treatment-search"
+                          type="search"
+                          value={searchQuery()}
+                          onInput={(e) => setSearchQuery(e.currentTarget.value)}
+                          placeholder={t(COPY.giftPage.treatmentsSearchPlaceholder)}
+                          class="w-full bg-transparent text-sm text-[#111111] placeholder:text-[#7d7d7d] focus:outline-none"
+                        />
+                      </div>
+
+                      {/* Category filter pills */}
+                      <Show when={categoryTabs().length > 0}>
+                        <div class="mt-3 flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCategory("all")}
+                            class={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                              selectedCategory() === "all"
+                                ? "bg-[#111111] text-white"
+                                : "bg-[#eeeeee] text-[#555555] hover:text-[#111111]"
+                            }`}
+                          >
+                            {t(COPY.categories.allFilter)}
+                          </button>
+                          <For each={categoryTabs().slice(0, 7)}>
+                            {(cat) => (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedCategory(cat.type)}
+                                class={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                                  selectedCategory() === cat.type
+                                    ? "bg-[#56ab29] text-white"
+                                    : "bg-[#eeeeee] text-[#555555] hover:text-[#111111]"
+                                }`}
+                              >
+                                {cat.displayType}
+                              </button>
+                            )}
+                          </For>
+                        </div>
+                      </Show>
+
+                      {/* Available treatments list */}
+                      <div class="mt-3 max-h-64 space-y-2 overflow-y-auto pr-1">
+                        <Show
+                          when={!isLoading() || treatments().length > 0}
+                          fallback={
+                            <div class="rounded-2xl border border-dashed border-stone-200 p-6 text-center text-xs text-[#7d7d7d]">
+                              {t(COPY.categories.loading)}
+                            </div>
+                          }
+                        >
+                          <Show
+                            when={filteredCatalog().length > 0}
+                            fallback={
+                              <div class="rounded-2xl border border-dashed border-stone-200 p-6 text-center text-xs text-[#7d7d7d]">
+                                {t(COPY.categories.empty)}
+                              </div>
+                            }
+                          >
+                            <For each={filteredCatalog()}>
+                              {(tr) => {
+                                const effective = tr.promoPrice ?? tr.price;
+                                const title = () => getLocalizedTreatmentTitle(tr, locale());
+                                const type = () => getLocalizedTreatmentType(tr, locale());
+                                return (
+                                  <div class="flex items-center justify-between gap-3 rounded-2xl border border-stone-200/80 bg-[#fafaf9] px-4 py-3 transition-colors hover:border-[#56ab29]/45 hover:bg-white">
+                                    <div class="min-w-0 flex-1">
+                                      <div class="text-[11px] font-semibold text-[#36671b] uppercase">
+                                        {type()} · {tr.averageDuration}{" "}
+                                        {t(COPY.categories.durationMin)}
+                                      </div>
+                                      <div class="truncate text-sm font-semibold text-[#111111]">
+                                        {title()}
+                                      </div>
+                                    </div>
+
+                                    <div class="flex shrink-0 items-center gap-3">
+                                      <div class="text-right">
+                                        <span class="font-display text-base font-bold text-[#111111] tabular-nums">
+                                          {formatEuroPrice(effective)}
+                                        </span>
+                                        <Show
+                                          when={
+                                            tr.promoPrice !== undefined && tr.promoPrice < tr.price
+                                          }
+                                        >
+                                          <span class="block text-[11px] text-[#7d7d7d] tabular-nums line-through">
+                                            {formatEuroPrice(tr.price)}
+                                          </span>
+                                        </Show>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => addTreatmentId(tr.id)}
+                                        aria-label={`${t(COPY.giftPage.addTreatment)} ${title()}`}
+                                        class="cursor-pointer rounded-xl bg-[#111111] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#56ab29]"
+                                      >
+                                        + {t(COPY.giftPage.addTreatment)}
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              }}
+                            </For>
+                          </Show>
+                        </Show>
+                      </div>
+                    </div>
+
+                    {/* Selected treatments summary with quantity steppers */}
+                    <div class="border-t border-stone-100 pt-5">
+                      <h3 class="text-xs font-bold tracking-wider text-[#111111] uppercase">
+                        {t(COPY.giftPage.selectedTreatmentsTitle)}
+                      </h3>
+                      <Show
+                        when={groupedSelected().length > 0}
+                        fallback={
+                          <p class="mt-2 rounded-2xl border border-dashed border-stone-200 bg-[#fafaf9] px-4 py-4 text-xs text-[#7d7d7d]">
+                            {t(COPY.giftPage.noTreatmentsSelected)}
+                          </p>
+                        }
+                      >
+                        <ul class="mt-3 space-y-2.5">
+                          <For each={groupedSelected()}>
+                            {(entry) => {
+                              const title = () =>
+                                getLocalizedTreatmentTitle(entry.treatment, locale());
+                              const type = () =>
+                                getLocalizedTreatmentType(entry.treatment, locale());
+                              return (
+                                <li class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#56ab29]/25 bg-[#d3edc4]/25 px-4 py-3">
+                                  <div class="min-w-0 flex-1">
+                                    <span class="text-[10px] font-semibold tracking-wider text-[#36671b] uppercase">
+                                      {type()}
+                                    </span>
+                                    <p class="truncate text-sm font-bold text-[#111111]">
+                                      {title()}
+                                    </p>
+                                  </div>
+
+                                  <div class="flex items-center gap-3">
+                                    <div class="inline-flex items-center rounded-xl border border-stone-300 bg-white">
+                                      <button
+                                        type="button"
+                                        aria-label={`Remove one ${title()}`}
+                                        onClick={() => decrementTreatmentId(entry.id)}
+                                        class="cursor-pointer px-2.5 py-1 text-sm font-semibold text-[#111111] hover:bg-stone-100"
+                                      >
+                                        −
+                                      </button>
+                                      <span class="px-2 text-xs font-bold tabular-nums">
+                                        {entry.quantity}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label={`Add one ${title()}`}
+                                        onClick={() => addTreatmentId(entry.id)}
+                                        class="cursor-pointer px-2.5 py-1 text-sm font-semibold text-[#111111] hover:bg-stone-100"
+                                      >
+                                        +
+                                      </button>
+                                    </div>
+                                    <span class="font-display min-w-[64px] text-right text-base font-bold text-[#111111] tabular-nums">
+                                      {formatEuroPrice(entry.lineTotal)}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      aria-label={`Delete ${title()}`}
+                                      onClick={() => removeTreatmentAll(entry.id)}
+                                      class="cursor-pointer rounded-lg p-1 text-xs text-[#7d7d7d] transition-colors hover:bg-white hover:text-[#111111]"
+                                    >
+                                      ✕
+                                    </button>
+                                  </div>
+                                </li>
+                              );
+                            }}
+                          </For>
+                        </ul>
+                      </Show>
+                    </div>
+
+                    {/* Step 1 footer */}
+                    <div class="flex flex-wrap items-center justify-between gap-4 border-t border-stone-200 pt-5">
+                      <div>
+                        <p class="text-xs text-[#7d7d7d]">{t(COPY.giftPage.giftPriceLabel)}</p>
+                        <div class="flex flex-wrap items-baseline gap-2.5">
+                          <p class="font-display text-3xl font-bold text-[#111111] tabular-nums">
+                            {formatEuroPrice(giftTotal())}
+                          </p>
+                          <Show when={treatmentsDiscount() > 0}>
+                            <span class="text-sm text-[#7d7d7d] tabular-nums line-through">
+                              {formatEuroPrice(giftOriginalTotal())}
+                            </span>
+                          </Show>
+                        </div>
+                        <Show when={treatmentsDiscount() > 0}>
+                          <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <span class="rounded-full bg-[#d3edc4] px-2.5 py-0.5 text-[11px] font-semibold text-[#36671b] tabular-nums">
+                              {t(COPY.cart.packDiscount)}: −{formatEuroPrice(treatmentsDiscount())}
+                            </span>
+                            <For each={appliedBonuses()}>
+                              {(bonus) => (
+                                <span class="rounded-full bg-[#eeeeee] px-2.5 py-0.5 text-[11px] font-medium text-[#111111]">
+                                  {bonus.quantity > 1 ? `${bonus.quantity}× ` : ""}
+                                  {bonus.title}
+                                </span>
+                              )}
+                            </For>
+                          </div>
+                        </Show>
+                      </div>
+                      <Button
+                        variant="brand"
+                        disabled={giftTotal() <= 0}
+                        onClick={() => setStep(1)}
+                      >
+                        {t(COPY.giftPage.nextStep)} →
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -930,68 +974,68 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
                       giftDraft().activeStep === 1 ? "translate-y-0" : "-translate-y-2"
                     }`}
                   >
-                  <p class="text-sm text-[#7d7d7d]">{t(COPY.giftPage.step2Desc)}</p>
+                    <p class="text-sm text-[#7d7d7d]">{t(COPY.giftPage.step2Desc)}</p>
 
-                  <div>
-                    <label
-                      for="gift-recipient-name"
-                      class="block text-xs font-bold tracking-wider text-[#111111] uppercase"
-                    >
-                      {t(COPY.giftPage.recipientNameLabel)} *
-                    </label>
-                    <input
-                      id="gift-recipient-name"
-                      type="text"
-                      autocomplete="off"
-                      value={giftDraft().name}
-                      onInput={(e) =>
-                        setGiftDraft((prev) => ({ ...prev, name: e.currentTarget.value }))
-                      }
-                      placeholder={t(COPY.giftPage.recipientNamePlaceholder)}
-                      class="mt-2 w-full rounded-2xl border border-black/15 bg-[#f7f7f6] px-4 py-3 text-sm text-[#111111] placeholder:text-[#7d7d7d] focus:border-[#56ab29] focus:bg-white focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <div class="flex items-center justify-between">
+                    <div>
                       <label
-                        for="gift-dedication"
+                        for="gift-recipient-name"
                         class="block text-xs font-bold tracking-wider text-[#111111] uppercase"
                       >
-                        {t(COPY.giftPage.dedicationLabel)}
+                        {t(COPY.giftPage.recipientNameLabel)} *
                       </label>
-                      <span class="text-[11px] text-[#7d7d7d] tabular-nums">
-                        {giftDraft().message.length}/140
-                      </span>
+                      <input
+                        id="gift-recipient-name"
+                        type="text"
+                        autocomplete="off"
+                        value={giftDraft().name}
+                        onInput={(e) =>
+                          setGiftDraft((prev) => ({ ...prev, name: e.currentTarget.value }))
+                        }
+                        placeholder={t(COPY.giftPage.recipientNamePlaceholder)}
+                        class="mt-2 w-full rounded-2xl border border-black/15 bg-[#f7f7f6] px-4 py-3 text-sm text-[#111111] placeholder:text-[#7d7d7d] focus:border-[#56ab29] focus:bg-white focus:outline-none"
+                      />
                     </div>
-                    <textarea
-                      id="gift-dedication"
-                      rows={3}
-                      maxLength={140}
-                      value={giftDraft().message}
-                      onInput={(e) =>
-                        setGiftDraft((prev) => ({ ...prev, message: e.currentTarget.value }))
-                      }
-                      placeholder={t(COPY.giftPage.dedicationPlaceholder)}
-                      class="mt-2 w-full rounded-2xl border border-black/15 bg-[#f7f7f6] px-4 py-3 text-sm text-[#111111] placeholder:text-[#7d7d7d] focus:border-[#56ab29] focus:bg-white focus:outline-none"
-                    />
-                  </div>
 
-                  <div class="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-5">
-                    <Button variant="ghost" onClick={() => setStep(0)}>
-                      ← {t(COPY.giftPage.prevStep)}
-                    </Button>
-                    <Button
-                      variant="brand"
-                      disabled={!giftDraft().name.trim()}
-                      onClick={() => {
-                        setPreviewPage(1);
-                        setStep(2);
-                      }}
-                    >
-                      {t(COPY.giftPage.nextStep)} →
-                    </Button>
-                  </div>
+                    <div>
+                      <div class="flex items-center justify-between">
+                        <label
+                          for="gift-dedication"
+                          class="block text-xs font-bold tracking-wider text-[#111111] uppercase"
+                        >
+                          {t(COPY.giftPage.dedicationLabel)}
+                        </label>
+                        <span class="text-[11px] text-[#7d7d7d] tabular-nums">
+                          {giftDraft().message.length}/140
+                        </span>
+                      </div>
+                      <textarea
+                        id="gift-dedication"
+                        rows={3}
+                        maxLength={140}
+                        value={giftDraft().message}
+                        onInput={(e) =>
+                          setGiftDraft((prev) => ({ ...prev, message: e.currentTarget.value }))
+                        }
+                        placeholder={t(COPY.giftPage.dedicationPlaceholder)}
+                        class="mt-2 w-full rounded-2xl border border-black/15 bg-[#f7f7f6] px-4 py-3 text-sm text-[#111111] placeholder:text-[#7d7d7d] focus:border-[#56ab29] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-5">
+                      <Button variant="ghost" onClick={() => setStep(0)}>
+                        ← {t(COPY.giftPage.prevStep)}
+                      </Button>
+                      <Button
+                        variant="brand"
+                        disabled={!giftDraft().name.trim()}
+                        onClick={() => {
+                          setPreviewPage(1);
+                          setStep(2);
+                        }}
+                      >
+                        {t(COPY.giftPage.nextStep)} →
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1047,127 +1091,129 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
                       giftDraft().activeStep === 2 ? "translate-y-0" : "-translate-y-2"
                     }`}
                   >
-                  <p class="text-sm text-[#7d7d7d]">{t(COPY.giftPage.step3Desc)}</p>
+                    <p class="text-sm text-[#7d7d7d]">{t(COPY.giftPage.step3Desc)}</p>
 
-                  {/* Preview mode switcher */}
-                  <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div
-                      class="inline-flex rounded-xl border border-black/10 bg-[#eeeeee] p-1 text-xs font-semibold"
-                      role="tablist"
+                    {/* Preview mode switcher */}
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                      <div
+                        class="inline-flex rounded-xl border border-black/10 bg-[#eeeeee] p-1 text-xs font-semibold"
+                        role="tablist"
+                      >
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={previewMode() === "card"}
+                          onClick={() => setPreviewMode("card")}
+                          class={`cursor-pointer rounded-lg px-3.5 py-1.5 transition-colors ${
+                            previewMode() === "card"
+                              ? "bg-[#111111] text-white"
+                              : "text-[#555555] hover:text-[#111111]"
+                          }`}
+                        >
+                          {t(COPY.giftPage.tabCardPreview)}
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={previewMode() === "pdf"}
+                          onClick={() => setPreviewMode("pdf")}
+                          class={`cursor-pointer rounded-lg px-3.5 py-1.5 transition-colors ${
+                            previewMode() === "pdf"
+                              ? "bg-[#111111] text-white"
+                              : "text-[#555555] hover:text-[#111111]"
+                          }`}
+                        >
+                          {t(COPY.giftPage.tabPdfPreview)}
+                        </button>
+                      </div>
+
+                      <div class="flex flex-wrap items-center gap-3 text-xs font-semibold">
+                        <a
+                          href={pdfPreviewUrl()}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="text-[#36671b] underline decoration-[#56ab29] underline-offset-4 hover:text-[#111111]"
+                        >
+                          {t(COPY.giftPage.openPdfNewTab)} ↗
+                        </a>
+                        <a
+                          href={pdfDownloadUrl()}
+                          download="tarjeta-regalo-inandout.pdf"
+                          class="rounded-xl border border-black/15 bg-white px-3 py-1.5 text-[#111111] transition-colors hover:bg-[#eeeeee]"
+                        >
+                          ↓ {t(COPY.giftPage.downloadPdf)}
+                        </a>
+                      </div>
+                    </div>
+
+                    <Show
+                      when={previewMode() === "card"}
+                      fallback={
+                        <div class="animate-card-swap space-y-3">
+                          <iframe
+                            title={t(COPY.giftPage.tabPdfPreview)}
+                            src={giftDraft().activeStep === 2 ? pdfPreviewUrl() : undefined}
+                            class="h-[380px] w-full rounded-2xl border border-black/10 bg-[#111111]"
+                          />
+                          <p class="text-center text-xs text-[#7d7d7d]">
+                            <a
+                              href={pdfPreviewUrl()}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              class="font-semibold text-[#36671b] underline"
+                            >
+                              {t(COPY.giftPage.openPdfNewTab)}
+                            </a>
+                          </p>
+                        </div>
+                      }
                     >
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={previewMode() === "card"}
-                        onClick={() => setPreviewMode("card")}
-                        class={`cursor-pointer rounded-lg px-3.5 py-1.5 transition-colors ${
-                          previewMode() === "card"
-                            ? "bg-[#111111] text-white"
-                            : "text-[#555555] hover:text-[#111111]"
-                        }`}
-                      >
-                        {t(COPY.giftPage.tabCardPreview)}
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={previewMode() === "pdf"}
-                        onClick={() => setPreviewMode("pdf")}
-                        class={`cursor-pointer rounded-lg px-3.5 py-1.5 transition-colors ${
-                          previewMode() === "pdf"
-                            ? "bg-[#111111] text-white"
-                            : "text-[#555555] hover:text-[#111111]"
-                        }`}
-                      >
-                        {t(COPY.giftPage.tabPdfPreview)}
-                      </button>
-                    </div>
+                      <div>
+                        <Show when={previewPage()} keyed>
+                          {(page) => (
+                            <div class="animate-card-swap">{renderPreviewSlide(page)}</div>
+                          )}
+                        </Show>
 
-                    <div class="flex flex-wrap items-center gap-3 text-xs font-semibold">
-                      <a
-                        href={pdfPreviewUrl()}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="text-[#36671b] underline decoration-[#56ab29] underline-offset-4 hover:text-[#111111]"
-                      >
-                        {t(COPY.giftPage.openPdfNewTab)} ↗
-                      </a>
-                      <a
-                        href={pdfDownloadUrl()}
-                        download="tarjeta-regalo-inandout.pdf"
-                        class="rounded-xl border border-black/15 bg-white px-3 py-1.5 text-[#111111] transition-colors hover:bg-[#eeeeee]"
-                      >
-                        ↓ {t(COPY.giftPage.downloadPdf)}
-                      </a>
-                    </div>
-                  </div>
-
-                  <Show
-                    when={previewMode() === "card"}
-                    fallback={
-                      <div class="animate-card-swap space-y-3">
-                        <iframe
-                          title={t(COPY.giftPage.tabPdfPreview)}
-                          src={giftDraft().activeStep === 2 ? pdfPreviewUrl() : undefined}
-                          class="h-[380px] w-full rounded-2xl border border-black/10 bg-[#111111]"
-                        />
-                        <p class="text-center text-xs text-[#7d7d7d]">
-                          <a
-                            href={pdfPreviewUrl()}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="font-semibold text-[#36671b] underline"
+                        <div class="mt-4 flex items-center justify-between rounded-2xl border border-black/8 bg-[#f7f7f6] px-4 py-2.5">
+                          <button
+                            type="button"
+                            disabled={previewPage() <= 1}
+                            onClick={() => setPreviewPage((p) => Math.max(1, p - 1))}
+                            class="cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold text-[#111111] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
                           >
-                            {t(COPY.giftPage.openPdfNewTab)}
-                          </a>
-                        </p>
+                            ← {t(COPY.giftPage.prevStep)}
+                          </button>
+                          <span class="text-xs font-bold text-[#111111] tabular-nums">
+                            {t(COPY.giftPage.pageCounterPrefix)} {previewPage()}{" "}
+                            {t(COPY.giftPage.pageCounterOf)} {totalPreviewPages()}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={previewPage() >= totalPreviewPages()}
+                            onClick={() =>
+                              setPreviewPage((p) => Math.min(totalPreviewPages(), p + 1))
+                            }
+                            class="cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold text-[#111111] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            {t(COPY.giftPage.nextStep)} →
+                          </button>
+                        </div>
                       </div>
-                    }
-                  >
-                    <div>
-                      <Show when={previewPage()} keyed>
-                        {(page) => <div class="animate-card-swap">{renderPreviewSlide(page)}</div>}
-                      </Show>
+                    </Show>
 
-                      <div class="mt-4 flex items-center justify-between rounded-2xl border border-black/8 bg-[#f7f7f6] px-4 py-2.5">
-                        <button
-                          type="button"
-                          disabled={previewPage() <= 1}
-                          onClick={() => setPreviewPage((p) => Math.max(1, p - 1))}
-                          class="cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold text-[#111111] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          ← {t(COPY.giftPage.prevStep)}
-                        </button>
-                        <span class="text-xs font-bold text-[#111111] tabular-nums">
-                          {t(COPY.giftPage.pageCounterPrefix)} {previewPage()}{" "}
-                          {t(COPY.giftPage.pageCounterOf)} {totalPreviewPages()}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={previewPage() >= totalPreviewPages()}
-                          onClick={() =>
-                            setPreviewPage((p) => Math.min(totalPreviewPages(), p + 1))
-                          }
-                          class="cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold text-[#111111] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          {t(COPY.giftPage.nextStep)} →
-                        </button>
-                      </div>
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-5">
+                      <Button variant="ghost" onClick={() => setStep(1)}>
+                        ← {t(COPY.giftPage.prevStep)}
+                      </Button>
+                      <Button
+                        variant="brand"
+                        disabled={!giftDraft().name.trim() || giftTotal() <= 0}
+                        onClick={handleAddGiftToCart}
+                      >
+                        {t(COPY.giftPage.addGiftToCart)} · {formatEuroPrice(giftTotal())}
+                      </Button>
                     </div>
-                  </Show>
-
-                  <div class="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-5">
-                    <Button variant="ghost" onClick={() => setStep(1)}>
-                      ← {t(COPY.giftPage.prevStep)}
-                    </Button>
-                    <Button
-                      variant="brand"
-                      disabled={!giftDraft().name.trim() || giftTotal() <= 0}
-                      onClick={handleAddGiftToCart}
-                    >
-                      {t(COPY.giftPage.addGiftToCart)} · {formatEuroPrice(giftTotal())}
-                    </Button>
-                  </div>
                   </div>
                 </div>
               </div>
@@ -1198,10 +1244,35 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
                 </div>
                 <div class="flex items-center justify-between text-[#555555]">
                   <span>{t(COPY.giftPage.selectedTreatmentsTitle)}</span>
-                  <span class="font-bold text-[#111111] tabular-nums">
-                    {formatEuroPrice(treatmentsTotal())}
-                  </span>
+                  <div class="flex items-baseline gap-1.5">
+                    <Show when={treatmentsDiscount() > 0}>
+                      <span class="text-[11px] text-[#7d7d7d] tabular-nums line-through">
+                        {formatEuroPrice(treatmentsOriginalTotal())}
+                      </span>
+                    </Show>
+                    <span class="font-bold text-[#111111] tabular-nums">
+                      {formatEuroPrice(treatmentsTotal())}
+                    </span>
+                  </div>
                 </div>
+                <Show when={treatmentsDiscount() > 0}>
+                  <div class="rounded-xl border border-[#56ab29]/30 bg-[#d3edc4]/40 px-3 py-2">
+                    <div class="flex items-center justify-between text-[11px] font-semibold text-[#36671b]">
+                      <span>{t(COPY.cart.packDiscount)}</span>
+                      <span class="tabular-nums">−{formatEuroPrice(treatmentsDiscount())}</span>
+                    </div>
+                    <div class="mt-1 flex flex-wrap gap-1">
+                      <For each={appliedBonuses()}>
+                        {(bonus) => (
+                          <span class="rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-semibold text-[#36671b]">
+                            {bonus.quantity > 1 ? `${bonus.quantity}× ` : ""}
+                            {bonus.title}
+                          </span>
+                        )}
+                      </For>
+                    </div>
+                  </div>
+                </Show>
                 <div class="flex items-center justify-between border-t border-stone-100 pt-2.5 text-sm font-bold text-[#111111]">
                   <span>{t(COPY.giftPage.giftPriceLabel)}</span>
                   <span class="font-display text-xl tabular-nums">
@@ -1236,25 +1307,19 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
               <h3 class="font-display text-lg font-bold text-[#111111] uppercase">
                 {t(COPY.giftPage.how1Title)}
               </h3>
-              <p class="mt-2 text-sm leading-relaxed text-[#555555]">
-                {t(COPY.giftPage.how1Desc)}
-              </p>
+              <p class="mt-2 text-sm leading-relaxed text-[#555555]">{t(COPY.giftPage.how1Desc)}</p>
             </div>
             <div class="rounded-2xl bg-[#f7f7f6] p-5">
               <h3 class="font-display text-lg font-bold text-[#111111] uppercase">
                 {t(COPY.giftPage.how2Title)}
               </h3>
-              <p class="mt-2 text-sm leading-relaxed text-[#555555]">
-                {t(COPY.giftPage.how2Desc)}
-              </p>
+              <p class="mt-2 text-sm leading-relaxed text-[#555555]">{t(COPY.giftPage.how2Desc)}</p>
             </div>
             <div class="rounded-2xl bg-[#f7f7f6] p-5">
               <h3 class="font-display text-lg font-bold text-[#111111] uppercase">
                 {t(COPY.giftPage.how3Title)}
               </h3>
-              <p class="mt-2 text-sm leading-relaxed text-[#555555]">
-                {t(COPY.giftPage.how3Desc)}
-              </p>
+              <p class="mt-2 text-sm leading-relaxed text-[#555555]">{t(COPY.giftPage.how3Desc)}</p>
             </div>
           </div>
         </div>

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   beautyCenterSchema,
   canOperateInCenter,
+  publicBonusSchema,
   publicCenterSchema,
   publicTreatmentSchema,
   userRoleSchema,
@@ -95,5 +96,41 @@ describe("domain schemas", () => {
     expect("needRoom" in parsed).toBe(false);
     expect("creation" in parsed).toBe(false);
     expect("_id" in parsed).toBe(false);
+  });
+
+  it("validates public bonus DTO and strips internal fields", () => {
+    const parsed = publicBonusSchema.parse({
+      _id: "641f447be6e56816dae57219",
+      id: "TAR-25",
+      position: 1,
+      title: "Hilo Cejas (5 sesiones)",
+      description: "Bono de cinco sesiones de depilación con hilo de cejas.",
+      price: 40,
+      regularPrice: 50,
+      credit: 0,
+      totalSessions: 5,
+      from: 1514761200000,
+      to: 4102527599000,
+      deleted: false,
+      treatments: [
+        {
+          id: "TRT-47",
+          quantity: 5,
+          title: "Diseño y depilación de cejas",
+          type: "Depilación con Hilo",
+          price: 10,
+          photo: "",
+          averageDuration: 20,
+        },
+      ],
+    });
+
+    expect(parsed.id).toBe("TAR-25");
+    expect(parsed.regularPrice).toBe(50);
+    expect(parsed.totalSessions).toBe(5);
+    expect("_id" in parsed).toBe(false);
+    expect("from" in parsed).toBe(false);
+    expect("to" in parsed).toBe(false);
+    expect("deleted" in parsed).toBe(false);
   });
 });

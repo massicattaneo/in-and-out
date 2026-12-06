@@ -1,4 +1,4 @@
-import type { PublicTreatment } from "@in-and-out/domain";
+import type { PublicBonus, PublicBonusTreatment, PublicTreatment } from "@in-and-out/domain";
 import type { Locale, LocalizedText } from "./i18n";
 
 export type TreatmentSpecialtyId = "threading" | "indiba" | "facials" | "body";
@@ -173,6 +173,12 @@ export function detectLocaleFromPath(pathname: string): Locale {
     pathname.startsWith("/en/") ||
     pathname === "/treatments" ||
     pathname.startsWith("/treatments/") ||
+    pathname === "/packs" ||
+    pathname.startsWith("/packs/") ||
+    pathname === "/bonuses" ||
+    pathname.startsWith("/bonuses/") ||
+    pathname === "/gift-beauty" ||
+    pathname.startsWith("/gift-beauty/") ||
     pathname === "/gift" ||
     pathname.startsWith("/gift/") ||
     pathname === "/my-gift-card" ||
@@ -188,9 +194,14 @@ export function getLocaleBasePath(locale: Locale): string {
   return `/${locale}`;
 }
 
-/** Returns the localized gift card creator path (`/es/regala` or `/en/gift`). */
+/** Returns the localized gift card creator path (`/es/regala-belleza` or `/en/gift-beauty`). */
 export function getGiftBasePath(locale: Locale): string {
-  return locale === "en" ? "/en/gift" : "/es/regala";
+  return locale === "en" ? "/en/gift-beauty" : "/es/regala-belleza";
+}
+
+/** Returns the localized bonus packs catalog path (`/es/bonos` or `/en/packs`). */
+export function getBonusesBasePath(locale: Locale): string {
+  return locale === "en" ? "/en/packs" : "/es/bonos";
 }
 
 /** Returns the localized gift card viewer base path (`/es/mi-tarjeta-regalo` or `/en/my-gift-card`). */
@@ -258,7 +269,8 @@ export function getCategorySlugForLocale(
 
 /** Returns the canonical category subpage href for a treatment or category summary in the given locale. */
 export function getCategoryHref(
-  target: Pick<PublicTreatment, "type" | "translations"> | Pick<TreatmentTypeTab, "esSlug" | "enSlug">,
+  target:
+    Pick<PublicTreatment, "type" | "translations"> | Pick<TreatmentTypeTab, "esSlug" | "enSlug">,
   locale: Locale = "es",
 ): string {
   const slug =
@@ -427,9 +439,7 @@ export function findCategoryBySlug(
   if (!normalizedSlug) return undefined;
   return getTreatmentTypeTabs(treatments, locale).find(
     (tab) =>
-      tab.slug === normalizedSlug ||
-      tab.esSlug === normalizedSlug ||
-      tab.enSlug === normalizedSlug,
+      tab.slug === normalizedSlug || tab.esSlug === normalizedSlug || tab.enSlug === normalizedSlug,
   );
 }
 
@@ -455,15 +465,23 @@ export function buildAlternateLocalePath(
   const segments = cleanPath.split("/").filter(Boolean);
   const currentLocale = detectLocaleFromPath(cleanPath);
 
-  const withoutLocale =
-    segments[0] === "es" || segments[0] === "en" ? segments.slice(1) : segments;
+  const withoutLocale = segments[0] === "es" || segments[0] === "en" ? segments.slice(1) : segments;
 
   if (withoutLocale.length === 0) {
     return `${getLocaleBasePath(targetLocale)}${search}${hash}`;
   }
 
   const section = withoutLocale[0];
-  if (section === "regala" || section === "gift") {
+  if (section === "bonos" || section === "packs" || section === "bonuses") {
+    return `${getBonusesBasePath(targetLocale)}${search}${hash}`;
+  }
+
+  if (
+    section === "regala-belleza" ||
+    section === "regala" ||
+    section === "gift-beauty" ||
+    section === "gift"
+  ) {
     return `${getGiftBasePath(targetLocale)}${search}${hash}`;
   }
 
@@ -511,6 +529,48 @@ export function resolveTreatmentImage(treatment: Pick<PublicTreatment, "photo" |
     SPECIALTY_DEFINITIONS.find((def) => def.id === specialtyId)?.image ??
     "/assets/images/treatment-facial.jpg"
   );
+}
+
+/** Returns the localized title of a treatment included inside a bonus pack. */
+export function getLocalizedBonusTreatmentTitle(
+  item: PublicBonusTreatment,
+  locale: Locale,
+): string {
+  if (locale === "en" && item.translations?.en.title) {
+    return item.translations.en.title;
+  }
+  return item.title ?? item.id;
+}
+
+/** Returns the localized category type of a treatment included inside a bonus pack. */
+export function getLocalizedBonusTreatmentType(item: PublicBonusTreatment, locale: Locale): string {
+  if (locale === "en" && item.translations?.en.type) {
+    return item.translations.en.type;
+  }
+  return item.type ?? "";
+}
+
+/** Resolves a safe editorial or remote image for a bonus pack based on its included treatments. */
+export function resolveBonusImage(bonus: Pick<PublicBonus, "treatments">): string {
+  for (const tr of bonus.treatments) {
+    const photo = tr.photo?.trim() ?? "";
+    if (
+      photo.startsWith("http://") ||
+      photo.startsWith("https://") ||
+      photo.startsWith("/assets/")
+    ) {
+      return photo;
+    }
+  }
+  const primaryType = bonus.treatments.find((tr) => tr.type)?.type ?? "";
+  if (primaryType) {
+    const specialtyId = resolveTreatmentSpecialty(primaryType);
+    return (
+      SPECIALTY_DEFINITIONS.find((def) => def.id === specialtyId)?.image ??
+      "/assets/images/treatment-facial.jpg"
+    );
+  }
+  return "/assets/images/treatment-facial.jpg";
 }
 
 /** Formats Euro price cleanly without trailing `.00` for whole numbers. */

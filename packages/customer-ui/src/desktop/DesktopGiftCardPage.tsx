@@ -134,7 +134,7 @@ function DesktopGiftCardPageContent(props: DesktopGiftCardPageProps) {
                 es: getGiftCardHref(rawId(), "es"),
                 en: getGiftCardHref(rawId(), "en"),
               }
-            : { es: "/es/regala", en: "/en/gift" }
+            : { es: "/es/regala-belleza", en: "/en/gift-beauty" }
         }
         image="/assets/images/promo-editorial.jpg"
       />
@@ -224,7 +224,7 @@ function DesktopGiftCardPageContent(props: DesktopGiftCardPageProps) {
                     </p>
                     <Show when={currentGift().message}>
                       {(msg) => (
-                        <blockquote class="mt-5 border-l-2 border-[#56ab29] pl-4 text-sm italic text-stone-200">
+                        <blockquote class="mt-5 border-l-2 border-[#56ab29] pl-4 text-sm text-stone-200 italic">
                           “{msg()}”
                         </blockquote>
                       )}
@@ -418,10 +418,7 @@ export function DesktopGiftCardPage(props: DesktopGiftCardPageProps) {
           </div>
         }
       >
-        <Show
-          when={props.giftId !== undefined}
-          fallback={<RoutedGiftCardPageContent {...props} />}
-        >
+        <Show when={props.giftId !== undefined} fallback={<RoutedGiftCardPageContent {...props} />}>
           <DesktopGiftCardPageContent {...props} />
         </Show>
       </Suspense>

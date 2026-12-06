@@ -77,10 +77,7 @@ describe("DesktopGiftCardPage", () => {
       <MemoryRouter
         history={history}
         root={(routeProps) => (
-          <DesktopShell
-            fetchCenters={loadSampleCenters}
-            fetchTreatments={loadSampleTreatments}
-          >
+          <DesktopShell fetchCenters={loadSampleCenters} fetchTreatments={loadSampleTreatments}>
             {routeProps.children}
           </DesktopShell>
         )}
@@ -88,10 +85,7 @@ describe("DesktopGiftCardPage", () => {
         <Route
           path="/es/mi-tarjeta-regalo/:id"
           component={() => (
-            <DesktopGiftCardPage
-              fetchGift={loadGift}
-              onBookTreatment={onBookTreatment}
-            />
+            <DesktopGiftCardPage fetchGift={loadGift} onBookTreatment={onBookTreatment} />
           )}
         />
       </MemoryRouter>
@@ -120,10 +114,7 @@ describe("DesktopGiftCardPage", () => {
       <MemoryRouter
         history={history}
         root={(routeProps) => (
-          <DesktopShell
-            fetchCenters={loadSampleCenters}
-            fetchTreatments={loadSampleTreatments}
-          >
+          <DesktopShell fetchCenters={loadSampleCenters} fetchTreatments={loadSampleTreatments}>
             {routeProps.children}
           </DesktopShell>
         )}
@@ -142,6 +133,6 @@ describe("DesktopGiftCardPage", () => {
       .toBeVisible();
     await expect
       .element(screen.getByRole("link", { name: /Crear tarjeta regalo/i }))
-      .toHaveAttribute("href", "/es/regala");
+      .toHaveAttribute("href", "/es/regala-belleza");
   });
 });

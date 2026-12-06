@@ -11,6 +11,7 @@ import {
   useContext,
 } from "solid-js";
 import { isServer } from "solid-js/web";
+import { useBonuses } from "./bonusesStore";
 import { useCart } from "./cartStore";
 import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
@@ -18,13 +19,16 @@ import { COPY, useLocale, type Locale } from "./i18n";
 import { PROMO_ITEMS, SHOP_PRODUCTS } from "./mockCatalog";
 import {
   buildAlternateLocalePath,
+  getBonusesBasePath,
   getGiftBasePath,
   getLocaleBasePath,
+  getLocalizedBonusTreatmentTitle,
   getLocalizedTreatmentDescription,
   getLocalizedTreatmentTitle,
   getLocalizedTreatmentType,
   getTreatmentHref,
   getTreatmentsBasePath,
+  resolveBonusImage,
   resolveTreatmentImage,
 } from "./treatmentHelpers";
 import { useTreatments } from "./treatmentsStore";
@@ -57,6 +61,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
   const { totalCount, openDrawer, addItem } = useCart();
   const { centers, selectCenter } = useCenters();
   const { treatments } = useTreatments();
+  const { bonuses } = useBonuses();
   const router = useContext(RouterContext);
 
   const switchLocale = (next: Locale) => {
@@ -180,7 +185,30 @@ export function DesktopHeader(props: DesktopHeaderProps) {
       action: "add",
     }));
 
-    return [...treatmentHits, ...promoHits, ...productHits].slice(0, 6);
+    const bonusHits: SearchHit[] = bonuses()
+      .filter((bonus) => {
+        const titleMatch = bonus.title.toLowerCase().includes(query);
+        const descMatch = bonus.description.toLowerCase().includes(query);
+        const trMatch = bonus.treatments.some((tr) =>
+          getLocalizedBonusTreatmentTitle(tr, currentLocale).toLowerCase().includes(query),
+        );
+        return titleMatch || descMatch || trMatch;
+      })
+      .map((bonus) => ({
+        id: bonus.id,
+        title: bonus.title,
+        meta: `${t(COPY.nav.bonuses)} · ${bonus.totalSessions} ${
+          bonus.totalSessions === 1
+            ? t(COPY.bonusesPage.sessionSingle)
+            : t(COPY.bonusesPage.sessionPlural)
+        }`,
+        price: bonus.price,
+        image: resolveBonusImage(bonus),
+        href: `${getBonusesBasePath(currentLocale)}#${encodeURIComponent(bonus.id)}`,
+        action: "navigate",
+      }));
+
+    return [...treatmentHits, ...bonusHits, ...promoHits, ...productHits].slice(0, 6);
   });
 
   const handleSelectHit = (hit: SearchHit) => {
@@ -240,6 +268,12 @@ export function DesktopHeader(props: DesktopHeaderProps) {
             class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
           >
             {t(COPY.nav.treatments)}
+          </a>
+          <a
+            href={getBonusesBasePath(locale())}
+            class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            {t(COPY.nav.bonuses)}
           </a>
           <a
             href={`${getLocaleBasePath(locale())}#promotions`}

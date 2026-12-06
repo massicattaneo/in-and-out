@@ -2,6 +2,11 @@ import { apiError, unwrapOrThrowTRPC, type ApiError } from "@in-and-out/domain";
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
 import { z } from "zod";
 import {
+  buildPublicBonuses,
+  fetchActiveBonusCards,
+  fetchAllNonDeletedTreatments,
+} from "../repositories/bonuses.js";
+import {
   buildPublicCenters,
   deriveWeeklyHoursByCenter,
   fetchActivePhysicalCenters,
@@ -109,6 +114,30 @@ export const appRouter = router({
           .map(({ treatments, promotions, bookingCounts }) =>
             buildMostRequestedTreatments(treatments, promotions, bookingCounts, 5),
           ),
+      );
+    }),
+  }),
+  bonuses: router({
+    list: publicProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "bonusCards",
+            parallel: true,
+            execute: ({ mongodb }) =>
+              fromMongoPromise(fetchActiveBonusCards(mongodb), "Failed to load bonus packs"),
+          })
+          .step({
+            name: "treatments",
+            parallel: true,
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                fetchAllNonDeletedTreatments(mongodb),
+                "Failed to load bonus treatment details",
+              ),
+          })
+          .run()
+          .map(({ bonusCards, treatments }) => buildPublicBonuses(bonusCards, treatments)),
       );
     }),
   }),

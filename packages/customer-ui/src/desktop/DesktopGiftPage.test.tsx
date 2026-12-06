@@ -1,4 +1,4 @@
-import type { PublicCenter, PublicTreatment } from "@in-and-out/domain";
+import type { PublicBonus, PublicCenter, PublicTreatment } from "@in-and-out/domain";
 import { createMemoryHistory, MemoryRouter, Route } from "@solidjs/router";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-solid";
@@ -62,30 +62,40 @@ const SAMPLE_TREATMENTS: PublicTreatment[] = [
 
 const loadSampleCenters = async () => SAMPLE_CENTERS;
 const loadSampleTreatments = async () => SAMPLE_TREATMENTS;
+const SAMPLE_BONUSES: PublicBonus[] = [
+  {
+    id: "TAR-28",
+    position: 1,
+    title: "Hilo Cejas (10 sesiones)",
+    description: "Bono 10 sesiones cejas con hilo.",
+    price: 80,
+    regularPrice: 120,
+    credit: 0,
+    totalSessions: 10,
+    treatments: [{ id: "TRT-47", quantity: 10 }],
+  },
+];
+const loadSampleBonuses = async () => SAMPLE_BONUSES;
 
 describe("DesktopGiftPage", () => {
   it("guides the user through credit, treatments, recipient name, multi-page preview, PDF link, and adding to cart", async () => {
     window.localStorage.removeItem("inandout.create-gift");
 
     const history = createMemoryHistory();
-    history.set({ value: "/es/regala" });
+    history.set({ value: "/es/regala-belleza" });
 
     const screen = render(() => (
-      <CustomerPlatformProvider
-        adapter={{ platform: "web", apiBaseUrl: "http://localhost:4000" }}
-      >
+      <CustomerPlatformProvider adapter={{ platform: "web", apiBaseUrl: "http://localhost:4000" }}>
         <MemoryRouter
           history={history}
           root={(routeProps) => (
-            <DesktopShell
-              fetchCenters={loadSampleCenters}
-              fetchTreatments={loadSampleTreatments}
-            >
+            <DesktopShell fetchCenters={loadSampleCenters} fetchTreatments={loadSampleTreatments}>
               {routeProps.children}
             </DesktopShell>
           )}
         >
-          <Route path="/es/regala" component={DesktopGiftPage} />
+          <Route path="/es/regala-belleza" component={DesktopGiftPage} />
+          <Route path="/en/gift-beauty" component={DesktopGiftPage} />
         </MemoryRouter>
       </CustomerPlatformProvider>
     ));
@@ -132,5 +142,62 @@ describe("DesktopGiftPage", () => {
     await expect.element(screen.getByRole("dialog", { name: "Tu cesta" })).toBeVisible();
     await expect.element(screen.getByText("Regalo para Lucía Fernández")).toBeVisible();
     await expect.element(screen.getByRole("link", { name: /Ver PDF/i })).toBeVisible();
+
+    // Switch language to EN -> navigates to /en/gift-beauty
+    await screen.getByRole("button", { name: "Close", exact: true }).click();
+    await screen.getByRole("button", { name: "EN", exact: true }).click();
+    expect(history.get()).toBe("/en/gift-beauty");
+  });
+
+  it("automatically applies matching bonus pack discounts when 10 treatments are added to a gift", async () => {
+    window.localStorage.removeItem("inandout.create-gift");
+
+    const history = createMemoryHistory();
+    history.set({ value: "/es/regala-belleza" });
+
+    const screen = render(() => (
+      <CustomerPlatformProvider adapter={{ platform: "web", apiBaseUrl: "http://localhost:4000" }}>
+        <MemoryRouter
+          history={history}
+          root={(routeProps) => (
+            <DesktopShell
+              fetchCenters={loadSampleCenters}
+              fetchTreatments={loadSampleTreatments}
+              fetchBonuses={loadSampleBonuses}
+            >
+              {routeProps.children}
+            </DesktopShell>
+          )}
+        >
+          <Route path="/es/regala-belleza" component={DesktopGiftPage} />
+        </MemoryRouter>
+      </CustomerPlatformProvider>
+    ));
+
+    await expect
+      .element(screen.getByRole("heading", { level: 1, name: /Crea tu tarjeta regalo/i }))
+      .toBeVisible();
+
+    // Add TRT-47 (12 € each) 10 times -> 120 € regular, 80 € with Hilo Cejas (10 sesiones)
+    const addBtn = screen.getByRole("button", { name: /Añadir Cejas con hilo/i });
+    for (let i = 0; i < 10; i += 1) {
+      await addBtn.click();
+    }
+
+    await expect.element(screen.getByText(/Descuento por bono: −40 €/i)).toBeVisible();
+    await expect.element(screen.getByText("Hilo Cejas (10 sesiones)").first()).toBeVisible();
+    await expect.element(screen.getByText("80 €").first()).toBeVisible();
+
+    // Complete steps and verify discounted gift price in CartDrawer
+    await screen.getByRole("button", { name: /Siguiente/i }).click();
+    await screen.getByLabelText(/Nombre del destinatario/i).fill("Elena");
+    await screen.getByRole("button", { name: /Siguiente/i }).click();
+    await screen.getByRole("button", { name: /Añadir a la cesta/i }).click();
+
+    await expect.element(screen.getByRole("dialog", { name: "Tu cesta" })).toBeVisible();
+    await expect.element(screen.getByText("Regalo para Elena")).toBeVisible();
+    await expect
+      .element(screen.getByRole("dialog", { name: "Tu cesta" }).getByText("80 €").first())
+      .toBeVisible();
   });
 });

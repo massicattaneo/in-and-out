@@ -43,4 +43,5 @@ export * from "./schemas/studio.js";
 export * from "./orchestrator/getPinoLogger.js";
 export * from "./orchestrator/getTrpcLoggerMiddleware.js";
 export * from "./orchestrator/unwrapOrThrowTRPC.js";
+export * from "./pricing/bonusPricing.js";
 export * from "./security/waf.js";

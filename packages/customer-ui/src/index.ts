@@ -4,6 +4,12 @@ export {
   useCustomerPlatform,
   type CustomerPlatformAdapter,
 } from "./CustomerHomePage";
+export {
+  BonusesProvider,
+  useBonuses,
+  type BonusesContextValue,
+  type BonusesProviderProps,
+} from "./desktop/bonusesStore";
 export { CartDrawer, type CartDrawerProps } from "./desktop/CartDrawer";
 export {
   CartProvider,
@@ -20,14 +26,12 @@ export {
   type CentersContextValue,
   type CentersProviderProps,
 } from "./desktop/centersStore";
+export { DesktopBonusesPage, type DesktopBonusesPageProps } from "./desktop/DesktopBonusesPage";
 export {
   DesktopCentersSection,
   type DesktopCentersSectionProps,
 } from "./desktop/DesktopCentersSection";
-export {
-  DesktopGiftCardPage,
-  type DesktopGiftCardPageProps,
-} from "./desktop/DesktopGiftCardPage";
+export { DesktopGiftCardPage, type DesktopGiftCardPageProps } from "./desktop/DesktopGiftCardPage";
 export { DesktopGiftPage, type DesktopGiftPageProps } from "./desktop/DesktopGiftPage";
 export {
   DesktopTreatmentsSection,
@@ -57,6 +61,7 @@ export {
 export {
   buildGiftPdfPreviewUrl,
   detectLocaleFromPath,
+  getBonusesBasePath,
   getGiftBasePath,
   getGiftCardBasePath,
   getGiftCardHref,

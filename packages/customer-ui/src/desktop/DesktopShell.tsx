@@ -1,6 +1,7 @@
-import type { PublicCenter, PublicTreatment } from "@in-and-out/domain";
+import type { PublicBonus, PublicCenter, PublicTreatment } from "@in-and-out/domain";
 import { RouterContext } from "@solidjs/router";
 import { createEffect, useContext, type ParentProps } from "solid-js";
+import { BonusesProvider } from "./bonusesStore";
 import { CartDrawer } from "./CartDrawer";
 import { CartProvider } from "./cartStore";
 import { CentersProvider } from "./centersStore";
@@ -20,6 +21,8 @@ export interface DesktopShellProps extends ParentProps {
   fetchTreatments?: () => Promise<PublicTreatment[]>;
   initialMostRequested?: PublicTreatment[];
   fetchMostRequested?: () => Promise<PublicTreatment[]>;
+  initialBonuses?: PublicBonus[];
+  fetchBonuses?: () => Promise<PublicBonus[]>;
   seoCollector?: SeoCollector;
   onBookClick?: () => void;
   onAccountClick?: () => void;
@@ -60,24 +63,29 @@ export function DesktopShell(props: DesktopShellProps) {
             initialMostRequested={props.initialMostRequested}
             fetchMostRequested={props.fetchMostRequested}
           >
-            <CartProvider>
-              <div
-                id="top"
-                class="flex min-h-dvh flex-col bg-[#eeeeee] pb-[calc(4.25rem+env(safe-area-inset-bottom))] text-[#111111] lg:pb-0"
-              >
-                <DesktopHeader
-                  onBookClick={props.onBookClick}
-                  onAccountClick={props.onAccountClick}
-                />
-                <main class="flex-1">{props.children}</main>
-                <DesktopFooter />
-                <MobileBottomBar
-                  onBookClick={props.onBookClick}
-                  onAccountClick={props.onAccountClick}
-                />
-                <CartDrawer onCheckoutClick={props.onCheckoutClick} />
-              </div>
-            </CartProvider>
+            <BonusesProvider
+              initialBonuses={props.initialBonuses}
+              fetchBonuses={props.fetchBonuses}
+            >
+              <CartProvider>
+                <div
+                  id="top"
+                  class="flex min-h-dvh flex-col bg-[#eeeeee] pb-[calc(4.25rem+env(safe-area-inset-bottom))] text-[#111111] lg:pb-0"
+                >
+                  <DesktopHeader
+                    onBookClick={props.onBookClick}
+                    onAccountClick={props.onAccountClick}
+                  />
+                  <main class="flex-1">{props.children}</main>
+                  <DesktopFooter />
+                  <MobileBottomBar
+                    onBookClick={props.onBookClick}
+                    onAccountClick={props.onAccountClick}
+                  />
+                  <CartDrawer onCheckoutClick={props.onCheckoutClick} />
+                </div>
+              </CartProvider>
+            </BonusesProvider>
           </TreatmentsProvider>
         </CentersProvider>
       </LocaleProvider>

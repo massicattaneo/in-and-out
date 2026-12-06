@@ -67,14 +67,49 @@ function registerLocaleRedirects(hono: Hono) {
     return c.redirect(`/en${parsed.pathname}${parsed.search}`, 301);
   });
 
+  hono.get("/bonos", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/bonos${search}`, 301);
+  });
+
+  hono.get("/packs", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/packs${search}`, 301);
+  });
+
+  hono.get("/bonuses", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/packs${search}`, 301);
+  });
+
+  hono.get("/regala-belleza", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/regala-belleza${search}`, 301);
+  });
+
   hono.get("/regala", (c) => {
     const search = new URL(c.req.url).search;
-    return c.redirect(`/es/regala${search}`, 301);
+    return c.redirect(`/es/regala-belleza${search}`, 301);
+  });
+
+  hono.get("/es/regala", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/regala-belleza${search}`, 301);
+  });
+
+  hono.get("/gift-beauty", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/gift-beauty${search}`, 301);
   });
 
   hono.get("/gift", (c) => {
     const search = new URL(c.req.url).search;
-    return c.redirect(`/en/gift${search}`, 301);
+    return c.redirect(`/en/gift-beauty${search}`, 301);
+  });
+
+  hono.get("/en/gift", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/gift-beauty${search}`, 301);
   });
 
   hono.get("/mi-tarjeta-regalo/*", (c) => {

@@ -3,7 +3,12 @@ import { isServer } from "solid-js/web";
 import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
-import { getGiftBasePath, getLocaleBasePath, getTreatmentsBasePath } from "./treatmentHelpers";
+import {
+  getBonusesBasePath,
+  getGiftBasePath,
+  getLocaleBasePath,
+  getTreatmentsBasePath,
+} from "./treatmentHelpers";
 
 export interface MobileBottomBarProps {
   onBookClick?: () => void;
@@ -63,6 +68,14 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
               <span class="text-[#feaeff]">→</span>
             </a>
             <a
+              href={getBonusesBasePath(locale())}
+              onClick={() => setMoreOpen(false)}
+              class="flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
+            >
+              <span>{t(COPY.nav.bonuses)}</span>
+              <span class="text-[#d3ff00]">→</span>
+            </a>
+            <a
               href={`${getLocaleBasePath(locale())}#beauty-parties`}
               onClick={() => setMoreOpen(false)}
               class="flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
@@ -73,7 +86,7 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
             <a
               href={`${getLocaleBasePath(locale())}#centers`}
               onClick={() => setMoreOpen(false)}
-              class="flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
+              class="col-span-2 flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
             >
               <span class="flex items-center gap-1.5">
                 <span class="h-1.5 w-1.5 rounded-full bg-[#56ab29]" />

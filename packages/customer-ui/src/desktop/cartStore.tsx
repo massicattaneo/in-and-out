@@ -1,3 +1,4 @@
+import { calculateBonusBundlePricing, type AppliedBonusDiscount } from "@in-and-out/domain/pricing";
 import {
   createContext,
   createMemo,
@@ -9,6 +10,7 @@ import {
   type Setter,
 } from "solid-js";
 import { isServer } from "solid-js/web";
+import { useBonuses } from "./bonusesStore";
 import type { LocalizedText } from "./i18n";
 
 export type CartItemKind = "product" | "treatment" | "bonus" | "gift";
@@ -44,6 +46,8 @@ export interface CartItem {
   title: LocalizedText;
   subtitle?: LocalizedText;
   price: number;
+  originalPrice?: number;
+  appliedBonuses?: AppliedBonusDiscount[];
   image?: string;
   quantity: number;
   giftConfig?: GiftCartConfig;
@@ -54,6 +58,9 @@ interface CartContextValue {
   isOpen: Accessor<boolean>;
   totalCount: Accessor<number>;
   subtotal: Accessor<number>;
+  bundleDiscount: Accessor<number>;
+  appliedBonuses: Accessor<AppliedBonusDiscount[]>;
+  total: Accessor<number>;
   lastAddedId: Accessor<string | null>;
   giftDraft: Accessor<GiftDraft>;
   setGiftDraft: Setter<GiftDraft>;
@@ -70,6 +77,9 @@ const CartContext = createContext<CartContextValue>({
   isOpen: () => false,
   totalCount: () => 0,
   subtotal: () => 0,
+  bundleDiscount: () => 0,
+  appliedBonuses: () => [],
+  total: () => 0,
   lastAddedId: () => null,
   giftDraft: () => EMPTY_GIFT_DRAFT,
   setGiftDraft: () => EMPTY_GIFT_DRAFT,
@@ -94,6 +104,7 @@ function persistGiftDraft(draft: GiftDraft) {
 export function CartProvider(
   props: ParentProps<{ initialItems?: CartItem[]; initialGiftDraft?: GiftDraft }>,
 ) {
+  const { bonuses } = useBonuses();
   const [items, setItems] = createSignal<CartItem[]>(props.initialItems ?? []);
   const [isOpen, setIsOpen] = createSignal(false);
   const [lastAddedId, setLastAddedId] = createSignal<string | null>(null);
@@ -144,8 +155,22 @@ export function CartProvider(
   };
 
   const totalCount = createMemo(() => items().reduce((sum, item) => sum + item.quantity, 0));
-  const subtotal = createMemo(() =>
-    items().reduce((sum, item) => sum + item.price * item.quantity, 0),
+  const subtotal = createMemo(
+    () =>
+      Math.round(items().reduce((sum, item) => sum + item.price * item.quantity, 0) * 100) / 100,
+  );
+  const treatmentBundlePricing = createMemo(() =>
+    calculateBonusBundlePricing(
+      items()
+        .filter((item) => item.kind === "treatment")
+        .map((item) => ({ id: item.id, unitPrice: item.price, quantity: item.quantity })),
+      bonuses(),
+    ),
+  );
+  const bundleDiscount = createMemo(() => treatmentBundlePricing().discount);
+  const appliedBonuses = createMemo(() => treatmentBundlePricing().appliedBonuses);
+  const total = createMemo(
+    () => Math.round(Math.max(0, subtotal() - bundleDiscount()) * 100) / 100,
   );
 
   const addItem = (incoming: Omit<CartItem, "quantity">, openOnAdd = true) => {
@@ -181,6 +206,9 @@ export function CartProvider(
     isOpen,
     totalCount,
     subtotal,
+    bundleDiscount,
+    appliedBonuses,
+    total,
     lastAddedId,
     giftDraft,
     setGiftDraft,

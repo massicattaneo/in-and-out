@@ -12,8 +12,18 @@ export interface CartDrawerProps {
 
 /** Slide-over shopping bag drawer accessible from any view in the desktop web app. */
 export function CartDrawer(props: CartDrawerProps) {
-  const { items, isOpen, totalCount, subtotal, closeDrawer, updateQuantity, removeItem } =
-    useCart();
+  const {
+    items,
+    isOpen,
+    totalCount,
+    subtotal,
+    bundleDiscount,
+    appliedBonuses,
+    total,
+    closeDrawer,
+    updateQuantity,
+    removeItem,
+  } = useCart();
   const { locale, t } = useLocale();
   const platform = useCustomerPlatform();
 
@@ -145,6 +155,18 @@ export function CartDrawer(props: CartDrawerProps) {
                           <Show when={item.subtitle}>
                             {(sub) => <p class="truncate text-xs text-[#7d7d7d]">{t(sub())}</p>}
                           </Show>
+                          <Show when={item.appliedBonuses && item.appliedBonuses.length > 0}>
+                            <div class="mt-1 flex flex-wrap gap-1">
+                              <For each={item.appliedBonuses}>
+                                {(bonus) => (
+                                  <span class="rounded-full bg-[#d3edc4] px-2 py-0.5 text-[10px] font-semibold text-[#36671b]">
+                                    {bonus.quantity > 1 ? `${bonus.quantity}× ` : ""}
+                                    {bonus.title} (−{formatEuroPrice(bonus.savings)})
+                                  </span>
+                                )}
+                              </For>
+                            </div>
+                          </Show>
                           <Show when={item.giftConfig}>
                             {(config) => (
                               <a
@@ -188,9 +210,22 @@ export function CartDrawer(props: CartDrawerProps) {
                               +
                             </button>
                           </div>
-                          <span class="text-sm font-bold text-[#111111] tabular-nums">
-                            {formatEuroPrice(Math.round(item.price * item.quantity * 100) / 100)}
-                          </span>
+                          <div class="flex items-baseline gap-1.5">
+                            <Show
+                              when={
+                                item.originalPrice !== undefined && item.originalPrice > item.price
+                              }
+                            >
+                              <span class="text-xs text-[#7d7d7d] tabular-nums line-through">
+                                {formatEuroPrice(
+                                  Math.round(item.originalPrice! * item.quantity * 100) / 100,
+                                )}
+                              </span>
+                            </Show>
+                            <span class="text-sm font-bold text-[#111111] tabular-nums">
+                              {formatEuroPrice(Math.round(item.price * item.quantity * 100) / 100)}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </li>
@@ -202,12 +237,50 @@ export function CartDrawer(props: CartDrawerProps) {
 
           <Show when={items().length > 0}>
             <div class="border-t border-stone-200 bg-[#eeeeee]/40 px-6 py-5">
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-[#7d7d7d]">{t(COPY.cart.subtotal)}</span>
-                <span class="font-display text-2xl font-bold text-[#111111] tabular-nums">
-                  {formatEuroPrice(Math.round(subtotal() * 100) / 100)}
-                </span>
-              </div>
+              <Show
+                when={bundleDiscount() > 0}
+                fallback={
+                  <div class="flex items-center justify-between">
+                    <span class="text-sm font-medium text-[#7d7d7d]">{t(COPY.cart.subtotal)}</span>
+                    <span class="font-display text-2xl font-bold text-[#111111] tabular-nums">
+                      {formatEuroPrice(total())}
+                    </span>
+                  </div>
+                }
+              >
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between text-xs text-[#7d7d7d]">
+                    <span>{t(COPY.cart.subtotal)}</span>
+                    <span class="tabular-nums line-through">
+                      {formatEuroPrice(Math.round(subtotal() * 100) / 100)}
+                    </span>
+                  </div>
+                  <div class="rounded-xl border border-[#56ab29]/30 bg-[#d3edc4]/45 px-3 py-2">
+                    <div class="flex items-center justify-between text-xs font-semibold text-[#36671b]">
+                      <span>{t(COPY.cart.packDiscount)}</span>
+                      <span class="tabular-nums">−{formatEuroPrice(bundleDiscount())}</span>
+                    </div>
+                    <div class="mt-1 flex flex-wrap gap-1">
+                      <For each={appliedBonuses()}>
+                        {(bonus) => (
+                          <span class="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-[#36671b]">
+                            {bonus.quantity > 1 ? `${bonus.quantity}× ` : ""}
+                            {bonus.title}
+                          </span>
+                        )}
+                      </For>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between pt-1">
+                    <span class="text-sm font-semibold text-[#111111]">
+                      {t(COPY.cart.totalToPay)}
+                    </span>
+                    <span class="font-display text-2xl font-bold text-[#111111] tabular-nums">
+                      {formatEuroPrice(total())}
+                    </span>
+                  </div>
+                </div>
+              </Show>
               <div class="mt-4 flex flex-col gap-2">
                 <Button
                   variant="brand"

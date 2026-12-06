@@ -56,28 +56,30 @@ function createFakeDb(): Db {
         };
       }
       if (name === "treatments") {
+        const docs = [
+          {
+            _id: "641f447ae6e56816dae570cd",
+            id: "TRT-101",
+            type: "Lpg",
+            title: "Lpg Corporal",
+            price: 65,
+            position: 1,
+            photo: "",
+            description: "Tratamiento corporal",
+            canBookOnline: true,
+            creation: 1511391600000,
+            active: true,
+            averageDuration: 90,
+            equipments: ["EQUI-2"],
+            needRoom: true,
+            deleted: false,
+          },
+        ];
         return {
           find: () => ({
+            toArray: async () => docs,
             sort: () => ({
-              toArray: async () => [
-                {
-                  _id: "641f447ae6e56816dae570cd",
-                  id: "TRT-101",
-                  type: "Lpg",
-                  title: "Lpg Corporal",
-                  price: 65,
-                  position: 1,
-                  photo: "",
-                  description: "Tratamiento corporal",
-                  canBookOnline: true,
-                  creation: 1511391600000,
-                  active: true,
-                  averageDuration: 90,
-                  equipments: ["EQUI-2"],
-                  needRoom: true,
-                  deleted: false,
-                },
-              ],
+              toArray: async () => docs,
             }),
           }),
         };
@@ -86,6 +88,29 @@ function createFakeDb(): Db {
         return {
           find: () => ({
             toArray: async () => [],
+          }),
+        };
+      }
+      if (name === "bonusCards") {
+        return {
+          find: () => ({
+            sort: () => ({
+              toArray: async () => [
+                {
+                  _id: "641f447be6e56816dae57200",
+                  id: "TAR-44",
+                  position: 1,
+                  title: "LPG Corporal (10 sesiones)",
+                  description: "Bono 10 sesiones LPG Corporal.",
+                  price: 620,
+                  from: 1640991600000,
+                  to: 4102527599000,
+                  credit: 0,
+                  treatments: [{ id: "TRT-101", quantity: 10 }],
+                  deleted: false,
+                },
+              ],
+            }),
           }),
         };
       }
@@ -189,6 +214,34 @@ describe("server app", () => {
     ]);
   });
 
+  it("loads bonuses.list via orchestrator parallel steps when db is available", async () => {
+    const caller = createTestCaller(createFakeDb());
+
+    await expect(caller.bonuses.list()).resolves.toEqual([
+      {
+        id: "TAR-44",
+        position: 1,
+        title: "LPG Corporal (10 sesiones)",
+        description: "Bono 10 sesiones LPG Corporal.",
+        price: 620,
+        regularPrice: 650,
+        credit: 0,
+        totalSessions: 10,
+        treatments: [
+          {
+            id: "TRT-101",
+            quantity: 10,
+            title: "Lpg Corporal",
+            type: "Lpg",
+            price: 65,
+            photo: "",
+            averageDuration: 90,
+          },
+        ],
+      },
+    ]);
+  });
+
   it("loads gifts.byId via orchestrator when order is paid", async () => {
     const caller = createTestCaller(createFakeDb());
 
@@ -234,12 +287,48 @@ describe("server app", () => {
       corsOrigins: ["http://localhost:3000"],
       waf: {
         rules: {
-          auth: { id: "rate-auth", burstMax: 3, burstWindowMs: 10_000, sustainedMax: 10, sustainedWindowMs: 60_000 },
-          pdf: { id: "rate-pdf", burstMax: 2, burstWindowMs: 10_000, sustainedMax: 10, sustainedWindowMs: 60_000 },
-          trpc: { id: "rate-trpc", burstMax: 5, burstWindowMs: 10_000, sustainedMax: 20, sustainedWindowMs: 60_000 },
-          api: { id: "rate-api", burstMax: 10, burstWindowMs: 10_000, sustainedMax: 30, sustainedWindowMs: 60_000 },
-          web: { id: "rate-web", burstMax: 10, burstWindowMs: 10_000, sustainedMax: 30, sustainedWindowMs: 60_000 },
-          static: { id: "rate-static", burstMax: 20, burstWindowMs: 10_000, sustainedMax: 50, sustainedWindowMs: 60_000 },
+          auth: {
+            id: "rate-auth",
+            burstMax: 3,
+            burstWindowMs: 10_000,
+            sustainedMax: 10,
+            sustainedWindowMs: 60_000,
+          },
+          pdf: {
+            id: "rate-pdf",
+            burstMax: 2,
+            burstWindowMs: 10_000,
+            sustainedMax: 10,
+            sustainedWindowMs: 60_000,
+          },
+          trpc: {
+            id: "rate-trpc",
+            burstMax: 5,
+            burstWindowMs: 10_000,
+            sustainedMax: 20,
+            sustainedWindowMs: 60_000,
+          },
+          api: {
+            id: "rate-api",
+            burstMax: 10,
+            burstWindowMs: 10_000,
+            sustainedMax: 30,
+            sustainedWindowMs: 60_000,
+          },
+          web: {
+            id: "rate-web",
+            burstMax: 10,
+            burstWindowMs: 10_000,
+            sustainedMax: 30,
+            sustainedWindowMs: 60_000,
+          },
+          static: {
+            id: "rate-static",
+            burstMax: 20,
+            burstWindowMs: 10_000,
+            sustainedMax: 50,
+            sustainedWindowMs: 60_000,
+          },
         },
       },
     });

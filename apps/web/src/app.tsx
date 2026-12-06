@@ -1,6 +1,7 @@
 import { createApiClient, type ApiClient } from "@in-and-out/api-client";
 import {
   CustomerPlatformProvider,
+  DesktopBonusesPage,
   DesktopGiftCardPage,
   DesktopGiftPage,
   DesktopHomePage,
@@ -62,7 +63,8 @@ export function App(props: AppProps = {}) {
       >
         <Route path="/" component={() => <Navigate href="/es" />} />
         <Route path="/es" component={DesktopHomePage} />
-        <Route path="/es/regala" component={DesktopGiftPage} />
+        <Route path="/es/bonos" component={DesktopBonusesPage} />
+        <Route path="/es/regala-belleza" component={DesktopGiftPage} />
         <Route path="/es/mi-tarjeta-regalo/:id" component={DesktopGiftCardPage} />
         <Route path="/es/tratamientos" component={DesktopTreatmentsPage} />
         <Route path="/es/tratamientos/:categorySlug" component={DesktopTreatmentCategoryPage} />
@@ -71,7 +73,8 @@ export function App(props: AppProps = {}) {
           component={DesktopTreatmentDetailPage}
         />
         <Route path="/en" component={DesktopHomePage} />
-        <Route path="/en/gift" component={DesktopGiftPage} />
+        <Route path="/en/packs" component={DesktopBonusesPage} />
+        <Route path="/en/gift-beauty" component={DesktopGiftPage} />
         <Route path="/en/my-gift-card/:id" component={DesktopGiftCardPage} />
         <Route path="/en/treatments" component={DesktopTreatmentsPage} />
         <Route path="/en/treatments/:categorySlug" component={DesktopTreatmentCategoryPage} />

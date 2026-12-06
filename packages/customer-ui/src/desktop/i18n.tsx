@@ -63,6 +63,9 @@ export const COPY = {
     },
     exploreShop: { es: "Explorar bestsellers", en: "Explore bestsellers" },
     subtotal: { es: "Subtotal", en: "Subtotal" },
+    packDiscount: { es: "Descuento por bono", en: "Pack discount" },
+    appliedPackBadge: { es: "Bono aplicado automáticamente", en: "Auto-applied pack" },
+    totalToPay: { es: "Total", en: "Total" },
     checkout: { es: "Finalizar compra", en: "Proceed to checkout" },
     continueShopping: { es: "Seguir explorando", en: "Continue browsing" },
     remove: { es: "Eliminar", en: "Remove" },
@@ -385,6 +388,68 @@ export const COPY = {
       es: "Presenta tu tarjeta regalo o reserva online en cualquiera de nuestras 3 ubicaciones.",
       en: "Show your gift card or book online at any of our 3 Málaga locations.",
     },
+  },
+  bonusesPage: {
+    seoTitle: {
+      es: "Bonos de tratamientos | In&Out Belleza Málaga",
+      en: "Treatment Packs | In&Out Belleza Málaga",
+    },
+    seoDesc: {
+      es: "Descubre nuestros bonos de sesiones en depilación con hilo, Indiba, Biologique Recherche, Natura Bissé, LPG y faciales con ahorro garantizado en Málaga.",
+      en: "Explore our multi-session treatment packs for eyebrow threading, Indiba, Biologique Recherche, Natura Bissé, LPG, and facials across Málaga.",
+    },
+    eyebrow: {
+      es: "Bonos de sesiones · Ahorro en tus rituales",
+      en: "Multi-session packs · Save on your rituals",
+    },
+    title: {
+      es: "Bonos de belleza",
+      en: "Treatment packs",
+    },
+    subtitle: {
+      es: "Packs de sesiones pensados para mantener la continuidad de tus tratamientos favoritos con un precio especial en nuestros 3 centros.",
+      en: "Curated multi-session packs designed to keep your favorite rituals consistent with special bundle pricing across our 3 Málaga studios.",
+    },
+    availableBadge: { es: "bonos disponibles", en: "packs available" },
+    validBadge: {
+      es: "Válidos en Salitre · Buenaventura · Puertanueva",
+      en: "Valid at Salitre · Buenaventura · Puertanueva",
+    },
+    searchPlaceholder: {
+      es: "Buscar bono o tratamiento (ej. Indiba, Hilo, Kobido, LPG...)",
+      en: "Search pack or treatment (e.g. Indiba, Threading, Kobido, LPG...)",
+    },
+    allFilter: { es: "Todos", en: "All" },
+    sessionSingle: { es: "sesión", en: "session" },
+    sessionPlural: { es: "sesiones", en: "sessions" },
+    perSession: { es: "sesión", en: "session" },
+    saveLabel: { es: "Ahorras", en: "Save" },
+    includesLabel: { es: "Incluye", en: "Includes" },
+    readMore: { es: "Ver descripción completa", en: "Read full description" },
+    readLess: { es: "Mostrar menos", en: "Show less" },
+    addToCart: { es: "Añadir bono", en: "Add pack" },
+    added: { es: "En tu cesta", en: "In bag" },
+    loading: { es: "Cargando bonos...", en: "Loading treatment packs..." },
+    error: {
+      es: "No pudimos cargar los bonos en este momento.",
+      en: "We couldn't load treatment packs right now.",
+    },
+    retry: { es: "Reintentar", en: "Retry" },
+    empty: {
+      es: "No hay bonos que coincidan con tu búsqueda.",
+      en: "No treatment packs match your search.",
+    },
+    resetFilters: { es: "Ver todos los bonos", en: "View all packs" },
+    giftCtaEyebrow: { es: "¿Quieres regalarlo?", en: "Sending a gift?" },
+    giftCtaTitle: {
+      es: "Crea una tarjeta regalo personalizada con PDF al instante",
+      en: "Create a personalized gift card with instant PDF delivery",
+    },
+    giftCtaSubtitle: {
+      es: "Combina cualquier tratamiento o cheque regalo desde 50 € con dedicatoria y código QR canjeable.",
+      en: "Combine specific treatments or flexible credit from €50 with a personal dedication and redeemable QR code.",
+    },
+    giftCtaButton: { es: "Ir a Tarjetas Regalo", en: "Create Gift Card" },
   },
   shop: {
     eyebrow: { es: "Tienda Online", en: "Online Boutique" },

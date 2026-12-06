@@ -127,6 +127,33 @@ export const bonusCardDocSchema = z.object({
 });
 export type BonusCardDoc = z.infer<typeof bonusCardDocSchema>;
 
+/** Enriched treatment entry included inside a public-facing bonus pack DTO. */
+export const publicBonusTreatmentSchema = z.object({
+  id: treatmentCodeSchema,
+  quantity: z.number(),
+  title: z.string().min(1).optional(),
+  type: z.string().min(1).optional(),
+  price: z.number().optional(),
+  photo: z.string().optional(),
+  averageDuration: z.number().optional(),
+  translations: treatmentTranslationsSchema.optional(),
+});
+export type PublicBonusTreatment = z.infer<typeof publicBonusTreatmentSchema>;
+
+/** Public-facing bonus pack DTO exposed to customer applications (omits internal DB metadata). */
+export const publicBonusSchema = z.object({
+  id: bonusCardCodeSchema,
+  position: z.number(),
+  title: z.string().min(1),
+  description: z.string(),
+  price: z.number(),
+  regularPrice: z.number().optional(),
+  credit: z.number(),
+  totalSessions: z.number(),
+  treatments: z.array(publicBonusTreatmentSchema),
+});
+export type PublicBonus = z.infer<typeof publicBonusSchema>;
+
 /** Document schema for the `beautyParties` collection. */
 export const beautyPartyDocSchema = z.object({
   _id: mongoIdSchema,
