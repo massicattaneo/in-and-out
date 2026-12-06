@@ -8,7 +8,7 @@ import { DesktopTreatmentsSection } from "./DesktopTreatmentsSection";
 import { COPY, useLocale } from "./i18n";
 import { PARTNER_BRANDS, PROMO_ITEMS, SHOP_PRODUCTS } from "./mockCatalog";
 import { SeoHead } from "./seo";
-import { getLocaleBasePath, getTreatmentsBasePath } from "./treatmentHelpers";
+import { getGiftBasePath, getLocaleBasePath, getTreatmentsBasePath } from "./treatmentHelpers";
 
 export interface DesktopHomePageProps {
   onBookClick?: (context?: string) => void;
@@ -257,9 +257,21 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
               {t(COPY.gift.subtitle)}
             </p>
             <div class="mt-8 flex flex-wrap items-center gap-3.5">
-              <Button variant="brand" onClick={() => props.onGiftClick?.()}>
-                {t(COPY.gift.ctaPrimary)}
-              </Button>
+              <Show
+                when={props.onGiftClick}
+                fallback={
+                  <a
+                    href={getGiftBasePath(locale())}
+                    class="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#56ab29] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#36671b]"
+                  >
+                    {t(COPY.gift.ctaPrimary)}
+                  </a>
+                }
+              >
+                <Button variant="brand" onClick={() => props.onGiftClick?.()}>
+                  {t(COPY.gift.ctaPrimary)}
+                </Button>
+              </Show>
               <button
                 type="button"
                 onClick={() =>
@@ -267,9 +279,17 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
                     id: "gift-card-80",
                     kind: "gift",
                     title: COPY.gift.previewLabel,
-                    subtitle: COPY.gift.previewSampleTreatment,
+                    subtitle: {
+                      es: `${COPY.giftPage.cartCreditLabel.es} 80 €`,
+                      en: `${COPY.giftPage.cartCreditLabel.en} 80 €`,
+                    },
                     price: 80,
                     image: "/assets/images/promo-editorial.jpg",
+                    giftConfig: {
+                      name: t(COPY.gift.previewSampleName),
+                      treatmentIds: [],
+                      credit: 80,
+                    },
                   })
                 }
                 class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-white/25 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/10"

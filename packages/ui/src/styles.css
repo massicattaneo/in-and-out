@@ -128,6 +128,17 @@
   }
 }
 
+@keyframes inout-card-swap {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 @layer utilities {
   .font-display {
     font-family: var(--font-display);
@@ -175,6 +186,10 @@
     animation: inout-float 4.8s ease-in-out infinite;
   }
 
+  .animate-card-swap {
+    animation: inout-card-swap 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
   .card-photo-zoom {
     transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -197,7 +212,8 @@
   .animate-backdrop-in,
   .animate-pulse-ring,
   .animate-hero-zoom,
-  .animate-float {
+  .animate-float,
+  .animate-card-swap {
     animation: none !important;
   }
 

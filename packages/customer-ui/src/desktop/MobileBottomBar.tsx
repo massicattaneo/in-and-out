@@ -3,7 +3,7 @@ import { isServer } from "solid-js/web";
 import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
-import { getLocaleBasePath, getTreatmentsBasePath } from "./treatmentHelpers";
+import { getGiftBasePath, getLocaleBasePath, getTreatmentsBasePath } from "./treatmentHelpers";
 
 export interface MobileBottomBarProps {
   onBookClick?: () => void;
@@ -55,7 +55,7 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
               </span>
             </a>
             <a
-              href={`${getLocaleBasePath(locale())}#gift`}
+              href={getGiftBasePath(locale())}
               onClick={() => setMoreOpen(false)}
               class="flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
             >

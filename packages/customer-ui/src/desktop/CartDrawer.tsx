@@ -1,9 +1,10 @@
 import { Button } from "@in-and-out/ui";
 import { For, onCleanup, onMount, Show } from "solid-js";
 import { isServer } from "solid-js/web";
+import { useCustomerPlatform } from "../CustomerHomePage";
 import { useCart } from "./cartStore";
 import { COPY, useLocale } from "./i18n";
-import { formatEuroPrice } from "./treatmentHelpers";
+import { buildGiftPdfPreviewUrl, formatEuroPrice } from "./treatmentHelpers";
 
 export interface CartDrawerProps {
   onCheckoutClick?: () => void;
@@ -14,6 +15,7 @@ export function CartDrawer(props: CartDrawerProps) {
   const { items, isOpen, totalCount, subtotal, closeDrawer, updateQuantity, removeItem } =
     useCart();
   const { locale, t } = useLocale();
+  const platform = useCustomerPlatform();
 
   onMount(() => {
     if (isServer) return;
@@ -142,6 +144,25 @@ export function CartDrawer(props: CartDrawerProps) {
                           </h3>
                           <Show when={item.subtitle}>
                             {(sub) => <p class="truncate text-xs text-[#7d7d7d]">{t(sub())}</p>}
+                          </Show>
+                          <Show when={item.giftConfig}>
+                            {(config) => (
+                              <a
+                                href={buildGiftPdfPreviewUrl(platform().apiBaseUrl, {
+                                  name: config().name,
+                                  treatmentIds: config().treatmentIds,
+                                  credit: config().credit,
+                                  locale: locale(),
+                                  message: config().message,
+                                })}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#36671b] underline decoration-[#56ab29]/60 underline-offset-2 hover:text-[#111111]"
+                              >
+                                <span>{t(COPY.giftPage.cartPreviewPdf)}</span>
+                                <span aria-hidden="true">↗</span>
+                              </a>
+                            )}
                           </Show>
                         </div>
 

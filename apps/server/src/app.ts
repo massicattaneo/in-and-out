@@ -1,22 +1,26 @@
+import { getPinoLogger } from "@in-and-out/domain";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { randomUUID } from "crypto";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { Db } from "mongodb";
 import type { AuthInstance } from "./auth/auth.js";
+import { registerGiftPdfRoute } from "./routes/giftPdf.js";
 import { appRouter } from "./trpc/router.js";
-import { getPinoLogger } from "@in-and-out/domain";
-import { randomUUID } from "crypto";
 
 export interface CreateAppOptions {
   auth?: AuthInstance;
   db?: Db;
   corsOrigins?: string[];
+  webOrigin?: string;
 }
 
 export function createApp(options: CreateAppOptions = {}) {
   const app = new Hono();
   const corsOrigins = options.corsOrigins ?? ["http://localhost:3000", "http://localhost:5173"];
+  const webOrigin = options.webOrigin ?? corsOrigins[0] ?? "http://localhost:3000";
   const logger = getPinoLogger({ prettier: true });
+
   app.use(
     "*",
     cors({
@@ -30,6 +34,8 @@ export function createApp(options: CreateAppOptions = {}) {
   app.get("/health", (c) => {
     return c.json({ ok: true, service: "in-and-out-server" });
   });
+
+  registerGiftPdfRoute(app, { db: options.db, webOrigin, logger });
 
   if (options.auth) {
     const auth = options.auth;

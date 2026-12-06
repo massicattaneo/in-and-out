@@ -65,6 +65,26 @@ function registerLocaleRedirects(hono: Hono) {
     const parsed = new URL(c.req.url);
     return c.redirect(`/en${parsed.pathname}${parsed.search}`, 301);
   });
+
+  hono.get("/regala", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/regala${search}`, 301);
+  });
+
+  hono.get("/gift", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/gift${search}`, 301);
+  });
+
+  hono.get("/mi-tarjeta-regalo/*", (c) => {
+    const parsed = new URL(c.req.url);
+    return c.redirect(`/es${parsed.pathname}${parsed.search}`, 301);
+  });
+
+  hono.get("/my-gift-card/*", (c) => {
+    const parsed = new URL(c.req.url);
+    return c.redirect(`/en${parsed.pathname}${parsed.search}`, 301);
+  });
 }
 
 async function createWebServer() {

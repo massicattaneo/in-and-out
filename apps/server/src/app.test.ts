@@ -96,6 +96,24 @@ function createFakeDb(): Db {
           }),
         };
       }
+      if (name === "orders") {
+        return {
+          findOne: async () => ({
+            _id: "order-99",
+            payed: true,
+            gifts: [
+              {
+                id: "order-99-0",
+                name: "Lucia",
+                amount: 115,
+                message: "Feliz cumple!",
+                cart: [{ id: "TRT-101", used: false }],
+                credit: { amount: 50, used: false },
+              },
+            ],
+          }),
+        };
+      }
       throw new Error(`Unexpected collection: ${name}`);
     },
   } as unknown as Db;
@@ -169,6 +187,31 @@ describe("server app", () => {
         averageDuration: 90,
       },
     ]);
+  });
+
+  it("loads gifts.byId via orchestrator when order is paid", async () => {
+    const caller = createTestCaller(createFakeDb());
+
+    await expect(caller.gifts.byId({ orderId: "order-99", index: 0 })).resolves.toEqual({
+      id: "order-99-0",
+      name: "Lucia",
+      amount: 115,
+      message: "Feliz cumple!",
+      cart: [{ id: "TRT-101", used: false }],
+      credit: { amount: 50, used: false },
+    });
+  });
+
+  it("serves a PDF gift preview from /api/gift-pdf/preview", async () => {
+    const app = createApp({ db: createFakeDb() });
+
+    const pdfRes = await app.request(
+      "/api/gift-pdf/preview?name=Lucia&credit=50&cart=TRT-101&lang=es",
+    );
+    expect(pdfRes.status).toBe(200);
+    expect(pdfRes.headers.get("content-type")).toBe("application/pdf");
+    const pdfBytes = new Uint8Array(await pdfRes.arrayBuffer());
+    expect(Buffer.from(pdfBytes.subarray(0, 5)).toString("ascii")).toBe("%PDF-");
   });
 
   it("parses EvenNode APP_CONFIG for MongoDB connection string", () => {

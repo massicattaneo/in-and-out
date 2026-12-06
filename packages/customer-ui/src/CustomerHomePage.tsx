@@ -4,6 +4,7 @@ import { Button } from "@in-and-out/ui";
 
 export interface CustomerPlatformAdapter {
   platform: "web" | "mobile";
+  apiBaseUrl?: string;
   apiClient?: ApiClient;
   onSignInRequest?: () => void;
 }

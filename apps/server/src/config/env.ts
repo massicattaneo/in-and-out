@@ -14,6 +14,7 @@ export interface ServerEnv {
   mongoUri: string;
   mongoDbName?: string;
   corsOrigins: string[];
+  webOrigin: string;
   authSecret?: string;
   authBaseUrl: string;
 }
@@ -46,6 +47,7 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     mongoUri: resolveMongoUri(env),
     mongoDbName: env.MONGODB_DB_NAME,
     corsOrigins,
+    webOrigin: env.WEB_ORIGIN ?? corsOrigins[0] ?? "http://localhost:3000",
     authSecret: env.BETTER_AUTH_SECRET,
     authBaseUrl: env.BETTER_AUTH_URL ?? `http://localhost:${Number.isFinite(port) ? port : 4000}`,
   };

@@ -1,6 +1,8 @@
 import { createApiClient, type ApiClient } from "@in-and-out/api-client";
 import {
   CustomerPlatformProvider,
+  DesktopGiftCardPage,
+  DesktopGiftPage,
   DesktopHomePage,
   DesktopShell,
   DesktopTreatmentCategoryPage,
@@ -27,10 +29,13 @@ function extractCenterFromUrl(url?: string): string | null {
 }
 
 export function App(props: AppProps = {}) {
+  const resolvedApiBaseUrl =
+    props.apiBaseUrl ?? import.meta.env.VITE_API_URL ?? "http://localhost:4000";
+
   const apiClient =
     props.apiClient ??
     createApiClient({
-      baseUrl: props.apiBaseUrl ?? import.meta.env.VITE_API_URL ?? "http://localhost:4000",
+      baseUrl: resolvedApiBaseUrl,
     });
 
   const resolvedUrl =
@@ -40,7 +45,9 @@ export function App(props: AppProps = {}) {
       : "/es");
 
   return (
-    <CustomerPlatformProvider adapter={{ platform: "web", apiClient }}>
+    <CustomerPlatformProvider
+      adapter={{ platform: "web", apiBaseUrl: resolvedApiBaseUrl, apiClient }}
+    >
       <Router
         url={props.url}
         root={(routeProps) => (
@@ -55,6 +62,8 @@ export function App(props: AppProps = {}) {
       >
         <Route path="/" component={() => <Navigate href="/es" />} />
         <Route path="/es" component={DesktopHomePage} />
+        <Route path="/es/regala" component={DesktopGiftPage} />
+        <Route path="/es/mi-tarjeta-regalo/:id" component={DesktopGiftCardPage} />
         <Route path="/es/tratamientos" component={DesktopTreatmentsPage} />
         <Route path="/es/tratamientos/:categorySlug" component={DesktopTreatmentCategoryPage} />
         <Route
@@ -62,6 +71,8 @@ export function App(props: AppProps = {}) {
           component={DesktopTreatmentDetailPage}
         />
         <Route path="/en" component={DesktopHomePage} />
+        <Route path="/en/gift" component={DesktopGiftPage} />
+        <Route path="/en/my-gift-card/:id" component={DesktopGiftCardPage} />
         <Route path="/en/treatments" component={DesktopTreatmentsPage} />
         <Route path="/en/treatments/:categorySlug" component={DesktopTreatmentCategoryPage} />
         <Route

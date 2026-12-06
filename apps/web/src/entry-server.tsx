@@ -38,7 +38,7 @@ export async function render(
   };
 
   const html = await renderToStringAsync(() => (
-    <App apiClient={apiClient} url={routeUrl} seoCollector={seoCollector} />
+    <App apiBaseUrl={apiBaseUrl} apiClient={apiClient} url={routeUrl} seoCollector={seoCollector} />
   ));
   const seoHead = seoCollector.current
     ? renderSeoHeadTags(seoCollector.current, seoCollector.siteOrigin)

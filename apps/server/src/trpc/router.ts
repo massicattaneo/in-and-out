@@ -1,10 +1,12 @@
 import { apiError, unwrapOrThrowTRPC, type ApiError } from "@in-and-out/domain";
-import { ResultAsync } from "neverthrow";
+import { errAsync, okAsync, ResultAsync } from "neverthrow";
+import { z } from "zod";
 import {
   buildPublicCenters,
   deriveWeeklyHoursByCenter,
   fetchActivePhysicalCenters,
 } from "../repositories/centers.js";
+import { fetchPublicGiftByOrderAndIndex } from "../repositories/gifts.js";
 import {
   buildMostRequestedTreatments,
   buildPublicTreatments,
@@ -109,6 +111,40 @@ export const appRouter = router({
           ),
       );
     }),
+  }),
+  gifts: router({
+    byId: publicProcedure
+      .input(
+        z.object({
+          orderId: z.string().trim().min(1),
+          index: z.number().int().nonnegative(),
+        }),
+      )
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "gift",
+              execute: ({ mongodb }) =>
+                fromMongoPromise(
+                  fetchPublicGiftByOrderAndIndex(mongodb, input.orderId, input.index),
+                  "Failed to load gift card",
+                ).andThen((gift) =>
+                  gift
+                    ? okAsync(gift)
+                    : errAsync(
+                        apiError({
+                          code: "NOT_FOUND",
+                          message: "Gift card not found or not yet completed",
+                          service: "gifts",
+                        }),
+                      ),
+                ),
+            })
+            .run()
+            .map(({ gift }) => gift),
+        );
+      }),
   }),
 });
 

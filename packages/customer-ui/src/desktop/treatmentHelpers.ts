@@ -172,7 +172,11 @@ export function detectLocaleFromPath(pathname: string): Locale {
     pathname === "/en" ||
     pathname.startsWith("/en/") ||
     pathname === "/treatments" ||
-    pathname.startsWith("/treatments/")
+    pathname.startsWith("/treatments/") ||
+    pathname === "/gift" ||
+    pathname.startsWith("/gift/") ||
+    pathname === "/my-gift-card" ||
+    pathname.startsWith("/my-gift-card/")
   ) {
     return "en";
   }
@@ -182,6 +186,56 @@ export function detectLocaleFromPath(pathname: string): Locale {
 /** Returns the localized home base path (`/es` or `/en`). */
 export function getLocaleBasePath(locale: Locale): string {
   return `/${locale}`;
+}
+
+/** Returns the localized gift card creator path (`/es/regala` or `/en/gift`). */
+export function getGiftBasePath(locale: Locale): string {
+  return locale === "en" ? "/en/gift" : "/es/regala";
+}
+
+/** Returns the localized gift card viewer base path (`/es/mi-tarjeta-regalo` or `/en/my-gift-card`). */
+export function getGiftCardBasePath(locale: Locale): string {
+  return locale === "en" ? "/en/my-gift-card" : "/es/mi-tarjeta-regalo";
+}
+
+/** Returns the localized gift card viewer URL for a specific gift ID. */
+export function getGiftCardHref(giftId: string, locale: Locale): string {
+  return `${getGiftCardBasePath(locale)}/${encodeURIComponent(giftId)}`;
+}
+
+export interface GiftPdfPreviewParams {
+  giftId?: string;
+  name: string;
+  treatmentIds: readonly string[];
+  credit: number;
+  locale: Locale;
+  message?: string;
+  download?: boolean;
+}
+
+/** Builds the backend PDF preview/download URL for a gift card configuration. */
+export function buildGiftPdfPreviewUrl(
+  apiBaseUrl: string | undefined,
+  params: GiftPdfPreviewParams,
+): string {
+  const base = (apiBaseUrl ?? "").replace(/\/+$/, "");
+  const search = new URLSearchParams();
+  search.set("name", params.name.trim());
+  search.set("credit", String(params.credit));
+  search.set("lang", params.locale);
+  for (const id of params.treatmentIds) {
+    if (id.trim()) {
+      search.append("cart", id.trim());
+    }
+  }
+  if (params.message?.trim()) {
+    search.set("message", params.message.trim());
+  }
+  if (params.download) {
+    search.set("download", "1");
+  }
+  const giftId = encodeURIComponent(params.giftId ?? "preview");
+  return `${base}/api/gift-pdf/${giftId}?${search.toString()}`;
 }
 
 /** Returns the localized treatments catalog index path (`/es/tratamientos` or `/en/treatments`). */
@@ -409,6 +463,17 @@ export function buildAlternateLocalePath(
   }
 
   const section = withoutLocale[0];
+  if (section === "regala" || section === "gift") {
+    return `${getGiftBasePath(targetLocale)}${search}${hash}`;
+  }
+
+  if (section === "mi-tarjeta-regalo" || section === "my-gift-card") {
+    const giftId = withoutLocale[1];
+    return giftId
+      ? `${getGiftCardHref(giftId, targetLocale)}${search}${hash}`
+      : `${getGiftBasePath(targetLocale)}${search}${hash}`;
+  }
+
   if (section === "tratamientos" || section === "treatments") {
     const categorySlug = withoutLocale[1];
     const treatmentSlug = withoutLocale[2];

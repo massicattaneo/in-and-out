@@ -3,7 +3,7 @@ import { createSignal, For, Show, Suspense } from "solid-js";
 import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
-import { getLocaleBasePath, getTreatmentsBasePath } from "./treatmentHelpers";
+import { getGiftBasePath, getLocaleBasePath, getTreatmentsBasePath } from "./treatmentHelpers";
 
 /** Full multi-column desktop footer with Málaga studios, navigation, newsletter, and legal details. */
 export function DesktopFooter() {
@@ -65,7 +65,7 @@ export function DesktopFooter() {
               </li>
               <li>
                 <a
-                  href={`${getLocaleBasePath(locale())}#gift`}
+                  href={getGiftBasePath(locale())}
                   class="transition-colors hover:text-[#56ab29]"
                 >
                   {t(COPY.nav.gift)}

@@ -18,6 +18,7 @@ import { COPY, useLocale, type Locale } from "./i18n";
 import { PROMO_ITEMS, SHOP_PRODUCTS } from "./mockCatalog";
 import {
   buildAlternateLocalePath,
+  getGiftBasePath,
   getLocaleBasePath,
   getLocalizedTreatmentDescription,
   getLocalizedTreatmentTitle,
@@ -253,7 +254,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
             {t(COPY.nav.shop)}
           </a>
           <a
-            href={`${getLocaleBasePath(locale())}#gift`}
+            href={getGiftBasePath(locale())}
             class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
           >
             {t(COPY.nav.gift)}

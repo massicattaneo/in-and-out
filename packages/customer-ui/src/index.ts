@@ -5,7 +5,15 @@ export {
   type CustomerPlatformAdapter,
 } from "./CustomerHomePage";
 export { CartDrawer, type CartDrawerProps } from "./desktop/CartDrawer";
-export { CartProvider, useCart, type CartItem, type CartItemKind } from "./desktop/cartStore";
+export {
+  CartProvider,
+  EMPTY_GIFT_DRAFT,
+  useCart,
+  type CartItem,
+  type CartItemKind,
+  type GiftCartConfig,
+  type GiftDraft,
+} from "./desktop/cartStore";
 export {
   CentersProvider,
   useCenters,
@@ -16,6 +24,11 @@ export {
   DesktopCentersSection,
   type DesktopCentersSectionProps,
 } from "./desktop/DesktopCentersSection";
+export {
+  DesktopGiftCardPage,
+  type DesktopGiftCardPageProps,
+} from "./desktop/DesktopGiftCardPage";
+export { DesktopGiftPage, type DesktopGiftPageProps } from "./desktop/DesktopGiftPage";
 export {
   DesktopTreatmentsSection,
   type DesktopTreatmentsSectionProps,
@@ -42,9 +55,14 @@ export {
   type SeoProviderProps,
 } from "./desktop/seo";
 export {
+  buildGiftPdfPreviewUrl,
   detectLocaleFromPath,
+  getGiftBasePath,
+  getGiftCardBasePath,
+  getGiftCardHref,
   getLocaleBasePath,
   getTreatmentsBasePath,
+  type GiftPdfPreviewParams,
 } from "./desktop/treatmentHelpers";
 export { TreatmentCard, type TreatmentCardProps } from "./desktop/TreatmentCard";
 export { DesktopFooter } from "./desktop/DesktopFooter";

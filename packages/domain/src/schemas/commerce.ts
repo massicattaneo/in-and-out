@@ -47,6 +47,7 @@ export const orderGiftSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
   amount: z.number(),
+  message: z.string().optional(),
   cart: z.array(orderCartItemSchema),
   credit: z.object({
     amount: z.number(),
@@ -54,6 +55,10 @@ export const orderGiftSchema = z.object({
     timestamp: z.number().optional(),
   }),
 });
+
+/** Public-facing gift card DTO exposed on the gift redemption route. */
+export const publicGiftSchema = orderGiftSchema;
+export type PublicGift = z.infer<typeof publicGiftSchema>;
 
 export const orderSendToSchema = z.object({
   name: z.string().optional(),

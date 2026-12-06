@@ -18,6 +18,7 @@ async function bootstrap() {
     auth,
     db,
     corsOrigins: env.corsOrigins,
+    webOrigin: env.webOrigin,
   });
 
   const server = serve(
