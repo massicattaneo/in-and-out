@@ -187,6 +187,36 @@ function registerLocaleRedirects(hono: Hono) {
     return c.redirect(`/es/mi-cuenta${search}`, 301);
   });
 
+  hono.get("/reservar", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/reservar${search}`, 301);
+  });
+
+  hono.get("/cita", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/reservar${search}`, 301);
+  });
+
+  hono.get("/es/cita", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/reservar${search}`, 301);
+  });
+
+  hono.get("/book", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/book${search}`, 301);
+  });
+
+  hono.get("/booking", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/book${search}`, 301);
+  });
+
+  hono.get("/en/booking", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/book${search}`, 301);
+  });
+
   hono.get("/account", (c) => {
     const search = new URL(c.req.url).search;
     return c.redirect(`/en/account${search}`, 301);

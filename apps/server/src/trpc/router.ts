@@ -1,5 +1,7 @@
 import {
   apiError,
+  bookingAvailabilityInputSchema,
+  createBookingInputSchema,
   newsPageInputSchema,
   unwrapOrThrowTRPC,
   updateCustomerProfileInputSchema,
@@ -12,6 +14,7 @@ import {
   buildPublicBeautyParties,
   fetchActiveBeautyParties,
 } from "../repositories/beautyParties.js";
+import { createCustomerBooking, fetchBookingAvailability } from "../repositories/booking.js";
 import {
   buildPublicBonuses,
   fetchActiveBonusCards,
@@ -403,6 +406,35 @@ export const appRouter = router({
               limit: 5,
             }),
           ),
+      );
+    }),
+  }),
+  booking: router({
+    availability: publicProcedure.input(bookingAvailabilityInputSchema).query(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "availability",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                fetchBookingAvailability(mongodb, input.date, input.treatmentIds),
+                "Failed to compute booking availability",
+              ),
+          })
+          .run()
+          .map(({ availability }) => availability),
+      );
+    }),
+    create: protectedProcedure.input(createBookingInputSchema).mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "booking",
+            execute: ({ mongodb, customer }) =>
+              createCustomerBooking(mongodb, customer, input, { mailer: ctx.mailer }),
+          })
+          .run()
+          .map(({ booking }) => booking),
       );
     }),
   }),

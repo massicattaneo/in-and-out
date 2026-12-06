@@ -945,6 +945,153 @@ export const COPY = {
     },
     signInRequiredCta: { es: "Ir al acceso de clientas", en: "Go to client sign in" },
   },
+  booking: {
+    seoTitle: {
+      es: "Reservar Cita Online | In&Out Belleza Málaga",
+      en: "Book Appointment Online | In&Out Belleza Málaga",
+    },
+    seoDescription: {
+      es: "Elige tus tratamientos, fecha, centro en Málaga y horario disponible en tiempo real.",
+      en: "Choose your treatments, date, Málaga studio, and live available time slot.",
+    },
+    eyebrow: {
+      es: "Reserva Online · Tiempo Real",
+      en: "Online Booking · Live Availability",
+    },
+    title: {
+      es: "Tu cita en menos de un minuto",
+      en: "Book your ritual in under a minute",
+    },
+    subtitle: {
+      es: "Combina uno o varios tratamientos, compara disponibilidad en nuestros 3 centros de Málaga y elige tu hora ideal.",
+      en: "Combine one or more treatments, compare availability across our 3 Málaga studios, and pick your ideal time.",
+    },
+    step1Title: { es: "Elige tus tratamientos", en: "Choose your treatments" },
+    step1Subtitle: {
+      es: "Puedes añadir varios servicios para la misma cita",
+      en: "You can combine multiple services in one visit",
+    },
+    step2Title: { es: "Fecha y centro", en: "Date & studio" },
+    step2Subtitle: {
+      es: "Disponibilidad calculada en tiempo real",
+      en: "Calculated from live studio calendars",
+    },
+    step3Title: { es: "Elige tu horario", en: "Pick a time slot" },
+    step3Subtitle: {
+      es: "Horario oficial de Málaga (CET/CEST)",
+      en: "Málaga local studio time (CET/CEST)",
+    },
+    searchPlaceholder: {
+      es: "Buscar tratamiento (ej. hilo, Indiba, facial...)",
+      en: "Search treatment (e.g. threading, Indiba, facial...)",
+    },
+    allCategories: { es: "Todos", en: "All" },
+    popularHeading: { es: "Más solicitados", en: "Most requested" },
+    repeatHeading: { es: "Repetir de tus citas", en: "Book again" },
+    selectedTreatmentsLabel: { es: "Tratamientos en tu cita", en: "Treatments in this visit" },
+    addTreatment: { es: "Añadir", en: "Add" },
+    addedTreatment: { es: "Añadido", en: "Added" },
+    clearAll: { es: "Vaciar", en: "Clear" },
+    noSearchMatches: {
+      es: "No encontramos tratamientos disponibles online con esa búsqueda.",
+      en: "No online-bookable treatments matched your search.",
+    },
+    inStudioNoticeTitle: {
+      es: "Este tratamiento se reserva directamente en centro",
+      en: "This treatment is booked directly with our studio",
+    },
+    inStudioNoticeBody: {
+      es: "Para ofrecerte un asesoramiento personalizado, llámanos o escríbenos por WhatsApp al centro que prefieras.",
+      en: "For tailored scheduling, please call or WhatsApp your preferred studio directly.",
+    },
+    todayLabel: { es: "Hoy", en: "Today" },
+    tomorrowLabel: { es: "Mañana", en: "Tomorrow" },
+    pickDateLabel: { es: "Otra fecha", en: "Pick date" },
+    slotsCount: { es: "horarios", en: "slots" },
+    slotSingle: { es: "horario", en: "slot" },
+    centerClosed: { es: "Cerrado", en: "Closed" },
+    centerFull: { es: "Completo", en: "Full" },
+    autoSwitchedCenterNotice: {
+      es: "Mostramos el centro con horarios libres para esta fecha:",
+      en: "Switched to a studio with available times for this date:",
+    },
+    loadingSlots: { es: "Buscando horarios disponibles...", en: "Checking live availability..." },
+    selectTreatmentFirst: {
+      es: "Selecciona al menos un tratamiento para ver los horarios disponibles.",
+      en: "Select at least one treatment to view available time slots.",
+    },
+    closedAllCenters: {
+      es: "Nuestros centros permanecen cerrados en esta fecha. Prueba con otro día.",
+      en: "Our studios are closed on this date. Please select another day.",
+    },
+    noSlotsDay: {
+      es: "Estamos completos para esta fecha en el centro seleccionado.",
+      en: "No open slots left on this date at the selected studio.",
+    },
+    tryOtherCenter: {
+      es: "Hay horarios en otro centro",
+      en: "Slots available at another studio",
+    },
+    tryNextDay: { es: "Probar siguiente día", en: "Try next day" },
+    bookingDisabledTitle: {
+      es: "Reserva online temporalmente pausada",
+      en: "Online booking temporarily paused",
+    },
+    bookingDisabledBody: {
+      es: "Por favor contacta con tu centro por teléfono para agendar tu cita.",
+      en: "Please contact your preferred studio by phone to schedule your appointment.",
+    },
+    morningHeading: { es: "Mañana", en: "Morning" },
+    afternoonHeading: { es: "Tarde", en: "Afternoon" },
+    summaryTitle: { es: "Resumen de tu cita", en: "Appointment summary" },
+    summaryEmpty: {
+      es: "Elige tus tratamientos, fecha, centro y hora para preparar tu reserva.",
+      en: "Select your treatments, date, studio, and time to prepare your booking.",
+    },
+    durationLabel: { es: "Duración estimada", en: "Estimated duration" },
+    centerLabel: { es: "Centro", en: "Studio" },
+    dateLabel: { es: "Fecha", en: "Date" },
+    timeLabel: { es: "Horario", en: "Time" },
+    notSelected: { es: "Pendiente", en: "Not selected" },
+    estimatedTotal: { es: "Total estimado", en: "Estimated total" },
+    payAtStudioNote: {
+      es: "Sin pago por adelantado · Abonas en el centro tras tu servicio.",
+      en: "No prepayment required · Pay at the studio after your visit.",
+    },
+    continueToBook: { es: "Continuar para reservar", en: "Continue to book" },
+    confirmBookingCta: { es: "Confirmar cita", en: "Confirm appointment" },
+    confirmingBooking: { es: "Confirmando cita...", en: "Confirming appointment..." },
+    signedInReadyBadge: { es: "Sesión verificada", en: "Signed in" },
+    bookingAsLabel: { es: "Reservando como", en: "Booking as" },
+    confirmedTitle: {
+      es: "¡Tu cita ha sido confirmada!",
+      en: "Your appointment is confirmed!",
+    },
+    confirmedSubtitle: {
+      es: "Hemos enviado los detalles y la invitación de calendario a",
+      en: "We have sent the details and calendar invite to",
+    },
+    viewMyBookings: { es: "Ver mis citas", en: "View my bookings" },
+    bookAnother: { es: "Hacer otra reserva", en: "Book another visit" },
+    slotConflictError: {
+      es: "Ese horario acaba de ocuparse. Por favor elige otra hora disponible.",
+      en: "That time slot was just taken. Please pick another available time.",
+    },
+    confirmError: {
+      es: "No pudimos confirmar tu cita en este momento. Inténtalo de nuevo.",
+      en: "We couldn't confirm your appointment right now. Please try again.",
+    },
+    modalEyebrow: { es: "Último paso · Tu cuenta", en: "Final step · Your account" },
+    modalTitle: {
+      es: "Accede para guardar tu cita",
+      en: "Sign in to complete your booking",
+    },
+    modalSubtitle: {
+      es: "Usaremos tu correo para enviarte la confirmación y recordatorios. Tu selección se mantiene intacta.",
+      en: "We will send your appointment confirmation and reminders here. Your selection stays saved.",
+    },
+    closeModal: { es: "Cerrar", en: "Close" },
+  },
 } as const;
 
 interface LocaleContextValue {

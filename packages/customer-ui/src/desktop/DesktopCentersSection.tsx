@@ -1,6 +1,7 @@
 import type { PublicCenter } from "@in-and-out/domain";
 import { Button } from "@in-and-out/ui";
-import { For, Show, Suspense } from "solid-js";
+import { RouterContext } from "@solidjs/router";
+import { For, Show, Suspense, useContext } from "solid-js";
 import {
   getCenterDisplayName,
   getCenterImage,
@@ -11,6 +12,7 @@ import {
 } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
+import { getBookingHref, navigateInternalUrl } from "./treatmentHelpers";
 
 export interface DesktopCentersSectionProps {
   centers?: PublicCenter[];
@@ -20,6 +22,7 @@ export interface DesktopCentersSectionProps {
 function DesktopCentersSectionContent(props: DesktopCentersSectionProps) {
   const { locale, t } = useLocale();
   const centersStore = useCenters();
+  const router = useContext(RouterContext);
 
   const centers = () => props.centers ?? centersStore.centers();
   const isLoading = () => (props.centers ? false : centersStore.loading());
@@ -188,7 +191,17 @@ function DesktopCentersSectionContent(props: DesktopCentersSectionProps) {
                 </div>
 
                 <div class="mt-8 flex flex-wrap items-center gap-3 border-t border-stone-200 pt-6">
-                  <Button variant="brand" onClick={() => props.onBookCenter?.(center().id)}>
+                  <Button
+                    variant="brand"
+                    onClick={() => {
+                      const cId = center().id;
+                      if (props.onBookCenter) {
+                        props.onBookCenter(cId);
+                        return;
+                      }
+                      navigateInternalUrl(router, getBookingHref(locale(), { centerId: cId }));
+                    }}
+                  >
                     {t(COPY.centers.bookHere)}
                   </Button>
                   <a

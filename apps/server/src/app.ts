@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { Db } from "mongodb";
 import type { AuthInstance } from "./auth/auth.js";
+import type { AuthMailer } from "./auth/mailer.js";
 import { registerGiftPdfRoute } from "./routes/giftPdf.js";
 import { registerMediaProxyRoutes } from "./routes/mediaProxy.js";
 import { registerWafMiddleware } from "./security/wafMiddleware.js";
@@ -14,6 +15,7 @@ export interface CreateAppOptions {
   auth?: AuthInstance;
   authProviders?: AuthProviders;
   db?: Db;
+  mailer?: AuthMailer;
   corsOrigins?: string[];
   webOrigin?: string;
   waf?: Partial<WafConfig>;
@@ -71,6 +73,7 @@ export function createApp(options: CreateAppOptions = {}) {
           session,
           authProviders,
           db: options.db ?? null,
+          mailer: options.mailer,
           logger,
           requestId: randomUUID(),
         };

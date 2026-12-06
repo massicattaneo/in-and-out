@@ -6,6 +6,7 @@ import {
   DesktopBeautyPartiesPage,
   DesktopBeautyPartyDetailPage,
   DesktopBonusesPage,
+  DesktopBookingPage,
   DesktopGiftCardPage,
   DesktopGiftPage,
   DesktopHomePage,
@@ -74,6 +75,7 @@ export function App(props: AppProps = {}) {
         <Route path="/es" component={DesktopHomePage} />
         <Route path="/es/bonos" component={DesktopBonusesPage} />
         <Route path="/es/acceso" component={DesktopAuthPage} />
+        <Route path="/es/reservar" component={DesktopBookingPage} />
         <Route path="/es/mi-cuenta" component={DesktopAccountPage} />
         <Route path="/es/regala-belleza" component={DesktopGiftPage} />
         <Route path="/es/mi-tarjeta-regalo/:id" component={DesktopGiftCardPage} />
@@ -96,6 +98,7 @@ export function App(props: AppProps = {}) {
         <Route path="/en" component={DesktopHomePage} />
         <Route path="/en/packs" component={DesktopBonusesPage} />
         <Route path="/en/login" component={DesktopAuthPage} />
+        <Route path="/en/book" component={DesktopBookingPage} />
         <Route path="/en/account" component={DesktopAccountPage} />
         <Route path="/en/gift-beauty" component={DesktopGiftPage} />
         <Route path="/en/my-gift-card/:id" component={DesktopGiftCardPage} />

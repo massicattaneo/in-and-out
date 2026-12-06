@@ -1,7 +1,8 @@
 import type { PublicTreatment } from "@in-and-out/domain";
-import { useParams } from "@solidjs/router";
-import { createMemo, For, Show, Suspense } from "solid-js";
+import { RouterContext, useParams } from "@solidjs/router";
+import { createMemo, For, Show, Suspense, useContext } from "solid-js";
 import { useCart } from "./cartStore";
+import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
 import { SeoHead } from "./seo";
 import { TreatmentCard } from "./TreatmentCard";
@@ -10,6 +11,7 @@ import {
   findTreatmentBySlugs,
   formatEuroPrice,
   formatTreatmentDescription,
+  getBookingHref,
   getCategoryHref,
   getLocaleBasePath,
   getLocalizedTreatmentDescription,
@@ -17,6 +19,7 @@ import {
   getLocalizedTreatmentType,
   getTreatmentHref,
   getTreatmentsBasePath,
+  navigateInternalUrl,
   resolveTreatmentImage,
 } from "./treatmentHelpers";
 import { useTreatments } from "./treatmentsStore";
@@ -32,6 +35,8 @@ function DesktopTreatmentDetailPageContent(props: DesktopTreatmentDetailPageProp
   const { locale, t } = useLocale();
   const { addItem, items } = useCart();
   const treatmentsStore = useTreatments();
+  const { selectedCenterId } = useCenters();
+  const router = useContext(RouterContext);
 
   const treatments = () => props.treatments ?? treatmentsStore.treatments();
   const isLoading = () => (props.treatments ? false : treatmentsStore.loading());
@@ -361,7 +366,20 @@ function DesktopTreatmentDetailPageContent(props: DesktopTreatmentDetailPageProp
                           <div class="flex flex-wrap items-center gap-3">
                             <button
                               type="button"
-                              onClick={() => props.onBookTreatment?.(current().id)}
+                              onClick={() => {
+                                const id = current().id;
+                                if (props.onBookTreatment) {
+                                  props.onBookTreatment(id);
+                                  return;
+                                }
+                                navigateInternalUrl(
+                                  router,
+                                  getBookingHref(locale(), {
+                                    treatmentIds: [id],
+                                    centerId: selectedCenterId(),
+                                  }),
+                                );
+                              }}
                               class="cursor-pointer rounded-xl border border-black/15 bg-white px-5 py-3 text-sm font-semibold text-[#111111] transition-colors hover:bg-[#eeeeee]"
                             >
                               {t(COPY.categories.bookTreatment)}

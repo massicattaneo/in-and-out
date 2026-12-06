@@ -1,0 +1,298 @@
+import type { ApiClient, AuthApiClient } from "@in-and-out/api-client";
+import type {
+  AuthMeResponse,
+  BookingAvailabilityResponse,
+  CreateBookingInput,
+  CreatedBookingResponse,
+  PublicBonus,
+  PublicCenter,
+  PublicTreatment,
+} from "@in-and-out/domain";
+import { createMemoryHistory, MemoryRouter, Route } from "@solidjs/router";
+import { describe, expect, it, vi } from "vitest";
+import { render } from "vitest-browser-solid";
+import { CustomerPlatformProvider } from "../CustomerHomePage";
+import { DesktopBookingPage, toMadridDateStr } from "./DesktopBookingPage";
+import { DesktopShell } from "./DesktopShell";
+
+const CENTERS: PublicCenter[] = [
+  {
+    id: "salitre",
+    index: 0,
+    label: "Salitre",
+    color: "#cdfaff",
+    address: "C. Salitre, 11",
+    phone: "951 131 460",
+    mobile: "633 909 103",
+    rooms: ["Cabina 1"],
+    google: { latitude: "36.7", longitude: "-4.4", placeId: "p0", embedSrc: "e0" },
+    weeklyHours: [
+      { dayOfWeek: 1, open: "09:30", close: "20:00" },
+      { dayOfWeek: 2, open: "09:30", close: "20:00" },
+      { dayOfWeek: 3, open: "09:30", close: "20:00" },
+      { dayOfWeek: 4, open: "09:30", close: "20:00" },
+      { dayOfWeek: 5, open: "09:30", close: "20:00" },
+      { dayOfWeek: 6, open: "10:00", close: "14:00" },
+    ],
+  },
+  {
+    id: "buenaventura",
+    index: 1,
+    label: "Buenaventura",
+    color: "#ffdede",
+    address: "C. Buenaventura, 18",
+    phone: "951 222 333",
+    mobile: "600 111 222",
+    rooms: ["Cabina 1"],
+    google: { latitude: "36.7", longitude: "-4.4", placeId: "p1", embedSrc: "e1" },
+    weeklyHours: [
+      { dayOfWeek: 1, open: "09:30", close: "20:00" },
+      { dayOfWeek: 2, open: "09:30", close: "20:00" },
+      { dayOfWeek: 3, open: "09:30", close: "20:00" },
+      { dayOfWeek: 4, open: "09:30", close: "20:00" },
+      { dayOfWeek: 5, open: "09:30", close: "20:00" },
+    ],
+  },
+];
+
+const TREATMENTS: PublicTreatment[] = [
+  {
+    id: "TRT-47",
+    type: "Depilación con hilo",
+    title: "Cejas con hilo",
+    price: 15,
+    position: 1,
+    photo: "",
+    description: "Diseño y depilación de cejas con hilo.",
+    canBookOnline: true,
+    averageDuration: 20,
+  },
+  {
+    id: "TRT-48",
+    type: "Depilación con hilo",
+    title: "Labio superior con hilo",
+    price: 10,
+    position: 2,
+    photo: "",
+    description: "Depilación suave del labio superior.",
+    canBookOnline: true,
+    averageDuration: 10,
+  },
+  {
+    id: "TRT-999",
+    type: "Microblading",
+    title: "Microblading Consulta",
+    price: 50,
+    position: 3,
+    photo: "",
+    description: "Valoración presencial en centro.",
+    canBookOnline: false,
+    averageDuration: 45,
+  },
+];
+
+const BONUSES: PublicBonus[] = [];
+
+function createMockAuthClient() {
+  return {
+    emailOtp: {
+      sendVerificationOtp: vi.fn(async () => ({ data: { success: true }, error: null })),
+      requestPasswordReset: vi.fn(async () => ({ data: { success: true }, error: null })),
+      resetPassword: vi.fn(async () => ({ data: { success: true }, error: null })),
+    },
+    signIn: {
+      emailOtp: vi.fn(async () => ({ data: { token: "tok-otp" }, error: null })),
+      email: vi.fn(async () => ({ data: { token: "tok-pw" }, error: null })),
+      social: vi.fn(async () => ({ data: { url: "https://oauth" }, error: null })),
+    },
+    signUp: {
+      email: vi.fn(async () => ({ data: { token: "tok-reg" }, error: null })),
+    },
+    signOut: vi.fn(async () => ({ data: { success: true }, error: null })),
+  } as unknown as AuthApiClient;
+}
+
+describe("DesktopBookingPage", () => {
+  it("selects multiple treatments, auto-switches to center with slots, and completes login via modal without losing selection", async () => {
+    const authClient = createMockAuthClient();
+    let authenticated = false;
+
+    const fetchAuth = vi.fn(async (): Promise<AuthMeResponse> => {
+      if (!authenticated) {
+        return {
+          authenticated: false,
+          user: null,
+          providers: { google: false, apple: false },
+        };
+      }
+      return {
+        authenticated: true,
+        user: {
+          id: "u-1",
+          email: "lucia@example.com",
+          name: "Lucía",
+          surname: "Navarro",
+          phone: "600111222",
+          emailVerified: true,
+          role: "customer",
+          legacyUserId: null,
+          preferredLocale: "es",
+          notifications: null,
+        },
+        providers: { google: false, apple: false },
+      };
+    });
+
+    const originalSignInEmailOtp = authClient.signIn.emailOtp as unknown as ReturnType<
+      typeof vi.fn
+    >;
+    originalSignInEmailOtp.mockImplementation(async () => {
+      authenticated = true;
+      return { data: { token: "tok-otp" }, error: null };
+    });
+
+    const fetchAvailability = vi.fn(
+      async (input: {
+        date: string;
+        treatmentIds: string[];
+      }): Promise<BookingAvailabilityResponse> => ({
+        date: input.date,
+        bookingOnlineEnabled: true,
+        totalDurationMinutes: input.treatmentIds.length * 15,
+        centers: [
+          {
+            centerId: "salitre",
+            centerIndex: 0,
+            closed: false,
+            slots: [],
+          },
+          {
+            centerId: "buenaventura",
+            centerIndex: 1,
+            closed: false,
+            slots: [
+              {
+                start: Date.now() + 3600_000,
+                end: Date.now() + 5400_000,
+                durationMinutes: 30,
+                timeLabel: "10:30",
+                endTimeLabel: "11:00",
+                availableCount: 1,
+              },
+              {
+                start: Date.now() + 7200_000,
+                end: Date.now() + 9000_000,
+                durationMinutes: 30,
+                timeLabel: "16:00",
+                endTimeLabel: "16:30",
+                availableCount: 1,
+              },
+            ],
+          },
+        ],
+      }),
+    );
+
+    const createBooking = vi.fn(
+      async (input: CreateBookingInput): Promise<CreatedBookingResponse> => ({
+        id: "bkg-new-1",
+        start: input.start,
+        end: input.start + 1800_000,
+        durationMinutes: 30,
+        timeLabel: "10:30",
+        endTimeLabel: "11:00",
+        centerId: input.centerId,
+        centerLabel: "Buenaventura",
+        centerAddress: "C. Buenaventura, 18",
+        treatments: input.treatmentIds,
+        summary: "Cejas con hilo, Labio superior con hilo",
+        workerName: "Marta",
+      }),
+    );
+
+    const history = createMemoryHistory();
+    history.set({ value: "/es/reservar" });
+
+    const screen = render(() => (
+      <CustomerPlatformProvider
+        adapter={{ platform: "web", authClient, apiClient: {} as ApiClient }}
+      >
+        <MemoryRouter
+          history={history}
+          root={(routeProps) => (
+            <DesktopShell
+              initialLocale="es"
+              fetchAuth={fetchAuth}
+              initialCenters={CENTERS}
+              initialTreatments={TREATMENTS}
+              initialMostRequested={TREATMENTS.slice(0, 2)}
+              initialBonuses={BONUSES}
+            >
+              {routeProps.children}
+            </DesktopShell>
+          )}
+        >
+          <Route
+            path="/es/reservar"
+            component={() => (
+              <DesktopBookingPage
+                initialDate={toMadridDateStr()}
+                initialCenterId="salitre"
+                fetchAvailability={fetchAvailability}
+                createBooking={createBooking}
+              />
+            )}
+          />
+        </MemoryRouter>
+      </CustomerPlatformProvider>
+    ));
+
+    // Offline treatment should not be offered in the online booking picker
+    await expect.element(screen.getByText("Microblading Consulta")).not.toBeInTheDocument();
+
+    // Select two treatments
+    await screen
+      .getByRole("button", { name: /Cejas con hilo/i })
+      .first()
+      .click();
+    await screen
+      .getByRole("button", { name: /Labio superior con hilo/i })
+      .first()
+      .click();
+
+    // Verify availability queried & auto-switched to Buenaventura because Salitre had 0 slots
+    await expect
+      .element(screen.getByText(/Mostramos el centro con horarios libres/i))
+      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "10:30" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "16:00" })).toBeVisible();
+
+    // Pick 10:30 slot
+    await screen.getByRole("button", { name: "10:30" }).click();
+
+    // Summary shows combined price 25 € and slot 10:30 – 11:00
+    await expect.element(screen.getByText("10:30 – 11:00", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("25 €").first()).toBeVisible();
+
+    // Click continue -> opens branded login modal instead of navigating away
+    await screen.getByRole("button", { name: /Continuar para reservar/i }).click();
+    const dialog = screen.getByRole("dialog", { name: /Accede para guardar tu cita/i });
+    await expect.element(dialog).toBeVisible();
+    await expect
+      .element(dialog.getByText(/Cejas con hilo \+ Labio superior con hilo/i))
+      .toBeVisible();
+
+    // Complete Email OTP sign in inside the modal
+    await dialog.getByLabelText(/Correo electrónico/i).fill("lucia@example.com");
+    await dialog.getByRole("button", { name: /Enviar código a mi email/i }).click();
+    await dialog.getByLabelText(/Código de 6 dígitos/i).fill("123456");
+    await dialog.getByRole("button", { name: /Verificar y entrar/i }).click();
+
+    // Modal closes and immediately confirms the appointment without any intermediate step
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(createBooking).toHaveBeenCalledTimes(1);
+    await expect.element(screen.getByText(/¡Tu cita ha sido confirmada!/i)).toBeVisible();
+    await expect.element(screen.getByText(/10:30 – 11:00/i)).toBeVisible();
+    await expect.element(screen.getByRole("link", { name: /Ver mis citas/i })).toBeVisible();
+  });
+});

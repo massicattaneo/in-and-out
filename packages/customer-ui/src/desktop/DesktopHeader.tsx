@@ -49,6 +49,7 @@ import {
   buildAlternateLocalePath,
   getAccountBasePath,
   getBonusesBasePath,
+  getBookingHref,
   getGiftBasePath,
   getLocaleBasePath,
   getLocalizedBonusDescription,
@@ -105,7 +106,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
     }
     return (u.name.trim().slice(0, 2) || u.email.slice(0, 2)).toUpperCase();
   };
-  const { centers, selectCenter } = useCenters();
+  const { centers, selectedCenterId, selectCenter } = useCenters();
   const { treatments } = useTreatments();
   const { products } = useProducts();
   const { bonuses } = useBonuses();
@@ -650,13 +651,18 @@ export function DesktopHeader(props: DesktopHeaderProps) {
             </Show>
           </button>
 
-          <button
-            type="button"
-            onClick={() => props.onBookClick?.()}
+          <a
+            href={getBookingHref(locale(), { centerId: selectedCenterId() })}
+            onClick={(event) => {
+              if (props.onBookClick) {
+                event.preventDefault();
+                props.onBookClick();
+              }
+            }}
             class="hidden h-9 shrink-0 cursor-pointer items-center rounded-xl bg-[#56ab29] px-3.5 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#36671b] lg:inline-flex"
           >
             {t(COPY.nav.booking)}
-          </button>
+          </a>
         </div>
       </div>
 

@@ -1,15 +1,19 @@
 import type { PublicTreatment } from "@in-and-out/domain";
-import { Show } from "solid-js";
+import { RouterContext } from "@solidjs/router";
+import { Show, useContext } from "solid-js";
 import { useCart } from "./cartStore";
+import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
 import {
   formatEuroPrice,
   formatTreatmentDescription,
+  getBookingHref,
   getCategoryHref,
   getLocalizedTreatmentDescription,
   getLocalizedTreatmentTitle,
   getLocalizedTreatmentType,
   getTreatmentHref,
+  navigateInternalUrl,
   resolveTreatmentImage,
 } from "./treatmentHelpers";
 import { useTreatments } from "./treatmentsStore";
@@ -26,6 +30,8 @@ export function TreatmentCard(props: TreatmentCardProps) {
   const { locale, t } = useLocale();
   const { addItem, items } = useCart();
   const { treatments } = useTreatments();
+  const { selectedCenterId } = useCenters();
+  const router = useContext(RouterContext);
 
   const displayTitle = () => getLocalizedTreatmentTitle(props.treatment, locale());
   const displayType = () => getLocalizedTreatmentType(props.treatment, locale());
@@ -109,7 +115,19 @@ export function TreatmentCard(props: TreatmentCardProps) {
         <div class="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => props.onBookTreatment?.(props.treatment.id)}
+            onClick={() => {
+              if (props.onBookTreatment) {
+                props.onBookTreatment(props.treatment.id);
+                return;
+              }
+              navigateInternalUrl(
+                router,
+                getBookingHref(locale(), {
+                  treatmentIds: [props.treatment.id],
+                  centerId: selectedCenterId(),
+                }),
+              );
+            }}
             class="cursor-pointer rounded-xl border border-black/15 bg-white px-3 py-2 text-xs font-semibold text-[#111111] transition-colors hover:bg-[#eeeeee]"
           >
             {t(COPY.categories.bookTreatment)}

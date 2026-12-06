@@ -143,3 +143,65 @@ export const worktimeDocSchema = z.object({
   centerIndex: z.number(),
 });
 export type WorktimeDoc = z.infer<typeof worktimeDocSchema>;
+
+/** Input schema for querying public booking availability on a Spain calendar date (`YYYY-MM-DD`). */
+export const bookingAvailabilityInputSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD date"),
+  treatmentIds: z.array(z.string().trim().min(1)).min(1).max(12),
+});
+export type BookingAvailabilityInput = z.infer<typeof bookingAvailabilityInputSchema>;
+
+/** Single bookable appointment start time slot at a beauty center. */
+export const bookingSlotSchema = z.object({
+  start: z.number(),
+  end: z.number(),
+  durationMinutes: z.number().int().positive(),
+  timeLabel: z.string(),
+  endTimeLabel: z.string(),
+  availableCount: z.number().int().positive(),
+});
+export type BookingSlot = z.infer<typeof bookingSlotSchema>;
+
+/** Availability summary for one active physical beauty center on the requested date. */
+export const bookingCenterAvailabilitySchema = z.object({
+  centerId: z.string().min(1),
+  centerIndex: z.number().int(),
+  closed: z.boolean(),
+  slots: z.array(bookingSlotSchema),
+});
+export type BookingCenterAvailability = z.infer<typeof bookingCenterAvailabilitySchema>;
+
+/** Public availability response returned for the online booking wizard. */
+export const bookingAvailabilityResponseSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  bookingOnlineEnabled: z.boolean(),
+  totalDurationMinutes: z.number().int().nonnegative(),
+  centers: z.array(bookingCenterAvailabilitySchema),
+});
+export type BookingAvailabilityResponse = z.infer<typeof bookingAvailabilityResponseSchema>;
+
+/** Input schema for confirming a customer appointment via online booking. */
+export const createBookingInputSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD date"),
+  start: z.number().int().positive(),
+  centerId: z.string().trim().min(1),
+  treatmentIds: z.array(z.string().trim().min(1)).min(1).max(12),
+});
+export type CreateBookingInput = z.infer<typeof createBookingInputSchema>;
+
+/** Confirmed booking summary returned after creating an appointment. */
+export const createdBookingResponseSchema = z.object({
+  id: z.string().min(1),
+  start: z.number(),
+  end: z.number(),
+  durationMinutes: z.number().int().positive(),
+  timeLabel: z.string(),
+  endTimeLabel: z.string(),
+  centerId: z.string().min(1),
+  centerLabel: z.string().min(1),
+  centerAddress: z.string(),
+  treatments: z.array(z.string()),
+  summary: z.string(),
+  workerName: z.string().nullable(),
+});
+export type CreatedBookingResponse = z.infer<typeof createdBookingResponseSchema>;

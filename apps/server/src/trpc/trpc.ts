@@ -10,6 +10,7 @@ import { errAsync, okAsync, ResultAsync } from "neverthrow";
 import type { Db } from "mongodb";
 import pino from "pino";
 import type { AuthInstance } from "../auth/auth.js";
+import type { AuthMailer } from "../auth/mailer.js";
 import { resolveAuthenticatedCustomer } from "../repositories/customerAccount.js";
 
 export interface TrpcContext {
@@ -17,6 +18,7 @@ export interface TrpcContext {
   session: Awaited<ReturnType<AuthInstance["api"]["getSession"]>> | null;
   authProviders?: AuthProviders;
   db: Db | null;
+  mailer?: AuthMailer;
   requestId: string;
   logger: ReturnType<typeof pino>;
 }

@@ -54,6 +54,7 @@ function createFakeDb(): Db {
         return {
           find: () => ({
             sort: () => ({
+              toArray: async () => [],
               limit: () => ({
                 next: async () => null,
               }),
@@ -158,11 +159,33 @@ function createFakeDb(): Db {
             toArray: async () => [{ _id: "TRT-101", count: 12 }],
           }),
           find: () => ({
+            toArray: async () => [],
             sort: () => ({
               limit: () => ({
                 toArray: async () => [],
               }),
             }),
+          }),
+        };
+      }
+      if (name === "settings") {
+        return {
+          find: () => ({
+            limit: () => ({
+              next: async () => ({ _id: "641f447ae6e56816dae57901", bookingOnlineEnabled: true }),
+            }),
+          }),
+        };
+      }
+      if (
+        name === "workers" ||
+        name === "equipments" ||
+        name === "processes" ||
+        name === "closures"
+      ) {
+        return {
+          find: () => ({
+            toArray: async () => [],
           }),
         };
       }
@@ -703,5 +726,18 @@ describe("server app", () => {
       phone: "600111222",
       preferredLocale: "en",
     });
+  });
+
+  it("exposes public booking.availability endpoint with per-center slot summaries", async () => {
+    const caller = createTestCaller(createFakeDb());
+    const availability = await caller.booking.availability({
+      date: "2026-12-07",
+      treatmentIds: ["TRT-101"],
+    });
+    expect(availability.date).toBe("2026-12-07");
+    expect(availability.bookingOnlineEnabled).toBe(true);
+    expect(availability.totalDurationMinutes).toBe(90);
+    expect(availability.centers).toHaveLength(1);
+    expect(availability.centers[0]?.centerId).toBe("salitre");
   });
 });

@@ -53,11 +53,14 @@ export {
   type AccountTabId,
   type DesktopAccountPageProps,
 } from "./desktop/DesktopAccountPage";
+export { AuthCard, type AuthCardProps, type AuthTabMode } from "./desktop/AuthCard";
+export { AuthModal, type AuthModalProps, type AuthModalSummary } from "./desktop/AuthModal";
+export { DesktopAuthPage, type DesktopAuthPageProps } from "./desktop/DesktopAuthPage";
 export {
-  DesktopAuthPage,
-  type AuthTabMode,
-  type DesktopAuthPageProps,
-} from "./desktop/DesktopAuthPage";
+  DesktopBookingPage,
+  toMadridDateStr,
+  type DesktopBookingPageProps,
+} from "./desktop/DesktopBookingPage";
 export { DesktopBonusesPage, type DesktopBonusesPageProps } from "./desktop/DesktopBonusesPage";
 export {
   DesktopCentersSection,
@@ -112,6 +115,8 @@ export {
   detectLocaleFromPath,
   getAccountBasePath,
   getBonusesBasePath,
+  getBookingBasePath,
+  getBookingHref,
   getGiftBasePath,
   getGiftCardBasePath,
   getGiftCardHref,

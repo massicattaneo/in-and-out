@@ -205,6 +205,10 @@ export function detectLocaleFromPath(pathname: string): Locale {
     pathname.startsWith("/my-gift-card/") ||
     pathname === "/login" ||
     pathname.startsWith("/login/") ||
+    pathname === "/book" ||
+    pathname.startsWith("/book/") ||
+    pathname === "/booking" ||
+    pathname.startsWith("/booking/") ||
     pathname === "/account" ||
     pathname.startsWith("/account/") ||
     pathname === "/news" ||
@@ -248,6 +252,38 @@ export function getGiftCardHref(giftId: string, locale: Locale): string {
 /** Returns the localized login/auth path (`/es/acceso` or `/en/login`). */
 export function getLoginBasePath(locale: Locale): string {
   return locale === "en" ? "/en/login" : "/es/acceso";
+}
+
+/** Returns the localized online booking path (`/es/reservar` or `/en/book`). */
+export function getBookingBasePath(locale: Locale): string {
+  return locale === "en" ? "/en/book" : "/es/reservar";
+}
+
+/** Builds a localized online booking URL with optional preselected treatments or center. */
+export function getBookingHref(
+  locale: Locale,
+  options: {
+    treatmentIds?: readonly string[];
+    centerId?: string | null;
+    date?: string | null;
+  } = {},
+): string {
+  const base = getBookingBasePath(locale);
+  const params = new URLSearchParams();
+  const cleanIds = (options.treatmentIds ?? []).map((id) => id.trim()).filter(Boolean);
+  if (cleanIds.length === 1) {
+    params.set("tratamiento", cleanIds[0]!);
+  } else if (cleanIds.length > 1) {
+    params.set("tratamientos", cleanIds.join(","));
+  }
+  if (options.centerId?.trim()) {
+    params.set("centro", options.centerId.trim());
+  }
+  if (options.date?.trim()) {
+    params.set("fecha", options.date.trim());
+  }
+  const qs = params.toString();
+  return qs ? `${base}?${qs}` : base;
 }
 
 /** Returns the localized customer account path (`/es/mi-cuenta` or `/en/account`). */
@@ -561,6 +597,10 @@ export function buildAlternateLocalePath(
     return `${getAccountBasePath(targetLocale)}${search}${hash}`;
   }
 
+  if (section === "reservar" || section === "book" || section === "cita" || section === "booking") {
+    return `${getBookingBasePath(targetLocale)}${search}${hash}`;
+  }
+
   if (section === "novedades" || section === "news") {
     const newsSlug = withoutLocale[1];
     return newsSlug
@@ -709,4 +749,18 @@ export function resolveBonusImage(bonus: Pick<PublicBonus, "treatments">): strin
 /** Formats Euro price cleanly without trailing `.00` for whole numbers. */
 export function formatEuroPrice(price: number): string {
   return Number.isInteger(price) ? `${price} €` : `${price.toFixed(2)} €`;
+}
+
+/** Navigates to an internal SPA URL using Solid Router when available, falling back to `window.location.assign`. */
+export function navigateInternalUrl(
+  router: { navigatorFactory: () => (to: string) => void } | undefined,
+  href: string,
+): void {
+  if (router) {
+    router.navigatorFactory()(href);
+    return;
+  }
+  if (typeof window !== "undefined") {
+    window.location.assign(href);
+  }
 }

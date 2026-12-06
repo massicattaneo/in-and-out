@@ -40,6 +40,7 @@ async function bootstrap() {
     auth,
     authProviders: resolveAuthProviders({ google, apple }),
     db,
+    mailer,
     corsOrigins: env.corsOrigins,
     webOrigin: env.webOrigin,
     waf: {

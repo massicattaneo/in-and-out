@@ -1,5 +1,6 @@
 import { Button, InOutLogo } from "@in-and-out/ui";
-import { For, Show, Suspense } from "solid-js";
+import { RouterContext } from "@solidjs/router";
+import { For, Show, Suspense, useContext } from "solid-js";
 import { useBeautyParties } from "./beautyPartiesStore";
 import {
   getBeautyPartiesBasePath,
@@ -20,9 +21,11 @@ import { useProducts } from "./productsStore";
 import { SeoHead } from "./seo";
 import {
   formatEuroPrice,
+  getBookingHref,
   getGiftBasePath,
   getLocaleBasePath,
   getTreatmentsBasePath,
+  navigateInternalUrl,
 } from "./treatmentHelpers";
 
 export interface DesktopHomePageProps {
@@ -34,9 +37,26 @@ export interface DesktopHomePageProps {
 export function DesktopHomePage(props: DesktopHomePageProps) {
   const { locale, t } = useLocale();
   const { addItem, items } = useCart();
-  const { centers, selectCenter } = useCenters();
+  const { centers, selectedCenterId, selectCenter } = useCenters();
   const productsStore = useProducts();
   const beautyPartiesStore = useBeautyParties();
+  const router = useContext(RouterContext);
+
+  const handleBookClick = (context?: string) => {
+    if (props.onBookClick) {
+      props.onBookClick(context);
+      return;
+    }
+    const isTreatment = Boolean(context?.startsWith("TRT-"));
+    const isCenter = Boolean(context && centers().some((c) => c.id === context));
+    navigateInternalUrl(
+      router,
+      getBookingHref(locale(), {
+        treatmentIds: isTreatment && context ? [context] : undefined,
+        centerId: isCenter ? context : selectedCenterId(),
+      }),
+    );
+  };
 
   const liveShowcaseProducts = () => {
     const best = productsStore.bestSellers();
@@ -114,11 +134,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
             </p>
 
             <div class="mt-9 flex flex-wrap items-center gap-4">
-              <Button
-                variant="brand"
-                class="px-7 py-3 text-sm"
-                onClick={() => props.onBookClick?.()}
-              >
+              <Button variant="brand" class="px-7 py-3 text-sm" onClick={() => handleBookClick()}>
                 {t(COPY.hero.ctaPrimary)}
               </Button>
               <a
@@ -171,10 +187,10 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
       </section>
 
       {/* 2. BENTO PROMOTIONS & NEW ARRIVALS */}
-      <DesktopHighlightsSection onBookClick={props.onBookClick} />
+      <DesktopHighlightsSection onBookClick={handleBookClick} />
 
       {/* 3. TREATMENT CATEGORIES & LIVE CATALOG */}
-      <DesktopTreatmentsSection onBookTreatment={(id) => props.onBookClick?.(id)} />
+      <DesktopTreatmentsSection onBookTreatment={(id) => handleBookClick(id)} />
 
       {/* 4. REGALA BELLEZA SHOWCASE (50/50 DARK CONTRAST) */}
       <section id="gift" class="relative overflow-hidden bg-[#111111] py-20 text-[#eeeeee]">
@@ -470,7 +486,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
       </section>
 
       {/* 7. 3 MÁLAGA CENTERS SWITCHER */}
-      <DesktopCentersSection onBookCenter={(slug) => props.onBookClick?.(slug)} />
+      <DesktopCentersSection onBookCenter={(slug) => handleBookClick(slug)} />
     </div>
   );
 }

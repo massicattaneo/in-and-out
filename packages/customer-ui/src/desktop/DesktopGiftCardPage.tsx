@@ -1,7 +1,7 @@
 import type { PublicGift, PublicTreatment } from "@in-and-out/domain";
 import { InOutLogo } from "@in-and-out/ui";
-import { useParams } from "@solidjs/router";
-import { createMemo, createResource, For, Show, Suspense } from "solid-js";
+import { RouterContext, useParams } from "@solidjs/router";
+import { createMemo, createResource, For, Show, Suspense, useContext } from "solid-js";
 import { useCustomerPlatform } from "../CustomerHomePage";
 import { useCart } from "./cartStore";
 import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
@@ -11,6 +11,7 @@ import { SeoHead } from "./seo";
 import {
   formatEuroPrice,
   formatTreatmentDescription,
+  getBookingHref,
   getGiftBasePath,
   getGiftCardHref,
   getLocaleBasePath,
@@ -18,6 +19,7 @@ import {
   getLocalizedTreatmentTitle,
   getLocalizedTreatmentType,
   getTreatmentHref,
+  navigateInternalUrl,
 } from "./treatmentHelpers";
 import { useTreatments } from "./treatmentsStore";
 
@@ -53,8 +55,9 @@ function DesktopGiftCardPageContent(props: DesktopGiftCardPageProps) {
   const { locale, t } = useLocale();
   const platform = useCustomerPlatform();
   const treatmentsStore = useTreatments();
-  const { centers, selectCenter } = useCenters();
+  const { centers, selectedCenterId, selectCenter } = useCenters();
   const { openDrawer } = useCart();
+  const router = useContext(RouterContext);
 
   const rawId = () => props.giftId ?? "";
   const parsed = createMemo(() => parseGiftParam(rawId()));
@@ -293,7 +296,19 @@ function DesktopGiftCardPageContent(props: DesktopGiftCardPageProps) {
                                 <div class="mt-5 flex flex-wrap items-center gap-3 border-t border-stone-100 pt-4">
                                   <button
                                     type="button"
-                                    onClick={() => props.onBookTreatment?.(entry.id)}
+                                    onClick={() => {
+                                      if (props.onBookTreatment) {
+                                        props.onBookTreatment(entry.id);
+                                        return;
+                                      }
+                                      navigateInternalUrl(
+                                        router,
+                                        getBookingHref(locale(), {
+                                          treatmentIds: [entry.id],
+                                          centerId: selectedCenterId(),
+                                        }),
+                                      );
+                                    }}
                                     class="cursor-pointer rounded-xl bg-[#56ab29] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#36671b]"
                                   >
                                     {t(COPY.giftCardPage.bookAppointment)}

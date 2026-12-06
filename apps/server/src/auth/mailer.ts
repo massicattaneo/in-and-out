@@ -2,11 +2,18 @@ import nodemailer from "nodemailer";
 
 export type OtpEmailType = "sign-in" | "email-verification" | "forget-password" | "change-email";
 
+export interface EmailAttachment {
+  filename: string;
+  content: string;
+  contentType?: string;
+}
+
 export interface SendEmailPayload {
   to: string;
   subject: string;
   text: string;
   html: string;
+  attachments?: EmailAttachment[];
 }
 
 export interface AuthMailer {
@@ -77,6 +84,7 @@ export function createAuthMailer(options: CreateAuthMailerOptions = {}): AuthMai
         subject: payload.subject,
         text: payload.text,
         html: payload.html,
+        ...(payload.attachments ? { attachments: payload.attachments } : {}),
       });
     },
   };
@@ -190,5 +198,82 @@ export function buildResetPasswordEmailMessage(params: {
     subject: "Restablece tu contraseña · In&Out Belleza",
     text,
     html,
+  };
+}
+
+function formatIcsMadridDate(timestampMs: number): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Madrid",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date(timestampMs));
+  const lookup = new Map(parts.map((p) => [p.type, p.value]));
+  const hour = lookup.get("hour") === "24" ? "00" : (lookup.get("hour") ?? "00");
+  return `${lookup.get("year")}${lookup.get("month")}${lookup.get("day")}T${hour}${lookup.get("minute")}${lookup.get("second")}`;
+}
+
+/** Builds a bilingual (ES/EN) appointment confirmation email with an inline `.ics` calendar invite. */
+export function buildBookingConfirmationEmailMessage(params: {
+  bookingId: string;
+  email: string;
+  clientName: string;
+  summary: string;
+  centerLabel: string;
+  centerAddress: string;
+  startMs: number;
+  endMs: number;
+  timeLabel: string;
+  endTimeLabel: string;
+  locale?: "es" | "en" | null;
+}): SendEmailPayload {
+  const dateFormatter = new Intl.DateTimeFormat(params.locale === "en" ? "en-GB" : "es-ES", {
+    timeZone: "Europe/Madrid",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const formattedDate = dateFormatter.format(new Date(params.startMs));
+  const icsContent = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "METHOD:PUBLISH",
+    "CALSCALE:GREGORIAN",
+    "BEGIN:VEVENT",
+    `DTSTART;TZID=Europe/Madrid:${formatIcsMadridDate(params.startMs)}`,
+    `DTEND;TZID=Europe/Madrid:${formatIcsMadridDate(params.endMs)}`,
+    `UID:${params.bookingId}`,
+    "ORGANIZER;CN=InAndOut:MAILTO:info@inandoutbelleza.es",
+    `SUMMARY:${params.summary}`,
+    `LOCATION:In&Out Belleza - ${params.centerAddress}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+
+  const text = `Hola ${params.clientName},\n\nTu cita en In&Out Belleza ha sido confirmada:\n- Tratamientos: ${params.summary}\n- Centro: ${params.centerLabel} (${params.centerAddress})\n- Fecha: ${formattedDate}\n- Horario: ${params.timeLabel} - ${params.endTimeLabel}\n\n---\nHi ${params.clientName}, your appointment is confirmed!`;
+  const html = wrapEmailLayout(
+    "Cita confirmada · Appointment confirmed",
+    `
+      <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Hola <strong>${escapeHtml(params.clientName)}</strong>, tu cita ha sido confirmada.</p>
+      <p style="margin:0 0 18px;font-size:13px;color:#555555;line-height:1.5;">Your appointment at In&amp;Out Belleza is confirmed.</p>
+      <div style="margin:18px 0;padding:18px;border-radius:14px;background:#f5f9f2;border:1px solid #d3edc4;">
+        <div style="font-size:15px;font-weight:700;color:#111111;">${escapeHtml(params.summary)}</div>
+        <div style="margin-top:8px;font-size:13px;color:#36671b;"><strong>${escapeHtml(formattedDate)}</strong> · ${escapeHtml(params.timeLabel)} – ${escapeHtml(params.endTimeLabel)}</div>
+        <div style="margin-top:4px;font-size:13px;color:#555555;">${escapeHtml(params.centerLabel)} · ${escapeHtml(params.centerAddress)}</div>
+      </div>
+    `,
+  );
+
+  return {
+    to: params.email,
+    subject: "Cita confirmada con In&Out Belleza",
+    text,
+    html,
+    attachments: [{ filename: "Cita.ics", content: icsContent, contentType: "text/calendar" }],
   };
 }

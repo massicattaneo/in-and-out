@@ -9,6 +9,7 @@ import { getProductsBasePath } from "./productHelpers";
 import {
   getAccountBasePath,
   getBonusesBasePath,
+  getBookingHref,
   getGiftBasePath,
   getLocaleBasePath,
   getLoginBasePath,
@@ -24,7 +25,7 @@ export interface MobileBottomBarProps {
 export function MobileBottomBar(props: MobileBottomBarProps) {
   const { locale, t } = useLocale();
   const auth = useAuth();
-  const { centers, selectCenter } = useCenters();
+  const { centers, selectedCenterId, selectCenter } = useCenters();
   const [moreOpen, setMoreOpen] = createSignal(false);
 
   // Plain accessor (not createMemo) so SSR <Suspense> picks up resolved auth state.
@@ -176,11 +177,14 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
             <span>{t(COPY.nav.shop)}</span>
           </a>
 
-          <button
-            type="button"
-            onClick={() => {
+          <a
+            href={getBookingHref(locale(), { centerId: selectedCenterId() })}
+            onClick={(event) => {
               setMoreOpen(false);
-              props.onBookClick?.();
+              if (props.onBookClick) {
+                event.preventDefault();
+                props.onBookClick();
+              }
             }}
             class="flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl bg-[#56ab29] px-2 py-2 text-[11px] font-bold whitespace-nowrap text-white shadow-md transition-colors hover:bg-[#36671b]"
           >
@@ -196,7 +200,7 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
               <path d="M16 2v4M8 2v4M3 10h18" />
             </svg>
             <span>{t(COPY.nav.bookShort)}</span>
-          </button>
+          </a>
 
           <Suspense>
             <a
