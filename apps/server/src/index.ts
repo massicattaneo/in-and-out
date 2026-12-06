@@ -1,21 +1,44 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
-import { createAuth } from "./auth/auth.js";
+import { createAuth, resolveAuthProviders } from "./auth/auth.js";
+import { createAuthMailer } from "./auth/mailer.js";
 import { loadServerEnv } from "./config/env.js";
 import { connectMongo } from "./db/mongo.js";
 
 async function bootstrap() {
   const env = loadServerEnv();
   const { client, db } = await connectMongo(env.mongoUri, env.mongoDbName);
+  const mailer = createAuthMailer({
+    host: env.smtpHost,
+    port: env.smtpPort,
+    secure: env.smtpSecure,
+    user: env.smtpUser,
+    pass: env.smtpPass,
+    from: env.smtpFrom,
+  });
+  const google =
+    env.googleClientId && env.googleClientSecret
+      ? { clientId: env.googleClientId, clientSecret: env.googleClientSecret }
+      : undefined;
+  const apple =
+    env.appleClientId && env.appleClientSecret
+      ? { clientId: env.appleClientId, clientSecret: env.appleClientSecret }
+      : undefined;
+  const trustedOrigins = Array.from(new Set([...env.corsOrigins, env.webOrigin]));
+
   const auth = createAuth({
     db,
     baseURL: env.authBaseUrl,
     secret: env.authSecret,
-    trustedOrigins: env.corsOrigins,
+    trustedOrigins,
+    google,
+    apple,
+    mailer,
   });
 
   const app = createApp({
     auth,
+    authProviders: resolveAuthProviders({ google, apple }),
     db,
     corsOrigins: env.corsOrigins,
     webOrigin: env.webOrigin,

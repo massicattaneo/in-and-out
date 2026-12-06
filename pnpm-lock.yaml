@@ -474,6 +474,9 @@ importers:
       neverthrow:
         specifier: 'catalog:'
         version: 8.2.0
+      nodemailer:
+        specifier: ^10.6.3
+        version: 10.6.3
       pdfkit:
         specifier: ^0.21.0
         version: 0.21.0
@@ -493,6 +496,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
+      '@types/nodemailer':
+        specifier: ^8.0.2
+        version: 8.0.2
       '@types/pdfkit':
         specifier: ^0.17.7
         version: 0.17.7
@@ -578,6 +584,9 @@ importers:
       '@trpc/client':
         specifier: 'catalog:'
         version: 11.36.2(@trpc/server@11.36.2(typescript@6.0.3))(typescript@6.0.3)
+      better-auth:
+        specifier: 'catalog:'
+        version: 1.7.29(mongodb@6.9.0)(solid-js@1.9.20)(vitest@4.1.12)
       neverthrow:
         specifier: 'catalog:'
         version: 8.2.0
@@ -1497,6 +1506,9 @@ packages:
   '@types/node@24.19.4':
     resolution: {integrity: sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw==}
 
+  '@types/nodemailer@8.0.2':
+    resolution: {integrity: sha512-c7M5ox8p0nEOfbJ2E9Qcmt8/QCu/VzsiAhzBiZbvky2PhKZDHpKB3sQHBM5MEZNkCfBOaS6S9//AGPRTNB7IaA==}
+
   '@types/pdfkit@0.17.7':
     resolution: {integrity: sha512-VMOZDWw7HtNtLbjIuHIhVArm9PlV0gxpz32jAl1IuXWlIgbr1lKFoTsrtvEzY8a9BIpQJEE5DwNPKD50otTs6g==}
 
@@ -2264,6 +2276,10 @@ packages:
   node-releases@2.0.67:
     resolution: {integrity: sha512-qgSZT38oj+YV4qyFmdPQEGRFQRP1l8a0wccOECrcrdGl9KldZlCXrEz7uOviThiOWR1KyqiQYeLrf7M9xRi1bg==}
     engines: {node: '>=18'}
+
+  nodemailer@10.6.3:
+    resolution: {integrity: sha512-Dv3Q5hYfKOhVzrs6NeJDJm29wurE9pgoVLu7u/o7yvyRQxh1TFTVMPmBtgAZA7SS3SP2nC3RcwMf7vgxlyc21g==}
+    engines: {node: '>=20.0.0'}
 
   obug@2.2.1:
     resolution: {integrity: sha512-XrsrhT5sybtKI6wakr2SPOlGZWWYbUXZ7a0jT8/QOeAPau+1X/bSegNe5YR75oJmEZQbKningirmGOEJCIk61Q==}
@@ -3404,6 +3420,10 @@ snapshots:
     dependencies:
       undici-types: 7.24.6
 
+  '@types/nodemailer@8.0.2':
+    dependencies:
+      '@types/node': 24.19.4
+
   '@types/pdfkit@0.17.7':
     dependencies:
       '@types/node': 24.19.4
@@ -4121,6 +4141,8 @@ snapshots:
       '@rollup/rollup-linux-x64-gnu': 4.69.3
 
   node-releases@2.0.67: {}
+
+  nodemailer@10.6.3: {}
 
   obug@2.2.1: {}
 

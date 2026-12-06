@@ -515,6 +515,193 @@ export const COPY = {
     privacy: { es: "Política de privacidad", en: "Privacy policy" },
     terms: { es: "Términos y condiciones", en: "Terms & conditions" },
   },
+  auth: {
+    seoTitle: {
+      es: "Acceso y registro de clientas | In&Out Belleza",
+      en: "Client Sign In & Register | In&Out Belleza",
+    },
+    seoDescription: {
+      es: "Accede a tu cuenta de In&Out Belleza con código por email, contraseña o Google y Apple.",
+      en: "Sign in to your In&Out Belleza account with an email code, password, or Google and Apple.",
+    },
+    eyebrow: {
+      es: "Área de Clientas · 3 Centros en Málaga",
+      en: "Client Portal · 3 Málaga Studios",
+    },
+    title: {
+      es: "Tu belleza, siempre sincronizada",
+      en: "Your beauty rituals, always in sync",
+    },
+    subtitle: {
+      es: "Consulta tus citas, bonos activos y pedidos desde cualquier centro.",
+      en: "Manage appointments, active treatment packs, and orders across every studio.",
+    },
+    legacyBannerTitle: {
+      es: "¿Ya tienes ficha en nuestros centros?",
+      en: "Already a studio client?",
+    },
+    legacyBannerBody: {
+      es: "Accede con un código por email usando tu correo habitual para vincular automáticamente tu historial de citas, bonos y pedidos.",
+      en: "Sign in with a one-time email code using your usual email to automatically link your bookings, packs, and orders.",
+    },
+    tabs: {
+      otp: { es: "Código Email", en: "Email code" },
+      password: { es: "Contraseña", en: "Password" },
+      register: { es: "Crear cuenta", en: "Create account" },
+    },
+    emailLabel: { es: "Correo electrónico", en: "Email address" },
+    emailPlaceholder: { es: "nombre@correo.com", en: "name@email.com" },
+    passwordLabel: { es: "Contraseña", en: "Password" },
+    passwordPlaceholder: { es: "Mínimo 8 caracteres", en: "Minimum 8 characters" },
+    newPasswordLabel: { es: "Nueva contraseña", en: "New password" },
+    nameLabel: { es: "Nombre", en: "First name" },
+    surnameLabel: { es: "Apellidos", en: "Last name" },
+    phoneLabel: { es: "Teléfono / WhatsApp", en: "Phone / WhatsApp" },
+    otpLabel: { es: "Código de 6 dígitos", en: "6-digit code" },
+    otpPlaceholder: { es: "123456", en: "123456" },
+    sendOtpButton: { es: "Enviar código a mi email", en: "Send sign-in code" },
+    verifyOtpButton: { es: "Verificar y entrar", en: "Verify & sign in" },
+    resendOtpButton: { es: "Reenviar código", en: "Resend code" },
+    changeEmailButton: { es: "Usar otro email", en: "Use another email" },
+    otpSentNotice: {
+      es: "Hemos enviado un código de 6 dígitos a",
+      en: "We sent a 6-digit code to",
+    },
+    signInPasswordButton: { es: "Entrar con contraseña", en: "Sign in with password" },
+    forgotPasswordLink: {
+      es: "¿Olvidaste o aún no creaste tu contraseña?",
+      en: "Forgot or need to set a password?",
+    },
+    backToPasswordLogin: { es: "Volver a iniciar sesión", en: "Back to password sign in" },
+    sendResetOtpButton: { es: "Enviar código de recuperación", en: "Send recovery code" },
+    confirmResetButton: { es: "Guardar contraseña y continuar", en: "Save password & continue" },
+    resetSuccessNotice: {
+      es: "Contraseña actualizada. Ya puedes acceder con tu email y nueva contraseña.",
+      en: "Password updated. You can now sign in with your email and new password.",
+    },
+    privacyConsent: {
+      es: "Acepto la política de privacidad y el tratamiento de mis datos para gestionar mis citas.",
+      en: "I accept the privacy policy and data processing for booking management.",
+    },
+    createAccountButton: { es: "Crear mi cuenta", en: "Create my account" },
+    socialDivider: { es: "O continúa con", en: "Or continue with" },
+    continueWithGoogle: { es: "Continuar con Google", en: "Continue with Google" },
+    continueWithApple: { es: "Continuar con Apple", en: "Continue with Apple" },
+    alreadySignedInTitle: { es: "Sesión iniciada", en: "You are signed in" },
+    goToAccount: { es: "Ir a Mi Cuenta", en: "Go to My Account" },
+    signOut: { es: "Cerrar sesión", en: "Sign out" },
+    benefits: [
+      {
+        title: { es: "Cuenta única en 3 centros", en: "One account across 3 studios" },
+        desc: {
+          es: "Salitre, Buenaventura y Puerta del Mar conectados en tiempo real.",
+          en: "Salitre, Buenaventura, and Puerta del Mar connected in real time.",
+        },
+      },
+      {
+        title: { es: "Tus bonos siempre disponibles", en: "Your packs always ready" },
+        desc: {
+          es: "Consulta sesiones restantes y descuentos automáticos al instante.",
+          en: "Check remaining sessions and automatic pack discounts anytime.",
+        },
+      },
+      {
+        title: { es: "Acceso seguro sin fricciones", en: "Effortless secure access" },
+        desc: {
+          es: "Elige entre código instantáneo por email, contraseña o acceso social.",
+          en: "Choose instant email code, password, or social sign in.",
+        },
+      },
+    ],
+    errors: {
+      invalidEmail: {
+        es: "Introduce un correo electrónico válido.",
+        en: "Enter a valid email address.",
+      },
+      invalidPassword: {
+        es: "La contraseña debe tener al menos 8 caracteres.",
+        en: "Password must be at least 8 characters.",
+      },
+      invalidName: { es: "Introduce tu nombre.", en: "Enter your first name." },
+      privacyRequired: {
+        es: "Debes aceptar la política de privacidad para registrarte.",
+        en: "Please accept the privacy policy to register.",
+      },
+      invalidOtp: { es: "Introduce el código de 6 dígitos.", en: "Enter the 6-digit code." },
+      legacyAccountExists: {
+        es: "Ya existe una ficha con este email. Accede con Código Email o restablece tu contraseña para activarla.",
+        en: "An account already exists with this email. Sign in with an email code or reset your password to activate it.",
+      },
+      generic: {
+        es: "No pudimos completar la solicitud. Revisa tus datos e inténtalo de nuevo.",
+        en: "We couldn't complete your request. Please verify your details and try again.",
+      },
+    },
+  },
+  account: {
+    seoTitle: {
+      es: "Mi Cuenta | In&Out Belleza",
+      en: "My Account | In&Out Belleza",
+    },
+    seoDescription: {
+      es: "Consulta tus citas, bonos de tratamientos, pedidos y preferencias de perfil en In&Out Belleza.",
+      en: "View your bookings, treatment packs, orders, and profile preferences at In&Out Belleza.",
+    },
+    greeting: { es: "Hola,", en: "Hello," },
+    verifiedBadge: { es: "Email verificado", en: "Email verified" },
+    unverifiedBadge: { es: "Email pendiente de verificar", en: "Email verification pending" },
+    legacyLinkedBadge: { es: "Historial de centros vinculado", en: "Studio history linked" },
+    verifyNowButton: { es: "Verificar email ahora", en: "Verify email now" },
+    verifyOtpPrompt: { es: "Código enviado a tu email", en: "Code sent to your email" },
+    verifyConfirmButton: { es: "Confirmar código", en: "Confirm code" },
+    tabs: {
+      bookings: { es: "Mis citas", en: "Bookings" },
+      bonuses: { es: "Mis bonos", en: "My packs" },
+      orders: { es: "Pedidos", en: "Orders" },
+      profile: { es: "Perfil", en: "Profile" },
+    },
+    loadingOverview: { es: "Cargando tu historial...", en: "Loading your studio history..." },
+    noBookings: {
+      es: "Aún no tienes citas registradas con esta cuenta.",
+      en: "You don't have any bookings linked to this account yet.",
+    },
+    noBonuses: {
+      es: "No tienes bonos activos en este momento.",
+      en: "You don't have any treatment packs yet.",
+    },
+    noOrders: {
+      es: "Todavía no hay pedidos registrados.",
+      en: "No orders found yet.",
+    },
+    exploreTreatments: { es: "Explorar tratamientos", en: "Explore treatments" },
+    exploreBonuses: { es: "Ver bonos disponibles", en: "Browse packs" },
+    exploreGifts: { es: "Regalar belleza", en: "Gift beauty" },
+    remainingSessions: { es: "sesiones restantes", en: "sessions left" },
+    creditBalance: { es: "Saldo disponible", en: "Available credit" },
+    packCompleted: { es: "Completado", en: "Completed" },
+    packActive: { es: "Activo", en: "Active" },
+    orderPaid: { es: "Pagado", en: "Paid" },
+    orderPending: { es: "Pendiente", en: "Pending" },
+    viewGiftCard: { es: "Ver tarjeta regalo", en: "View gift card" },
+    profileTitle: { es: "Datos personales y preferencias", en: "Personal details & preferences" },
+    preferredLocaleLabel: { es: "Idioma preferido", en: "Preferred language" },
+    bookReminderLabel: { es: "Recordatorios de cita", en: "Booking reminders" },
+    promotionsLabel: { es: "Promociones y novedades", en: "Offers & studio news" },
+    channelEmail: { es: "Email", en: "Email" },
+    channelPush: { es: "Notificación Push", en: "Push notification" },
+    channelNone: { es: "No recibir", en: "None" },
+    saveProfileButton: { es: "Guardar cambios", en: "Save changes" },
+    profileSavedNotice: {
+      es: "Perfil actualizado correctamente.",
+      en: "Profile updated successfully.",
+    },
+    signInRequiredTitle: { es: "Accede a tu área privada", en: "Sign in to your account" },
+    signInRequiredDesc: {
+      es: "Inicia sesión para consultar tus citas, bonos y pedidos en los 3 centros.",
+      en: "Sign in to view your bookings, treatment packs, and orders across all 3 studios.",
+    },
+    signInRequiredCta: { es: "Ir al acceso de clientas", en: "Go to client sign in" },
+  },
 } as const;
 
 interface LocaleContextValue {

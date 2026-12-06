@@ -31,4 +31,6 @@ export function createApiClient(options: ApiClientOptions) {
   });
 }
 
+export { createAuthApiClient, type AuthApiClient, type AuthApiClientOptions } from "./auth.js";
+
 export type ApiClient = ReturnType<typeof createApiClient>;

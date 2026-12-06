@@ -182,7 +182,11 @@ export function detectLocaleFromPath(pathname: string): Locale {
     pathname === "/gift" ||
     pathname.startsWith("/gift/") ||
     pathname === "/my-gift-card" ||
-    pathname.startsWith("/my-gift-card/")
+    pathname.startsWith("/my-gift-card/") ||
+    pathname === "/login" ||
+    pathname.startsWith("/login/") ||
+    pathname === "/account" ||
+    pathname.startsWith("/account/")
   ) {
     return "en";
   }
@@ -212,6 +216,29 @@ export function getGiftCardBasePath(locale: Locale): string {
 /** Returns the localized gift card viewer URL for a specific gift ID. */
 export function getGiftCardHref(giftId: string, locale: Locale): string {
   return `${getGiftCardBasePath(locale)}/${encodeURIComponent(giftId)}`;
+}
+
+/** Returns the localized login/auth path (`/es/acceso` or `/en/login`). */
+export function getLoginBasePath(locale: Locale): string {
+  return locale === "en" ? "/en/login" : "/es/acceso";
+}
+
+/** Returns the localized customer account path (`/es/mi-cuenta` or `/en/account`). */
+export function getAccountBasePath(locale: Locale): string {
+  return locale === "en" ? "/en/account" : "/es/mi-cuenta";
+}
+
+/** Prevents open redirects by allowing only internal relative paths starting with a single `/`. */
+export function sanitizeInternalRedirect(
+  rawRedirect: string | null | undefined,
+  fallback: string,
+): string {
+  if (!rawRedirect) return fallback;
+  const trimmed = rawRedirect.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
+    return fallback;
+  }
+  return trimmed;
 }
 
 export interface GiftPdfPreviewParams {
@@ -490,6 +517,19 @@ export function buildAlternateLocalePath(
     return giftId
       ? `${getGiftCardHref(giftId, targetLocale)}${search}${hash}`
       : `${getGiftBasePath(targetLocale)}${search}${hash}`;
+  }
+
+  if (
+    section === "acceso" ||
+    section === "login" ||
+    section === "registro" ||
+    section === "register"
+  ) {
+    return `${getLoginBasePath(targetLocale)}${search}${hash}`;
+  }
+
+  if (section === "mi-cuenta" || section === "account") {
+    return `${getAccountBasePath(targetLocale)}${search}${hash}`;
   }
 
   if (section === "tratamientos" || section === "treatments") {

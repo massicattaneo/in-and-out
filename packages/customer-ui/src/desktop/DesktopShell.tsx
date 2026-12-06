@@ -1,6 +1,12 @@
-import type { PublicBonus, PublicCenter, PublicTreatment } from "@in-and-out/domain";
+import type {
+  AuthMeResponse,
+  PublicBonus,
+  PublicCenter,
+  PublicTreatment,
+} from "@in-and-out/domain";
 import { RouterContext } from "@solidjs/router";
 import { createEffect, useContext, type ParentProps } from "solid-js";
+import { AuthProvider } from "./authStore";
 import { BonusesProvider } from "./bonusesStore";
 import { CartDrawer } from "./CartDrawer";
 import { CartProvider } from "./cartStore";
@@ -14,6 +20,8 @@ import { TreatmentsProvider } from "./treatmentsStore";
 
 export interface DesktopShellProps extends ParentProps {
   initialLocale?: Locale;
+  initialAuth?: AuthMeResponse;
+  fetchAuth?: () => Promise<AuthMeResponse>;
   initialCenters?: PublicCenter[];
   fetchCenters?: () => Promise<PublicCenter[]>;
   initialSelectedCenterId?: string | null;
@@ -52,42 +60,44 @@ export function DesktopShell(props: DesktopShellProps) {
     <SeoProvider collector={props.seoCollector}>
       <LocaleProvider initialLocale={props.initialLocale}>
         <RouterLocaleSync />
-        <CentersProvider
-          initialCenters={props.initialCenters}
-          fetchCenters={props.fetchCenters}
-          initialSelectedCenterId={props.initialSelectedCenterId}
-        >
-          <TreatmentsProvider
-            initialTreatments={props.initialTreatments}
-            fetchTreatments={props.fetchTreatments}
-            initialMostRequested={props.initialMostRequested}
-            fetchMostRequested={props.fetchMostRequested}
+        <AuthProvider initialAuth={props.initialAuth} fetchAuth={props.fetchAuth}>
+          <CentersProvider
+            initialCenters={props.initialCenters}
+            fetchCenters={props.fetchCenters}
+            initialSelectedCenterId={props.initialSelectedCenterId}
           >
-            <BonusesProvider
-              initialBonuses={props.initialBonuses}
-              fetchBonuses={props.fetchBonuses}
+            <TreatmentsProvider
+              initialTreatments={props.initialTreatments}
+              fetchTreatments={props.fetchTreatments}
+              initialMostRequested={props.initialMostRequested}
+              fetchMostRequested={props.fetchMostRequested}
             >
-              <CartProvider>
-                <div
-                  id="top"
-                  class="flex min-h-dvh flex-col bg-[#eeeeee] pb-[calc(4.25rem+env(safe-area-inset-bottom))] text-[#111111] lg:pb-0"
-                >
-                  <DesktopHeader
-                    onBookClick={props.onBookClick}
-                    onAccountClick={props.onAccountClick}
-                  />
-                  <main class="flex-1">{props.children}</main>
-                  <DesktopFooter />
-                  <MobileBottomBar
-                    onBookClick={props.onBookClick}
-                    onAccountClick={props.onAccountClick}
-                  />
-                  <CartDrawer onCheckoutClick={props.onCheckoutClick} />
-                </div>
-              </CartProvider>
-            </BonusesProvider>
-          </TreatmentsProvider>
-        </CentersProvider>
+              <BonusesProvider
+                initialBonuses={props.initialBonuses}
+                fetchBonuses={props.fetchBonuses}
+              >
+                <CartProvider>
+                  <div
+                    id="top"
+                    class="flex min-h-dvh flex-col bg-[#eeeeee] pb-[calc(4.25rem+env(safe-area-inset-bottom))] text-[#111111] lg:pb-0"
+                  >
+                    <DesktopHeader
+                      onBookClick={props.onBookClick}
+                      onAccountClick={props.onAccountClick}
+                    />
+                    <main class="flex-1">{props.children}</main>
+                    <DesktopFooter />
+                    <MobileBottomBar
+                      onBookClick={props.onBookClick}
+                      onAccountClick={props.onAccountClick}
+                    />
+                    <CartDrawer onCheckoutClick={props.onCheckoutClick} />
+                  </div>
+                </CartProvider>
+              </BonusesProvider>
+            </TreatmentsProvider>
+          </CentersProvider>
+        </AuthProvider>
       </LocaleProvider>
     </SeoProvider>
   );

@@ -5,6 +5,12 @@ export {
   type CustomerPlatformAdapter,
 } from "./CustomerHomePage";
 export {
+  AuthProvider,
+  useAuth,
+  type AuthContextValue,
+  type AuthProviderProps,
+} from "./desktop/authStore";
+export {
   BonusesProvider,
   useBonuses,
   type BonusesContextValue,
@@ -26,6 +32,16 @@ export {
   type CentersContextValue,
   type CentersProviderProps,
 } from "./desktop/centersStore";
+export {
+  DesktopAccountPage,
+  type AccountTabId,
+  type DesktopAccountPageProps,
+} from "./desktop/DesktopAccountPage";
+export {
+  DesktopAuthPage,
+  type AuthTabMode,
+  type DesktopAuthPageProps,
+} from "./desktop/DesktopAuthPage";
 export { DesktopBonusesPage, type DesktopBonusesPageProps } from "./desktop/DesktopBonusesPage";
 export {
   DesktopCentersSection,
@@ -61,12 +77,15 @@ export {
 export {
   buildGiftPdfPreviewUrl,
   detectLocaleFromPath,
+  getAccountBasePath,
   getBonusesBasePath,
   getGiftBasePath,
   getGiftCardBasePath,
   getGiftCardHref,
   getLocaleBasePath,
+  getLoginBasePath,
   getTreatmentsBasePath,
+  sanitizeInternalRedirect,
   type GiftPdfPreviewParams,
 } from "./desktop/treatmentHelpers";
 export { TreatmentCard, type TreatmentCardProps } from "./desktop/TreatmentCard";

@@ -121,6 +121,46 @@ function registerLocaleRedirects(hono: Hono) {
     const parsed = new URL(c.req.url);
     return c.redirect(`/en${parsed.pathname}${parsed.search}`, 301);
   });
+
+  hono.get("/acceso", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/acceso${search}`, 301);
+  });
+
+  hono.get("/registro", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/acceso${search}`, 301);
+  });
+
+  hono.get("/es/registro", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/acceso${search}`, 301);
+  });
+
+  hono.get("/login", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/login${search}`, 301);
+  });
+
+  hono.get("/register", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/login${search}`, 301);
+  });
+
+  hono.get("/en/register", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/login${search}`, 301);
+  });
+
+  hono.get("/mi-cuenta", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/mi-cuenta${search}`, 301);
+  });
+
+  hono.get("/account", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/account${search}`, 301);
+  });
 }
 
 async function createWebServer() {

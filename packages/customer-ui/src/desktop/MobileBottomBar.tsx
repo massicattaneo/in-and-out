@@ -1,12 +1,15 @@
 import { createSignal, For, onCleanup, onMount, Show, Suspense } from "solid-js";
 import { isServer } from "solid-js/web";
+import { useAuth } from "./authStore";
 import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
 import {
+  getAccountBasePath,
   getBonusesBasePath,
   getGiftBasePath,
   getLocaleBasePath,
+  getLoginBasePath,
   getTreatmentsBasePath,
 } from "./treatmentHelpers";
 
@@ -18,8 +21,13 @@ export interface MobileBottomBarProps {
 /** Fixed bottom navigation bar on mobile/tablet viewports (< lg) exposing all items omitted from the compact header. */
 export function MobileBottomBar(props: MobileBottomBarProps) {
   const { locale, t } = useLocale();
+  const auth = useAuth();
   const { centers, selectCenter } = useCenters();
   const [moreOpen, setMoreOpen] = createSignal(false);
+
+  // Plain accessor (not createMemo) so SSR <Suspense> picks up resolved auth state.
+  const accountHref = () =>
+    auth.authenticated() ? getAccountBasePath(locale()) : getLoginBasePath(locale());
 
   let containerRef: HTMLDivElement | undefined;
 
@@ -188,27 +196,32 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
             <span>{t(COPY.nav.bookShort)}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setMoreOpen(false);
-              props.onAccountClick?.();
-            }}
-            class="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium whitespace-nowrap text-stone-300 transition-colors hover:bg-white/8 hover:text-white"
-          >
-            <svg
-              class="h-4.5 w-4.5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              aria-hidden="true"
+          <Suspense>
+            <a
+              href={accountHref()}
+              onClick={(event) => {
+                setMoreOpen(false);
+                if (props.onAccountClick) {
+                  event.preventDefault();
+                  props.onAccountClick();
+                }
+              }}
+              class="relative flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium whitespace-nowrap text-stone-300 transition-colors hover:bg-white/8 hover:text-white"
             >
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-              <circle cx="12" cy="7" r="4" />
-            </svg>
-            <span>{t(COPY.nav.accountShort)}</span>
-          </button>
+              <svg
+                class={`h-4.5 w-4.5 ${auth.authenticated() ? "text-[#d3ff00]" : ""}`}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                aria-hidden="true"
+              >
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+              <span>{t(COPY.nav.accountShort)}</span>
+            </a>
+          </Suspense>
 
           <button
             type="button"

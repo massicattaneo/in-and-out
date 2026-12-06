@@ -1,4 +1,4 @@
-import { getPinoLogger, type WafConfig } from "@in-and-out/domain";
+import { getPinoLogger, type AuthProviders, type WafConfig } from "@in-and-out/domain";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { randomUUID } from "crypto";
 import { Hono } from "hono";
@@ -11,6 +11,7 @@ import { appRouter } from "./trpc/router.js";
 
 export interface CreateAppOptions {
   auth?: AuthInstance;
+  authProviders?: AuthProviders;
   db?: Db;
   corsOrigins?: string[];
   webOrigin?: string;
@@ -21,6 +22,7 @@ export function createApp(options: CreateAppOptions = {}) {
   const app = new Hono();
   const corsOrigins = options.corsOrigins ?? ["http://localhost:3000", "http://localhost:5173"];
   const webOrigin = options.webOrigin ?? corsOrigins[0] ?? "http://localhost:3000";
+  const authProviders = options.authProviders ?? { google: false, apple: false };
   const logger = getPinoLogger({ prettier: true });
 
   app.use(
@@ -29,6 +31,7 @@ export function createApp(options: CreateAppOptions = {}) {
       origin: corsOrigins,
       allowHeaders: ["Content-Type", "Authorization"],
       allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      exposeHeaders: ["set-auth-token"],
       credentials: true,
     }),
   );
@@ -64,6 +67,7 @@ export function createApp(options: CreateAppOptions = {}) {
         return {
           headers: c.req.raw.headers,
           session,
+          authProviders,
           db: options.db ?? null,
           logger,
           requestId: randomUUID(),

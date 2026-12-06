@@ -11,6 +11,7 @@ import {
   useContext,
 } from "solid-js";
 import { isServer } from "solid-js/web";
+import { useAuth } from "./authStore";
 import { useBonuses } from "./bonusesStore";
 import { useCart } from "./cartStore";
 import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
@@ -19,6 +20,7 @@ import { COPY, useLocale, type Locale } from "./i18n";
 import { PROMO_ITEMS, SHOP_PRODUCTS } from "./mockCatalog";
 import {
   buildAlternateLocalePath,
+  getAccountBasePath,
   getBonusesBasePath,
   getGiftBasePath,
   getLocaleBasePath,
@@ -28,6 +30,7 @@ import {
   getLocalizedTreatmentDescription,
   getLocalizedTreatmentTitle,
   getLocalizedTreatmentType,
+  getLoginBasePath,
   getTreatmentHref,
   getTreatmentsBasePath,
   resolveBonusImage,
@@ -60,7 +63,21 @@ const QUICK_TAGS = [
 /** Sticky desktop header with centered single-line navigation and full-width expanding search bar. */
 export function DesktopHeader(props: DesktopHeaderProps) {
   const { locale, setLocale, t } = useLocale();
+  const auth = useAuth();
   const { totalCount, openDrawer, addItem } = useCart();
+
+  // Plain accessors (not createMemo) so SSR <Suspense> picks up resolved auth state.
+  const accountHref = () =>
+    auth.authenticated() ? getAccountBasePath(locale()) : getLoginBasePath(locale());
+  const userInitials = () => {
+    const u = auth.user();
+    if (!u) return "";
+    const parts = [u.name, u.surname].filter((p): p is string => Boolean(p?.trim()));
+    if (parts.length >= 2) {
+      return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase();
+    }
+    return (u.name.trim().slice(0, 2) || u.email.slice(0, 2)).toUpperCase();
+  };
   const { centers, selectCenter } = useCenters();
   const { treatments } = useTreatments();
   const { bonuses } = useBonuses();
@@ -431,25 +448,53 @@ export function DesktopHeader(props: DesktopHeaderProps) {
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => props.onAccountClick?.()}
-            aria-label={t(COPY.nav.account)}
-            title={t(COPY.nav.account)}
-            class="hidden h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/15 bg-white/5 text-stone-200 transition-colors hover:border-white/35 hover:text-white lg:inline-flex"
-          >
-            <svg
-              class="h-4 w-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              aria-hidden="true"
+          <Suspense>
+            <a
+              href={accountHref()}
+              onClick={(event) => {
+                if (props.onAccountClick) {
+                  event.preventDefault();
+                  props.onAccountClick();
+                }
+              }}
+              aria-label={
+                auth.authenticated()
+                  ? (auth.user()?.name ?? t(COPY.nav.account))
+                  : t(COPY.nav.account)
+              }
+              title={
+                auth.authenticated()
+                  ? (auth.user()?.name ?? t(COPY.nav.account))
+                  : t(COPY.nav.account)
+              }
+              class="relative hidden h-9 min-w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 px-2 text-xs font-semibold text-stone-200 transition-colors hover:border-white/35 hover:text-white lg:inline-flex"
             >
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-              <circle cx="12" cy="7" r="4" />
-            </svg>
-          </button>
+              <Show
+                when={auth.authenticated()}
+                fallback={
+                  <svg
+                    class="h-4 w-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    aria-hidden="true"
+                  >
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                }
+              >
+                <span class="contents">
+                  <span class="tracking-wide text-[#d3ff00]">{userInitials()}</span>
+                  <span
+                    class="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-[#56ab29] ring-2 ring-[#111111]"
+                    aria-hidden="true"
+                  />
+                </span>
+              </Show>
+            </a>
+          </Suspense>
 
           <button
             type="button"

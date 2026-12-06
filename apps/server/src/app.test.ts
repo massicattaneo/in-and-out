@@ -2,13 +2,19 @@ import { getPinoLogger } from "@in-and-out/domain";
 import type { Db } from "mongodb";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
+import { resolveAuthProviders } from "./auth/auth.js";
 import { resolveMongoUri } from "./config/env.js";
 import { appRouter } from "./trpc/router.js";
+import type { TrpcContext } from "./trpc/trpc.js";
 
-function createTestCaller(db: Db | null = null) {
+function createTestCaller(
+  db: Db | null = null,
+  overrides: Partial<Pick<TrpcContext, "session" | "authProviders">> = {},
+) {
   return appRouter.createCaller({
     headers: new Headers(),
-    session: null,
+    session: overrides.session ?? null,
+    authProviders: overrides.authProviders,
     db,
     requestId: "test-request-id",
     logger: getPinoLogger({ prettier: false }),
@@ -119,6 +125,13 @@ function createFakeDb(): Db {
           aggregate: () => ({
             toArray: async () => [{ _id: "TRT-101", count: 12 }],
           }),
+          find: () => ({
+            sort: () => ({
+              limit: () => ({
+                toArray: async () => [],
+              }),
+            }),
+          }),
         };
       }
       if (name === "orders") {
@@ -136,6 +149,42 @@ function createFakeDb(): Db {
                 credit: { amount: 50, used: false },
               },
             ],
+          }),
+          find: () => ({
+            sort: () => ({
+              limit: () => ({
+                toArray: async () => [],
+              }),
+            }),
+          }),
+        };
+      }
+      if (name === "user") {
+        return {
+          findOne: async () => ({
+            id: "ba-1",
+            email: "lucia@example.com",
+            name: "Lucia",
+            emailVerified: true,
+            role: "customer",
+          }),
+          updateOne: async () => ({ modifiedCount: 1 }),
+        };
+      }
+      if (name === "users") {
+        return {
+          findOne: async () => null,
+          updateOne: async () => ({ modifiedCount: 0 }),
+        };
+      }
+      if (name === "bonus") {
+        return {
+          find: () => ({
+            sort: () => ({
+              limit: () => ({
+                toArray: async () => [],
+              }),
+            }),
           }),
         };
       }
@@ -373,5 +422,56 @@ describe("server app", () => {
       body: JSON.stringify({ orderId: { $ne: "" }, index: 0 }),
     });
     expect(nosqlRes.status).toBe(403);
+  });
+
+  it("reports unauthenticated auth.me and blocks protected account routes when signed out", async () => {
+    const caller = createTestCaller(createFakeDb(), {
+      authProviders: resolveAuthProviders({
+        google: { clientId: "gid", clientSecret: "gsec" },
+      }),
+    });
+
+    await expect(caller.auth.me()).resolves.toEqual({
+      authenticated: false,
+      user: null,
+      providers: { google: true, apple: false },
+    });
+
+    await expect(caller.account.overview()).rejects.toThrow("Authentication required");
+  });
+
+  it("resolves authenticated customer in auth.me and allows account.overview", async () => {
+    const caller = createTestCaller(createFakeDb(), {
+      session: {
+        session: {
+          id: "sess-1",
+          userId: "ba-1",
+          token: "tok-1",
+          expiresAt: new Date(Date.now() + 3600_000),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        user: {
+          id: "ba-1",
+          email: "lucia@example.com",
+          name: "Lucia",
+          emailVerified: true,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      } as unknown as TrpcContext["session"],
+    });
+
+    const me = await caller.auth.me();
+    expect(me.authenticated).toBe(true);
+    expect(me.user?.email).toBe("lucia@example.com");
+    expect(me.user?.role).toBe("customer");
+
+    const overview = await caller.account.overview();
+    expect(overview).toEqual({
+      bookings: [],
+      bonuses: [],
+      orders: [],
+    });
   });
 });

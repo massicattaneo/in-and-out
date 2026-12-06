@@ -17,6 +17,16 @@ export interface ServerEnv {
   webOrigin: string;
   authSecret?: string;
   authBaseUrl: string;
+  googleClientId?: string;
+  googleClientSecret?: string;
+  appleClientId?: string;
+  appleClientSecret?: string;
+  smtpHost?: string;
+  smtpPort: number;
+  smtpSecure: boolean;
+  smtpUser?: string;
+  smtpPass?: string;
+  smtpFrom: string;
   wafEnabled: boolean;
   wafAllowlistIps: string[];
   wafBlocklistIps: string[];
@@ -45,8 +55,14 @@ function parseCsvList(value: string | undefined): string[] {
     .filter(Boolean);
 }
 
+function optionalEnv(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
 export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
   const port = Number(env.PORT ?? "4000");
+  const smtpPort = Number(env.SMTP_PORT ?? "587");
   const corsOrigins = (env.CORS_ORIGINS ?? "http://localhost:3000,http://localhost:5173")
     .split(",")
     .map((origin) => origin.trim())
@@ -55,11 +71,22 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
   return {
     port: Number.isFinite(port) && port > 0 ? port : 4000,
     mongoUri: resolveMongoUri(env),
-    mongoDbName: env.MONGODB_DB_NAME,
+    mongoDbName: optionalEnv(env.MONGODB_DB_NAME),
     corsOrigins,
-    webOrigin: env.WEB_ORIGIN ?? corsOrigins[0] ?? "http://localhost:3000",
-    authSecret: env.BETTER_AUTH_SECRET,
-    authBaseUrl: env.BETTER_AUTH_URL ?? `http://localhost:${Number.isFinite(port) ? port : 4000}`,
+    webOrigin: optionalEnv(env.WEB_ORIGIN) ?? corsOrigins[0] ?? "http://localhost:3000",
+    authSecret: optionalEnv(env.BETTER_AUTH_SECRET),
+    authBaseUrl:
+      optionalEnv(env.BETTER_AUTH_URL) ?? `http://localhost:${Number.isFinite(port) ? port : 4000}`,
+    googleClientId: optionalEnv(env.GOOGLE_CLIENT_ID),
+    googleClientSecret: optionalEnv(env.GOOGLE_CLIENT_SECRET),
+    appleClientId: optionalEnv(env.APPLE_CLIENT_ID),
+    appleClientSecret: optionalEnv(env.APPLE_CLIENT_SECRET),
+    smtpHost: optionalEnv(env.SMTP_HOST),
+    smtpPort: Number.isFinite(smtpPort) && smtpPort > 0 ? smtpPort : 587,
+    smtpSecure: env.SMTP_SECURE === "true" || smtpPort === 465,
+    smtpUser: optionalEnv(env.SMTP_USER),
+    smtpPass: optionalEnv(env.SMTP_PASS),
+    smtpFrom: optionalEnv(env.SMTP_FROM) ?? "In&Out Belleza <no-reply@inandoutbelleza.es>",
     wafEnabled: env.WAF_ENABLED !== "false",
     wafAllowlistIps: parseCsvList(env.WAF_ALLOWLIST_IPS),
     wafBlocklistIps: parseCsvList(env.WAF_BLOCKLIST_IPS),

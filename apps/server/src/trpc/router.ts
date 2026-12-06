@@ -1,4 +1,10 @@
-import { apiError, unwrapOrThrowTRPC, type ApiError } from "@in-and-out/domain";
+import {
+  apiError,
+  unwrapOrThrowTRPC,
+  updateCustomerProfileInputSchema,
+  type ApiError,
+  type AuthMeResponse,
+} from "@in-and-out/domain";
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
 import { z } from "zod";
 import {
@@ -11,6 +17,11 @@ import {
   deriveWeeklyHoursByCenter,
   fetchActivePhysicalCenters,
 } from "../repositories/centers.js";
+import {
+  fetchCustomerAccountOverview,
+  resolveAuthenticatedCustomer,
+  updateCustomerProfile,
+} from "../repositories/customerAccount.js";
 import { fetchPublicGiftByOrderAndIndex } from "../repositories/gifts.js";
 import {
   buildMostRequestedTreatments,
@@ -19,7 +30,7 @@ import {
   fetchActiveTreatments,
   fetchTopRequestedTreatmentIds,
 } from "../repositories/treatments.js";
-import { publicProcedure, router } from "./trpc.js";
+import { protectedProcedure, publicProcedure, router } from "./trpc.js";
 
 function fromMongoPromise<T>(promise: Promise<T>, message: string): ResultAsync<T, ApiError> {
   return ResultAsync.fromPromise(promise, (error) =>
@@ -33,6 +44,71 @@ function fromMongoPromise<T>(promise: Promise<T>, message: string): ResultAsync<
 }
 
 export const appRouter = router({
+  auth: router({
+    me: publicProcedure.query(async ({ ctx }): Promise<AuthMeResponse> => {
+      const providers = ctx.authProviders ?? { google: false, apple: false };
+      const sessionUser = ctx.session?.user;
+      if (!sessionUser) {
+        return {
+          authenticated: false,
+          user: null,
+          providers,
+        };
+      }
+
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "customer",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                resolveAuthenticatedCustomer(mongodb, sessionUser),
+                "Failed to resolve authenticated customer",
+              ),
+          })
+          .run()
+          .map(({ customer }) => ({
+            authenticated: true,
+            user: customer,
+            providers,
+          })),
+      );
+    }),
+  }),
+  account: router({
+    overview: protectedProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "overview",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                fetchCustomerAccountOverview(mongodb, ctx.customer),
+                "Failed to load customer account overview",
+              ),
+          })
+          .run()
+          .map(({ overview }) => overview),
+      );
+    }),
+    updateProfile: protectedProcedure
+      .input(updateCustomerProfileInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "profile",
+              execute: ({ mongodb }) =>
+                fromMongoPromise(
+                  updateCustomerProfile(mongodb, ctx.session!.user, input),
+                  "Failed to update customer profile",
+                ),
+            })
+            .run()
+            .map(({ profile }) => profile),
+        );
+      }),
+  }),
   centers: router({
     list: publicProcedure.query(({ ctx }) => {
       return unwrapOrThrowTRPC(

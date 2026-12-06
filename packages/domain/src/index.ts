@@ -34,6 +34,7 @@ export function canOperateInCenter(
   return memberships.some((membership) => membership.centerId === centerId);
 }
 
+export * from "./schemas/auth.js";
 export * from "./schemas/catalog.js";
 export * from "./schemas/collections.js";
 export * from "./schemas/commerce.js";

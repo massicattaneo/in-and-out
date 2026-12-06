@@ -13,6 +13,7 @@
   "dependencies": {
     "@in-and-out/domain": "workspace:*",
     "@trpc/client": "catalog:",
+    "better-auth": "catalog:",
     "neverthrow": "catalog:"
   },
   "devDependencies": {
