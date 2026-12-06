@@ -8,6 +8,10 @@ import {
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
 import { z } from "zod";
 import {
+  buildPublicBeautyParties,
+  fetchActiveBeautyParties,
+} from "../repositories/beautyParties.js";
+import {
   buildPublicBonuses,
   fetchActiveBonusCards,
   fetchAllNonDeletedTreatments,
@@ -221,6 +225,20 @@ export const appRouter = router({
           })
           .run()
           .map(({ bonusCards, treatments }) => buildPublicBonuses(bonusCards, treatments)),
+      );
+    }),
+  }),
+  beautyParties: router({
+    list: publicProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "beautyParties",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(fetchActiveBeautyParties(mongodb), "Failed to load beauty parties"),
+          })
+          .run()
+          .map(({ beautyParties }) => buildPublicBeautyParties(beautyParties)),
       );
     }),
   }),

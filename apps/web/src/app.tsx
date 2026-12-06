@@ -3,6 +3,8 @@ import {
   CustomerPlatformProvider,
   DesktopAccountPage,
   DesktopAuthPage,
+  DesktopBeautyPartiesPage,
+  DesktopBeautyPartyDetailPage,
   DesktopBonusesPage,
   DesktopGiftCardPage,
   DesktopGiftPage,
@@ -85,6 +87,8 @@ export function App(props: AppProps = {}) {
           path="/es/productos/:categorySlug/:productSlug"
           component={DesktopProductDetailPage}
         />
+        <Route path="/es/beauty-parties" component={DesktopBeautyPartiesPage} />
+        <Route path="/es/beauty-parties/:partySlug" component={DesktopBeautyPartyDetailPage} />
         <Route path="/en" component={DesktopHomePage} />
         <Route path="/en/packs" component={DesktopBonusesPage} />
         <Route path="/en/login" component={DesktopAuthPage} />
@@ -103,6 +107,8 @@ export function App(props: AppProps = {}) {
           path="/en/products/:categorySlug/:productSlug"
           component={DesktopProductDetailPage}
         />
+        <Route path="/en/beauty-parties" component={DesktopBeautyPartiesPage} />
+        <Route path="/en/beauty-parties/:partySlug" component={DesktopBeautyPartyDetailPage} />
         <Route path="*" component={() => <Navigate href="/es" />} />
       </Router>
     </CustomerPlatformProvider>

@@ -3,6 +3,7 @@ import { createSignal, For, Show, Suspense } from "solid-js";
 import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
+import { getBeautyPartiesBasePath } from "./beautyPartyHelpers";
 import { getProductsBasePath } from "./productHelpers";
 import {
   getBonusesBasePath,
@@ -84,7 +85,7 @@ export function DesktopFooter() {
               </li>
               <li>
                 <a
-                  href={`${getLocaleBasePath(locale())}#beauty-parties`}
+                  href={getBeautyPartiesBasePath(locale())}
                   class="transition-colors hover:text-[#56ab29]"
                 >
                   Beauty Parties

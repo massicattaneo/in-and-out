@@ -160,6 +160,25 @@ describe("COLLECTION_SCHEMAS", () => {
     expect(bonusCard.id).toBe("TAR-25");
     expect(bonusCard.translations?.en.title).toBe("Eyebrow Threading (5 sessions)");
 
+    const beautyParty = COLLECTION_SCHEMAS.beautyParties.parse({
+      _id: fakeObjectId("641f447ce6e56816dae57224"),
+      id: "BEA-2",
+      photo: "/google/drive/beautyparties/desktop.packbasic.jpg",
+      price: 50,
+      title: "Pack Basic",
+      description: "<ul><li><p>Manicura permanente</p></li></ul>",
+      translations: {
+        en: {
+          title: "Basic Pack",
+          description: "<ul><li><p>Gel polish manicure</p></li></ul>",
+        },
+      },
+      created: 1564610400000,
+      deleted: false,
+    });
+    expect(beautyParty.id).toBe("BEA-2");
+    expect(beautyParty.translations?.en.title).toBe("Basic Pack");
+
     const cashRow = COLLECTION_SCHEMAS.cash.parse({
       _id: fakeObjectId("5d19e6878d8327001dc6e80b"),
       amount: 0,

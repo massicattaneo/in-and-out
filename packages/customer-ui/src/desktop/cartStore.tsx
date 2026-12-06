@@ -13,7 +13,7 @@ import { isServer } from "solid-js/web";
 import { useBonuses } from "./bonusesStore";
 import type { LocalizedText } from "./i18n";
 
-export type CartItemKind = "product" | "treatment" | "bonus" | "gift";
+export type CartItemKind = "product" | "treatment" | "bonus" | "gift" | "beautyParty";
 
 export interface GiftCartConfig {
   name: string;

@@ -191,6 +191,16 @@ function registerLocaleRedirects(hono: Hono) {
     const search = new URL(c.req.url).search;
     return c.redirect(`/en/account${search}`, 301);
   });
+
+  hono.get("/beauty-parties", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/beauty-parties${search}`, 301);
+  });
+
+  hono.get("/beauty-parties/*", (c) => {
+    const parsed = new URL(c.req.url);
+    return c.redirect(`/es${parsed.pathname}${parsed.search}`, 301);
+  });
 }
 
 async function createWebServer() {

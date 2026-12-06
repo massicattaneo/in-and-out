@@ -11,6 +11,22 @@ export {
   type AuthProviderProps,
 } from "./desktop/authStore";
 export {
+  BeautyPartiesProvider,
+  useBeautyParties,
+  type BeautyPartiesContextValue,
+  type BeautyPartiesProviderProps,
+} from "./desktop/beautyPartiesStore";
+export { getBeautyPartiesBasePath, getBeautyPartyHref } from "./desktop/beautyPartyHelpers";
+export { BeautyPartyCard, type BeautyPartyCardProps } from "./desktop/BeautyPartyCard";
+export {
+  DesktopBeautyPartiesPage,
+  type DesktopBeautyPartiesPageProps,
+} from "./desktop/DesktopBeautyPartiesPage";
+export {
+  DesktopBeautyPartyDetailPage,
+  type DesktopBeautyPartyDetailPageProps,
+} from "./desktop/DesktopBeautyPartyDetailPage";
+export {
   BonusesProvider,
   useBonuses,
   type BonusesContextValue,

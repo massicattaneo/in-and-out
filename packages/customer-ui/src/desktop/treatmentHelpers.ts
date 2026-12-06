@@ -1,9 +1,15 @@
 import type {
+  PublicBeautyParty,
   PublicBonus,
   PublicBonusTreatment,
   PublicProduct,
   PublicTreatment,
 } from "@in-and-out/domain";
+import {
+  findBeautyPartyBySlug,
+  getBeautyPartiesBasePath,
+  getBeautyPartyHref,
+} from "./beautyPartyHelpers";
 import type { Locale, LocalizedText } from "./i18n";
 import {
   findProductBrandBySlug,
@@ -494,7 +500,7 @@ export function getPrimaryCategorySlugForSpecialty(
   return tabs.find((tab) => tab.specialtyId === specialtyId)?.slug;
 }
 
-/** Maps a current path (home, treatments, products, category, or detail) to its equivalent URL in `targetLocale`. */
+/** Maps a current path (home, treatments, products, beauty parties, category, or detail) to its equivalent URL in `targetLocale`. */
 export function buildAlternateLocalePath(
   pathname: string,
   search: string,
@@ -502,6 +508,7 @@ export function buildAlternateLocalePath(
   targetLocale: Locale,
   treatments: readonly PublicTreatment[],
   products: readonly PublicProduct[] = [],
+  beautyParties: readonly PublicBeautyParty[] = [],
 ): string {
   const cleanPath = pathname.replace(/\/+$/, "") || "/";
   const segments = cleanPath.split("/").filter(Boolean);
@@ -591,6 +598,18 @@ export function buildAlternateLocalePath(
     }
 
     return `${getProductsBasePath(targetLocale)}${search}${hash}`;
+  }
+
+  if (section === "beauty-parties") {
+    const partySlug = withoutLocale[1];
+    if (partySlug) {
+      const matched = findBeautyPartyBySlug(beautyParties, partySlug, currentLocale);
+      if (matched) {
+        return `${getBeautyPartyHref(matched, beautyParties, targetLocale)}${search}${hash}`;
+      }
+      return `${getBeautyPartiesBasePath(targetLocale)}/${partySlug}${search}${hash}`;
+    }
+    return `${getBeautyPartiesBasePath(targetLocale)}${search}${hash}`;
   }
 
   return `${getLocaleBasePath(targetLocale)}${search}${hash}`;

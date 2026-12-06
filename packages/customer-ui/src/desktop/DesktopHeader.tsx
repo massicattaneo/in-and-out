@@ -13,6 +13,14 @@ import {
 import { isServer } from "solid-js/web";
 import { useCustomerPlatform } from "../CustomerHomePage";
 import { useAuth } from "./authStore";
+import { useBeautyParties } from "./beautyPartiesStore";
+import {
+  getBeautyPartiesBasePath,
+  getBeautyPartyHref,
+  getLocalizedBeautyPartyDescription,
+  getLocalizedBeautyPartyTitle,
+  resolveBeautyPartyImage,
+} from "./beautyPartyHelpers";
 import { useBonuses } from "./bonusesStore";
 import { useCart } from "./cartStore";
 import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
@@ -93,6 +101,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
   const { treatments } = useTreatments();
   const { products } = useProducts();
   const { bonuses } = useBonuses();
+  const { beautyParties } = useBeautyParties();
   const platform = useCustomerPlatform();
   const router = useContext(RouterContext);
 
@@ -107,6 +116,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
         next,
         treatments(),
         products(),
+        beautyParties(),
       );
       if (nextPath !== currentFull) {
         router.navigatorFactory()(nextPath);
@@ -275,7 +285,27 @@ export function DesktopHeader(props: DesktopHeaderProps) {
         action: "navigate",
       }));
 
-    return [...treatmentHits, ...bonusHits, ...promoHits, ...productHits].slice(0, 6);
+    const partyHits: SearchHit[] = beautyParties()
+      .filter((party) => {
+        const titleMatch =
+          getLocalizedBeautyPartyTitle(party, currentLocale).toLowerCase().includes(query) ||
+          party.title.toLowerCase().includes(query);
+        const descMatch =
+          getLocalizedBeautyPartyDescription(party, currentLocale).toLowerCase().includes(query) ||
+          party.description.toLowerCase().includes(query);
+        return titleMatch || descMatch || "beauty party".includes(query);
+      })
+      .map((party) => ({
+        id: party.id,
+        title: getLocalizedBeautyPartyTitle(party, currentLocale),
+        meta: `Beauty Party · ${t(COPY.partiesPage.perGuest)}`,
+        price: party.price,
+        image: resolveBeautyPartyImage(party, platform().apiBaseUrl),
+        href: getBeautyPartyHref(party, beautyParties(), currentLocale),
+        action: "navigate",
+      }));
+
+    return [...treatmentHits, ...bonusHits, ...partyHits, ...promoHits, ...productHits].slice(0, 6);
   });
 
   const handleSelectHit = (hit: SearchHit) => {
@@ -361,7 +391,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
             {t(COPY.nav.gift)}
           </a>
           <a
-            href={`${getLocaleBasePath(locale())}#beauty-parties`}
+            href={getBeautyPartiesBasePath(locale())}
             class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
           >
             Beauty Parties

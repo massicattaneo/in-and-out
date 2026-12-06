@@ -204,6 +204,18 @@ export const publicBonusSchema = z.object({
 });
 export type PublicBonus = z.infer<typeof publicBonusSchema>;
 
+/** Localized beauty party fields stored for additional languages (e.g. English). */
+export const beautyPartyTranslationSchema = z.object({
+  title: z.string().min(1),
+  description: z.string(),
+});
+export type BeautyPartyTranslation = z.infer<typeof beautyPartyTranslationSchema>;
+
+export const beautyPartyTranslationsSchema = z.object({
+  en: beautyPartyTranslationSchema,
+});
+export type BeautyPartyTranslations = z.infer<typeof beautyPartyTranslationsSchema>;
+
 /** Document schema for the `beautyParties` collection. */
 export const beautyPartyDocSchema = z.object({
   _id: mongoIdSchema,
@@ -212,10 +224,22 @@ export const beautyPartyDocSchema = z.object({
   price: z.number(),
   title: z.string().min(1),
   description: z.string(),
+  translations: beautyPartyTranslationsSchema.optional(),
   deleted: z.boolean().optional(),
   created: z.number(),
 });
 export type BeautyPartyDoc = z.infer<typeof beautyPartyDocSchema>;
+
+/** Public-facing beauty party DTO exposed to customer applications (omits internal DB metadata). */
+export const publicBeautyPartySchema = z.object({
+  id: beautyPartyCodeSchema,
+  title: z.string().min(1),
+  description: z.string(),
+  price: z.number(),
+  photo: z.string(),
+  translations: beautyPartyTranslationsSchema.optional(),
+});
+export type PublicBeautyParty = z.infer<typeof publicBeautyPartySchema>;
 
 /** Document schema for the `news` collection. */
 export const newsDocSchema = z.object({

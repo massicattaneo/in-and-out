@@ -1,5 +1,6 @@
 import type {
   AuthMeResponse,
+  PublicBeautyParty,
   PublicBonus,
   PublicCenter,
   PublicProduct,
@@ -8,6 +9,7 @@ import type {
 import { RouterContext } from "@solidjs/router";
 import { createEffect, useContext, type ParentProps } from "solid-js";
 import { AuthProvider } from "./authStore";
+import { BeautyPartiesProvider } from "./beautyPartiesStore";
 import { BonusesProvider } from "./bonusesStore";
 import { CartDrawer } from "./CartDrawer";
 import { CartProvider } from "./cartStore";
@@ -37,6 +39,8 @@ export interface DesktopShellProps extends ParentProps {
   fetchBestSellers?: () => Promise<PublicProduct[]>;
   initialBonuses?: PublicBonus[];
   fetchBonuses?: () => Promise<PublicBonus[]>;
+  initialBeautyParties?: PublicBeautyParty[];
+  fetchBeautyParties?: () => Promise<PublicBeautyParty[]>;
   seoCollector?: SeoCollector;
   onBookClick?: () => void;
   onAccountClick?: () => void;
@@ -82,31 +86,36 @@ export function DesktopShell(props: DesktopShellProps) {
                 initialBonuses={props.initialBonuses}
                 fetchBonuses={props.fetchBonuses}
               >
-                <ProductsProvider
-                  initialProducts={props.initialProducts}
-                  fetchProducts={props.fetchProducts}
-                  initialBestSellers={props.initialBestSellers}
-                  fetchBestSellers={props.fetchBestSellers}
+                <BeautyPartiesProvider
+                  initialBeautyParties={props.initialBeautyParties}
+                  fetchBeautyParties={props.fetchBeautyParties}
                 >
-                  <CartProvider>
-                    <div
-                      id="top"
-                      class="flex min-h-dvh flex-col bg-[#eeeeee] pb-[calc(4.25rem+env(safe-area-inset-bottom))] text-[#111111] lg:pb-0"
-                    >
-                      <DesktopHeader
-                        onBookClick={props.onBookClick}
-                        onAccountClick={props.onAccountClick}
-                      />
-                      <main class="flex-1">{props.children}</main>
-                      <DesktopFooter />
-                      <MobileBottomBar
-                        onBookClick={props.onBookClick}
-                        onAccountClick={props.onAccountClick}
-                      />
-                      <CartDrawer onCheckoutClick={props.onCheckoutClick} />
-                    </div>
-                  </CartProvider>
-                </ProductsProvider>
+                  <ProductsProvider
+                    initialProducts={props.initialProducts}
+                    fetchProducts={props.fetchProducts}
+                    initialBestSellers={props.initialBestSellers}
+                    fetchBestSellers={props.fetchBestSellers}
+                  >
+                    <CartProvider>
+                      <div
+                        id="top"
+                        class="flex min-h-dvh flex-col bg-[#eeeeee] pb-[calc(4.25rem+env(safe-area-inset-bottom))] text-[#111111] lg:pb-0"
+                      >
+                        <DesktopHeader
+                          onBookClick={props.onBookClick}
+                          onAccountClick={props.onAccountClick}
+                        />
+                        <main class="flex-1">{props.children}</main>
+                        <DesktopFooter />
+                        <MobileBottomBar
+                          onBookClick={props.onBookClick}
+                          onAccountClick={props.onAccountClick}
+                        />
+                        <CartDrawer onCheckoutClick={props.onCheckoutClick} />
+                      </div>
+                    </CartProvider>
+                  </ProductsProvider>
+                </BeautyPartiesProvider>
               </BonusesProvider>
             </TreatmentsProvider>
           </CentersProvider>

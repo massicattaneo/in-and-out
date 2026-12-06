@@ -13,6 +13,7 @@
     "dev": "tsx watch --env-file-if-exists=.env.local src/index.ts",
     "db:import:prod": "tsx --env-file-if-exists=.env.local src/scripts/import-prod-db.ts",
     "db:sanitize:legacy": "tsx --env-file-if-exists=.env.local src/scripts/sanitize-legacy-db.ts",
+    "db:translate:beauty-parties": "tsx --env-file-if-exists=.env.local src/scripts/translate-beauty-parties-db.ts",
     "db:translate:bonuses": "tsx --env-file-if-exists=.env.local src/scripts/translate-bonuses-db.ts",
     "db:translate:products": "tsx --env-file-if-exists=.env.local src/scripts/translate-products-db.ts",
     "db:translate:treatments": "tsx --env-file-if-exists=.env.local src/scripts/translate-treatments-db.ts",

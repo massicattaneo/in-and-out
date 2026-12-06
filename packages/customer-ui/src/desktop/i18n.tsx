@@ -77,6 +77,7 @@ export const COPY = {
       treatment: { es: "Tratamiento", en: "Treatment" },
       bonus: { es: "Bono", en: "Pack" },
       gift: { es: "Tarjeta Regalo", en: "Gift Card" },
+      beautyParty: { es: "Beauty Party", en: "Beauty Party" },
     },
   },
   hero: {
@@ -558,6 +559,110 @@ export const COPY = {
     },
     cta: { es: "Descubrir Beauty Parties", en: "Explore Beauty Parties" },
     galleryCaption: { es: "Nuestros centros por dentro", en: "Inside our Málaga studios" },
+  },
+  partiesPage: {
+    seoTitle: {
+      es: "Beauty Parties en Málaga | In&Out Belleza",
+      en: "Beauty Parties in Málaga | In&Out Belleza",
+    },
+    seoDesc: {
+      es: "Reserva tu Beauty Party privada en nuestros centros de Málaga: packs de manicura, faciales, diseño de cejas y presoterapia en cabina exclusiva.",
+      en: "Book a private Beauty Party at our Málaga studios: tailored packages with manicures, facials, brow design, and pressotherapy in an exclusive suite.",
+    },
+    eyebrow: { es: "Experiencias Privadas · Málaga", en: "Private Experiences · Málaga" },
+    title: { es: "Beauty Parties", en: "Beauty Parties" },
+    subtitle: {
+      es: "Celebra cumpleaños, despedidas o planes entre amigas con nuestros packs de belleza en cabina privada.",
+      en: "Celebrate birthdays, bridal mornings, or special get-togethers with curated beauty packages in a private studio suite.",
+    },
+    availableBadge: { es: "packs disponibles", en: "packages available" },
+    studiosBadge: {
+      es: "Salitre · Buenaventura · Puertanueva",
+      en: "Salitre · Buenaventura · Puertanueva",
+    },
+    highlights: [
+      {
+        title: { es: "Cabina en exclusiva", en: "Exclusive private suite" },
+        desc: {
+          es: "Espacio reservado para tu grupo con atención dedicada de nuestro equipo.",
+          en: "Dedicated private studio space reserved exclusively for your group.",
+        },
+      },
+      {
+        title: { es: "Rituales a elegir", en: "Curated beauty rituals" },
+        desc: {
+          es: "Desde automaquillaje y manicura hasta faciales, cejas con hilo y presoterapia.",
+          en: "From self-makeup and manicures to facials, brow threading, and pressotherapy.",
+        },
+      },
+      {
+        title: { es: "Celebración a medida", en: "Tailored celebration" },
+        desc: {
+          es: "Ideal para cumpleaños, despedidas de soltera o eventos de equipo en Málaga.",
+          en: "Ideal for birthdays, hen mornings, or team celebrations in Málaga.",
+        },
+      },
+    ],
+    searchPlaceholder: {
+      es: "Buscar pack o tratamiento incluido (manicura, cejas, facial...)",
+      en: "Search package or included ritual (manicure, brows, facial...)",
+    },
+    includesLabel: { es: "Qué incluye", en: "What's included" },
+    includesDetailTitle: {
+      es: "Rituales incluidos en este pack",
+      en: "Rituals included in this package",
+    },
+    includedSingle: { es: "ritual", en: "ritual" },
+    includedPlural: { es: "rituales", en: "rituals" },
+    moreIncluded: { es: "rituales más", en: "more rituals" },
+    perGuest: { es: "por persona", en: "per guest" },
+    perGuestShort: { es: "persona", en: "guest" },
+    pricePerGuestLabel: { es: "Precio por persona", en: "Price per guest" },
+    formatLabel: { es: "Modalidad", en: "Setting" },
+    formatValue: { es: "Cabina privada en exclusiva", en: "Exclusive private suite" },
+    groupNote: {
+      es: "Añade una plaza por cada invitada o consúltanos para grupos a medida.",
+      en: "Add one spot per guest or contact our studios for custom group arrangements.",
+    },
+    detailIntro: {
+      es: "Disfruta de una experiencia privada en nuestros centros de Málaga con diagnóstico y rituales personalizados para todo el grupo.",
+      en: "Enjoy a private beauty experience at our Málaga studios with tailored rituals and dedicated care for your entire group.",
+    },
+    viewDetail: { es: "Ver detalle", en: "View details" },
+    addToCart: { es: "Añadir pack", en: "Add package" },
+    added: { es: "En tu cesta", en: "In your bag" },
+    requestEvent: { es: "Consultar centros", en: "View studios" },
+    relatedEyebrow: { es: "Más experiencias privadas", en: "More private experiences" },
+    relatedTitle: { es: "Otros packs Beauty Party", en: "Other Beauty Party packages" },
+    viewAll: { es: "Ver todos los packs", en: "View all packages" },
+    notFoundTitle: { es: "Pack no encontrado", en: "Package not found" },
+    notFoundDesc: {
+      es: "Este pack de Beauty Party no está disponible o su enlace ha cambiado.",
+      en: "This Beauty Party package is unavailable or its link has changed.",
+    },
+    backToParties: { es: "Volver a Beauty Parties", en: "Back to Beauty Parties" },
+    customCtaEyebrow: { es: "Eventos & Regalos", en: "Events & Gifting" },
+    customCtaTitle: {
+      es: "¿Organizas una celebración a medida?",
+      en: "Planning a bespoke celebration?",
+    },
+    customCtaSubtitle: {
+      es: "Contacta con tu centro más cercano o regala una experiencia personalizada con nuestra tarjeta regalo.",
+      en: "Reach out to your nearest Málaga studio or surprise someone with a customizable beauty gift card.",
+    },
+    contactStudiosButton: { es: "Ver nuestros centros", en: "Explore our studios" },
+    giftCtaButton: { es: "Crear tarjeta regalo", en: "Create a gift card" },
+    loading: { es: "Cargando Beauty Parties...", en: "Loading Beauty Parties..." },
+    error: {
+      es: "No pudimos cargar los packs de Beauty Parties en este momento.",
+      en: "We couldn't load Beauty Parties right now.",
+    },
+    retry: { es: "Reintentar", en: "Retry" },
+    empty: {
+      es: "No encontramos ningún pack con esa búsqueda.",
+      en: "No Beauty Party packages match your search.",
+    },
+    resetFilters: { es: "Ver todos los packs", en: "Show all packages" },
   },
   centers: {
     eyebrow: { es: "Málaga · 3 Ubicaciones", en: "Málaga · 3 Locations" },

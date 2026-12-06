@@ -4,6 +4,7 @@ import { useAuth } from "./authStore";
 import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
+import { getBeautyPartiesBasePath } from "./beautyPartyHelpers";
 import { getProductsBasePath } from "./productHelpers";
 import {
   getAccountBasePath,
@@ -85,7 +86,7 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
               <span class="text-[#d3ff00]">→</span>
             </a>
             <a
-              href={`${getLocaleBasePath(locale())}#beauty-parties`}
+              href={getBeautyPartiesBasePath(locale())}
               onClick={() => setMoreOpen(false)}
               class="flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
             >

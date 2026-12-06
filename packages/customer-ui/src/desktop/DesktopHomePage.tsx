@@ -1,5 +1,11 @@
 import { Button, InOutLogo } from "@in-and-out/ui";
 import { For, Show, Suspense } from "solid-js";
+import { useBeautyParties } from "./beautyPartiesStore";
+import {
+  getBeautyPartiesBasePath,
+  getBeautyPartyHref,
+  getLocalizedBeautyPartyTitle,
+} from "./beautyPartyHelpers";
 import { useCart } from "./cartStore";
 import { getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
@@ -11,7 +17,12 @@ import { ProductCard } from "./ProductCard";
 import { getProductsBasePath } from "./productHelpers";
 import { useProducts } from "./productsStore";
 import { SeoHead } from "./seo";
-import { getGiftBasePath, getLocaleBasePath, getTreatmentsBasePath } from "./treatmentHelpers";
+import {
+  formatEuroPrice,
+  getGiftBasePath,
+  getLocaleBasePath,
+  getTreatmentsBasePath,
+} from "./treatmentHelpers";
 
 export interface DesktopHomePageProps {
   onBookClick?: (context?: string) => void;
@@ -24,6 +35,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
   const { addItem, items } = useCart();
   const { centers, selectCenter } = useCenters();
   const productsStore = useProducts();
+  const beautyPartiesStore = useBeautyParties();
 
   const liveShowcaseProducts = () => {
     const best = productsStore.bestSellers();
@@ -502,10 +514,36 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
             <p class="mt-4 text-xs font-medium tracking-wider text-[#36671b] uppercase">
               {t(COPY.parties.galleryCaption)}
             </p>
+            <Suspense>
+              <Show when={beautyPartiesStore.beautyParties().length > 0}>
+                <div class="mt-4 flex flex-wrap gap-2">
+                  <For each={beautyPartiesStore.beautyParties()}>
+                    {(party) => (
+                      <a
+                        href={getBeautyPartyHref(
+                          party,
+                          beautyPartiesStore.beautyParties(),
+                          locale(),
+                        )}
+                        class="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-[#f7f7f6] px-3 py-1.5 text-xs font-semibold text-[#111111] transition-colors hover:border-[#56ab29] hover:bg-[#d3edc4]/45 hover:text-[#36671b]"
+                      >
+                        <span>{getLocalizedBeautyPartyTitle(party, locale())}</span>
+                        <span class="text-[#36671b] tabular-nums">
+                          · {formatEuroPrice(party.price)}
+                        </span>
+                      </a>
+                    )}
+                  </For>
+                </div>
+              </Show>
+            </Suspense>
             <div class="mt-7">
-              <Button variant="primary" onClick={() => props.onBookClick?.("beauty-party")}>
-                {t(COPY.parties.cta)}
-              </Button>
+              <a
+                href={getBeautyPartiesBasePath(locale())}
+                class="inline-flex items-center justify-center rounded-xl bg-[#111111] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#56ab29]"
+              >
+                {t(COPY.parties.cta)} →
+              </a>
             </div>
           </div>
         </div>

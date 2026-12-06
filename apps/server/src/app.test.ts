@@ -243,6 +243,27 @@ function createFakeDb(): Db {
           }),
         };
       }
+      if (name === "beautyParties") {
+        const docs = [
+          {
+            _id: "641f447ce6e56816dae57224",
+            id: "BEA-2",
+            photo: "/google/drive/beautyparties/desktop.packbasic.jpg",
+            price: 50,
+            title: "Pack Basic",
+            description: "<ul><li><p>Manicura permanente</p></li></ul>",
+            created: 1564610400000,
+            deleted: false,
+          },
+        ];
+        return {
+          find: () => ({
+            sort: () => ({
+              toArray: async () => docs,
+            }),
+          }),
+        };
+      }
       throw new Error(`Unexpected collection: ${name}`);
     },
   } as unknown as Db;
@@ -342,6 +363,20 @@ describe("server app", () => {
             averageDuration: 90,
           },
         ],
+      },
+    ]);
+  });
+
+  it("loads beautyParties.list via orchestrator when db is available", async () => {
+    const caller = createTestCaller(createFakeDb());
+
+    await expect(caller.beautyParties.list()).resolves.toEqual([
+      {
+        id: "BEA-2",
+        title: "Pack Basic",
+        description: "<ul><li><p>Manicura permanente</p></li></ul>",
+        price: 50,
+        photo: "/google/drive/beautyparties/desktop.packbasic.jpg",
       },
     ]);
   });
