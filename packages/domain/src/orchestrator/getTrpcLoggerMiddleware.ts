@@ -105,6 +105,7 @@ function getTrpcLoggerMiddleware<
       opts.ctx.logger.info({
         requestId: opts.ctx.requestId,
         path: opts.path,
+        timestamp: start,
         totalDurationMs: Date.now() - start,
         steps,
       });
@@ -118,6 +119,7 @@ function getTrpcLoggerMiddleware<
             message: res.error.message,
             cause: res.error.cause,
           }),
+          timestamp: start,
           totalDurationMs: Date.now() - start,
           steps,
         });

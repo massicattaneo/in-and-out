@@ -19,6 +19,11 @@ async function bootstrap() {
     db,
     corsOrigins: env.corsOrigins,
     webOrigin: env.webOrigin,
+    waf: {
+      enabled: env.wafEnabled,
+      allowlistIps: env.wafAllowlistIps,
+      blocklistIps: env.wafBlocklistIps,
+    },
   });
 
   const server = serve(

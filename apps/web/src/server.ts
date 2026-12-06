@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { getRequestListener } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
+import { registerWebWafMiddleware } from "./security/webWaf.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const isProduction = process.env.NODE_ENV === "production";
@@ -89,6 +90,8 @@ function registerLocaleRedirects(hono: Hono) {
 
 async function createWebServer() {
   const hono = new Hono();
+
+  registerWebWafMiddleware(hono);
 
   hono.get("/health", (c) => {
     return c.json({ ok: true, service: "in-and-out-web" });

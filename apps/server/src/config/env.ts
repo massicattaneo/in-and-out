@@ -17,6 +17,9 @@ export interface ServerEnv {
   webOrigin: string;
   authSecret?: string;
   authBaseUrl: string;
+  wafEnabled: boolean;
+  wafAllowlistIps: string[];
+  wafBlocklistIps: string[];
 }
 
 /** Builds a MongoDB connection URI from EvenNode's APP_CONFIG JSON and password. */
@@ -35,6 +38,13 @@ export function resolveMongoUri(env: NodeJS.ProcessEnv = process.env): string {
   return env.MONGODB_URI ?? "mongodb://127.0.0.1:27017/in_and_out";
 }
 
+function parseCsvList(value: string | undefined): string[] {
+  return (value ?? "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
 export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
   const port = Number(env.PORT ?? "4000");
   const corsOrigins = (env.CORS_ORIGINS ?? "http://localhost:3000,http://localhost:5173")
@@ -50,5 +60,8 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     webOrigin: env.WEB_ORIGIN ?? corsOrigins[0] ?? "http://localhost:3000",
     authSecret: env.BETTER_AUTH_SECRET,
     authBaseUrl: env.BETTER_AUTH_URL ?? `http://localhost:${Number.isFinite(port) ? port : 4000}`,
+    wafEnabled: env.WAF_ENABLED !== "false",
+    wafAllowlistIps: parseCsvList(env.WAF_ALLOWLIST_IPS),
+    wafBlocklistIps: parseCsvList(env.WAF_BLOCKLIST_IPS),
   };
 }

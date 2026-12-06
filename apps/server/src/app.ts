@@ -1,4 +1,4 @@
-import { getPinoLogger } from "@in-and-out/domain";
+import { getPinoLogger, type WafConfig } from "@in-and-out/domain";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { randomUUID } from "crypto";
 import { Hono } from "hono";
@@ -6,6 +6,7 @@ import { cors } from "hono/cors";
 import type { Db } from "mongodb";
 import type { AuthInstance } from "./auth/auth.js";
 import { registerGiftPdfRoute } from "./routes/giftPdf.js";
+import { registerWafMiddleware } from "./security/wafMiddleware.js";
 import { appRouter } from "./trpc/router.js";
 
 export interface CreateAppOptions {
@@ -13,6 +14,7 @@ export interface CreateAppOptions {
   db?: Db;
   corsOrigins?: string[];
   webOrigin?: string;
+  waf?: Partial<WafConfig>;
 }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -30,6 +32,12 @@ export function createApp(options: CreateAppOptions = {}) {
       credentials: true,
     }),
   );
+
+  registerWafMiddleware(app, {
+    logger,
+    corsOrigins,
+    wafConfig: options.waf,
+  });
 
   app.get("/health", (c) => {
     return c.json({ ok: true, service: "in-and-out-server" });

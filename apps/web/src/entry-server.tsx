@@ -16,10 +16,22 @@ export async function render(
     process.env.VITE_API_URL ??
     import.meta.env.VITE_API_URL ??
     "http://localhost:4000";
+  const forwardedHeaders: Record<string, string> = {};
   const cookie = options?.headers?.get("cookie");
+  if (cookie) {
+    forwardedHeaders.cookie = cookie;
+  }
+  const clientIp =
+    options?.headers?.get("cf-connecting-ip") ??
+    options?.headers?.get("x-real-ip") ??
+    options?.headers?.get("x-forwarded-for");
+  if (clientIp) {
+    forwardedHeaders["x-forwarded-for"] = clientIp;
+  }
+
   const apiClient = createApiClient({
     baseUrl: apiBaseUrl,
-    getHeaders: cookie ? () => ({ cookie }) : undefined,
+    getHeaders: Object.keys(forwardedHeaders).length > 0 ? () => forwardedHeaders : undefined,
   });
 
   let routeUrl = "/es";

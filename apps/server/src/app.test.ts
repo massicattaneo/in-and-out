@@ -227,4 +227,62 @@ describe("server app", () => {
 
     expect(uri).toBe("mongodb://dbuser:s3cr3t%40value@host1:27017,host2:27017/mydb?replicaSet=rs0");
   });
+
+  it("blocks rapid sequential calls, malicious probes, and NoSQL JSON payloads via WAF middleware", async () => {
+    const app = createApp({
+      db: createFakeDb(),
+      corsOrigins: ["http://localhost:3000"],
+      waf: {
+        rules: {
+          auth: { id: "rate-auth", burstMax: 3, burstWindowMs: 10_000, sustainedMax: 10, sustainedWindowMs: 60_000 },
+          pdf: { id: "rate-pdf", burstMax: 2, burstWindowMs: 10_000, sustainedMax: 10, sustainedWindowMs: 60_000 },
+          trpc: { id: "rate-trpc", burstMax: 5, burstWindowMs: 10_000, sustainedMax: 20, sustainedWindowMs: 60_000 },
+          api: { id: "rate-api", burstMax: 10, burstWindowMs: 10_000, sustainedMax: 30, sustainedWindowMs: 60_000 },
+          web: { id: "rate-web", burstMax: 10, burstWindowMs: 10_000, sustainedMax: 30, sustainedWindowMs: 60_000 },
+          static: { id: "rate-static", burstMax: 20, burstWindowMs: 10_000, sustainedMax: 50, sustainedWindowMs: 60_000 },
+        },
+      },
+    });
+
+    // Security headers: DENY framing on normal routes, allow corsOrigins on /api/gift-pdf/*
+    const healthRes = await app.request("/health");
+    expect(healthRes.headers.get("x-frame-options")).toBe("DENY");
+
+    const pdf1 = await app.request("/api/gift-pdf/preview?name=Lucia", {
+      headers: { "x-forwarded-for": "198.51.100.10" },
+    });
+    expect(pdf1.status).toBe(200);
+    expect(pdf1.headers.get("content-security-policy")).toContain(
+      "frame-ancestors 'self' http://localhost:3000",
+    );
+
+    const pdf2 = await app.request("/api/gift-pdf/preview?name=Lucia", {
+      headers: { "x-forwarded-for": "198.51.100.10" },
+    });
+    expect(pdf2.status).toBe(200);
+
+    // 3rd consecutive call triggers burst 429
+    const pdf3 = await app.request("/api/gift-pdf/preview?name=Lucia", {
+      headers: { "x-forwarded-for": "198.51.100.10" },
+    });
+    expect(pdf3.status).toBe(429);
+    expect(pdf3.headers.get("retry-after")).toBeTruthy();
+
+    // Scanner probe blocked with 403
+    const probeRes = await app.request("/.env", {
+      headers: { "x-forwarded-for": "198.51.100.20" },
+    });
+    expect(probeRes.status).toBe(403);
+
+    // NoSQL operator injection in JSON body blocked with 403
+    const nosqlRes = await app.request("/trpc/gifts.byId", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-forwarded-for": "198.51.100.21",
+      },
+      body: JSON.stringify({ orderId: { $ne: "" }, index: 0 }),
+    });
+    expect(nosqlRes.status).toBe(403);
+  });
 });

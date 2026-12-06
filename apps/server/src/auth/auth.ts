@@ -20,6 +20,17 @@ export function createAuth(options: CreateAuthOptions) {
     emailAndPassword: {
       enabled: true,
     },
+    rateLimit: {
+      enabled: true,
+      window: 60,
+      max: 60,
+      customRules: {
+        "/sign-in/*": { window: 60, max: 5 },
+        "/sign-up/*": { window: 60, max: 5 },
+        "/email-otp/*": { window: 60, max: 3 },
+        "/forget-password/*": { window: 60, max: 3 },
+      },
+    },
     plugins: [
       bearer(),
       emailOTP({
