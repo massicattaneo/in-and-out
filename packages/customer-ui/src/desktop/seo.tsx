@@ -1,10 +1,16 @@
 import { createContext, createEffect, createMemo, useContext, type ParentProps } from "solid-js";
 import { isServer } from "solid-js/web";
 
+export interface SeoAlternates {
+  es: string;
+  en: string;
+}
+
 export interface SeoMetadata {
   title: string;
   description: string;
   canonicalPath: string;
+  alternates?: SeoAlternates;
   image?: string;
   ogType?: "website" | "product";
   jsonLd?: Record<string, unknown>;
@@ -72,7 +78,7 @@ function resolveAbsoluteImageUrl(origin: string, image?: string): string | undef
   return `${normalizedOrigin}${image.startsWith("/") ? image : `/${image}`}`;
 }
 
-/** Renders SSR HTML `<head>` tags for title, meta description, Open Graph, canonical URL, and JSON-LD. */
+/** Renders SSR HTML `<head>` tags for title, meta description, Open Graph, canonical URL, hreflang alternates, and JSON-LD. */
 export function renderSeoHeadTags(meta: SeoMetadata, siteOrigin = ""): string {
   const canonicalUrl = resolveCanonicalUrl(siteOrigin, meta.canonicalPath);
   const imageUrl = resolveAbsoluteImageUrl(siteOrigin, meta.image);
@@ -85,6 +91,14 @@ export function renderSeoHeadTags(meta: SeoMetadata, siteOrigin = ""): string {
     `<meta property="og:url" content="${escapeHtmlAttr(canonicalUrl)}" />`,
     `<link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`,
   ];
+
+  if (meta.alternates) {
+    const esUrl = resolveCanonicalUrl(siteOrigin, meta.alternates.es);
+    const enUrl = resolveCanonicalUrl(siteOrigin, meta.alternates.en);
+    tags.push(`<link rel="alternate" hreflang="es" href="${escapeHtmlAttr(esUrl)}" />`);
+    tags.push(`<link rel="alternate" hreflang="en" href="${escapeHtmlAttr(enUrl)}" />`);
+    tags.push(`<link rel="alternate" hreflang="x-default" href="${escapeHtmlAttr(esUrl)}" />`);
+  }
 
   if (imageUrl) {
     tags.push(`<meta property="og:image" content="${escapeHtmlAttr(imageUrl)}" />`);
@@ -118,8 +132,32 @@ function upsertCanonicalLink(href: string) {
   el.setAttribute("href", href);
 }
 
+function upsertAlternateLinks(origin: string, alternates?: SeoAlternates) {
+  const hreflangs = ["es", "en", "x-default"] as const;
+  for (const lang of hreflangs) {
+    const existing = document.head.querySelector<HTMLLinkElement>(
+      `link[rel="alternate"][hreflang="${lang}"]`,
+    );
+    if (!alternates) {
+      existing?.remove();
+      continue;
+    }
+    const targetPath = lang === "en" ? alternates.en : alternates.es;
+    const href = resolveCanonicalUrl(origin, targetPath);
+    const el = existing ?? document.createElement("link");
+    el.setAttribute("rel", "alternate");
+    el.setAttribute("hreflang", lang);
+    el.setAttribute("href", href);
+    if (!existing) {
+      document.head.appendChild(el);
+    }
+  }
+}
+
 function upsertJsonLdScript(jsonLd?: Record<string, unknown>) {
-  const existing = document.head.querySelector<HTMLScriptElement>('script#seo-jsonld[type="application/ld+json"]');
+  const existing = document.head.querySelector<HTMLScriptElement>(
+    'script#seo-jsonld[type="application/ld+json"]',
+  );
   if (!jsonLd) {
     existing?.remove();
     return;
@@ -141,6 +179,7 @@ export function SeoHead(props: SeoMetadata) {
     title: props.title,
     description: props.description,
     canonicalPath: props.canonicalPath,
+    alternates: props.alternates,
     image: props.image,
     ogType: props.ogType,
     jsonLd: props.jsonLd,
@@ -163,6 +202,7 @@ export function SeoHead(props: SeoMetadata) {
       upsertMetaTag("property", "og:image", imageUrl);
     }
     upsertCanonicalLink(canonicalUrl);
+    upsertAlternateLinks(origin, current.alternates);
     upsertJsonLdScript(current.jsonLd);
   });
 

@@ -4,7 +4,13 @@ import { createMemo, For, Show, Suspense } from "solid-js";
 import { COPY, useLocale } from "./i18n";
 import { SeoHead } from "./seo";
 import { TreatmentCard } from "./TreatmentCard";
-import { findCategoryBySlug, getTreatmentTypeTabs } from "./treatmentHelpers";
+import {
+  findCategoryBySlug,
+  getCategoryHref,
+  getLocaleBasePath,
+  getTreatmentTypeTabs,
+  getTreatmentsBasePath,
+} from "./treatmentHelpers";
 import { useTreatments } from "./treatmentsStore";
 
 export interface DesktopTreatmentCategoryPageProps {
@@ -14,16 +20,16 @@ export interface DesktopTreatmentCategoryPageProps {
 }
 
 function DesktopTreatmentCategoryPageContent(props: DesktopTreatmentCategoryPageProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const treatmentsStore = useTreatments();
 
   const treatments = () => props.treatments ?? treatmentsStore.treatments();
   const isLoading = () => (props.treatments ? false : treatmentsStore.loading());
   const hasError = () => (props.treatments ? false : Boolean(treatmentsStore.error()));
 
-  const categories = createMemo(() => getTreatmentTypeTabs(treatments()));
+  const categories = createMemo(() => getTreatmentTypeTabs(treatments(), locale()));
   const activeCategory = createMemo(() =>
-    findCategoryBySlug(treatments(), props.categorySlug ?? ""),
+    findCategoryBySlug(treatments(), props.categorySlug ?? "", locale()),
   );
   const categoryTreatments = createMemo(() => {
     const cat = activeCategory();
@@ -36,9 +42,13 @@ function DesktopTreatmentCategoryPageContent(props: DesktopTreatmentCategoryPage
       <Show when={activeCategory()}>
         {(cat) => (
           <SeoHead
-            title={`${cat().type} · ${t(COPY.categories.seoMenuTitle)}`}
-            description={`${cat().type}: ${cat().count} ${t(COPY.categories.treatmentsCount)} · ${t(COPY.categories.subtitle)}`}
-            canonicalPath={`/tratamientos/${cat().slug}`}
+            title={`${cat().displayType} · ${t(COPY.categories.seoMenuTitle)}`}
+            description={`${cat().displayType}: ${cat().count} ${t(COPY.categories.treatmentsCount)} · ${t(COPY.categories.subtitle)}`}
+            canonicalPath={getCategoryHref(cat(), locale())}
+            alternates={{
+              es: getCategoryHref(cat(), "es"),
+              en: getCategoryHref(cat(), "en"),
+            }}
             image={cat().image}
           />
         )}
@@ -53,18 +63,18 @@ function DesktopTreatmentCategoryPageContent(props: DesktopTreatmentCategoryPage
             aria-label="Breadcrumb"
             class="flex flex-wrap items-center gap-2 text-xs text-stone-400"
           >
-            <a href="/" class="transition-colors hover:text-white">
+            <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
               {t(COPY.categories.homeBreadcrumb)}
             </a>
             <span aria-hidden="true">/</span>
-            <a href="/tratamientos" class="transition-colors hover:text-white">
+            <a href={getTreatmentsBasePath(locale())} class="transition-colors hover:text-white">
               {t(COPY.categories.menuTitle)}
             </a>
             <Show when={activeCategory()}>
               {(cat) => (
                 <>
                   <span aria-hidden="true">/</span>
-                  <span class="text-[#d3ff00]">{cat().type}</span>
+                  <span class="text-[#d3ff00]">{cat().displayType}</span>
                 </>
               )}
             </Show>
@@ -73,14 +83,14 @@ function DesktopTreatmentCategoryPageContent(props: DesktopTreatmentCategoryPage
           <div class="mt-5 flex flex-col justify-between gap-6 md:flex-row md:items-end">
             <div>
               <a
-                href="/tratamientos"
+                href={getTreatmentsBasePath(locale())}
                 class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#d3ff00] transition-colors hover:text-white"
               >
                 <span aria-hidden="true">←</span>
                 <span>{t(COPY.categories.backToMenu)}</span>
               </a>
               <h1 class="font-display mt-3 text-3xl font-bold tracking-tight uppercase md:text-5xl">
-                {activeCategory()?.type ?? t(COPY.categories.menuTitle)}
+                {activeCategory()?.displayType ?? t(COPY.categories.menuTitle)}
               </h1>
             </div>
 
@@ -133,17 +143,17 @@ function DesktopTreatmentCategoryPageContent(props: DesktopTreatmentCategoryPage
             <Show when={categories().length > 0}>
               <div class="mb-8 flex flex-wrap gap-2">
                 <a
-                  href="/tratamientos"
+                  href={getTreatmentsBasePath(locale())}
                   class="rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#555555] ring-1 ring-black/10 transition-colors hover:text-[#111111]"
                 >
                   {t(COPY.categories.allFilter)} ({treatments().length})
                 </a>
                 <For each={categories()}>
                   {(tab) => {
-                    const isActive = () => activeCategory()?.slug === tab.slug;
+                    const isActive = () => activeCategory()?.type === tab.type;
                     return (
                       <a
-                        href={`/tratamientos/${tab.slug}`}
+                        href={getCategoryHref(tab, locale())}
                         aria-current={isActive() ? "page" : undefined}
                         class={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                           isActive()
@@ -151,7 +161,7 @@ function DesktopTreatmentCategoryPageContent(props: DesktopTreatmentCategoryPage
                             : "bg-white text-[#555555] ring-1 ring-black/10 hover:text-[#111111]"
                         }`}
                       >
-                        {tab.type} ({tab.count})
+                        {tab.displayType} ({tab.count})
                       </a>
                     );
                   }}
@@ -170,7 +180,7 @@ function DesktopTreatmentCategoryPageContent(props: DesktopTreatmentCategoryPage
                     {t(COPY.categories.categoryNotFoundDesc)}
                   </p>
                   <a
-                    href="/tratamientos"
+                    href={getTreatmentsBasePath(locale())}
                     class="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#111111] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#56ab29]"
                   >
                     <span aria-hidden="true">←</span>

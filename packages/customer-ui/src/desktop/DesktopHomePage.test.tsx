@@ -76,7 +76,7 @@ const loadSampleTreatments = async () => SAMPLE_TREATMENTS;
 describe("DesktopHomePage + DesktopShell", () => {
   it("switches between Spanish and English, renders centers and treatments, and opens CartDrawer when adding a product", async () => {
     const history = createMemoryHistory();
-    history.set({ value: "/" });
+    history.set({ value: "/es" });
 
     const screen = render(() => (
       <MemoryRouter
@@ -87,7 +87,8 @@ describe("DesktopHomePage + DesktopShell", () => {
           </DesktopShell>
         )}
       >
-        <Route path="/" component={DesktopHomePage} />
+        <Route path="/es" component={DesktopHomePage} />
+        <Route path="/en" component={DesktopHomePage} />
       </MemoryRouter>
     ));
 
@@ -100,7 +101,7 @@ describe("DesktopHomePage + DesktopShell", () => {
       .toBeVisible();
     await expect
       .element(screen.getByRole("link", { name: /Ver carta de tratamientos/i }))
-      .toHaveAttribute("href", "/tratamientos");
+      .toHaveAttribute("href", "/es/tratamientos");
     await expect
       .element(screen.getByRole("heading", { level: 3, name: "Cejas con hilo" }))
       .not.toBeInTheDocument();
@@ -122,9 +123,13 @@ describe("DesktopHomePage + DesktopShell", () => {
     expect(window.location.search).toContain("centro=salitre");
 
     await screen.getByRole("button", { name: "EN", exact: true }).click();
+    expect(history.get()).toContain("/en");
     await expect
       .element(screen.getByRole("heading", { level: 1, name: /PRECISION BEAUTY/i }))
       .toBeVisible();
+    await expect
+      .element(screen.getByRole("link", { name: /View full treatment menu/i }))
+      .toHaveAttribute("href", "/en/treatments");
 
     const addButtons = screen.getByRole("button", { name: "Add to bag" });
     await addButtons.first().click();

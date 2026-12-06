@@ -3,6 +3,7 @@ import { createSignal, For, Show, Suspense } from "solid-js";
 import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
+import { getLocaleBasePath, getTreatmentsBasePath } from "./treatmentHelpers";
 
 /** Full multi-column desktop footer with Málaga studios, navigation, newsletter, and legal details. */
 export function DesktopFooter() {
@@ -39,27 +40,42 @@ export function DesktopFooter() {
             </h3>
             <ul class="mt-4 space-y-2.5 text-sm text-stone-300">
               <li>
-                <a href="/tratamientos" class="transition-colors hover:text-[#56ab29]">
+                <a
+                  href={getTreatmentsBasePath(locale())}
+                  class="transition-colors hover:text-[#56ab29]"
+                >
                   {t(COPY.nav.treatments)}
                 </a>
               </li>
               <li>
-                <a href="/#promotions" class="transition-colors hover:text-[#56ab29]">
+                <a
+                  href={`${getLocaleBasePath(locale())}#promotions`}
+                  class="transition-colors hover:text-[#56ab29]"
+                >
                   {t(COPY.promos.eyebrow)}
                 </a>
               </li>
               <li>
-                <a href="/#shop" class="transition-colors hover:text-[#56ab29]">
+                <a
+                  href={`${getLocaleBasePath(locale())}#shop`}
+                  class="transition-colors hover:text-[#56ab29]"
+                >
                   {t(COPY.nav.shop)}
                 </a>
               </li>
               <li>
-                <a href="/#gift" class="transition-colors hover:text-[#56ab29]">
+                <a
+                  href={`${getLocaleBasePath(locale())}#gift`}
+                  class="transition-colors hover:text-[#56ab29]"
+                >
                   {t(COPY.nav.gift)}
                 </a>
               </li>
               <li>
-                <a href="/#beauty-parties" class="transition-colors hover:text-[#56ab29]">
+                <a
+                  href={`${getLocaleBasePath(locale())}#beauty-parties`}
+                  class="transition-colors hover:text-[#56ab29]"
+                >
                   Beauty Parties
                 </a>
               </li>
@@ -78,7 +94,7 @@ export function DesktopFooter() {
                     return (
                       <li class="text-stone-300">
                         <a
-                          href={getCenterSectionHref(center.id)}
+                          href={getCenterSectionHref(center.id, locale())}
                           onClick={() => selectCenter(center.id, { syncUrl: true })}
                           class="font-medium text-white hover:text-[#56ab29]"
                         >

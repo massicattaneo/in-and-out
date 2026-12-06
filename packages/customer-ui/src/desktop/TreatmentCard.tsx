@@ -5,9 +5,12 @@ import { COPY, useLocale } from "./i18n";
 import {
   formatEuroPrice,
   formatTreatmentDescription,
+  getCategoryHref,
+  getLocalizedTreatmentDescription,
+  getLocalizedTreatmentTitle,
+  getLocalizedTreatmentType,
   getTreatmentHref,
   resolveTreatmentImage,
-  slugifyCategory,
 } from "./treatmentHelpers";
 import { useTreatments } from "./treatmentsStore";
 
@@ -20,25 +23,30 @@ export interface TreatmentCardProps {
 
 /** Displays a single public treatment card with link to its detail page, category link, duration, pricing, booking CTA, and add-to-bag action. */
 export function TreatmentCard(props: TreatmentCardProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const { addItem, items } = useCart();
   const { treatments } = useTreatments();
 
-  const cleanDescription = () => formatTreatmentDescription(props.treatment.description);
-  const categoryHref = () => `/tratamientos/${slugifyCategory(props.treatment.type)}`;
-  const treatmentHref = () => getTreatmentHref(props.treatment, treatments());
+  const displayTitle = () => getLocalizedTreatmentTitle(props.treatment, locale());
+  const displayType = () => getLocalizedTreatmentType(props.treatment, locale());
+  const cleanDescription = () =>
+    formatTreatmentDescription(getLocalizedTreatmentDescription(props.treatment, locale()));
+  const categoryHref = () => getCategoryHref(props.treatment, locale());
+  const treatmentHref = () => getTreatmentHref(props.treatment, treatments(), locale());
   const effectivePrice = () => props.treatment.promoPrice ?? props.treatment.price;
   const inCart = () => items().some((item) => item.id === props.treatment.id);
 
   const handleAddToCart = () => {
     const tr = props.treatment;
+    const enTitle = getLocalizedTreatmentTitle(tr, "en");
+    const enType = getLocalizedTreatmentType(tr, "en");
     addItem({
       id: tr.id,
       kind: "treatment",
-      title: { es: tr.title, en: tr.title },
+      title: { es: tr.title, en: enTitle },
       subtitle: {
         es: `${tr.type} · ${tr.averageDuration} ${COPY.categories.durationMin.es}`,
-        en: `${tr.type} · ${tr.averageDuration} ${COPY.categories.durationMin.en}`,
+        en: `${enType} · ${tr.averageDuration} ${COPY.categories.durationMin.en}`,
       },
       price: effectivePrice(),
       image: resolveTreatmentImage(tr),
@@ -61,7 +69,7 @@ export function TreatmentCard(props: TreatmentCardProps) {
               href={categoryHref()}
               class="rounded-full bg-[#eeeeee] px-2.5 py-0.5 text-[#36671b] transition-colors hover:bg-[#d3edc4]"
             >
-              {props.treatment.type}
+              {displayType()}
             </a>
           </div>
           <span class="shrink-0 text-[#7d7d7d] tabular-nums">
@@ -71,7 +79,7 @@ export function TreatmentCard(props: TreatmentCardProps) {
 
         <a href={treatmentHref()} class="group/card mt-3 block">
           <h3 class="text-base font-bold text-[#111111] transition-colors group-hover/card:text-[#36671b]">
-            {props.treatment.title}
+            {displayTitle()}
           </h3>
           <Show when={cleanDescription().length > 0}>
             <p class="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#7d7d7d]">

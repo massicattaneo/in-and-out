@@ -13,7 +13,7 @@ export interface CartDrawerProps {
 export function CartDrawer(props: CartDrawerProps) {
   const { items, isOpen, totalCount, subtotal, closeDrawer, updateQuantity, removeItem } =
     useCart();
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
 
   onMount(() => {
     if (isServer) return;
@@ -101,7 +101,7 @@ export function CartDrawer(props: CartDrawerProps) {
                   </h3>
                   <p class="mt-1.5 max-w-xs text-sm text-[#7d7d7d]">{t(COPY.cart.emptyDesc)}</p>
                   <a
-                    href="/#shop"
+                    href={`/${locale()}#shop`}
                     onClick={closeDrawer}
                     class="mt-6 inline-flex items-center rounded-xl bg-[#111111] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-black"
                   >

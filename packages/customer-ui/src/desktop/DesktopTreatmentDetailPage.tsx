@@ -10,9 +10,14 @@ import {
   findTreatmentBySlugs,
   formatEuroPrice,
   formatTreatmentDescription,
+  getCategoryHref,
+  getLocaleBasePath,
+  getLocalizedTreatmentDescription,
+  getLocalizedTreatmentTitle,
+  getLocalizedTreatmentType,
   getTreatmentHref,
+  getTreatmentsBasePath,
   resolveTreatmentImage,
-  slugifyCategory,
 } from "./treatmentHelpers";
 import { useTreatments } from "./treatmentsStore";
 
@@ -36,9 +41,9 @@ function DesktopTreatmentDetailPageContent(props: DesktopTreatmentDetailPageProp
   const treatmentSlug = () => props.treatmentSlug ?? "";
 
   const treatment = createMemo(() =>
-    findTreatmentBySlugs(treatments(), categorySlug(), treatmentSlug()),
+    findTreatmentBySlugs(treatments(), categorySlug(), treatmentSlug(), locale()),
   );
-  const category = createMemo(() => findCategoryBySlug(treatments(), categorySlug()));
+  const category = createMemo(() => findCategoryBySlug(treatments(), categorySlug(), locale()));
 
   const relatedTreatments = createMemo(() => {
     const current = treatment();
@@ -48,10 +53,20 @@ function DesktopTreatmentDetailPageContent(props: DesktopTreatmentDetailPageProp
       .slice(0, 3);
   });
 
+  const displayTitle = () => {
+    const current = treatment();
+    return current ? getLocalizedTreatmentTitle(current, locale()) : "";
+  };
+
+  const displayType = () => {
+    const current = treatment();
+    return current ? getLocalizedTreatmentType(current, locale()) : (category()?.displayType ?? "");
+  };
+
   const cleanDescription = () => {
     const current = treatment();
     if (!current) return "";
-    return formatTreatmentDescription(current.description);
+    return formatTreatmentDescription(getLocalizedTreatmentDescription(current, locale()));
   };
 
   const seoDescription = () => {
@@ -61,15 +76,17 @@ function DesktopTreatmentDetailPageContent(props: DesktopTreatmentDetailPageProp
     if (cleaned.length > 0) {
       return cleaned.length > 160 ? `${cleaned.slice(0, 157).trimEnd()}...` : cleaned;
     }
+    const title = displayTitle();
+    const type = displayType();
     return locale() === "en"
-      ? `${current.title} (${current.type}) · ${current.averageDuration} min at In&Out Belleza Málaga.`
-      : `${current.title} (${current.type}) · ${current.averageDuration} min en In&Out Belleza Málaga.`;
+      ? `${title} (${type}) · ${current.averageDuration} min at In&Out Belleza Málaga.`
+      : `${title} (${type}) · ${current.averageDuration} min en In&Out Belleza Málaga.`;
   };
 
   const canonicalPath = () => {
     const current = treatment();
-    if (!current) return `/tratamientos/${categorySlug()}/${treatmentSlug()}`;
-    return getTreatmentHref(current, treatments());
+    if (!current) return `${getTreatmentsBasePath(locale())}/${categorySlug()}/${treatmentSlug()}`;
+    return getTreatmentHref(current, treatments(), locale());
   };
 
   const effectivePrice = () => {
@@ -90,10 +107,10 @@ function DesktopTreatmentDetailPageContent(props: DesktopTreatmentDetailPageProp
     addItem({
       id: current.id,
       kind: "treatment",
-      title: { es: current.title, en: current.title },
+      title: { es: current.title, en: getLocalizedTreatmentTitle(current, "en") },
       subtitle: {
         es: `${current.type} · ${current.averageDuration} ${COPY.categories.durationMin.es}`,
-        en: `${current.type} · ${current.averageDuration} ${COPY.categories.durationMin.en}`,
+        en: `${getLocalizedTreatmentType(current, "en")} · ${current.averageDuration} ${COPY.categories.durationMin.en}`,
       },
       price: effectivePrice(),
       image: resolveTreatmentImage(current),
@@ -106,8 +123,8 @@ function DesktopTreatmentDetailPageContent(props: DesktopTreatmentDetailPageProp
     return {
       "@context": "https://schema.org",
       "@type": "Service",
-      name: current.title,
-      serviceType: current.type,
+      name: displayTitle(),
+      serviceType: displayType(),
       description: seoDescription(),
       image: resolveTreatmentImage(current),
       areaServed: {
@@ -134,9 +151,13 @@ function DesktopTreatmentDetailPageContent(props: DesktopTreatmentDetailPageProp
       <Show when={treatment()}>
         {(current) => (
           <SeoHead
-            title={`${current().title} · ${current().type} | In&Out Belleza Málaga`}
+            title={`${displayTitle()} · ${displayType()} | In&Out Belleza Málaga`}
             description={seoDescription()}
             canonicalPath={canonicalPath()}
+            alternates={{
+              es: getTreatmentHref(current(), treatments(), "es"),
+              en: getTreatmentHref(current(), treatments(), "en"),
+            }}
             image={resolveTreatmentImage(current())}
             ogType="product"
             jsonLd={jsonLd()}
@@ -154,29 +175,31 @@ function DesktopTreatmentDetailPageContent(props: DesktopTreatmentDetailPageProp
             aria-label="Breadcrumb"
             class="flex flex-wrap items-center gap-2 text-xs text-stone-400"
           >
-            <a href="/" class="transition-colors hover:text-white">
+            <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
               {t(COPY.categories.homeBreadcrumb)}
             </a>
             <span aria-hidden="true">/</span>
-            <a href="/tratamientos" class="transition-colors hover:text-white">
+            <a href={getTreatmentsBasePath(locale())} class="transition-colors hover:text-white">
               {t(COPY.categories.menuTitle)}
             </a>
             <Show when={treatment() || category()}>
               <span aria-hidden="true">/</span>
               <a
-                href={`/tratamientos/${treatment() ? slugifyCategory(treatment()!.type) : category()!.slug}`}
+                href={
+                  treatment()
+                    ? getCategoryHref(treatment()!, locale())
+                    : getCategoryHref(category()!, locale())
+                }
                 class="transition-colors hover:text-white"
               >
-                {treatment()?.type ?? category()?.type}
+                {displayType()}
               </a>
             </Show>
             <Show when={treatment()}>
-              {(current) => (
-                <>
-                  <span aria-hidden="true">/</span>
-                  <span class="text-[#d3ff00]">{current().title}</span>
-                </>
-              )}
+              <>
+                <span aria-hidden="true">/</span>
+                <span class="text-[#d3ff00]">{displayTitle()}</span>
+              </>
             </Show>
           </nav>
         </div>
@@ -220,16 +243,16 @@ function DesktopTreatmentDetailPageContent(props: DesktopTreatmentDetailPageProp
                     <Show when={category()}>
                       {(cat) => (
                         <a
-                          href={`/tratamientos/${cat().slug}`}
+                          href={getCategoryHref(cat(), locale())}
                           class="inline-flex items-center gap-2 rounded-xl border border-black/15 bg-white px-5 py-2.5 text-xs font-semibold text-[#111111] transition-colors hover:bg-[#eeeeee]"
                         >
                           <span aria-hidden="true">←</span>
-                          <span>{cat().type}</span>
+                          <span>{cat().displayType}</span>
                         </a>
                       )}
                     </Show>
                     <a
-                      href="/tratamientos"
+                      href={getTreatmentsBasePath(locale())}
                       class="inline-flex items-center gap-2 rounded-xl bg-[#111111] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#56ab29]"
                     >
                       <span>{t(COPY.categories.backToMenu)}</span>
@@ -239,14 +262,14 @@ function DesktopTreatmentDetailPageContent(props: DesktopTreatmentDetailPageProp
               }
             >
               {(current) => {
-                const backCategoryHref = () => `/tratamientos/${slugifyCategory(current().type)}`;
+                const backCategoryHref = () => getCategoryHref(current(), locale());
                 return (
                   <>
                     <article class="grid grid-cols-1 gap-8 overflow-hidden rounded-3xl border border-black/8 bg-white p-6 shadow-xs md:p-10 lg:grid-cols-12">
                       <div class="relative overflow-hidden rounded-2xl bg-[#111111] lg:col-span-5">
                         <img
                           src={resolveTreatmentImage(current())}
-                          alt={current().title}
+                          alt={displayTitle()}
                           class="aspect-[4/3] h-full w-full object-cover lg:aspect-[4/5]"
                         />
                         <div class="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
@@ -255,7 +278,7 @@ function DesktopTreatmentDetailPageContent(props: DesktopTreatmentDetailPageProp
                             href={backCategoryHref()}
                             class="rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-[#36671b] backdrop-blur-xs transition-colors hover:bg-white"
                           >
-                            {current().type}
+                            {displayType()}
                           </a>
                           <Show
                             when={
@@ -277,11 +300,11 @@ function DesktopTreatmentDetailPageContent(props: DesktopTreatmentDetailPageProp
                             class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#36671b] transition-colors hover:text-[#111111]"
                           >
                             <span aria-hidden="true">←</span>
-                            <span>{current().type}</span>
+                            <span>{displayType()}</span>
                           </a>
 
                           <h1 class="font-display mt-3 text-3xl font-bold tracking-tight text-[#111111] uppercase md:text-5xl">
-                            {current().title}
+                            {displayTitle()}
                           </h1>
 
                           <p class="mt-5 text-sm leading-relaxed text-[#555555] md:text-base">

@@ -84,14 +84,39 @@ export async function listPublicTreatments(db: Db, nowMs = Date.now()): Promise<
   return buildPublicTreatments(treatments, promotions);
 }
 
-/** Aggregates booking frequencies per treatment identifier from the `bookings` collection. */
+const RECENT_BOOKINGS_SAMPLE_LIMIT = 1000;
+const TOP_REQUESTED_CACHE_TTL_MS = 10 * 60 * 1000;
+
+interface TopRequestedCacheEntry {
+  expiresAt: number;
+  counts: Map<string, number>;
+}
+
+const topRequestedCacheByDb = new WeakMap<Db, TopRequestedCacheEntry>();
+
+/** Aggregates booking frequencies across the most recent bookings using the `_id` index plus a short TTL cache. */
 export async function fetchTopRequestedTreatmentIds(
   db: Db,
   limit = 25,
+  options: { sampleLimit?: number; cacheTtlMs?: number; nowMs?: number } = {},
 ): Promise<Map<string, number>> {
+  const nowMs = options.nowMs ?? Date.now();
+  const cacheTtlMs = options.cacheTtlMs ?? TOP_REQUESTED_CACHE_TTL_MS;
+  const sampleLimit = options.sampleLimit ?? RECENT_BOOKINGS_SAMPLE_LIMIT;
+
+  if (cacheTtlMs > 0) {
+    const cached = topRequestedCacheByDb.get(db);
+    if (cached && cached.expiresAt > nowMs) {
+      return cached.counts;
+    }
+  }
+
   const rows = await db
     .collection("bookings")
     .aggregate<{ _id: unknown; count: unknown }>([
+      { $sort: { _id: -1 } },
+      { $limit: sampleLimit },
+      { $project: { _id: 0, treatments: 1 } },
       { $unwind: "$treatments" },
       { $group: { _id: "$treatments", count: { $sum: 1 } } },
       { $sort: { count: -1 } },
@@ -105,6 +130,14 @@ export async function fetchTopRequestedTreatmentIds(
       counts.set(row._id.trim(), row.count);
     }
   }
+
+  if (cacheTtlMs > 0) {
+    topRequestedCacheByDb.set(db, {
+      expiresAt: nowMs + cacheTtlMs,
+      counts,
+    });
+  }
+
   return counts;
 }
 

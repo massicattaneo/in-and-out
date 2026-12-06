@@ -6,9 +6,11 @@ import {
   DesktopTreatmentCategoryPage,
   DesktopTreatmentDetailPage,
   DesktopTreatmentsPage,
+  detectLocaleFromPath,
   type SeoCollector,
 } from "@in-and-out/customer-ui";
-import { Route, Router } from "@solidjs/router";
+import { Navigate, Route, Router } from "@solidjs/router";
+import { isServer } from "solid-js/web";
 
 export interface AppProps {
   apiBaseUrl?: string;
@@ -31,27 +33,42 @@ export function App(props: AppProps = {}) {
       baseUrl: props.apiBaseUrl ?? import.meta.env.VITE_API_URL ?? "http://localhost:4000",
     });
 
+  const resolvedUrl =
+    props.url ??
+    (!isServer && typeof window !== "undefined"
+      ? `${window.location.pathname}${window.location.search}`
+      : "/es");
+
   return (
     <CustomerPlatformProvider adapter={{ platform: "web", apiClient }}>
       <Router
         url={props.url}
         root={(routeProps) => (
           <DesktopShell
-            initialSelectedCenterId={extractCenterFromUrl(props.url)}
+            initialLocale={detectLocaleFromPath(resolvedUrl)}
+            initialSelectedCenterId={extractCenterFromUrl(resolvedUrl)}
             seoCollector={props.seoCollector}
           >
             {routeProps.children}
           </DesktopShell>
         )}
       >
-        <Route path="/" component={DesktopHomePage} />
-        <Route path="/tratamientos" component={DesktopTreatmentsPage} />
-        <Route path="/tratamientos/:categorySlug" component={DesktopTreatmentCategoryPage} />
+        <Route path="/" component={() => <Navigate href="/es" />} />
+        <Route path="/es" component={DesktopHomePage} />
+        <Route path="/es/tratamientos" component={DesktopTreatmentsPage} />
+        <Route path="/es/tratamientos/:categorySlug" component={DesktopTreatmentCategoryPage} />
         <Route
-          path="/tratamientos/:categorySlug/:treatmentSlug"
+          path="/es/tratamientos/:categorySlug/:treatmentSlug"
           component={DesktopTreatmentDetailPage}
         />
-        <Route path="*" component={DesktopHomePage} />
+        <Route path="/en" component={DesktopHomePage} />
+        <Route path="/en/treatments" component={DesktopTreatmentsPage} />
+        <Route path="/en/treatments/:categorySlug" component={DesktopTreatmentCategoryPage} />
+        <Route
+          path="/en/treatments/:categorySlug/:treatmentSlug"
+          component={DesktopTreatmentDetailPage}
+        />
+        <Route path="*" component={() => <Navigate href="/es" />} />
       </Router>
     </CustomerPlatformProvider>
   );

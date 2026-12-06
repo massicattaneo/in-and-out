@@ -1,7 +1,11 @@
 import type { PublicTreatment } from "@in-and-out/domain";
 import { createMemo, For, Show, Suspense } from "solid-js";
 import { COPY, useLocale } from "./i18n";
-import { buildTreatmentSpecialties, getPrimaryCategorySlugForSpecialty } from "./treatmentHelpers";
+import {
+  buildTreatmentSpecialties,
+  getPrimaryCategorySlugForSpecialty,
+  getTreatmentsBasePath,
+} from "./treatmentHelpers";
 import { useTreatments } from "./treatmentsStore";
 
 export interface DesktopTreatmentsSectionProps {
@@ -10,7 +14,7 @@ export interface DesktopTreatmentsSectionProps {
 }
 
 function DesktopTreatmentsSectionContent(props: DesktopTreatmentsSectionProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const treatmentsStore = useTreatments();
 
   const treatments = () => props.treatments ?? treatmentsStore.treatments();
@@ -37,7 +41,7 @@ function DesktopTreatmentsSectionContent(props: DesktopTreatmentsSectionProps) {
             </Show>
           </p>
           <a
-            href="/tratamientos"
+            href={getTreatmentsBasePath(locale())}
             class="text-sm font-semibold text-[#111111] underline decoration-[#56ab29] decoration-2 underline-offset-4 hover:text-[#36671b]"
           >
             {t(COPY.categories.viewMenuCta)} →
@@ -50,8 +54,9 @@ function DesktopTreatmentsSectionContent(props: DesktopTreatmentsSectionProps) {
         <For each={specialties()}>
           {(cat) => {
             const href = () => {
-              const slug = getPrimaryCategorySlugForSpecialty(treatments(), cat.id);
-              return slug ? `/tratamientos/${slug}` : "/tratamientos";
+              const base = getTreatmentsBasePath(locale());
+              const slug = getPrimaryCategorySlugForSpecialty(treatments(), cat.id, locale());
+              return slug ? `${base}/${slug}` : base;
             };
             return (
               <a

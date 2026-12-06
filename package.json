@@ -21,7 +21,8 @@
     "test:components": "vitest run --project ui --project customer-ui",
     "test:e2e": "playwright test",
     "db:import:prod": "pnpm --filter @in-and-out/server db:import:prod",
-    "db:sanitize:legacy": "pnpm --filter @in-and-out/server db:sanitize:legacy"
+    "db:sanitize:legacy": "pnpm --filter @in-and-out/server db:sanitize:legacy",
+    "db:translate:treatments": "pnpm --filter @in-and-out/server db:translate:treatments"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

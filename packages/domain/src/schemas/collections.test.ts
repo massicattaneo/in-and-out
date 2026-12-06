@@ -92,6 +92,13 @@ describe("COLLECTION_SCHEMAS", () => {
       position: 1,
       photo: "cejas.jpg",
       description: "Diseño de cejas",
+      translations: {
+        en: {
+          type: "Threading",
+          title: "Eyebrow shaping & threading",
+          description: "Millimetric eyebrow threading.",
+        },
+      },
       canBookOnline: true,
       creation: 1700000000000,
       active: true,
@@ -100,6 +107,7 @@ describe("COLLECTION_SCHEMAS", () => {
       needRoom: false,
     });
     expect(treatment.id).toBe("TRT-47");
+    expect(treatment.translations?.en.title).toBe("Eyebrow shaping & threading");
 
     const cashRow = COLLECTION_SCHEMAS.cash.parse({
       _id: fakeObjectId("5d19e6878d8327001dc6e80b"),

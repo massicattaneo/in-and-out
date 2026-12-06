@@ -1,6 +1,10 @@
 import type { Db } from "mongodb";
 import { describe, expect, it } from "vitest";
-import { listMostRequestedTreatments, listPublicTreatments } from "./treatments.js";
+import {
+  fetchTopRequestedTreatmentIds,
+  listMostRequestedTreatments,
+  listPublicTreatments,
+} from "./treatments.js";
 
 function matchesFilter(doc: Record<string, unknown>, filter: Record<string, unknown>): boolean {
   return Object.entries(filter).every(([key, condition]) => {
@@ -246,5 +250,38 @@ describe("treatments repository", () => {
 
     const top = await listMostRequestedTreatments(db, 5, now);
     expect(top.map((t) => t.id)).toEqual(["TRT-6", "TRT-4", "TRT-2", "TRT-1", "TRT-3"]);
+  });
+
+  it("samples recent bookings via indexed _id sort and caches popularity counts within TTL", async () => {
+    let aggregateCalls = 0;
+    let capturedPipeline: unknown[] = [];
+
+    const db = {
+      collection(name: string) {
+        if (name !== "bookings") throw new Error(`Unexpected collection: ${name}`);
+        return {
+          aggregate(pipeline: unknown[]) {
+            aggregateCalls += 1;
+            capturedPipeline = pipeline;
+            return {
+              toArray: async () => [{ _id: "TRT-47", count: 42 }],
+            };
+          },
+        };
+      },
+    } as unknown as Db;
+
+    const first = await fetchTopRequestedTreatmentIds(db, 10, { nowMs: 1_000, cacheTtlMs: 5_000 });
+    expect(first.get("TRT-47")).toBe(42);
+    expect(aggregateCalls).toBe(1);
+    expect(capturedPipeline[0]).toEqual({ $sort: { _id: -1 } });
+    expect(capturedPipeline[1]).toEqual({ $limit: 1000 });
+
+    const second = await fetchTopRequestedTreatmentIds(db, 10, { nowMs: 2_000, cacheTtlMs: 5_000 });
+    expect(second.get("TRT-47")).toBe(42);
+    expect(aggregateCalls).toBe(1);
+
+    await fetchTopRequestedTreatmentIds(db, 10, { nowMs: 7_000, cacheTtlMs: 5_000 });
+    expect(aggregateCalls).toBe(2);
   });
 });

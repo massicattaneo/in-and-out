@@ -1,5 +1,5 @@
 import type { PublicTreatment } from "@in-and-out/domain";
-import type { LocalizedText } from "./i18n";
+import type { Locale, LocalizedText } from "./i18n";
 
 export type TreatmentSpecialtyId = "threading" | "indiba" | "facials" | "body";
 
@@ -15,7 +15,10 @@ export interface TreatmentSpecialtySummary {
 
 export interface TreatmentTypeTab {
   type: string;
+  displayType: string;
   slug: string;
+  esSlug: string;
+  enSlug: string;
   count: number;
   promoCount: number;
   image: string;
@@ -163,54 +166,110 @@ export function slugifyText(value: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+/** Detects the active locale from a URL pathname (`/en...` vs `/es...`). */
+export function detectLocaleFromPath(pathname: string): Locale {
+  if (
+    pathname === "/en" ||
+    pathname.startsWith("/en/") ||
+    pathname === "/treatments" ||
+    pathname.startsWith("/treatments/")
+  ) {
+    return "en";
+  }
+  return "es";
+}
+
+/** Returns the localized home base path (`/es` or `/en`). */
+export function getLocaleBasePath(locale: Locale): string {
+  return `/${locale}`;
+}
+
+/** Returns the localized treatments catalog index path (`/es/tratamientos` or `/en/treatments`). */
+export function getTreatmentsBasePath(locale: Locale): string {
+  return locale === "en" ? "/en/treatments" : "/es/tratamientos";
+}
+
 /** Converts a treatment category name into a clean URL-safe slug. */
 export function slugifyCategory(value: string): string {
   return slugifyText(value);
 }
 
-/** Returns a deterministic, collision-safe SEO slug for a treatment within its catalog. */
-export function getTreatmentSlug(
-  treatment: Pick<PublicTreatment, "id" | "title" | "type">,
-  allTreatments: readonly Pick<PublicTreatment, "id" | "title" | "type">[] = [],
+/** Returns the URL slug for a treatment's category in the specified locale. */
+export function getCategorySlugForLocale(
+  treatment: Pick<PublicTreatment, "type" | "translations">,
+  locale: Locale = "es",
 ): string {
-  const baseSlug = slugifyText(treatment.title) || slugifyText(treatment.id);
-  const categorySlug = slugifyCategory(treatment.type);
-  const duplicates = allTreatments.filter(
-    (other) =>
-      slugifyCategory(other.type) === categorySlug &&
-      (slugifyText(other.title) || slugifyText(other.id)) === baseSlug,
-  );
+  return slugifyCategory(getLocalizedTreatmentType(treatment, locale));
+}
+
+/** Returns the canonical category subpage href for a treatment or category summary in the given locale. */
+export function getCategoryHref(
+  target: Pick<PublicTreatment, "type" | "translations"> | Pick<TreatmentTypeTab, "esSlug" | "enSlug">,
+  locale: Locale = "es",
+): string {
+  const slug =
+    "esSlug" in target
+      ? locale === "en"
+        ? target.enSlug
+        : target.esSlug
+      : getCategorySlugForLocale(target, locale);
+  return `${getTreatmentsBasePath(locale)}/${slug}`;
+}
+
+/** Returns a deterministic, collision-safe SEO slug for a treatment within its catalog for the given locale. */
+export function getTreatmentSlug(
+  treatment: Pick<PublicTreatment, "id" | "title" | "type" | "translations">,
+  allTreatments: readonly Pick<PublicTreatment, "id" | "title" | "type" | "translations">[] = [],
+  locale: Locale = "es",
+): string {
+  const localizedTitle = getLocalizedTreatmentTitle(treatment, locale);
+  const baseSlug = slugifyText(localizedTitle) || slugifyText(treatment.id);
+  const categorySlug = getCategorySlugForLocale(treatment, locale);
+  const duplicates = allTreatments.filter((other) => {
+    const otherTitle = getLocalizedTreatmentTitle(other, locale);
+    return (
+      getCategorySlugForLocale(other, locale) === categorySlug &&
+      (slugifyText(otherTitle) || slugifyText(other.id)) === baseSlug
+    );
+  });
   if (duplicates.length > 1) {
     return `${baseSlug}-${slugifyText(treatment.id)}`;
   }
   return baseSlug;
 }
 
-/** Returns the canonical SEO path for a treatment detail page. */
+/** Returns the canonical SEO path for a treatment detail page in the given locale. */
 export function getTreatmentHref(
-  treatment: Pick<PublicTreatment, "id" | "title" | "type">,
-  allTreatments: readonly Pick<PublicTreatment, "id" | "title" | "type">[] = [],
+  treatment: Pick<PublicTreatment, "id" | "title" | "type" | "translations">,
+  allTreatments: readonly Pick<PublicTreatment, "id" | "title" | "type" | "translations">[] = [],
+  locale: Locale = "es",
 ): string {
-  return `/tratamientos/${slugifyCategory(treatment.type)}/${getTreatmentSlug(treatment, allTreatments)}`;
+  return `${getTreatmentsBasePath(locale)}/${getCategorySlugForLocale(treatment, locale)}/${getTreatmentSlug(treatment, allTreatments, locale)}`;
 }
 
-/** Finds a treatment matching category and treatment URL slugs (or legacy ID fallback). */
+/** Finds a treatment matching category and treatment URL slugs (checking active locale first, then alternate locale and ID). */
 export function findTreatmentBySlugs(
   treatments: readonly PublicTreatment[],
   categorySlug: string,
   treatmentSlug: string,
+  locale: Locale = "es",
 ): PublicTreatment | undefined {
   const normalizedCategory = categorySlug.trim().toLowerCase();
   const normalizedTreatment = treatmentSlug.trim().toLowerCase();
   if (!normalizedCategory || !normalizedTreatment) return undefined;
 
-  return treatments.find((treatment) => {
-    if (slugifyCategory(treatment.type) !== normalizedCategory) return false;
-    return (
-      getTreatmentSlug(treatment, treatments) === normalizedTreatment ||
-      slugifyText(treatment.id) === normalizedTreatment
-    );
-  });
+  const altLocale: Locale = locale === "en" ? "es" : "en";
+
+  const matchInLocale = (targetLocale: Locale) =>
+    treatments.find((treatment) => {
+      if (getCategorySlugForLocale(treatment, targetLocale) !== normalizedCategory) return false;
+      return (
+        getTreatmentSlug(treatment, treatments, targetLocale) === normalizedTreatment ||
+        slugifyText(treatment.id) === normalizedTreatment
+      );
+    });
+
+  return matchInLocale(locale) ?? matchInLocale(altLocale);
 }
 
 /** Strips legacy HTML markup and entities from treatment descriptions. */
@@ -227,12 +286,55 @@ export function formatTreatmentDescription(raw: string): string {
     .trim();
 }
 
+/** Returns the treatment title in the active locale, falling back to Spanish when English is missing. */
+export function getLocalizedTreatmentTitle(
+  treatment: Pick<PublicTreatment, "title" | "translations">,
+  locale: Locale,
+): string {
+  if (locale === "en" && treatment.translations?.en.title) {
+    return treatment.translations.en.title;
+  }
+  return treatment.title;
+}
+
+/** Returns the treatment category label in the active locale, falling back to Spanish when English is missing. */
+export function getLocalizedTreatmentType(
+  treatment: Pick<PublicTreatment, "type" | "translations">,
+  locale: Locale,
+): string {
+  if (locale === "en" && treatment.translations?.en.type) {
+    return treatment.translations.en.type;
+  }
+  return treatment.type;
+}
+
+/** Returns the treatment description in the active locale, falling back to Spanish when English is missing. */
+export function getLocalizedTreatmentDescription(
+  treatment: Pick<PublicTreatment, "description" | "translations">,
+  locale: Locale,
+): string {
+  if (locale === "en" && treatment.translations?.en.description !== undefined) {
+    return treatment.translations.en.description;
+  }
+  return treatment.description;
+}
+
 /** Returns distinct treatment `type` categories sorted by treatment count descending. */
-export function getTreatmentTypeTabs(treatments: readonly PublicTreatment[]): TreatmentTypeTab[] {
-  const buckets = new Map<string, { count: number; promoCount: number }>();
+export function getTreatmentTypeTabs(
+  treatments: readonly PublicTreatment[],
+  locale: Locale = "es",
+): TreatmentTypeTab[] {
+  const buckets = new Map<string, { count: number; promoCount: number; enType?: string }>();
   for (const treatment of treatments) {
-    const entry = buckets.get(treatment.type) ?? { count: 0, promoCount: 0 };
+    const entry = buckets.get(treatment.type) ?? {
+      count: 0,
+      promoCount: 0,
+      enType: treatment.translations?.en.type,
+    };
     entry.count += 1;
+    if (!entry.enType && treatment.translations?.en.type) {
+      entry.enType = treatment.translations.en.type;
+    }
     if (treatment.promoPrice !== undefined && treatment.promoPrice < treatment.price) {
       entry.promoCount += 1;
     }
@@ -244,35 +346,93 @@ export function getTreatmentTypeTabs(treatments: readonly PublicTreatment[]): Tr
       const image =
         SPECIALTY_DEFINITIONS.find((def) => def.id === specialtyId)?.image ??
         "/assets/images/treatment-facial.jpg";
+      const esSlug = slugifyCategory(type);
+      const enSlug = slugifyCategory(info.enType ?? type);
       return {
         type,
-        slug: slugifyCategory(type),
+        displayType: locale === "en" && info.enType ? info.enType : type,
+        slug: locale === "en" ? enSlug : esSlug,
+        esSlug,
+        enSlug,
         count: info.count,
         promoCount: info.promoCount,
         image,
         specialtyId,
       };
     })
-    .sort((a, b) => b.count - a.count || a.type.localeCompare(b.type));
+    .sort((a, b) => b.count - a.count || a.displayType.localeCompare(b.displayType));
 }
 
-/** Finds the category tab metadata matching a URL slug, if any. */
+/** Finds the category tab metadata matching a URL slug in either locale. */
 export function findCategoryBySlug(
   treatments: readonly PublicTreatment[],
   slug: string,
+  locale: Locale = "es",
 ): TreatmentTypeTab | undefined {
   const normalizedSlug = slug.trim().toLowerCase();
   if (!normalizedSlug) return undefined;
-  return getTreatmentTypeTabs(treatments).find((tab) => tab.slug === normalizedSlug);
+  return getTreatmentTypeTabs(treatments, locale).find(
+    (tab) =>
+      tab.slug === normalizedSlug ||
+      tab.esSlug === normalizedSlug ||
+      tab.enSlug === normalizedSlug,
+  );
 }
 
 /** Resolves the primary category URL slug for a given editorial specialty pillar. */
 export function getPrimaryCategorySlugForSpecialty(
   treatments: readonly PublicTreatment[],
   specialtyId: TreatmentSpecialtyId,
+  locale: Locale = "es",
 ): string | undefined {
-  const tabs = getTreatmentTypeTabs(treatments);
+  const tabs = getTreatmentTypeTabs(treatments, locale);
   return tabs.find((tab) => tab.specialtyId === specialtyId)?.slug;
+}
+
+/** Maps a current path (home, treatments, category, or treatment detail) to its equivalent URL in `targetLocale`. */
+export function buildAlternateLocalePath(
+  pathname: string,
+  search: string,
+  hash: string,
+  targetLocale: Locale,
+  treatments: readonly PublicTreatment[],
+): string {
+  const cleanPath = pathname.replace(/\/+$/, "") || "/";
+  const segments = cleanPath.split("/").filter(Boolean);
+  const currentLocale = detectLocaleFromPath(cleanPath);
+
+  const withoutLocale =
+    segments[0] === "es" || segments[0] === "en" ? segments.slice(1) : segments;
+
+  if (withoutLocale.length === 0) {
+    return `${getLocaleBasePath(targetLocale)}${search}${hash}`;
+  }
+
+  const section = withoutLocale[0];
+  if (section === "tratamientos" || section === "treatments") {
+    const categorySlug = withoutLocale[1];
+    const treatmentSlug = withoutLocale[2];
+
+    if (categorySlug && treatmentSlug) {
+      const matched = findTreatmentBySlugs(treatments, categorySlug, treatmentSlug, currentLocale);
+      if (matched) {
+        return `${getTreatmentHref(matched, treatments, targetLocale)}${search}${hash}`;
+      }
+      const matchedCategory = findCategoryBySlug(treatments, categorySlug, currentLocale);
+      if (matchedCategory) {
+        return `${getCategoryHref(matchedCategory, targetLocale)}/${treatmentSlug}${search}${hash}`;
+      }
+    } else if (categorySlug) {
+      const matchedCategory = findCategoryBySlug(treatments, categorySlug, currentLocale);
+      if (matchedCategory) {
+        return `${getCategoryHref(matchedCategory, targetLocale)}${search}${hash}`;
+      }
+    }
+
+    return `${getTreatmentsBasePath(targetLocale)}${search}${hash}`;
+  }
+
+  return `${getLocaleBasePath(targetLocale)}${search}${hash}`;
 }
 
 /** Returns a safe image URL for a treatment, falling back to local editorial photography. */

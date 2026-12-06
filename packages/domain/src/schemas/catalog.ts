@@ -10,6 +10,19 @@ import {
   treatmentCodeSchema,
 } from "./primitives.js";
 
+/** Localized treatment fields stored for additional languages (e.g. English). */
+export const treatmentTranslationSchema = z.object({
+  type: z.string().min(1),
+  title: z.string().min(1),
+  description: z.string(),
+});
+export type TreatmentTranslation = z.infer<typeof treatmentTranslationSchema>;
+
+export const treatmentTranslationsSchema = z.object({
+  en: treatmentTranslationSchema,
+});
+export type TreatmentTranslations = z.infer<typeof treatmentTranslationsSchema>;
+
 /** Document schema for the `treatments` collection. */
 export const treatmentDocSchema = z.object({
   _id: mongoIdSchema,
@@ -20,6 +33,7 @@ export const treatmentDocSchema = z.object({
   position: z.number(),
   photo: z.string(),
   description: z.string(),
+  translations: treatmentTranslationsSchema.optional(),
   canBookOnline: z.boolean(),
   creation: z.number(),
   active: z.boolean(),
@@ -41,6 +55,7 @@ export const publicTreatmentSchema = z.object({
   position: z.number(),
   photo: z.string(),
   description: z.string(),
+  translations: treatmentTranslationsSchema.optional(),
   canBookOnline: z.boolean(),
   averageDuration: z.number(),
 });

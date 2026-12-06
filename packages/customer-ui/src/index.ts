@@ -36,10 +36,16 @@ export {
   renderSeoHeadTags,
   SeoHead,
   SeoProvider,
+  type SeoAlternates,
   type SeoCollector,
   type SeoMetadata,
   type SeoProviderProps,
 } from "./desktop/seo";
+export {
+  detectLocaleFromPath,
+  getLocaleBasePath,
+  getTreatmentsBasePath,
+} from "./desktop/treatmentHelpers";
 export { TreatmentCard, type TreatmentCardProps } from "./desktop/TreatmentCard";
 export { DesktopFooter } from "./desktop/DesktopFooter";
 export { DesktopHeader, type DesktopHeaderProps } from "./desktop/DesktopHeader";

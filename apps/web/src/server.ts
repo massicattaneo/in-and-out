@@ -21,14 +21,50 @@ function isNonPagePath(requestPath: string): boolean {
   return requestPath.startsWith("/.well-known/") || path.posix.extname(requestPath) !== "";
 }
 
-function injectSsrHtml(template: string, rendered: { head: string; html: string }): string {
+function resolveHtmlLang(requestPath: string): "es" | "en" {
+  return requestPath === "/en" || requestPath.startsWith("/en/") ? "en" : "es";
+}
+
+function injectSsrHtml(
+  template: string,
+  rendered: { head: string; html: string },
+  lang: "es" | "en",
+): string {
   const hasDynamicTitle = /<title>[\s\S]*?<\/title>/i.test(rendered.head);
+  const withLang = template.replace(/<html\s+lang="[^"]*"/i, `<html lang="${lang}"`);
   const baseTemplate = hasDynamicTitle
-    ? template.replace(/<title>[\s\S]*?<\/title>\s*/i, "")
-    : template;
+    ? withLang.replace(/<title>[\s\S]*?<\/title>\s*/i, "")
+    : withLang;
   return baseTemplate
     .replace("<!--ssr-head-->", rendered.head)
     .replace("<!--ssr-outlet-->", rendered.html);
+}
+
+function registerLocaleRedirects(hono: Hono) {
+  hono.get("/", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es${search}`, 302);
+  });
+
+  hono.get("/tratamientos", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/tratamientos${search}`, 301);
+  });
+
+  hono.get("/tratamientos/*", (c) => {
+    const parsed = new URL(c.req.url);
+    return c.redirect(`/es${parsed.pathname}${parsed.search}`, 301);
+  });
+
+  hono.get("/treatments", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/treatments${search}`, 301);
+  });
+
+  hono.get("/treatments/*", (c) => {
+    const parsed = new URL(c.req.url);
+    return c.redirect(`/en${parsed.pathname}${parsed.search}`, 301);
+  });
 }
 
 async function createWebServer() {
@@ -37,6 +73,8 @@ async function createWebServer() {
   hono.get("/health", (c) => {
     return c.json({ ok: true, service: "in-and-out-web" });
   });
+
+  registerLocaleRedirects(hono);
 
   if (isProduction) {
     const clientRoot = path.resolve(appRoot, "dist/client");
@@ -49,7 +87,7 @@ async function createWebServer() {
     hono.get("*", async (c) => {
       if (isNonPagePath(c.req.path)) return c.notFound();
       const rendered = await render(c.req.url, { headers: c.req.raw.headers });
-      return c.html(injectSsrHtml(template, rendered));
+      return c.html(injectSsrHtml(template, rendered, resolveHtmlLang(c.req.path)));
     });
 
     const listener = getRequestListener(hono.fetch);
@@ -76,7 +114,7 @@ async function createWebServer() {
       render: RenderFn;
     };
     const rendered = await render(c.req.url, { headers: c.req.raw.headers });
-    return c.html(injectSsrHtml(template, rendered));
+    return c.html(injectSsrHtml(template, rendered, resolveHtmlLang(c.req.path)));
   });
 
   const listener = getRequestListener(hono.fetch);

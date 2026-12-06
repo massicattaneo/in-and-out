@@ -22,7 +22,7 @@ export async function render(
     getHeaders: cookie ? () => ({ cookie }) : undefined,
   });
 
-  let routeUrl = "/";
+  let routeUrl = "/es";
   let siteOrigin = "";
   if (url) {
     const parsed = new URL(url, "http://localhost");

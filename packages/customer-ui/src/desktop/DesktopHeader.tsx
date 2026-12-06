@@ -1,12 +1,31 @@
 import { InOutLogo } from "@in-and-out/ui";
-import { createMemo, createSignal, For, onCleanup, onMount, Show, Suspense } from "solid-js";
+import { RouterContext } from "@solidjs/router";
+import {
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  onMount,
+  Show,
+  Suspense,
+  useContext,
+} from "solid-js";
 import { isServer } from "solid-js/web";
 import { useCart } from "./cartStore";
 import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
-import { COPY, useLocale } from "./i18n";
+import { COPY, useLocale, type Locale } from "./i18n";
 import { PROMO_ITEMS, SHOP_PRODUCTS } from "./mockCatalog";
-import { getTreatmentHref, resolveTreatmentImage } from "./treatmentHelpers";
+import {
+  buildAlternateLocalePath,
+  getLocaleBasePath,
+  getLocalizedTreatmentDescription,
+  getLocalizedTreatmentTitle,
+  getLocalizedTreatmentType,
+  getTreatmentHref,
+  getTreatmentsBasePath,
+  resolveTreatmentImage,
+} from "./treatmentHelpers";
 import { useTreatments } from "./treatmentsStore";
 
 export interface DesktopHeaderProps {
@@ -37,6 +56,24 @@ export function DesktopHeader(props: DesktopHeaderProps) {
   const { totalCount, openDrawer, addItem } = useCart();
   const { centers, selectCenter } = useCenters();
   const { treatments } = useTreatments();
+  const router = useContext(RouterContext);
+
+  const switchLocale = (next: Locale) => {
+    setLocale(next);
+    if (router) {
+      const currentFull = `${router.location.pathname}${router.location.search}${router.location.hash}`;
+      const nextPath = buildAlternateLocalePath(
+        router.location.pathname,
+        router.location.search,
+        router.location.hash,
+        next,
+        treatments(),
+      );
+      if (nextPath !== currentFull) {
+        router.navigatorFactory()(nextPath);
+      }
+    }
+  };
 
   const [centersOpen, setCentersOpen] = createSignal(false);
   const [searchOpen, setSearchOpen] = createSignal(false);
@@ -92,20 +129,27 @@ export function DesktopHeader(props: DesktopHeaderProps) {
     const query = searchQuery().trim().toLowerCase();
     if (!query) return [];
 
+    const currentLocale = locale();
     const treatmentHits: SearchHit[] = treatments()
-      .filter(
-        (tr) =>
+      .filter((tr) => {
+        const title = getLocalizedTreatmentTitle(tr, currentLocale).toLowerCase();
+        const type = getLocalizedTreatmentType(tr, currentLocale).toLowerCase();
+        const desc = getLocalizedTreatmentDescription(tr, currentLocale).toLowerCase();
+        return (
+          title.includes(query) ||
+          type.includes(query) ||
+          desc.includes(query) ||
           tr.title.toLowerCase().includes(query) ||
-          tr.type.toLowerCase().includes(query) ||
-          tr.description.toLowerCase().includes(query),
-      )
+          tr.type.toLowerCase().includes(query)
+        );
+      })
       .map((tr) => ({
         id: tr.id,
-        title: tr.title,
-        meta: `${tr.type} · ${tr.averageDuration} ${t(COPY.categories.durationMin)}`,
+        title: getLocalizedTreatmentTitle(tr, currentLocale),
+        meta: `${getLocalizedTreatmentType(tr, currentLocale)} · ${tr.averageDuration} ${t(COPY.categories.durationMin)}`,
         price: tr.promoPrice ?? tr.price,
         image: resolveTreatmentImage(tr),
-        href: getTreatmentHref(tr, treatments()),
+        href: getTreatmentHref(tr, treatments(), currentLocale),
         action: "navigate",
       }));
 
@@ -177,7 +221,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
         {/* Left: Brand logo */}
         <div class="flex shrink-0 items-center justify-self-start">
           <a
-            href="/"
+            href={getLocaleBasePath(locale())}
             class="shrink-0 transition-opacity hover:opacity-90"
             aria-label="In&Out Belleza Home"
           >
@@ -191,31 +235,31 @@ export function DesktopHeader(props: DesktopHeaderProps) {
           aria-label="Primary"
         >
           <a
-            href="/tratamientos"
+            href={getTreatmentsBasePath(locale())}
             class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
           >
             {t(COPY.nav.treatments)}
           </a>
           <a
-            href="/#promotions"
+            href={`${getLocaleBasePath(locale())}#promotions`}
             class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
           >
             {t(COPY.nav.promos)}
           </a>
           <a
-            href="/#shop"
+            href={`${getLocaleBasePath(locale())}#shop`}
             class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
           >
             {t(COPY.nav.shop)}
           </a>
           <a
-            href="/#gift"
+            href={`${getLocaleBasePath(locale())}#gift`}
             class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
           >
             {t(COPY.nav.gift)}
           </a>
           <a
-            href="/#beauty-parties"
+            href={`${getLocaleBasePath(locale())}#beauty-parties`}
             class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
           >
             Beauty Parties
@@ -255,7 +299,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
                       Málaga · {centers().length} {t(COPY.nav.centers)}
                     </span>
                     <a
-                      href="/#centers"
+                      href={`${getLocaleBasePath(locale())}#centers`}
                       class="text-xs font-medium text-[#36671b] hover:underline"
                       onClick={() => setCentersOpen(false)}
                     >
@@ -266,7 +310,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
                     <For each={centers()}>
                       {(center) => (
                         <a
-                          href={getCenterSectionHref(center.id)}
+                          href={getCenterSectionHref(center.id, locale())}
                           onClick={() => {
                             selectCenter(center.id, { syncUrl: true });
                             setCentersOpen(false);
@@ -326,7 +370,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
           >
             <button
               type="button"
-              onClick={() => setLocale("es")}
+              onClick={() => switchLocale("es")}
               aria-pressed={locale() === "es"}
               class={`cursor-pointer rounded-lg px-2 py-1 whitespace-nowrap transition-colors ${
                 locale() === "es" ? "bg-[#56ab29] text-white" : "text-stone-300 hover:text-white"
@@ -336,7 +380,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
             </button>
             <button
               type="button"
-              onClick={() => setLocale("en")}
+              onClick={() => switchLocale("en")}
               aria-pressed={locale() === "en"}
               class={`cursor-pointer rounded-lg px-2 py-1 whitespace-nowrap transition-colors ${
                 locale() === "en" ? "bg-[#56ab29] text-white" : "text-stone-300 hover:text-white"

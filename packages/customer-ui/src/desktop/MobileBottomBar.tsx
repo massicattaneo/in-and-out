@@ -3,6 +3,7 @@ import { isServer } from "solid-js/web";
 import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
+import { getLocaleBasePath, getTreatmentsBasePath } from "./treatmentHelpers";
 
 export interface MobileBottomBarProps {
   onBookClick?: () => void;
@@ -44,7 +45,7 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
         <div class="animate-fade-up mx-3 mb-2 rounded-2xl border border-white/15 bg-[#111111]/96 p-3 text-[#eeeeee] shadow-2xl backdrop-blur-md">
           <div class="grid grid-cols-2 gap-2">
             <a
-              href="/#promotions"
+              href={`${getLocaleBasePath(locale())}#promotions`}
               onClick={() => setMoreOpen(false)}
               class="flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
             >
@@ -54,7 +55,7 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
               </span>
             </a>
             <a
-              href="/#gift"
+              href={`${getLocaleBasePath(locale())}#gift`}
               onClick={() => setMoreOpen(false)}
               class="flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
             >
@@ -62,7 +63,7 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
               <span class="text-[#feaeff]">→</span>
             </a>
             <a
-              href="/#beauty-parties"
+              href={`${getLocaleBasePath(locale())}#beauty-parties`}
               onClick={() => setMoreOpen(false)}
               class="flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
             >
@@ -70,7 +71,7 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
               <span class="text-stone-400">→</span>
             </a>
             <a
-              href="/#centers"
+              href={`${getLocaleBasePath(locale())}#centers`}
               onClick={() => setMoreOpen(false)}
               class="flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
             >
@@ -90,7 +91,7 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
                 <For each={centers()}>
                   {(center) => (
                     <a
-                      href={getCenterSectionHref(center.id)}
+                      href={getCenterSectionHref(center.id, locale())}
                       onClick={() => {
                         selectCenter(center.id, { syncUrl: true });
                         setMoreOpen(false);
@@ -116,7 +117,7 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
       >
         <div class="mx-auto grid max-w-lg grid-cols-5 items-center gap-1">
           <a
-            href="/tratamientos"
+            href={getTreatmentsBasePath(locale())}
             onClick={() => setMoreOpen(false)}
             class="flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium whitespace-nowrap text-stone-300 transition-colors hover:bg-white/8 hover:text-white"
           >
@@ -134,7 +135,7 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
           </a>
 
           <a
-            href="/#shop"
+            href={`${getLocaleBasePath(locale())}#shop`}
             onClick={() => setMoreOpen(false)}
             class="flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium whitespace-nowrap text-stone-300 transition-colors hover:bg-white/8 hover:text-white"
           >

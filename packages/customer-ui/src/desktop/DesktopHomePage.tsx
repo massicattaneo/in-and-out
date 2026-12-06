@@ -8,6 +8,7 @@ import { DesktopTreatmentsSection } from "./DesktopTreatmentsSection";
 import { COPY, useLocale } from "./i18n";
 import { PARTNER_BRANDS, PROMO_ITEMS, SHOP_PRODUCTS } from "./mockCatalog";
 import { SeoHead } from "./seo";
+import { getLocaleBasePath, getTreatmentsBasePath } from "./treatmentHelpers";
 
 export interface DesktopHomePageProps {
   onBookClick?: (context?: string) => void;
@@ -27,7 +28,8 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
       <SeoHead
         title={t(COPY.categories.seoHomeTitle)}
         description={t(COPY.categories.seoHomeDesc)}
-        canonicalPath="/"
+        canonicalPath={getLocaleBasePath(locale())}
+        alternates={{ es: "/es", en: "/en" }}
         image="/assets/images/hero-beauty.jpg"
       />
       {/* 1. HERO FULL-SCREEN EDITORIAL WITH OVERLAY & MANZANA */}
@@ -97,7 +99,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
                 {t(COPY.hero.ctaPrimary)}
               </Button>
               <a
-                href="/tratamientos"
+                href={getTreatmentsBasePath(locale())}
                 class="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/30 bg-white/10 px-6 py-3 text-sm font-medium text-white backdrop-blur-md transition-colors hover:bg-white/20"
               >
                 {t(COPY.hero.ctaSecondary)}
@@ -116,7 +118,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
                     const todayHours = () => getCenterTodayHours(center, locale());
                     return (
                       <a
-                        href={getCenterSectionHref(center.id)}
+                        href={getCenterSectionHref(center.id, locale())}
                         onClick={() => selectCenter(center.id, { syncUrl: true })}
                         class="group flex items-center justify-between gap-4 py-4 transition-colors hover:bg-white/5 sm:px-6 first:sm:pl-0 last:sm:pr-0"
                       >
@@ -157,7 +159,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
             </h2>
           </div>
           <a
-            href="/tratamientos"
+            href={getTreatmentsBasePath(locale())}
             class="text-sm font-semibold text-[#111111] underline decoration-[#56ab29] decoration-2 underline-offset-4 hover:text-[#36671b]"
           >
             {t(COPY.promos.viewAll)} →

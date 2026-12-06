@@ -3,7 +3,12 @@ import { createMemo, For, Show, Suspense } from "solid-js";
 import { COPY, useLocale } from "./i18n";
 import { SeoHead } from "./seo";
 import { TreatmentCard } from "./TreatmentCard";
-import { getTreatmentTypeTabs } from "./treatmentHelpers";
+import {
+  getCategoryHref,
+  getLocaleBasePath,
+  getTreatmentTypeTabs,
+  getTreatmentsBasePath,
+} from "./treatmentHelpers";
 import { useTreatments } from "./treatmentsStore";
 
 export interface DesktopTreatmentsPageProps {
@@ -13,7 +18,7 @@ export interface DesktopTreatmentsPageProps {
 }
 
 function DesktopTreatmentsPageContent(props: DesktopTreatmentsPageProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const treatmentsStore = useTreatments();
 
   const treatments = () => props.treatments ?? treatmentsStore.treatments();
@@ -27,14 +32,15 @@ function DesktopTreatmentsPageContent(props: DesktopTreatmentsPageProps) {
 
   const isLoading = () => (props.treatments ? false : treatmentsStore.loading());
   const hasError = () => (props.treatments ? false : Boolean(treatmentsStore.error()));
-  const categories = createMemo(() => getTreatmentTypeTabs(treatments()));
+  const categories = createMemo(() => getTreatmentTypeTabs(treatments(), locale()));
 
   return (
     <>
       <SeoHead
         title={t(COPY.categories.seoMenuTitle)}
         description={t(COPY.categories.menuSubtitle)}
-        canonicalPath="/tratamientos"
+        canonicalPath={getTreatmentsBasePath(locale())}
+        alternates={{ es: "/es/tratamientos", en: "/en/treatments" }}
         image="/assets/images/treatment-facial.jpg"
       />
       <section class="relative overflow-hidden bg-[#111111] py-14 text-white md:py-16">
@@ -48,7 +54,7 @@ function DesktopTreatmentsPageContent(props: DesktopTreatmentsPageProps) {
         />
         <div class="relative mx-auto max-w-7xl px-6 xl:px-8">
           <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-stone-400">
-            <a href="/" class="transition-colors hover:text-white">
+            <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
               {t(COPY.categories.homeBreadcrumb)}
             </a>
             <span aria-hidden="true">/</span>
@@ -165,13 +171,13 @@ function DesktopTreatmentsPageContent(props: DesktopTreatmentsPageProps) {
                     <For each={categories()}>
                       {(category) => (
                         <a
-                          href={`/tratamientos/${category.slug}`}
+                          href={getCategoryHref(category, locale())}
                           class="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-black/8 bg-white p-5 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#56ab29]/40 hover:shadow-md"
                         >
                           <div class="flex items-start justify-between gap-3">
                             <img
                               src={category.image}
-                              alt={category.type}
+                              alt={category.displayType}
                               class="h-12 w-12 shrink-0 rounded-2xl object-cover"
                             />
                             <div class="flex flex-wrap justify-end gap-1.5 text-[11px] font-semibold">
@@ -188,7 +194,7 @@ function DesktopTreatmentsPageContent(props: DesktopTreatmentsPageProps) {
 
                           <div class="mt-5">
                             <h3 class="font-display text-lg font-bold tracking-tight text-[#111111] uppercase group-hover:text-[#36671b]">
-                              {category.type}
+                              {category.displayType}
                             </h3>
                             <p class="mt-1 text-xs text-[#7d7d7d]">
                               {category.count} {t(COPY.categories.treatmentsCount)}

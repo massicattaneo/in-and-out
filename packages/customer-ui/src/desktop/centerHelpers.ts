@@ -36,8 +36,8 @@ export function getCenterDisplayName(center: PublicCenter): string {
 }
 
 /** Returns the Home anchor URL that focuses the center switcher on a specific studio. */
-export function getCenterSectionHref(centerId: string): string {
-  return `/?centro=${encodeURIComponent(centerId)}#centers`;
+export function getCenterSectionHref(centerId: string, locale: Locale = "es"): string {
+  return `/${locale}?centro=${encodeURIComponent(centerId)}#centers`;
 }
 
 export function getCenterImage(centerId: string): string {

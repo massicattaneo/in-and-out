@@ -73,6 +73,13 @@ const SAMPLE_TREATMENTS: PublicTreatment[] = [
     position: 6,
     photo: "",
     description: "Aporte antioxidante intensivo.",
+    translations: {
+      en: {
+        type: "Facials",
+        title: "Vitamin C Glow Facial (EN)",
+        description: "Intensive antioxidant radiance boost.",
+      },
+    },
     canBookOnline: true,
     averageDuration: 60,
   },
@@ -89,7 +96,7 @@ const TOP_FIVE = [
 describe("DesktopTreatmentsPage + DesktopTreatmentCategoryPage", () => {
   it("renders the top 5 most requested treatments and navigates into category subpages", async () => {
     const history = createMemoryHistory();
-    history.set({ value: "/tratamientos" });
+    history.set({ value: "/es/tratamientos" });
 
     const screen = render(() => (
       <MemoryRouter
@@ -104,10 +111,16 @@ describe("DesktopTreatmentsPage + DesktopTreatmentCategoryPage", () => {
           </DesktopShell>
         )}
       >
-        <Route path="/tratamientos" component={DesktopTreatmentsPage} />
-        <Route path="/tratamientos/:categorySlug" component={DesktopTreatmentCategoryPage} />
+        <Route path="/es/tratamientos" component={DesktopTreatmentsPage} />
+        <Route path="/es/tratamientos/:categorySlug" component={DesktopTreatmentCategoryPage} />
         <Route
-          path="/tratamientos/:categorySlug/:treatmentSlug"
+          path="/es/tratamientos/:categorySlug/:treatmentSlug"
+          component={DesktopTreatmentDetailPage}
+        />
+        <Route path="/en/treatments" component={DesktopTreatmentsPage} />
+        <Route path="/en/treatments/:categorySlug" component={DesktopTreatmentCategoryPage} />
+        <Route
+          path="/en/treatments/:categorySlug/:treatmentSlug"
           component={DesktopTreatmentDetailPage}
         />
       </MemoryRouter>
@@ -182,15 +195,26 @@ describe("DesktopTreatmentsPage + DesktopTreatmentCategoryPage", () => {
     ).toContain("Aporte antioxidante intensivo.");
     expect(
       document.head.querySelector('link[rel="canonical"]')?.getAttribute("href"),
-    ).toContain("/tratamientos/faciales/vitamin-c-glow-facial");
+    ).toContain("/es/tratamientos/faciales/vitamin-c-glow-facial");
+    expect(
+      document.head.querySelector('link[rel="alternate"][hreflang="en"]')?.getAttribute("href"),
+    ).toContain("/en/treatments/facials/vitamin-c-glow-facial-en");
     expect(
       document.head.querySelector('script#seo-jsonld[type="application/ld+json"]')?.textContent,
     ).toContain('"Service"');
 
-    // Switch language to English
+    // Switch language to English -> navigates to /en/treatments/... and renders stored EN translation
     await screen.getByRole("button", { name: "EN", exact: true }).click();
+    expect(history.get()).toBe("/en/treatments/facials/vitamin-c-glow-facial-en");
+    await expect
+      .element(screen.getByRole("heading", { level: 1, name: "Vitamin C Glow Facial (EN)" }))
+      .toBeVisible();
+    await expect.element(screen.getByText("Intensive antioxidant radiance boost.")).toBeVisible();
     await expect
       .element(screen.getByRole("heading", { level: 2, name: /Related treatments/i }))
       .toBeVisible();
+    expect(
+      document.head.querySelector('link[rel="canonical"]')?.getAttribute("href"),
+    ).toContain("/en/treatments/facials/vitamin-c-glow-facial-en");
   });
 });
