@@ -20,6 +20,27 @@ export {
   DesktopTreatmentsSection,
   type DesktopTreatmentsSectionProps,
 } from "./desktop/DesktopTreatmentsSection";
+export {
+  DesktopTreatmentsPage,
+  type DesktopTreatmentsPageProps,
+} from "./desktop/DesktopTreatmentsPage";
+export {
+  DesktopTreatmentCategoryPage,
+  type DesktopTreatmentCategoryPageProps,
+} from "./desktop/DesktopTreatmentCategoryPage";
+export {
+  DesktopTreatmentDetailPage,
+  type DesktopTreatmentDetailPageProps,
+} from "./desktop/DesktopTreatmentDetailPage";
+export {
+  renderSeoHeadTags,
+  SeoHead,
+  SeoProvider,
+  type SeoCollector,
+  type SeoMetadata,
+  type SeoProviderProps,
+} from "./desktop/seo";
+export { TreatmentCard, type TreatmentCardProps } from "./desktop/TreatmentCard";
 export { DesktopFooter } from "./desktop/DesktopFooter";
 export { DesktopHeader, type DesktopHeaderProps } from "./desktop/DesktopHeader";
 export { DesktopHomePage, type DesktopHomePageProps } from "./desktop/DesktopHomePage";

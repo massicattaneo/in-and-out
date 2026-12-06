@@ -1,0 +1,196 @@
+import type { PublicTreatment } from "@in-and-out/domain";
+import { createMemoryHistory, MemoryRouter, Route } from "@solidjs/router";
+import { describe, expect, it } from "vitest";
+import { render } from "vitest-browser-solid";
+import { DesktopShell } from "./DesktopShell";
+import { DesktopTreatmentCategoryPage } from "./DesktopTreatmentCategoryPage";
+import { DesktopTreatmentDetailPage } from "./DesktopTreatmentDetailPage";
+import { DesktopTreatmentsPage } from "./DesktopTreatmentsPage";
+
+const SAMPLE_TREATMENTS: PublicTreatment[] = [
+  {
+    id: "TRT-1",
+    type: "Depilación con Hilo",
+    title: "Cejas con hilo",
+    price: 12,
+    position: 1,
+    photo: "",
+    description: "Diseño milimétrico de cejas con hilo.",
+    canBookOnline: true,
+    averageDuration: 20,
+  },
+  {
+    id: "TRT-2",
+    type: "Biologique Recherche",
+    title: "Ácido de frutas Biologique",
+    price: 80,
+    promoPrice: 68,
+    promotionTitle: "Especial Biologique",
+    position: 2,
+    photo: "",
+    description: "<p>Experimenta la frescura y&nbsp;luminosidad en tu piel.</p>",
+    canBookOnline: true,
+    averageDuration: 75,
+  },
+  {
+    id: "TRT-3",
+    type: "Faciales",
+    title: "Higiene Facial Profunda",
+    price: 55,
+    position: 3,
+    photo: "",
+    description: "Limpieza completa adaptada a tu piel.",
+    canBookOnline: true,
+    averageDuration: 60,
+  },
+  {
+    id: "TRT-4",
+    type: "Radiofrecuencia Indiba",
+    title: "Indiba Facial Deep Care",
+    price: 70,
+    position: 4,
+    photo: "",
+    description: "Reafirmación celular pro-iónica.",
+    canBookOnline: true,
+    averageDuration: 60,
+  },
+  {
+    id: "TRT-5",
+    type: "Masajes",
+    title: "Masaje Relajante 50 min",
+    price: 50,
+    position: 5,
+    photo: "",
+    description: "Desconexión total.",
+    canBookOnline: true,
+    averageDuration: 50,
+  },
+  {
+    id: "TRT-6",
+    type: "Faciales",
+    title: "Vitamin C Glow Facial",
+    price: 65,
+    position: 6,
+    photo: "",
+    description: "Aporte antioxidante intensivo.",
+    canBookOnline: true,
+    averageDuration: 60,
+  },
+];
+
+const TOP_FIVE = [
+  SAMPLE_TREATMENTS[3]!,
+  SAMPLE_TREATMENTS[0]!,
+  SAMPLE_TREATMENTS[1]!,
+  SAMPLE_TREATMENTS[4]!,
+  SAMPLE_TREATMENTS[5]!,
+];
+
+describe("DesktopTreatmentsPage + DesktopTreatmentCategoryPage", () => {
+  it("renders the top 5 most requested treatments and navigates into category subpages", async () => {
+    const history = createMemoryHistory();
+    history.set({ value: "/tratamientos" });
+
+    const screen = render(() => (
+      <MemoryRouter
+        history={history}
+        root={(routeProps) => (
+          <DesktopShell
+            initialCenters={[]}
+            initialTreatments={SAMPLE_TREATMENTS}
+            initialMostRequested={TOP_FIVE}
+          >
+            {routeProps.children}
+          </DesktopShell>
+        )}
+      >
+        <Route path="/tratamientos" component={DesktopTreatmentsPage} />
+        <Route path="/tratamientos/:categorySlug" component={DesktopTreatmentCategoryPage} />
+        <Route
+          path="/tratamientos/:categorySlug/:treatmentSlug"
+          component={DesktopTreatmentDetailPage}
+        />
+      </MemoryRouter>
+    ));
+
+    await expect
+      .element(screen.getByRole("heading", { level: 1, name: /Carta de tratamientos/i }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { level: 2, name: /Los 5 más solicitados/i }))
+      .toBeVisible();
+
+    // Top 5 cards are displayed; TRT-3 (Higiene Facial Profunda) is not in TOP_FIVE
+    await expect
+      .element(screen.getByRole("heading", { level: 3, name: "Indiba Facial Deep Care" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { level: 3, name: "Vitamin C Glow Facial" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { level: 3, name: "Higiene Facial Profunda" }))
+      .not.toBeInTheDocument();
+
+    // Legacy HTML markup is stripped from descriptions
+    await expect
+      .element(screen.getByText("Experimenta la frescura y luminosidad en tu piel."))
+      .toBeVisible();
+
+    // Both "Reservar" and "Añadir" actions are visible; add a top-5 treatment to the cart
+    await expect.element(screen.getByRole("button", { name: "Reservar" }).first()).toBeVisible();
+    await screen.getByRole("button", { name: "Añadir" }).first().click();
+    await expect.element(screen.getByRole("dialog", { name: "Tu cesta" })).toBeVisible();
+    await expect.element(screen.getByRole("dialog", { name: "Tu cesta" }).getByText("70 €").first()).toBeVisible();
+    await screen.getByRole("button", { name: "Close", exact: true }).click();
+    await expect.element(screen.getByRole("button", { name: "En tu cesta" })).toBeVisible();
+
+    // Navigate to the "Faciales" category subpage
+    await screen.getByRole("link", { name: /Faciales\s+2 tratamientos/i }).click();
+
+    await expect.element(screen.getByRole("heading", { level: 1, name: "Faciales" })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { level: 3, name: "Higiene Facial Profunda" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { level: 3, name: "Vitamin C Glow Facial" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { level: 3, name: "Cejas con hilo" }))
+      .not.toBeInTheDocument();
+
+    // Add a category treatment to the cart and verify combined subtotal (70 + 55 = 125 €)
+    await screen.getByRole("button", { name: "Añadir" }).first().click();
+    await expect.element(screen.getByRole("dialog", { name: "Tu cesta" })).toBeVisible();
+    await expect.element(screen.getByRole("dialog", { name: "Tu cesta" }).getByText("125 €")).toBeVisible();
+    await screen.getByRole("button", { name: "Close", exact: true }).click();
+
+    // Click on a treatment to open its SEO detail page
+    await screen.getByRole("link", { name: /Vitamin C Glow Facial/i }).click();
+    await expect
+      .element(screen.getByRole("heading", { level: 1, name: "Vitamin C Glow Facial" }))
+      .toBeVisible();
+    await expect.element(screen.getByText("Aporte antioxidante intensivo.")).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Reservar" }).first()).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Añadir" }).first()).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { level: 2, name: /Tratamientos relacionados/i }))
+      .toBeVisible();
+
+    expect(document.title).toContain("Vitamin C Glow Facial");
+    expect(
+      document.head.querySelector('meta[name="description"]')?.getAttribute("content"),
+    ).toContain("Aporte antioxidante intensivo.");
+    expect(
+      document.head.querySelector('link[rel="canonical"]')?.getAttribute("href"),
+    ).toContain("/tratamientos/faciales/vitamin-c-glow-facial");
+    expect(
+      document.head.querySelector('script#seo-jsonld[type="application/ld+json"]')?.textContent,
+    ).toContain('"Service"');
+
+    // Switch language to English
+    await screen.getByRole("button", { name: "EN", exact: true }).click();
+    await expect
+      .element(screen.getByRole("heading", { level: 2, name: /Related treatments/i }))
+      .toBeVisible();
+  });
+});

@@ -83,3 +83,72 @@ export async function listPublicTreatments(db: Db, nowMs = Date.now()): Promise<
 
   return buildPublicTreatments(treatments, promotions);
 }
+
+/** Aggregates booking frequencies per treatment identifier from the `bookings` collection. */
+export async function fetchTopRequestedTreatmentIds(
+  db: Db,
+  limit = 25,
+): Promise<Map<string, number>> {
+  const rows = await db
+    .collection("bookings")
+    .aggregate<{ _id: unknown; count: unknown }>([
+      { $unwind: "$treatments" },
+      { $group: { _id: "$treatments", count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+      { $limit: limit },
+    ])
+    .toArray();
+
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    if (typeof row._id === "string" && row._id.trim() && typeof row.count === "number") {
+      counts.set(row._id.trim(), row.count);
+    }
+  }
+  return counts;
+}
+
+/** Selects the top requested active treatments using booking counts with position fallback. */
+export function buildMostRequestedTreatments(
+  treatments: readonly TreatmentDoc[],
+  promotions: readonly PromotionDoc[] = [],
+  bookingCounts: ReadonlyMap<string, number> = new Map(),
+  limit = 5,
+): PublicTreatment[] {
+  const publicTreatments = buildPublicTreatments(treatments, promotions);
+  const mongoIdByPublicId = new Map<string, string>();
+  for (const treatment of treatments) {
+    mongoIdByPublicId.set(treatment.id, String(treatment._id));
+  }
+
+  const getCount = (treatmentId: string) => {
+    const direct = bookingCounts.get(treatmentId);
+    if (direct !== undefined) return direct;
+    const mongoId = mongoIdByPublicId.get(treatmentId);
+    return mongoId ? (bookingCounts.get(mongoId) ?? 0) : 0;
+  };
+
+  return [...publicTreatments]
+    .sort((a, b) => {
+      const diff = getCount(b.id) - getCount(a.id);
+      if (diff !== 0) return diff;
+      if (a.position !== b.position) return a.position - b.position;
+      return a.title.localeCompare(b.title);
+    })
+    .slice(0, limit);
+}
+
+/** Fetches the top requested public treatments ordered by booking popularity. */
+export async function listMostRequestedTreatments(
+  db: Db,
+  limit = 5,
+  nowMs = Date.now(),
+): Promise<PublicTreatment[]> {
+  const [treatments, promotions, bookingCounts] = await Promise.all([
+    fetchActiveTreatments(db),
+    fetchActiveTreatmentPromotions(db, nowMs),
+    fetchTopRequestedTreatmentIds(db, Math.max(limit * 5, 25)),
+  ]);
+
+  return buildMostRequestedTreatments(treatments, promotions, bookingCounts, limit);
+}

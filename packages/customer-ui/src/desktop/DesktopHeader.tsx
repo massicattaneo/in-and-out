@@ -2,11 +2,11 @@ import { InOutLogo } from "@in-and-out/ui";
 import { createMemo, createSignal, For, onCleanup, onMount, Show, Suspense } from "solid-js";
 import { isServer } from "solid-js/web";
 import { useCart } from "./cartStore";
-import { getCenterDisplayName, getCenterTodayHours } from "./centerHelpers";
+import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
 import { PROMO_ITEMS, SHOP_PRODUCTS } from "./mockCatalog";
-import { resolveTreatmentImage } from "./treatmentHelpers";
+import { getTreatmentHref, resolveTreatmentImage } from "./treatmentHelpers";
 import { useTreatments } from "./treatmentsStore";
 
 export interface DesktopHeaderProps {
@@ -20,7 +20,8 @@ interface SearchHit {
   meta: string;
   price?: number;
   image: string;
-  action: "book" | "add";
+  href?: string;
+  action: "navigate" | "add";
 }
 
 const QUICK_TAGS = [
@@ -34,7 +35,7 @@ const QUICK_TAGS = [
 export function DesktopHeader(props: DesktopHeaderProps) {
   const { locale, setLocale, t } = useLocale();
   const { totalCount, openDrawer, addItem } = useCart();
-  const { centers } = useCenters();
+  const { centers, selectCenter } = useCenters();
   const { treatments } = useTreatments();
 
   const [centersOpen, setCentersOpen] = createSignal(false);
@@ -104,7 +105,8 @@ export function DesktopHeader(props: DesktopHeaderProps) {
         meta: `${tr.type} · ${tr.averageDuration} ${t(COPY.categories.durationMin)}`,
         price: tr.promoPrice ?? tr.price,
         image: resolveTreatmentImage(tr),
-        action: "book",
+        href: getTreatmentHref(tr, treatments()),
+        action: "navigate",
       }));
 
     const promoHits: SearchHit[] = PROMO_ITEMS.filter(
@@ -139,11 +141,6 @@ export function DesktopHeader(props: DesktopHeaderProps) {
   const handleSelectHit = (hit: SearchHit) => {
     setSearchOpen(false);
     setSearchQuery("");
-
-    if (hit.action === "book") {
-      props.onBookClick?.();
-      return;
-    }
 
     const promo = PROMO_ITEMS.find((p) => p.id === hit.id);
     if (promo) {
@@ -180,7 +177,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
         {/* Left: Brand logo */}
         <div class="flex shrink-0 items-center justify-self-start">
           <a
-            href="#top"
+            href="/"
             class="shrink-0 transition-opacity hover:opacity-90"
             aria-label="In&Out Belleza Home"
           >
@@ -194,31 +191,31 @@ export function DesktopHeader(props: DesktopHeaderProps) {
           aria-label="Primary"
         >
           <a
-            href="#treatments"
+            href="/tratamientos"
             class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
           >
             {t(COPY.nav.treatments)}
           </a>
           <a
-            href="#promotions"
+            href="/#promotions"
             class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
           >
             {t(COPY.nav.promos)}
           </a>
           <a
-            href="#shop"
+            href="/#shop"
             class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
           >
             {t(COPY.nav.shop)}
           </a>
           <a
-            href="#gift"
+            href="/#gift"
             class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
           >
             {t(COPY.nav.gift)}
           </a>
           <a
-            href="#beauty-parties"
+            href="/#beauty-parties"
             class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
           >
             Beauty Parties
@@ -258,7 +255,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
                       Málaga · {centers().length} {t(COPY.nav.centers)}
                     </span>
                     <a
-                      href="#centers"
+                      href="/#centers"
                       class="text-xs font-medium text-[#36671b] hover:underline"
                       onClick={() => setCentersOpen(false)}
                     >
@@ -269,8 +266,11 @@ export function DesktopHeader(props: DesktopHeaderProps) {
                     <For each={centers()}>
                       {(center) => (
                         <a
-                          href="#centers"
-                          onClick={() => setCentersOpen(false)}
+                          href={getCenterSectionHref(center.id)}
+                          onClick={() => {
+                            selectCenter(center.id, { syncUrl: true });
+                            setCentersOpen(false);
+                          }}
                           class="flex items-start justify-between gap-3 rounded-xl p-2.5 transition-colors hover:bg-[#eeeeee]"
                         >
                           <div>
@@ -494,26 +494,61 @@ export function DesktopHeader(props: DesktopHeaderProps) {
                   <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <For each={searchHits()}>
                       {(hit) => (
-                        <button
-                          type="button"
-                          onClick={() => handleSelectHit(hit)}
-                          class="flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-2.5 text-left transition-colors hover:border-[#56ab29]/60 hover:bg-white/10"
+                        <Show
+                          when={hit.href}
+                          fallback={
+                            <button
+                              type="button"
+                              onClick={() => handleSelectHit(hit)}
+                              class="flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-2.5 text-left transition-colors hover:border-[#56ab29]/60 hover:bg-white/10"
+                            >
+                              <img
+                                src={hit.image}
+                                alt={hit.title}
+                                class="h-12 w-12 shrink-0 rounded-xl object-cover"
+                              />
+                              <div class="min-w-0 flex-1">
+                                <div class="truncate text-sm font-medium text-white">
+                                  {hit.title}
+                                </div>
+                                <div class="text-xs text-stone-400">{hit.meta}</div>
+                              </div>
+                              <Show when={hit.price !== undefined}>
+                                <span class="shrink-0 text-sm font-semibold text-[#d3ff00] tabular-nums">
+                                  {hit.price} €
+                                </span>
+                              </Show>
+                            </button>
+                          }
                         >
-                          <img
-                            src={hit.image}
-                            alt={hit.title}
-                            class="h-12 w-12 shrink-0 rounded-xl object-cover"
-                          />
-                          <div class="min-w-0 flex-1">
-                            <div class="truncate text-sm font-medium text-white">{hit.title}</div>
-                            <div class="text-xs text-stone-400">{hit.meta}</div>
-                          </div>
-                          <Show when={hit.price !== undefined}>
-                            <span class="shrink-0 text-sm font-semibold text-[#d3ff00] tabular-nums">
-                              {hit.price} €
-                            </span>
-                          </Show>
-                        </button>
+                          {(href) => (
+                            <a
+                              href={href()}
+                              onClick={() => {
+                                setSearchOpen(false);
+                                setSearchQuery("");
+                              }}
+                              class="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-2.5 text-left transition-colors hover:border-[#56ab29]/60 hover:bg-white/10"
+                            >
+                              <img
+                                src={hit.image}
+                                alt={hit.title}
+                                class="h-12 w-12 shrink-0 rounded-xl object-cover"
+                              />
+                              <div class="min-w-0 flex-1">
+                                <div class="truncate text-sm font-medium text-white">
+                                  {hit.title}
+                                </div>
+                                <div class="text-xs text-stone-400">{hit.meta}</div>
+                              </div>
+                              <Show when={hit.price !== undefined}>
+                                <span class="shrink-0 text-sm font-semibold text-[#d3ff00] tabular-nums">
+                                  {hit.price} €
+                                </span>
+                              </Show>
+                            </a>
+                          )}
+                        </Show>
                       )}
                     </For>
                   </div>

@@ -1,6 +1,6 @@
 import type { PublicCenter } from "@in-and-out/domain";
 import { Button } from "@in-and-out/ui";
-import { createSignal, For, Show, Suspense } from "solid-js";
+import { For, Show, Suspense } from "solid-js";
 import {
   getCenterDisplayName,
   getCenterImage,
@@ -20,7 +20,6 @@ export interface DesktopCentersSectionProps {
 function DesktopCentersSectionContent(props: DesktopCentersSectionProps) {
   const { locale, t } = useLocale();
   const centersStore = useCenters();
-  const [selectedId, setSelectedId] = createSignal<string | null>(null);
 
   const centers = () => props.centers ?? centersStore.centers();
   const isLoading = () => (props.centers ? false : centersStore.loading());
@@ -29,7 +28,8 @@ function DesktopCentersSectionContent(props: DesktopCentersSectionProps) {
   const activeCenter = () => {
     const list = centers();
     if (list.length === 0) return undefined;
-    return list.find((c) => c.id === selectedId()) ?? list[0];
+    const selected = centersStore.selectedCenterId();
+    return list.find((c) => c.id === selected) ?? list[0];
   };
 
   return (
@@ -52,7 +52,7 @@ function DesktopCentersSectionContent(props: DesktopCentersSectionProps) {
                 return (
                   <button
                     type="button"
-                    onClick={() => setSelectedId(center.id)}
+                    onClick={() => centersStore.selectCenter(center.id, { syncUrl: true })}
                     aria-pressed={isSelected()}
                     class={`cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold transition-all duration-200 ${
                       isSelected()

@@ -6,9 +6,11 @@ import {
   fetchActivePhysicalCenters,
 } from "../repositories/centers.js";
 import {
+  buildMostRequestedTreatments,
   buildPublicTreatments,
   fetchActiveTreatmentPromotions,
   fetchActiveTreatments,
+  fetchTopRequestedTreatmentIds,
 } from "../repositories/treatments.js";
 import { publicProcedure, router } from "./trpc.js";
 
@@ -72,6 +74,39 @@ export const appRouter = router({
           })
           .run()
           .map(({ treatments, promotions }) => buildPublicTreatments(treatments, promotions)),
+      );
+    }),
+    mostRequested: publicProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "treatments",
+            parallel: true,
+            execute: ({ mongodb }) =>
+              fromMongoPromise(fetchActiveTreatments(mongodb), "Failed to load treatments"),
+          })
+          .step({
+            name: "promotions",
+            parallel: true,
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                fetchActiveTreatmentPromotions(mongodb),
+                "Failed to load active promotions",
+              ),
+          })
+          .step({
+            name: "bookingCounts",
+            parallel: true,
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                fetchTopRequestedTreatmentIds(mongodb),
+                "Failed to load booking popularity",
+              ),
+          })
+          .run()
+          .map(({ treatments, promotions, bookingCounts }) =>
+            buildMostRequestedTreatments(treatments, promotions, bookingCounts, 5),
+          ),
       );
     }),
   }),

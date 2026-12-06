@@ -3,6 +3,7 @@ import { For, onCleanup, onMount, Show } from "solid-js";
 import { isServer } from "solid-js/web";
 import { useCart } from "./cartStore";
 import { COPY, useLocale } from "./i18n";
+import { formatEuroPrice } from "./treatmentHelpers";
 
 export interface CartDrawerProps {
   onCheckoutClick?: () => void;
@@ -100,7 +101,7 @@ export function CartDrawer(props: CartDrawerProps) {
                   </h3>
                   <p class="mt-1.5 max-w-xs text-sm text-[#7d7d7d]">{t(COPY.cart.emptyDesc)}</p>
                   <a
-                    href="#shop"
+                    href="/#shop"
                     onClick={closeDrawer}
                     class="mt-6 inline-flex items-center rounded-xl bg-[#111111] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-black"
                   >
@@ -167,7 +168,7 @@ export function CartDrawer(props: CartDrawerProps) {
                             </button>
                           </div>
                           <span class="text-sm font-bold text-[#111111] tabular-nums">
-                            {item.price * item.quantity} €
+                            {formatEuroPrice(Math.round(item.price * item.quantity * 100) / 100)}
                           </span>
                         </div>
                       </div>
@@ -183,7 +184,7 @@ export function CartDrawer(props: CartDrawerProps) {
               <div class="flex items-center justify-between">
                 <span class="text-sm font-medium text-[#7d7d7d]">{t(COPY.cart.subtotal)}</span>
                 <span class="font-display text-2xl font-bold text-[#111111] tabular-nums">
-                  {subtotal()} €
+                  {formatEuroPrice(Math.round(subtotal() * 100) / 100)}
                 </span>
               </div>
               <div class="mt-4 flex flex-col gap-2">

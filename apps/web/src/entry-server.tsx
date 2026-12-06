@@ -1,4 +1,5 @@
 import { createApiClient } from "@in-and-out/api-client";
+import { renderSeoHeadTags, type SeoCollector } from "@in-and-out/customer-ui";
 import { generateHydrationScript, renderToStringAsync } from "solid-js/web";
 import { App } from "./app";
 
@@ -7,7 +8,7 @@ export interface RenderOptions {
 }
 
 export async function render(
-  _url?: string,
+  url?: string,
   options?: RenderOptions,
 ): Promise<{ head: string; html: string }> {
   const apiBaseUrl =
@@ -21,7 +22,28 @@ export async function render(
     getHeaders: cookie ? () => ({ cookie }) : undefined,
   });
 
-  const html = await renderToStringAsync(() => <App apiClient={apiClient} />);
-  const head = generateHydrationScript();
+  let routeUrl = "/";
+  let siteOrigin = "";
+  if (url) {
+    const parsed = new URL(url, "http://localhost");
+    routeUrl = `${parsed.pathname}${parsed.search}`;
+    if (url.startsWith("http://") || url.startsWith("https://")) {
+      siteOrigin = parsed.origin;
+    }
+  }
+
+  const seoCollector: SeoCollector = {
+    current: null,
+    siteOrigin,
+  };
+
+  const html = await renderToStringAsync(() => (
+    <App apiClient={apiClient} url={routeUrl} seoCollector={seoCollector} />
+  ));
+  const seoHead = seoCollector.current
+    ? renderSeoHeadTags(seoCollector.current, seoCollector.siteOrigin)
+    : "";
+  const hydration = generateHydrationScript();
+  const head = seoHead ? `${seoHead}\n    ${hydration}` : hydration;
   return { head, html };
 }

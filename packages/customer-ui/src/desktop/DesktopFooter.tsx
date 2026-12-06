@@ -1,13 +1,13 @@
 import { InOutLogo } from "@in-and-out/ui";
 import { createSignal, For, Show, Suspense } from "solid-js";
-import { getCenterDisplayName, getCenterTodayHours } from "./centerHelpers";
+import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
 
 /** Full multi-column desktop footer with Málaga studios, navigation, newsletter, and legal details. */
 export function DesktopFooter() {
   const { locale, t } = useLocale();
-  const { centers } = useCenters();
+  const { centers, selectCenter } = useCenters();
   const [email, setEmail] = createSignal("");
   const [subscribed, setSubscribed] = createSignal(false);
 
@@ -39,27 +39,27 @@ export function DesktopFooter() {
             </h3>
             <ul class="mt-4 space-y-2.5 text-sm text-stone-300">
               <li>
-                <a href="#treatments" class="transition-colors hover:text-[#56ab29]">
+                <a href="/tratamientos" class="transition-colors hover:text-[#56ab29]">
                   {t(COPY.nav.treatments)}
                 </a>
               </li>
               <li>
-                <a href="#promotions" class="transition-colors hover:text-[#56ab29]">
+                <a href="/#promotions" class="transition-colors hover:text-[#56ab29]">
                   {t(COPY.promos.eyebrow)}
                 </a>
               </li>
               <li>
-                <a href="#shop" class="transition-colors hover:text-[#56ab29]">
+                <a href="/#shop" class="transition-colors hover:text-[#56ab29]">
                   {t(COPY.nav.shop)}
                 </a>
               </li>
               <li>
-                <a href="#gift" class="transition-colors hover:text-[#56ab29]">
+                <a href="/#gift" class="transition-colors hover:text-[#56ab29]">
                   {t(COPY.nav.gift)}
                 </a>
               </li>
               <li>
-                <a href="#beauty-parties" class="transition-colors hover:text-[#56ab29]">
+                <a href="/#beauty-parties" class="transition-colors hover:text-[#56ab29]">
                   Beauty Parties
                 </a>
               </li>
@@ -77,7 +77,11 @@ export function DesktopFooter() {
                     const todayHours = () => getCenterTodayHours(center, locale());
                     return (
                       <li class="text-stone-300">
-                        <a href="#centers" class="font-medium text-white hover:text-[#56ab29]">
+                        <a
+                          href={getCenterSectionHref(center.id)}
+                          onClick={() => selectCenter(center.id, { syncUrl: true })}
+                          class="font-medium text-white hover:text-[#56ab29]"
+                        >
                           {getCenterDisplayName(center)}
                         </a>
                         <div class="text-xs text-stone-400">{center.address}</div>

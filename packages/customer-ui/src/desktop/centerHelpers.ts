@@ -32,7 +32,12 @@ const MADRID_WEEKDAY_TO_INDEX: Record<string, number> = {
 const DISPLAY_DAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 
 export function getCenterDisplayName(center: PublicCenter): string {
-  return `In&Out ${center.label}`;
+  return center.label.replace(/^In&Out\s+/i, "").trim();
+}
+
+/** Returns the Home anchor URL that focuses the center switcher on a specific studio. */
+export function getCenterSectionHref(centerId: string): string {
+  return `/?centro=${encodeURIComponent(centerId)}#centers`;
 }
 
 export function getCenterImage(centerId: string): string {

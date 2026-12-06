@@ -7,27 +7,39 @@ import { DesktopFooter } from "./DesktopFooter";
 import { DesktopHeader } from "./DesktopHeader";
 import { LocaleProvider, type Locale } from "./i18n";
 import { MobileBottomBar } from "./MobileBottomBar";
+import { SeoProvider, type SeoCollector } from "./seo";
 import { TreatmentsProvider } from "./treatmentsStore";
 
 export interface DesktopShellProps extends ParentProps {
   initialLocale?: Locale;
   initialCenters?: PublicCenter[];
   fetchCenters?: () => Promise<PublicCenter[]>;
+  initialSelectedCenterId?: string | null;
   initialTreatments?: PublicTreatment[];
   fetchTreatments?: () => Promise<PublicTreatment[]>;
+  initialMostRequested?: PublicTreatment[];
+  fetchMostRequested?: () => Promise<PublicTreatment[]>;
+  seoCollector?: SeoCollector;
   onBookClick?: () => void;
   onAccountClick?: () => void;
   onCheckoutClick?: () => void;
 }
 
-/** Root desktop web layout combining locale context, cart state, centers store, treatments store, sticky header, main viewport, footer, mobile bottom bar, and slide-over bag. */
+/** Root desktop web layout combining locale context, SEO metadata context, cart state, centers store, treatments store, sticky header, main viewport, footer, mobile bottom bar, and slide-over bag. */
 export function DesktopShell(props: DesktopShellProps) {
   return (
-    <LocaleProvider initialLocale={props.initialLocale}>
-      <CentersProvider initialCenters={props.initialCenters} fetchCenters={props.fetchCenters}>
+    <SeoProvider collector={props.seoCollector}>
+      <LocaleProvider initialLocale={props.initialLocale}>
+      <CentersProvider
+        initialCenters={props.initialCenters}
+        fetchCenters={props.fetchCenters}
+        initialSelectedCenterId={props.initialSelectedCenterId}
+      >
         <TreatmentsProvider
           initialTreatments={props.initialTreatments}
           fetchTreatments={props.fetchTreatments}
+          initialMostRequested={props.initialMostRequested}
+          fetchMostRequested={props.fetchMostRequested}
         >
           <CartProvider>
             <div
@@ -50,5 +62,6 @@ export function DesktopShell(props: DesktopShellProps) {
         </TreatmentsProvider>
       </CentersProvider>
     </LocaleProvider>
+    </SeoProvider>
   );
 }

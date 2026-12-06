@@ -1,6 +1,6 @@
 import { createSignal, For, onCleanup, onMount, Show, Suspense } from "solid-js";
 import { isServer } from "solid-js/web";
-import { getCenterDisplayName, getCenterTodayHours } from "./centerHelpers";
+import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
 
@@ -12,7 +12,7 @@ export interface MobileBottomBarProps {
 /** Fixed bottom navigation bar on mobile/tablet viewports (< lg) exposing all items omitted from the compact header. */
 export function MobileBottomBar(props: MobileBottomBarProps) {
   const { locale, t } = useLocale();
-  const { centers } = useCenters();
+  const { centers, selectCenter } = useCenters();
   const [moreOpen, setMoreOpen] = createSignal(false);
 
   let containerRef: HTMLDivElement | undefined;
@@ -44,7 +44,7 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
         <div class="animate-fade-up mx-3 mb-2 rounded-2xl border border-white/15 bg-[#111111]/96 p-3 text-[#eeeeee] shadow-2xl backdrop-blur-md">
           <div class="grid grid-cols-2 gap-2">
             <a
-              href="#promotions"
+              href="/#promotions"
               onClick={() => setMoreOpen(false)}
               class="flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
             >
@@ -54,7 +54,7 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
               </span>
             </a>
             <a
-              href="#gift"
+              href="/#gift"
               onClick={() => setMoreOpen(false)}
               class="flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
             >
@@ -62,7 +62,7 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
               <span class="text-[#feaeff]">→</span>
             </a>
             <a
-              href="#beauty-parties"
+              href="/#beauty-parties"
               onClick={() => setMoreOpen(false)}
               class="flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
             >
@@ -70,7 +70,7 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
               <span class="text-stone-400">→</span>
             </a>
             <a
-              href="#centers"
+              href="/#centers"
               onClick={() => setMoreOpen(false)}
               class="flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
             >
@@ -90,8 +90,11 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
                 <For each={centers()}>
                   {(center) => (
                     <a
-                      href="#centers"
-                      onClick={() => setMoreOpen(false)}
+                      href={getCenterSectionHref(center.id)}
+                      onClick={() => {
+                        selectCenter(center.id, { syncUrl: true });
+                        setMoreOpen(false);
+                      }}
                       class="flex items-center justify-between rounded-lg px-2 py-1.5 text-[11px] text-stone-300 hover:bg-white/8"
                     >
                       <span class="font-medium text-white">{getCenterDisplayName(center)}</span>
@@ -113,7 +116,7 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
       >
         <div class="mx-auto grid max-w-lg grid-cols-5 items-center gap-1">
           <a
-            href="#treatments"
+            href="/tratamientos"
             onClick={() => setMoreOpen(false)}
             class="flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium whitespace-nowrap text-stone-300 transition-colors hover:bg-white/8 hover:text-white"
           >
@@ -131,7 +134,7 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
           </a>
 
           <a
-            href="#shop"
+            href="/#shop"
             onClick={() => setMoreOpen(false)}
             class="flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium whitespace-nowrap text-stone-300 transition-colors hover:bg-white/8 hover:text-white"
           >

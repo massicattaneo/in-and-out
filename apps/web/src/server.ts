@@ -22,7 +22,11 @@ function isNonPagePath(requestPath: string): boolean {
 }
 
 function injectSsrHtml(template: string, rendered: { head: string; html: string }): string {
-  return template
+  const hasDynamicTitle = /<title>[\s\S]*?<\/title>/i.test(rendered.head);
+  const baseTemplate = hasDynamicTitle
+    ? template.replace(/<title>[\s\S]*?<\/title>\s*/i, "")
+    : template;
+  return baseTemplate
     .replace("<!--ssr-head-->", rendered.head)
     .replace("<!--ssr-outlet-->", rendered.html);
 }

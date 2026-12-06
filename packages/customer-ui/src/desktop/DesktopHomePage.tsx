@@ -1,12 +1,13 @@
 import { Button, InOutLogo } from "@in-and-out/ui";
 import { For, Show, Suspense } from "solid-js";
 import { useCart } from "./cartStore";
-import { getCenterTodayHours } from "./centerHelpers";
+import { getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { DesktopCentersSection } from "./DesktopCentersSection";
 import { DesktopTreatmentsSection } from "./DesktopTreatmentsSection";
 import { COPY, useLocale } from "./i18n";
 import { PARTNER_BRANDS, PROMO_ITEMS, SHOP_PRODUCTS } from "./mockCatalog";
+import { SeoHead } from "./seo";
 
 export interface DesktopHomePageProps {
   onBookClick?: (context?: string) => void;
@@ -17,12 +18,18 @@ export interface DesktopHomePageProps {
 export function DesktopHomePage(props: DesktopHomePageProps) {
   const { locale, t } = useLocale();
   const { addItem, items } = useCart();
-  const { centers } = useCenters();
+  const { centers, selectCenter } = useCenters();
 
   const isInCart = (id: string) => items().some((item) => item.id === id);
 
   return (
     <div class="bg-[#eeeeee] text-[#111111]">
+      <SeoHead
+        title={t(COPY.categories.seoHomeTitle)}
+        description={t(COPY.categories.seoHomeDesc)}
+        canonicalPath="/"
+        image="/assets/images/hero-beauty.jpg"
+      />
       {/* 1. HERO FULL-SCREEN EDITORIAL WITH OVERLAY & MANZANA */}
       <section class="relative flex min-h-[calc(100dvh-4.5rem)] flex-col justify-between overflow-hidden bg-[#111111] text-white">
         {/* Full-bleed background portrait */}
@@ -90,7 +97,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
                 {t(COPY.hero.ctaPrimary)}
               </Button>
               <a
-                href="#treatments"
+                href="/tratamientos"
                 class="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/30 bg-white/10 px-6 py-3 text-sm font-medium text-white backdrop-blur-md transition-colors hover:bg-white/20"
               >
                 {t(COPY.hero.ctaSecondary)}
@@ -109,7 +116,8 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
                     const todayHours = () => getCenterTodayHours(center, locale());
                     return (
                       <a
-                        href="#centers"
+                        href={getCenterSectionHref(center.id)}
+                        onClick={() => selectCenter(center.id, { syncUrl: true })}
                         class="group flex items-center justify-between gap-4 py-4 transition-colors hover:bg-white/5 sm:px-6 first:sm:pl-0 last:sm:pr-0"
                       >
                         <div>
@@ -149,7 +157,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
             </h2>
           </div>
           <a
-            href="#treatments"
+            href="/tratamientos"
             class="text-sm font-semibold text-[#111111] underline decoration-[#56ab29] decoration-2 underline-offset-4 hover:text-[#36671b]"
           >
             {t(COPY.promos.viewAll)} →

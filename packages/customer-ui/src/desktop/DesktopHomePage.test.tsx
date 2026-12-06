@@ -1,4 +1,5 @@
 import type { PublicCenter, PublicTreatment } from "@in-and-out/domain";
+import { createMemoryHistory, MemoryRouter, Route } from "@solidjs/router";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-solid";
 import { DesktopHomePage } from "./DesktopHomePage";
@@ -74,10 +75,20 @@ const loadSampleTreatments = async () => SAMPLE_TREATMENTS;
 
 describe("DesktopHomePage + DesktopShell", () => {
   it("switches between Spanish and English, renders centers and treatments, and opens CartDrawer when adding a product", async () => {
+    const history = createMemoryHistory();
+    history.set({ value: "/" });
+
     const screen = render(() => (
-      <DesktopShell fetchCenters={loadSampleCenters} fetchTreatments={loadSampleTreatments}>
-        <DesktopHomePage />
-      </DesktopShell>
+      <MemoryRouter
+        history={history}
+        root={(routeProps) => (
+          <DesktopShell fetchCenters={loadSampleCenters} fetchTreatments={loadSampleTreatments}>
+            {routeProps.children}
+          </DesktopShell>
+        )}
+      >
+        <Route path="/" component={DesktopHomePage} />
+      </MemoryRouter>
     ));
 
     await expect
@@ -85,24 +96,30 @@ describe("DesktopHomePage + DesktopShell", () => {
       .toBeVisible();
 
     await expect
-      .element(screen.getByRole("heading", { level: 4, name: "Cejas con hilo" }))
+      .element(screen.getByRole("heading", { level: 2, name: /Nuestras especialidades/i }))
       .toBeVisible();
     await expect
-      .element(screen.getByRole("heading", { level: 4, name: "Higiene Facial Biologique" }))
-      .toBeVisible();
-    await screen.getByRole("button", { name: "Biologique Recherche (1)" }).click();
+      .element(screen.getByRole("link", { name: /Ver carta de tratamientos/i }))
+      .toHaveAttribute("href", "/tratamientos");
     await expect
-      .element(screen.getByRole("heading", { level: 4, name: "Higiene Facial Biologique" }))
-      .toBeVisible();
-    await expect
-      .element(screen.getByRole("heading", { level: 4, name: "Cejas con hilo" }))
+      .element(screen.getByRole("heading", { level: 3, name: "Cejas con hilo" }))
       .not.toBeInTheDocument();
 
-    await expect.element(screen.getByRole("button", { name: "In&Out Salitre" })).toBeVisible();
-    await screen.getByRole("button", { name: "In&Out Buenaventura" }).click();
+    await expect.element(screen.getByRole("button", { name: "Salitre" })).toBeVisible();
+
+    // Selecting a center in the header dropdown updates the bottom center section and URL query
+    await screen.getByRole("button", { name: /Centros/i }).click();
+    await screen.getByRole("banner").getByRole("link", { name: /Buenaventura/i }).click();
     await expect
-      .element(screen.getByRole("heading", { level: 3, name: "In&Out Buenaventura" }))
+      .element(screen.getByRole("heading", { level: 3, name: "Buenaventura" }))
       .toBeVisible();
+    expect(window.location.search).toContain("centro=buenaventura");
+
+    await screen.getByRole("button", { name: "Salitre" }).click();
+    await expect
+      .element(screen.getByRole("heading", { level: 3, name: "Salitre" }))
+      .toBeVisible();
+    expect(window.location.search).toContain("centro=salitre");
 
     await screen.getByRole("button", { name: "EN", exact: true }).click();
     await expect

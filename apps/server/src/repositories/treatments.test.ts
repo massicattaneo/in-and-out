@@ -1,6 +1,6 @@
 import type { Db } from "mongodb";
 import { describe, expect, it } from "vitest";
-import { listPublicTreatments } from "./treatments.js";
+import { listMostRequestedTreatments, listPublicTreatments } from "./treatments.js";
 
 function matchesFilter(doc: Record<string, unknown>, filter: Record<string, unknown>): boolean {
   return Object.entries(filter).every(([key, condition]) => {
@@ -16,7 +16,11 @@ function matchesFilter(doc: Record<string, unknown>, filter: Record<string, unkn
   });
 }
 
-function createFakeDb(collections: { treatments: unknown[]; promotions: unknown[] }): Db {
+function createFakeDb(collections: {
+  treatments: unknown[];
+  promotions: unknown[];
+  bookingAggregates?: Array<{ _id: string; count: number }>;
+}): Db {
   return {
     collection(name: string) {
       if (name === "treatments") {
@@ -57,6 +61,16 @@ function createFakeDb(collections: { treatments: unknown[]; promotions: unknown[
             );
             return {
               toArray: async () => matched,
+            };
+          },
+        };
+      }
+
+      if (name === "bookings") {
+        return {
+          aggregate() {
+            return {
+              toArray: async () => collections.bookingAggregates ?? [],
             };
           },
         };
@@ -191,5 +205,46 @@ describe("treatments repository", () => {
     expect(result[1]?.promoPrice).toBeUndefined();
     expect("equipments" in (result[0] ?? {})).toBe(false);
     expect("needRoom" in (result[0] ?? {})).toBe(false);
+  });
+
+  it("returns the top 5 most requested active treatments ordered by booking frequency with position fallback", async () => {
+    const now = Date.UTC(2026, 11, 5);
+    const makeTreatment = (id: string, title: string, position: number) => ({
+      _id: `641f447ae6e56816dae570${position.toString().padStart(2, "0")}`,
+      id,
+      type: "Faciales",
+      title,
+      price: 50,
+      position,
+      photo: "",
+      description: "",
+      canBookOnline: true,
+      creation: 1511391600000,
+      active: true,
+      averageDuration: 45,
+      equipments: [],
+      needRoom: true,
+      deleted: false,
+    });
+
+    const db = createFakeDb({
+      treatments: [
+        makeTreatment("TRT-1", "Tratamiento Uno", 1),
+        makeTreatment("TRT-2", "Tratamiento Dos", 2),
+        makeTreatment("TRT-3", "Tratamiento Tres", 3),
+        makeTreatment("TRT-4", "Tratamiento Cuatro", 4),
+        makeTreatment("TRT-5", "Tratamiento Cinco", 5),
+        makeTreatment("TRT-6", "Tratamiento Seis", 6),
+      ],
+      promotions: [],
+      bookingAggregates: [
+        { _id: "TRT-6", count: 42 },
+        { _id: "TRT-4", count: 18 },
+        { _id: "TRT-2", count: 9 },
+      ],
+    });
+
+    const top = await listMostRequestedTreatments(db, 5, now);
+    expect(top.map((t) => t.id)).toEqual(["TRT-6", "TRT-4", "TRT-2", "TRT-1", "TRT-3"]);
   });
 });

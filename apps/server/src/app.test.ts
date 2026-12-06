@@ -89,6 +89,13 @@ function createFakeDb(): Db {
           }),
         };
       }
+      if (name === "bookings") {
+        return {
+          aggregate: () => ({
+            toArray: async () => [{ _id: "TRT-101", count: 12 }],
+          }),
+        };
+      }
       throw new Error(`Unexpected collection: ${name}`);
     },
   } as unknown as Db;
@@ -132,6 +139,24 @@ describe("server app", () => {
     const caller = createTestCaller(createFakeDb());
 
     await expect(caller.treatments.list()).resolves.toEqual([
+      {
+        id: "TRT-101",
+        type: "Lpg",
+        title: "Lpg Corporal",
+        price: 65,
+        position: 1,
+        photo: "",
+        description: "Tratamiento corporal",
+        canBookOnline: true,
+        averageDuration: 90,
+      },
+    ]);
+  });
+
+  it("loads treatments.mostRequested via orchestrator parallel steps", async () => {
+    const caller = createTestCaller(createFakeDb());
+
+    await expect(caller.treatments.mostRequested()).resolves.toEqual([
       {
         id: "TRT-101",
         type: "Lpg",
