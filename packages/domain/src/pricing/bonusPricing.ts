@@ -1,4 +1,4 @@
-import type { PublicBonus } from "../schemas/catalog.js";
+import type { BonusTranslations, PublicBonus } from "../schemas/catalog.js";
 
 export interface PricedTreatmentInput {
   id: string;
@@ -9,6 +9,7 @@ export interface PricedTreatmentInput {
 export interface AppliedBonusDiscount {
   bonusId: string;
   title: string;
+  translations?: BonusTranslations;
   quantity: number;
   regularPrice: number;
   bundlePrice: number;
@@ -226,6 +227,7 @@ export function calculateBonusBundlePricing(
       groupedPicks.set(candidate.bonus.id, {
         bonusId: candidate.bonus.id,
         title: candidate.bonus.title,
+        ...(candidate.bonus.translations ? { translations: candidate.bonus.translations } : {}),
         quantity: 1,
         regularPrice: candidate.regularPrice,
         bundlePrice: candidate.bonus.price,

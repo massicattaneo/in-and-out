@@ -10,6 +10,8 @@ import {
   getBonusesBasePath,
   getGiftBasePath,
   getLocaleBasePath,
+  getLocalizedBonusDescription,
+  getLocalizedBonusTitle,
   getLocalizedBonusTreatmentTitle,
   getLocalizedBonusTreatmentType,
   resolveBonusImage,
@@ -40,7 +42,9 @@ function BonusCard(props: { bonus: PublicBonus }) {
   const { addItem, items } = useCart();
   const [expanded, setExpanded] = createSignal(false);
 
-  const cleanDescription = () => formatTreatmentDescription(props.bonus.description);
+  const localizedTitle = () => getLocalizedBonusTitle(props.bonus, locale());
+  const cleanDescription = () =>
+    formatTreatmentDescription(getLocalizedBonusDescription(props.bonus, locale()));
   const needsExpand = () => cleanDescription().length > 155;
   const image = () => resolveBonusImage(props.bonus);
   const categoryLabel = () => getBonusCategoryLabel(props.bonus, locale());
@@ -76,7 +80,7 @@ function BonusCard(props: { bonus: PublicBonus }) {
     addItem({
       id: b.id,
       kind: "bonus",
-      title: { es: b.title, en: b.title },
+      title: { es: b.title, en: getLocalizedBonusTitle(b, "en") },
       subtitle: {
         es: `${esType} · ${total} ${total === 1 ? COPY.bonusesPage.sessionSingle.es : COPY.bonusesPage.sessionPlural.es}`,
         en: `${enType} · ${total} ${total === 1 ? COPY.bonusesPage.sessionSingle.en : COPY.bonusesPage.sessionPlural.en}`,
@@ -95,7 +99,7 @@ function BonusCard(props: { bonus: PublicBonus }) {
         <div class="relative aspect-[16/10] overflow-hidden bg-[#111111]">
           <img
             src={image()}
-            alt={props.bonus.title}
+            alt={localizedTitle()}
             class="card-photo-zoom h-full w-full object-cover"
           />
           <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
@@ -126,7 +130,7 @@ function BonusCard(props: { bonus: PublicBonus }) {
 
         <div class="p-5">
           <h3 class="font-display text-xl leading-tight font-bold tracking-tight text-[#111111] uppercase">
-            {props.bonus.title}
+            {localizedTitle()}
           </h3>
 
           <Show when={cleanDescription().length > 0}>
@@ -252,8 +256,14 @@ function DesktopBonusesPageContent(props: DesktopBonusesPageProps) {
       if (cat !== "all" && getBonusCategoryKey(bonus) !== cat) return false;
       if (!query) return true;
 
-      const titleMatch = bonus.title.toLowerCase().includes(query);
-      const descMatch = formatTreatmentDescription(bonus.description).toLowerCase().includes(query);
+      const titleMatch =
+        getLocalizedBonusTitle(bonus, activeLocale).toLowerCase().includes(query) ||
+        bonus.title.toLowerCase().includes(query);
+      const descMatch =
+        formatTreatmentDescription(getLocalizedBonusDescription(bonus, activeLocale))
+          .toLowerCase()
+          .includes(query) ||
+        formatTreatmentDescription(bonus.description).toLowerCase().includes(query);
       const treatmentMatch = bonus.treatments.some((tr) => {
         const localizedTitle = getLocalizedBonusTreatmentTitle(tr, activeLocale).toLowerCase();
         const localizedType = getLocalizedBonusTreatmentType(tr, activeLocale).toLowerCase();
@@ -271,6 +281,7 @@ function DesktopBonusesPageContent(props: DesktopBonusesPageProps) {
 
   const jsonLd = createMemo(() => {
     const list = bonuses();
+    const activeLocale = locale();
     if (list.length === 0) return undefined;
     return {
       "@context": "https://schema.org",
@@ -279,7 +290,7 @@ function DesktopBonusesPageContent(props: DesktopBonusesPageProps) {
       description: t(COPY.bonusesPage.seoDesc),
       itemListElement: list.slice(0, 20).map((bonus) => ({
         "@type": "Offer",
-        name: bonus.title,
+        name: getLocalizedBonusTitle(bonus, activeLocale),
         price: bonus.price,
         priceCurrency: "EUR",
         availability: "https://schema.org/InStock",

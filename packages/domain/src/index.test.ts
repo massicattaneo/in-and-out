@@ -105,6 +105,12 @@ describe("domain schemas", () => {
       position: 1,
       title: "Hilo Cejas (5 sesiones)",
       description: "Bono de cinco sesiones de depilación con hilo de cejas.",
+      translations: {
+        en: {
+          title: "Eyebrow Threading (5 sessions)",
+          description: "Pack of five eyebrow threading sessions.",
+        },
+      },
       price: 40,
       regularPrice: 50,
       credit: 0,

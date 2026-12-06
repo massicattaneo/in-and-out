@@ -91,6 +91,12 @@ describe("bonuses repository", () => {
           position: 1,
           title: "Hilo Cejas (5 sesiones)",
           description: "Bono de cinco sesiones de depilación con hilo.",
+          translations: {
+            en: {
+              title: "Eyebrow Threading (5 sessions)",
+              description: "Pack of five eyebrow threading sessions.",
+            },
+          },
           price: 40,
           from: now - 86_400_000,
           to: now + 86_400_000,
@@ -192,6 +198,12 @@ describe("bonuses repository", () => {
       position: 1,
       title: "Hilo Cejas (5 sesiones)",
       description: "Bono de cinco sesiones de depilación con hilo.",
+      translations: {
+        en: {
+          title: "Eyebrow Threading (5 sessions)",
+          description: "Pack of five eyebrow threading sessions.",
+        },
+      },
       price: 40,
       regularPrice: 50,
       credit: 0,

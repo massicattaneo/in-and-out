@@ -4,7 +4,11 @@ import { isServer } from "solid-js/web";
 import { useCustomerPlatform } from "../CustomerHomePage";
 import { useCart } from "./cartStore";
 import { COPY, useLocale } from "./i18n";
-import { buildGiftPdfPreviewUrl, formatEuroPrice } from "./treatmentHelpers";
+import {
+  buildGiftPdfPreviewUrl,
+  formatEuroPrice,
+  getLocalizedBonusTitle,
+} from "./treatmentHelpers";
 
 export interface CartDrawerProps {
   onCheckoutClick?: () => void;
@@ -161,7 +165,8 @@ export function CartDrawer(props: CartDrawerProps) {
                                 {(bonus) => (
                                   <span class="rounded-full bg-[#d3edc4] px-2 py-0.5 text-[10px] font-semibold text-[#36671b]">
                                     {bonus.quantity > 1 ? `${bonus.quantity}× ` : ""}
-                                    {bonus.title} (−{formatEuroPrice(bonus.savings)})
+                                    {getLocalizedBonusTitle(bonus, locale())} (−
+                                    {formatEuroPrice(bonus.savings)})
                                   </span>
                                 )}
                               </For>
@@ -265,7 +270,7 @@ export function CartDrawer(props: CartDrawerProps) {
                         {(bonus) => (
                           <span class="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-[#36671b]">
                             {bonus.quantity > 1 ? `${bonus.quantity}× ` : ""}
-                            {bonus.title}
+                            {getLocalizedBonusTitle(bonus, locale())}
                           </span>
                         )}
                       </For>

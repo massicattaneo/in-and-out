@@ -94,6 +94,7 @@ export function buildPublicBonuses(
         position: card.position,
         title: card.title,
         description: card.description,
+        ...(card.translations ? { translations: card.translations } : {}),
         price: card.price,
         regularPrice,
         credit: card.credit,

@@ -22,6 +22,7 @@
     "test:e2e": "playwright test",
     "db:import:prod": "pnpm --filter @in-and-out/server db:import:prod",
     "db:sanitize:legacy": "pnpm --filter @in-and-out/server db:sanitize:legacy",
+    "db:translate:bonuses": "pnpm --filter @in-and-out/server db:translate:bonuses",
     "db:translate:treatments": "pnpm --filter @in-and-out/server db:translate:treatments"
   },
   "devDependencies": {

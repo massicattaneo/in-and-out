@@ -109,6 +109,27 @@ describe("COLLECTION_SCHEMAS", () => {
     expect(treatment.id).toBe("TRT-47");
     expect(treatment.translations?.en.title).toBe("Eyebrow shaping & threading");
 
+    const bonusCard = COLLECTION_SCHEMAS.bonusCards.parse({
+      _id: fakeObjectId("641f447be6e56816dae57200"),
+      id: "TAR-25",
+      position: 1,
+      title: "Hilo Cejas (5 sesiones)",
+      description: "Bono de cinco sesiones de depilación con hilo de cejas.",
+      translations: {
+        en: {
+          title: "Eyebrow Threading (5 sessions)",
+          description: "Pack of five eyebrow threading sessions.",
+        },
+      },
+      price: 40,
+      from: 1514761200000,
+      to: 4102527599000,
+      credit: 0,
+      treatments: [{ id: "TRT-47", quantity: 5 }],
+    });
+    expect(bonusCard.id).toBe("TAR-25");
+    expect(bonusCard.translations?.en.title).toBe("Eyebrow Threading (5 sessions)");
+
     const cashRow = COLLECTION_SCHEMAS.cash.parse({
       _id: fakeObjectId("5d19e6878d8327001dc6e80b"),
       amount: 0,

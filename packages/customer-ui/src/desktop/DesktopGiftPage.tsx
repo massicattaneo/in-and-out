@@ -14,6 +14,7 @@ import {
   formatTreatmentDescription,
   getGiftBasePath,
   getLocaleBasePath,
+  getLocalizedBonusTitle,
   getLocalizedTreatmentDescription,
   getLocalizedTreatmentTitle,
   getLocalizedTreatmentType,
@@ -890,7 +891,7 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
                               {(bonus) => (
                                 <span class="rounded-full bg-[#eeeeee] px-2.5 py-0.5 text-[11px] font-medium text-[#111111]">
                                   {bonus.quantity > 1 ? `${bonus.quantity}× ` : ""}
-                                  {bonus.title}
+                                  {getLocalizedBonusTitle(bonus, locale())}
                                 </span>
                               )}
                             </For>
@@ -1266,7 +1267,7 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
                         {(bonus) => (
                           <span class="rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-semibold text-[#36671b]">
                             {bonus.quantity > 1 ? `${bonus.quantity}× ` : ""}
-                            {bonus.title}
+                            {getLocalizedBonusTitle(bonus, locale())}
                           </span>
                         )}
                       </For>

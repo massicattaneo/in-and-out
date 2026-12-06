@@ -531,6 +531,28 @@ export function resolveTreatmentImage(treatment: Pick<PublicTreatment, "photo" |
   );
 }
 
+/** Returns the bonus pack title in the active locale, falling back to Spanish when English is missing. */
+export function getLocalizedBonusTitle(
+  bonus: Pick<PublicBonus, "title" | "translations">,
+  locale: Locale,
+): string {
+  if (locale === "en" && bonus.translations?.en.title) {
+    return bonus.translations.en.title;
+  }
+  return bonus.title;
+}
+
+/** Returns the bonus pack description in the active locale, falling back to Spanish when English is missing. */
+export function getLocalizedBonusDescription(
+  bonus: Pick<PublicBonus, "description" | "translations">,
+  locale: Locale,
+): string {
+  if (locale === "en" && bonus.translations?.en.description !== undefined) {
+    return bonus.translations.en.description;
+  }
+  return bonus.description;
+}
+
 /** Returns the localized title of a treatment included inside a bonus pack. */
 export function getLocalizedBonusTreatmentTitle(
   item: PublicBonusTreatment,

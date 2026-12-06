@@ -22,6 +22,8 @@ import {
   getBonusesBasePath,
   getGiftBasePath,
   getLocaleBasePath,
+  getLocalizedBonusDescription,
+  getLocalizedBonusTitle,
   getLocalizedBonusTreatmentTitle,
   getLocalizedTreatmentDescription,
   getLocalizedTreatmentTitle,
@@ -187,8 +189,12 @@ export function DesktopHeader(props: DesktopHeaderProps) {
 
     const bonusHits: SearchHit[] = bonuses()
       .filter((bonus) => {
-        const titleMatch = bonus.title.toLowerCase().includes(query);
-        const descMatch = bonus.description.toLowerCase().includes(query);
+        const titleMatch =
+          getLocalizedBonusTitle(bonus, currentLocale).toLowerCase().includes(query) ||
+          bonus.title.toLowerCase().includes(query);
+        const descMatch =
+          getLocalizedBonusDescription(bonus, currentLocale).toLowerCase().includes(query) ||
+          bonus.description.toLowerCase().includes(query);
         const trMatch = bonus.treatments.some((tr) =>
           getLocalizedBonusTreatmentTitle(tr, currentLocale).toLowerCase().includes(query),
         );
@@ -196,7 +202,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
       })
       .map((bonus) => ({
         id: bonus.id,
-        title: bonus.title,
+        title: getLocalizedBonusTitle(bonus, currentLocale),
         meta: `${t(COPY.nav.bonuses)} · ${bonus.totalSessions} ${
           bonus.totalSessions === 1
             ? t(COPY.bonusesPage.sessionSingle)

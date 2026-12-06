@@ -12,6 +12,12 @@ const SAMPLE_BONUSES: PublicBonus[] = [
     position: 1,
     title: "Hilo Cejas (5 sesiones)",
     description: "Bono de cinco sesiones de depilación con hilo de cejas.",
+    translations: {
+      en: {
+        title: "Eyebrow Threading (5 sessions)",
+        description: "Pack of five eyebrow threading sessions.",
+      },
+    },
     price: 40,
     regularPrice: 50,
     credit: 0,
@@ -147,6 +153,12 @@ describe("DesktopBonusesPage", () => {
     expect(history.get()).toBe("/en/packs");
     await expect
       .element(screen.getByRole("heading", { level: 1, name: /Treatment packs/i }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { level: 3, name: "Eyebrow Threading (5 sessions)" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByText("Pack of five eyebrow threading sessions."))
       .toBeVisible();
     await expect.element(screen.getByText("Eyebrow Shaping & Threading")).toBeVisible();
     expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute("href")).toContain(

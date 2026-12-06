@@ -111,6 +111,18 @@ export const bonusCardTreatmentItemSchema = z.object({
   quantity: z.number(),
 });
 
+/** Localized bonus pack fields stored for additional languages (e.g. English). */
+export const bonusTranslationSchema = z.object({
+  title: z.string().min(1),
+  description: z.string(),
+});
+export type BonusTranslation = z.infer<typeof bonusTranslationSchema>;
+
+export const bonusTranslationsSchema = z.object({
+  en: bonusTranslationSchema,
+});
+export type BonusTranslations = z.infer<typeof bonusTranslationsSchema>;
+
 /** Document schema for the `bonusCards` collection. */
 export const bonusCardDocSchema = z.object({
   _id: mongoIdSchema,
@@ -118,6 +130,7 @@ export const bonusCardDocSchema = z.object({
   position: z.number(),
   title: z.string().min(1),
   description: z.string(),
+  translations: bonusTranslationsSchema.optional(),
   price: z.number(),
   from: z.number(),
   to: z.number(),
@@ -146,6 +159,7 @@ export const publicBonusSchema = z.object({
   position: z.number(),
   title: z.string().min(1),
   description: z.string(),
+  translations: bonusTranslationsSchema.optional(),
   price: z.number(),
   regularPrice: z.number().optional(),
   credit: z.number(),
