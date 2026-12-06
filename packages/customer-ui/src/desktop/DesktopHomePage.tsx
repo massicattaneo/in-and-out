@@ -10,9 +10,10 @@ import { useCart } from "./cartStore";
 import { getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { DesktopCentersSection } from "./DesktopCentersSection";
+import { DesktopHighlightsSection } from "./DesktopHighlightsSection";
 import { DesktopTreatmentsSection } from "./DesktopTreatmentsSection";
 import { COPY, useLocale } from "./i18n";
-import { PARTNER_BRANDS, PROMO_ITEMS, SHOP_PRODUCTS } from "./mockCatalog";
+import { PARTNER_BRANDS, SHOP_PRODUCTS } from "./mockCatalog";
 import { ProductCard } from "./ProductCard";
 import { getProductsBasePath } from "./productHelpers";
 import { useProducts } from "./productsStore";
@@ -170,88 +171,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
       </section>
 
       {/* 2. BENTO PROMOTIONS & NEW ARRIVALS */}
-      <section id="promotions" class="mx-auto max-w-7xl px-6 py-20 xl:px-8">
-        <div class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-          <div>
-            <p class="text-xs font-semibold tracking-[0.2em] text-[#36671b] uppercase">
-              {t(COPY.promos.eyebrow)}
-            </p>
-            <h2 class="font-display mt-2 text-3xl font-bold tracking-tight uppercase md:text-4xl">
-              {t(COPY.promos.title)}
-            </h2>
-          </div>
-          <a
-            href={getTreatmentsBasePath(locale())}
-            class="text-sm font-semibold text-[#111111] underline decoration-[#56ab29] decoration-2 underline-offset-4 hover:text-[#36671b]"
-          >
-            {t(COPY.promos.viewAll)} →
-          </a>
-        </div>
-
-        <div class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <For each={PROMO_ITEMS}>
-            {(promo) => (
-              <article
-                class={`group relative flex flex-col justify-end overflow-hidden rounded-3xl bg-[#111111] text-white shadow-sm ${
-                  promo.featured ? "min-h-104 lg:col-span-6" : "min-h-88 lg:col-span-3"
-                }`}
-              >
-                <img
-                  src={promo.image}
-                  alt={t(promo.title)}
-                  class="card-photo-zoom absolute inset-0 h-full w-full object-cover"
-                />
-                <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
-
-                <div class="relative z-10 p-6">
-                  <span class="inline-block rounded-full bg-[#d3ff00] px-3 py-1 text-[11px] font-bold tracking-wide text-[#111111] uppercase">
-                    {t(promo.tag)}
-                  </span>
-                  <h3
-                    class={`font-display mt-3 font-bold uppercase ${
-                      promo.featured ? "text-2xl md:text-3xl" : "text-xl"
-                    }`}
-                  >
-                    {t(promo.title)}
-                  </h3>
-                  <p class="mt-2 line-clamp-2 text-sm text-stone-300">{t(promo.subtitle)}</p>
-
-                  <div class="mt-5 flex items-center justify-between gap-3 border-t border-white/15 pt-4">
-                    <div class="flex items-baseline gap-2">
-                      <span class="font-display text-2xl font-bold text-white tabular-nums">
-                        {promo.price} €
-                      </span>
-                      <Show when={promo.originalPrice}>
-                        {(orig) => (
-                          <span class="text-sm text-stone-400 tabular-nums line-through">
-                            {orig()} €
-                          </span>
-                        )}
-                      </Show>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        addItem({
-                          id: promo.id,
-                          kind: "treatment",
-                          title: promo.title,
-                          subtitle: promo.tag,
-                          price: promo.price,
-                          image: promo.image,
-                        })
-                      }
-                      class="cursor-pointer rounded-xl bg-[#56ab29] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#36671b]"
-                    >
-                      {isInCart(promo.id) ? t(COPY.shop.added) : t(COPY.promos.bookOrAdd)}
-                    </button>
-                  </div>
-                </div>
-              </article>
-            )}
-          </For>
-        </div>
-      </section>
+      <DesktopHighlightsSection onBookClick={props.onBookClick} />
 
       {/* 3. TREATMENT CATEGORIES & LIVE CATALOG */}
       <DesktopTreatmentsSection onBookTreatment={(id) => props.onBookClick?.(id)} />

@@ -42,6 +42,7 @@ export function registerMediaProxyRoutes(app: Hono, options: MediaProxyOptions =
         headers: {
           "content-type": contentType,
           "cache-control": "public, max-age=604800, stale-while-revalidate=86400",
+          "cross-origin-resource-policy": "cross-origin",
         },
       });
     } catch {

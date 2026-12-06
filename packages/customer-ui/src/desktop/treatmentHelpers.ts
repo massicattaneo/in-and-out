@@ -206,7 +206,9 @@ export function detectLocaleFromPath(pathname: string): Locale {
     pathname === "/login" ||
     pathname.startsWith("/login/") ||
     pathname === "/account" ||
-    pathname.startsWith("/account/")
+    pathname.startsWith("/account/") ||
+    pathname === "/news" ||
+    pathname.startsWith("/news/")
   ) {
     return "en";
   }
@@ -216,6 +218,11 @@ export function detectLocaleFromPath(pathname: string): Locale {
 /** Returns the localized home base path (`/es` or `/en`). */
 export function getLocaleBasePath(locale: Locale): string {
   return `/${locale}`;
+}
+
+/** Returns the localized news listing path (`/es/novedades` or `/en/news`). */
+export function getNewsBasePath(locale: Locale): string {
+  return locale === "en" ? "/en/news" : "/es/novedades";
 }
 
 /** Returns the localized gift card creator path (`/es/regala-belleza` or `/en/gift-beauty`). */
@@ -552,6 +559,13 @@ export function buildAlternateLocalePath(
 
   if (section === "mi-cuenta" || section === "account") {
     return `${getAccountBasePath(targetLocale)}${search}${hash}`;
+  }
+
+  if (section === "novedades" || section === "news") {
+    const newsSlug = withoutLocale[1];
+    return newsSlug
+      ? `${getNewsBasePath(targetLocale)}/${newsSlug}${search}${hash}`
+      : `${getNewsBasePath(targetLocale)}${search}${hash}`;
   }
 
   if (section === "tratamientos" || section === "treatments") {

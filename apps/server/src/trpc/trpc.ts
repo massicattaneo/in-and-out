@@ -5,8 +5,8 @@ import {
   type AuthProviders,
   type UserRole,
 } from "@in-and-out/domain";
-import { initTRPC, TRPCError } from "@trpc/server";
-import { errAsync, okAsync } from "neverthrow";
+import { initTRPC } from "@trpc/server";
+import { errAsync, okAsync, ResultAsync } from "neverthrow";
 import type { Db } from "mongodb";
 import pino from "pino";
 import type { AuthInstance } from "../auth/auth.js";
@@ -47,27 +47,40 @@ export const publicProcedure = t.procedure
     return next({ ...opts, ctx: { ...opts.ctx, orchestrator } });
   });
 
-/** Requires an authenticated Better Auth session and resolves the customer profile. */
+/** Requires an authenticated Better Auth session and resolves `customer` in the orchestrator context via `preRun`. */
 export const protectedProcedure = publicProcedure.use(async ({ ctx, next }) => {
-  const sessionUser = ctx.session?.user;
-  if (!sessionUser || !ctx.db) {
-    throw new TRPCError({
-      code: "UNAUTHORIZED",
-      message: "Authentication required",
-      cause: apiError({
-        code: "UNAUTHORIZED",
-        message: "Authentication required",
-        service: "auth",
-      }),
-    });
-  }
+  const preStep = ctx.orchestrator.step({
+    name: "customer",
+    options: { retries: 0 },
+    execute: ({ mongodb }) => {
+      const sessionUser = ctx.session?.user;
+      if (!sessionUser) {
+        return errAsync(
+          apiError({
+            code: "UNAUTHORIZED",
+            message: "Authentication required",
+            service: "auth",
+          }),
+        );
+      }
 
-  const customer = await resolveAuthenticatedCustomer(ctx.db, sessionUser);
+      return ResultAsync.fromPromise(resolveAuthenticatedCustomer(mongodb, sessionUser), (error) =>
+        apiError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Failed to resolve authenticated customer",
+          service: "mongodb",
+          originalError: error,
+        }),
+      );
+    },
+  });
+
+  const orchestrator = await unwrapOrThrowTRPC(preStep.preRun());
   return next({
     ctx: {
       ...ctx,
-      session: ctx.session,
-      customer,
+      session: ctx.session!,
+      orchestrator,
     },
   });
 });
@@ -75,17 +88,29 @@ export const protectedProcedure = publicProcedure.use(async ({ ctx, next }) => {
 /** Restricts access to sessions holding one of the allowed platform roles. */
 export function roleProcedure(allowedRoles: readonly UserRole[]) {
   return protectedProcedure.use(async ({ ctx, next }) => {
-    if (!allowedRoles.includes(ctx.customer.role)) {
-      throw new TRPCError({
-        code: "FORBIDDEN",
-        message: "Insufficient permissions",
-        cause: apiError({
-          code: "FORBIDDEN",
-          message: "Insufficient permissions",
-          service: "auth",
-        }),
-      });
-    }
-    return next({ ctx });
+    const preStep = ctx.orchestrator.step({
+      name: "roleGuard",
+      options: { retries: 0 },
+      execute: ({ customer }) => {
+        if (!allowedRoles.includes(customer.role)) {
+          return errAsync(
+            apiError({
+              code: "FORBIDDEN",
+              message: "Insufficient permissions",
+              service: "auth",
+            }),
+          );
+        }
+        return okAsync(customer.role);
+      },
+    });
+
+    const orchestrator = await unwrapOrThrowTRPC(preStep.preRun());
+    return next({
+      ctx: {
+        ...ctx,
+        orchestrator,
+      },
+    });
   });
 }

@@ -28,6 +28,7 @@ export function registerWafMiddleware(app: Hono, options: RegisterWafMiddlewareO
     "*",
     secureHeaders({
       xFrameOptions: false,
+      crossOriginResourcePolicy: false,
       referrerPolicy: "strict-origin-when-cross-origin",
       xContentTypeOptions: "nosniff",
     }),
@@ -35,6 +36,11 @@ export function registerWafMiddleware(app: Hono, options: RegisterWafMiddlewareO
 
   app.use("*", async (c, next) => {
     await next();
+    const isMediaPath =
+      c.req.path.startsWith("/google/drive/") ||
+      c.req.path.startsWith("/uploads/") ||
+      c.req.path.startsWith("/wp-uploads/");
+    c.header("Cross-Origin-Resource-Policy", isMediaPath ? "cross-origin" : "same-origin");
     if (c.req.path.startsWith("/api/gift-pdf")) {
       c.header("Content-Security-Policy", `frame-ancestors ${allowedFrameAncestors}`);
     } else {
@@ -53,10 +59,7 @@ export function registerWafMiddleware(app: Hono, options: RegisterWafMiddlewareO
           { ip, path: c.req.path, method: c.req.method, status: 413, ruleId: "payload-too-large" },
           "WAF blocked oversized payload",
         );
-        return c.json(
-          { error: "Payload too large", ruleId: "payload-too-large" },
-          413,
-        );
+        return c.json({ error: "Payload too large", ruleId: "payload-too-large" }, 413);
       },
     }),
   );

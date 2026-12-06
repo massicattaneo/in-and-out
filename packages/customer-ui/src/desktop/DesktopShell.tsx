@@ -1,5 +1,6 @@
 import type {
   AuthMeResponse,
+  HomeHighlights,
   PublicBeautyParty,
   PublicBonus,
   PublicCenter,
@@ -16,6 +17,7 @@ import { CartProvider } from "./cartStore";
 import { CentersProvider } from "./centersStore";
 import { DesktopFooter } from "./DesktopFooter";
 import { DesktopHeader } from "./DesktopHeader";
+import { HomeHighlightsProvider } from "./homeHighlightsStore";
 import { LocaleProvider, useLocale, type Locale } from "./i18n";
 import { MobileBottomBar } from "./MobileBottomBar";
 import { ProductsProvider } from "./productsStore";
@@ -41,6 +43,8 @@ export interface DesktopShellProps extends ParentProps {
   fetchBonuses?: () => Promise<PublicBonus[]>;
   initialBeautyParties?: PublicBeautyParty[];
   fetchBeautyParties?: () => Promise<PublicBeautyParty[]>;
+  initialHighlights?: HomeHighlights;
+  fetchHighlights?: () => Promise<HomeHighlights>;
   seoCollector?: SeoCollector;
   onBookClick?: () => void;
   onAccountClick?: () => void;
@@ -96,24 +100,29 @@ export function DesktopShell(props: DesktopShellProps) {
                     initialBestSellers={props.initialBestSellers}
                     fetchBestSellers={props.fetchBestSellers}
                   >
-                    <CartProvider>
-                      <div
-                        id="top"
-                        class="flex min-h-dvh flex-col bg-[#eeeeee] pb-[calc(4.25rem+env(safe-area-inset-bottom))] text-[#111111] lg:pb-0"
-                      >
-                        <DesktopHeader
-                          onBookClick={props.onBookClick}
-                          onAccountClick={props.onAccountClick}
-                        />
-                        <main class="flex-1">{props.children}</main>
-                        <DesktopFooter />
-                        <MobileBottomBar
-                          onBookClick={props.onBookClick}
-                          onAccountClick={props.onAccountClick}
-                        />
-                        <CartDrawer onCheckoutClick={props.onCheckoutClick} />
-                      </div>
-                    </CartProvider>
+                    <HomeHighlightsProvider
+                      initialHighlights={props.initialHighlights}
+                      fetchHighlights={props.fetchHighlights}
+                    >
+                      <CartProvider>
+                        <div
+                          id="top"
+                          class="flex min-h-dvh flex-col bg-[#eeeeee] pb-[calc(4.25rem+env(safe-area-inset-bottom))] text-[#111111] lg:pb-0"
+                        >
+                          <DesktopHeader
+                            onBookClick={props.onBookClick}
+                            onAccountClick={props.onAccountClick}
+                          />
+                          <main class="flex-1">{props.children}</main>
+                          <DesktopFooter />
+                          <MobileBottomBar
+                            onBookClick={props.onBookClick}
+                            onAccountClick={props.onAccountClick}
+                          />
+                          <CartDrawer onCheckoutClick={props.onCheckoutClick} />
+                        </div>
+                      </CartProvider>
+                    </HomeHighlightsProvider>
                   </ProductsProvider>
                 </BeautyPartiesProvider>
               </BonusesProvider>

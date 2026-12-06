@@ -25,6 +25,14 @@ import { useBonuses } from "./bonusesStore";
 import { useCart } from "./cartStore";
 import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
+import {
+  formatHighlightExcerpt,
+  getLocalizedNewsDescription,
+  getLocalizedNewsTitle,
+  getNewsHref,
+  resolveHighlightImage,
+} from "./highlightHelpers";
+import { useHomeHighlights } from "./homeHighlightsStore";
 import { COPY, useLocale, type Locale } from "./i18n";
 import { PROMO_ITEMS, SHOP_PRODUCTS } from "./mockCatalog";
 import {
@@ -102,6 +110,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
   const { products } = useProducts();
   const { bonuses } = useBonuses();
   const { beautyParties } = useBeautyParties();
+  const { highlights } = useHomeHighlights();
   const platform = useCustomerPlatform();
   const router = useContext(RouterContext);
 
@@ -202,18 +211,63 @@ export function DesktopHeader(props: DesktopHeaderProps) {
         action: "navigate",
       }));
 
-    const promoHits: SearchHit[] = PROMO_ITEMS.filter(
-      (promo) =>
-        t(promo.title).toLowerCase().includes(query) ||
-        t(promo.subtitle).toLowerCase().includes(query),
-    ).map((promo) => ({
-      id: promo.id,
-      title: t(promo.title),
-      meta: t(promo.tag),
-      price: promo.price,
-      image: promo.image,
-      action: "add",
-    }));
+    const liveHighlights = highlights();
+    const hasLiveHighlights =
+      liveHighlights.promotions.length > 0 || liveHighlights.news.length > 0;
+    const promoHits: SearchHit[] = hasLiveHighlights
+      ? [
+          ...liveHighlights.promotions
+            .filter((promo) => {
+              const excerpt = formatHighlightExcerpt(promo.description, promo.title).toLowerCase();
+              return promo.title.toLowerCase().includes(query) || excerpt.includes(query);
+            })
+            .map((promo) => ({
+              id: promo.id,
+              title: promo.title,
+              meta: promo.discountPercent
+                ? `${t(COPY.promos.promoBadge)} · -${promo.discountPercent}%`
+                : t(COPY.promos.promoMonthlyBadge),
+              price: promo.price,
+              image: resolveHighlightImage(promo.photo, "promotion", 0, platform().apiBaseUrl),
+              href: `${getLocaleBasePath(currentLocale)}#promotions`,
+              action: "navigate" as const,
+            })),
+          ...liveHighlights.news
+            .filter((item) => {
+              const title = getLocalizedNewsTitle(item, currentLocale);
+              const excerpt = formatHighlightExcerpt(
+                getLocalizedNewsDescription(item, currentLocale),
+                title,
+              ).toLowerCase();
+              const esExcerpt = formatHighlightExcerpt(item.description, item.title).toLowerCase();
+              return (
+                title.toLowerCase().includes(query) ||
+                item.title.toLowerCase().includes(query) ||
+                excerpt.includes(query) ||
+                esExcerpt.includes(query)
+              );
+            })
+            .map((item, idx) => ({
+              id: item.id,
+              title: getLocalizedNewsTitle(item, currentLocale),
+              meta: t(COPY.promos.newsBadge),
+              image: resolveHighlightImage(item.photo, "news", idx, platform().apiBaseUrl),
+              href: getNewsHref(item, currentLocale, liveHighlights.news),
+              action: "navigate" as const,
+            })),
+        ]
+      : PROMO_ITEMS.filter(
+          (promo) =>
+            t(promo.title).toLowerCase().includes(query) ||
+            t(promo.subtitle).toLowerCase().includes(query),
+        ).map((promo) => ({
+          id: promo.id,
+          title: t(promo.title),
+          meta: t(promo.tag),
+          price: promo.price,
+          image: promo.image,
+          action: "add" as const,
+        }));
 
     const liveProducts = products();
     const productHits: SearchHit[] =

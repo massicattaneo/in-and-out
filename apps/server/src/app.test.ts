@@ -94,6 +94,38 @@ function createFakeDb(): Db {
         return {
           find: () => ({
             toArray: async () => [],
+            sort: () => ({
+              toArray: async () => [],
+            }),
+          }),
+        };
+      }
+      if (name === "news") {
+        const docs = [
+          {
+            _id: "6658565cc92c250026a26003",
+            id: "NOV-49",
+            title: "Laminado de cejas Elan",
+            description: "<p>Cejas perfectas.</p>",
+            date: 1717065452022,
+            photo: "/uploads/novedad-nuevo.png",
+            deleted: false,
+          },
+        ];
+        return {
+          countDocuments: async () => docs.length,
+          find: () => ({
+            sort: () => ({
+              toArray: async () => docs,
+              skip: (offset: number) => ({
+                limit: (limit: number) => ({
+                  toArray: async () => docs.slice(offset, offset + limit),
+                }),
+              }),
+              limit: (limit: number) => ({
+                toArray: async () => docs.slice(0, limit),
+              }),
+            }),
           }),
         };
       }
@@ -381,6 +413,61 @@ describe("server app", () => {
     ]);
   });
 
+  it("loads highlights.home via orchestrator when db is available", async () => {
+    const caller = createTestCaller(createFakeDb());
+
+    await expect(caller.highlights.home()).resolves.toEqual({
+      promotions: [],
+      news: [
+        {
+          id: "NOV-49",
+          title: "Laminado de cejas Elan",
+          description: "<p>Cejas perfectas.</p>",
+          photo: "/uploads/novedad-nuevo.png",
+          date: 1717065452022,
+        },
+      ],
+    });
+  });
+
+  it("loads paginated news.list via orchestrator when db is available", async () => {
+    const caller = createTestCaller(createFakeDb());
+
+    await expect(caller.news.list({ offset: 0, limit: 12 })).resolves.toEqual({
+      items: [
+        {
+          id: "NOV-49",
+          title: "Laminado de cejas Elan",
+          description: "<p>Cejas perfectas.</p>",
+          photo: "/uploads/novedad-nuevo.png",
+          date: 1717065452022,
+        },
+      ],
+      total: 1,
+      nextOffset: null,
+    });
+
+    await expect(caller.news.bySlug({ slug: "laminado-de-cejas-elan" })).resolves.toEqual({
+      item: {
+        id: "NOV-49",
+        title: "Laminado de cejas Elan",
+        description: "<p>Cejas perfectas.</p>",
+        photo: "/uploads/novedad-nuevo.png",
+        date: 1717065452022,
+      },
+      related: [],
+      slug: "laminado-de-cejas-elan",
+      slugs: {
+        es: "laminado-de-cejas-elan",
+        en: "laminado-de-cejas-elan",
+      },
+    });
+
+    await expect(caller.news.bySlug({ slug: "no-existe" })).rejects.toThrow(
+      "News article not found",
+    );
+  });
+
   it("loads gifts.byId via orchestrator when order is paid", async () => {
     const caller = createTestCaller(createFakeDb());
 
@@ -601,6 +688,20 @@ describe("server app", () => {
       bookings: [],
       bonuses: [],
       orders: [],
+    });
+
+    const updated = await caller.account.updateProfile({
+      name: "Lucia M.",
+      surname: "Fernandez",
+      phone: "600111222",
+      preferredLocale: "en",
+    });
+    expect(updated).toMatchObject({
+      email: "lucia@example.com",
+      name: "Lucia M.",
+      surname: "Fernandez",
+      phone: "600111222",
+      preferredLocale: "en",
     });
   });
 });

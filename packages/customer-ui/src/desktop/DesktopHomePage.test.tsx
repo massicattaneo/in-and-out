@@ -1,4 +1,4 @@
-import type { PublicCenter, PublicTreatment } from "@in-and-out/domain";
+import type { HomeHighlights, PublicCenter, PublicTreatment } from "@in-and-out/domain";
 import { createMemoryHistory, MemoryRouter, Route } from "@solidjs/router";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-solid";
@@ -97,6 +97,9 @@ describe("DesktopHomePage + DesktopShell", () => {
       .toBeVisible();
 
     await expect
+      .element(screen.getByRole("link", { name: /Ver todas las novedades/i }))
+      .toHaveAttribute("href", "/es/novedades");
+    await expect
       .element(screen.getByRole("heading", { level: 2, name: /Nuestras especialidades/i }))
       .toBeVisible();
     await expect
@@ -110,16 +113,17 @@ describe("DesktopHomePage + DesktopShell", () => {
 
     // Selecting a center in the header dropdown updates the bottom center section and URL query
     await screen.getByRole("button", { name: /Centros/i }).click();
-    await screen.getByRole("banner").getByRole("link", { name: /Buenaventura/i }).click();
+    await screen
+      .getByRole("banner")
+      .getByRole("link", { name: /Buenaventura/i })
+      .click();
     await expect
       .element(screen.getByRole("heading", { level: 3, name: "Buenaventura" }))
       .toBeVisible();
     expect(window.location.search).toContain("centro=buenaventura");
 
     await screen.getByRole("button", { name: "Salitre" }).click();
-    await expect
-      .element(screen.getByRole("heading", { level: 3, name: "Salitre" }))
-      .toBeVisible();
+    await expect.element(screen.getByRole("heading", { level: 3, name: "Salitre" })).toBeVisible();
     expect(window.location.search).toContain("centro=salitre");
 
     await screen.getByRole("button", { name: "EN", exact: true }).click();
@@ -130,11 +134,158 @@ describe("DesktopHomePage + DesktopShell", () => {
     await expect
       .element(screen.getByRole("link", { name: /View full treatment menu/i }))
       .toHaveAttribute("href", "/en/treatments");
+    await expect
+      .element(screen.getByRole("link", { name: /View all news/i }))
+      .toHaveAttribute("href", "/en/news");
 
     const addButtons = screen.getByRole("button", { name: "Add to bag" });
     await addButtons.first().click();
 
     await expect.element(screen.getByRole("dialog", { name: "Your bag" })).toBeVisible();
     await expect.element(screen.getByText("Proceed to checkout")).toBeVisible();
+  });
+
+  it("renders 1 active promotion and 2 latest news from DB highlights and opens news detail modal", async () => {
+    const history = createMemoryHistory();
+    history.set({ value: "/es" });
+
+    const sampleHighlights: HomeHighlights = {
+      promotions: [
+        {
+          id: "PROM-136",
+          title: "Booster VipO2 Biologique Recherche",
+          description: "<p>Tratamiento desintoxicante y reoxigenante de cabina.</p>",
+          photo: "",
+          from: 1790000000000,
+          to: 1799000000000,
+          discountPercent: 20,
+          price: 72,
+          originalPrice: 90,
+          targetKind: "treatment",
+          targetId: "TRT-128",
+        },
+      ],
+      news: [
+        {
+          id: "NOV-49",
+          title: "Laminado de cejas Elan",
+          description:
+            "<h1>Laminado de cejas Elan</h1><p>Descubre unas cejas definidas y naturales.</p>",
+          photo: "",
+          date: 1717065452022,
+        },
+        {
+          id: "NOV-48",
+          title: "Extensiones de pestañas pelo a pelo",
+          description: "<p>Pestañas diseñadas a medida.</p>",
+          photo: "",
+          date: 1705077141310,
+        },
+      ],
+    };
+    const loadSampleHighlights = async () => sampleHighlights;
+
+    const screen = render(() => (
+      <MemoryRouter
+        history={history}
+        root={(routeProps) => (
+          <DesktopShell
+            fetchCenters={loadSampleCenters}
+            fetchTreatments={loadSampleTreatments}
+            fetchHighlights={loadSampleHighlights}
+          >
+            {routeProps.children}
+          </DesktopShell>
+        )}
+      >
+        <Route path="/es" component={DesktopHomePage} />
+      </MemoryRouter>
+    ));
+
+    await expect
+      .element(
+        screen.getByRole("heading", { level: 3, name: "Booster VipO2 Biologique Recherche" }),
+      )
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { level: 3, name: "Laminado de cejas Elan" }))
+      .toBeVisible();
+    await expect
+      .element(
+        screen.getByRole("heading", { level: 3, name: "Extensiones de pestañas pelo a pelo" }),
+      )
+      .toBeVisible();
+
+    await expect.element(screen.getByText("Promo · -20%")).toBeVisible();
+    await expect.element(screen.getByText("72 €")).toBeVisible();
+
+    await screen.getByRole("button", { name: "Leer más" }).first().click();
+    const newsDialog = screen.getByRole("dialog", { name: "Laminado de cejas Elan" });
+    await expect.element(newsDialog).toBeVisible();
+    await expect
+      .element(newsDialog.getByText("Descubre unas cejas definidas y naturales."))
+      .toBeVisible();
+  });
+
+  it("renders 3 latest news when no promotions are active", async () => {
+    const history = createMemoryHistory();
+    history.set({ value: "/es" });
+
+    const sampleHighlights: HomeHighlights = {
+      promotions: [],
+      news: [
+        {
+          id: "NOV-49",
+          title: "Laminado de cejas Elan",
+          description: "<p>Cejas perfectas.</p>",
+          photo: "",
+          date: 1717065452022,
+        },
+        {
+          id: "NOV-48",
+          title: "Extensiones de pestañas pelo a pelo",
+          description: "<p>Pestañas a medida.</p>",
+          photo: "",
+          date: 1705077141310,
+        },
+        {
+          id: "NOV-47",
+          title: "DiarioSur habla de nosotras",
+          description: "<p>Tercer centro en Málaga.</p>",
+          photo: "",
+          date: 1690365178847,
+        },
+      ],
+    };
+    const loadSampleNewsOnly = async () => sampleHighlights;
+
+    const screen = render(() => (
+      <MemoryRouter
+        history={history}
+        root={(routeProps) => (
+          <DesktopShell
+            fetchCenters={loadSampleCenters}
+            fetchTreatments={loadSampleTreatments}
+            fetchHighlights={loadSampleNewsOnly}
+          >
+            {routeProps.children}
+          </DesktopShell>
+        )}
+      >
+        <Route path="/es" component={DesktopHomePage} />
+      </MemoryRouter>
+    ));
+
+    await expect
+      .element(screen.getByRole("heading", { level: 3, name: "Laminado de cejas Elan" }))
+      .toBeVisible();
+    await expect
+      .element(
+        screen.getByRole("heading", { level: 3, name: "Extensiones de pestañas pelo a pelo" }),
+      )
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { level: 3, name: "DiarioSur habla de nosotras" }))
+      .toBeVisible();
   });
 });

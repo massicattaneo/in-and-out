@@ -12,7 +12,7 @@ export interface SeoMetadata {
   canonicalPath: string;
   alternates?: SeoAlternates;
   image?: string;
-  ogType?: "website" | "product";
+  ogType?: "website" | "product" | "article";
   jsonLd?: Record<string, unknown>;
 }
 

@@ -117,6 +117,7 @@ export {
   getGiftCardHref,
   getLocaleBasePath,
   getLoginBasePath,
+  getNewsBasePath,
   getTreatmentsBasePath,
   sanitizeInternalRedirect,
   type GiftPdfPreviewParams,
@@ -124,8 +125,23 @@ export {
 export { TreatmentCard, type TreatmentCardProps } from "./desktop/TreatmentCard";
 export { DesktopFooter } from "./desktop/DesktopFooter";
 export { DesktopHeader, type DesktopHeaderProps } from "./desktop/DesktopHeader";
+export {
+  DesktopHighlightsSection,
+  type DesktopHighlightsSectionProps,
+} from "./desktop/DesktopHighlightsSection";
+export { DesktopNewsPage, type DesktopNewsPageProps } from "./desktop/DesktopNewsPage";
+export {
+  DesktopNewsDetailPage,
+  type DesktopNewsDetailPageProps,
+} from "./desktop/DesktopNewsDetailPage";
 export { DesktopHomePage, type DesktopHomePageProps } from "./desktop/DesktopHomePage";
 export { DesktopShell, type DesktopShellProps } from "./desktop/DesktopShell";
+export {
+  HomeHighlightsProvider,
+  useHomeHighlights,
+  type HomeHighlightsContextValue,
+  type HomeHighlightsProviderProps,
+} from "./desktop/homeHighlightsStore";
 export { COPY, LocaleProvider, useLocale, type Locale, type LocalizedText } from "./desktop/i18n";
 export { MobileBottomBar, type MobileBottomBarProps } from "./desktop/MobileBottomBar";
 export {

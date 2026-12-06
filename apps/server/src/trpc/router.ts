@@ -1,5 +1,6 @@
 import {
   apiError,
+  newsPageInputSchema,
   unwrapOrThrowTRPC,
   updateCustomerProfileInputSchema,
   type ApiError,
@@ -27,6 +28,7 @@ import {
   updateCustomerProfile,
 } from "../repositories/customerAccount.js";
 import { fetchPublicGiftByOrderAndIndex } from "../repositories/gifts.js";
+import { findNewsBySlug, listHomeHighlights, listNewsPage } from "../repositories/highlights.js";
 import {
   buildBestSellingProducts,
   buildPublicProducts,
@@ -92,9 +94,9 @@ export const appRouter = router({
         ctx.orchestrator
           .step({
             name: "overview",
-            execute: ({ mongodb }) =>
+            execute: ({ mongodb, customer }) =>
               fromMongoPromise(
-                fetchCustomerAccountOverview(mongodb, ctx.customer),
+                fetchCustomerAccountOverview(mongodb, customer),
                 "Failed to load customer account overview",
               ),
           })
@@ -109,9 +111,9 @@ export const appRouter = router({
           ctx.orchestrator
             .step({
               name: "profile",
-              execute: ({ mongodb }) =>
+              execute: ({ mongodb, customer }) =>
                 fromMongoPromise(
-                  updateCustomerProfile(mongodb, ctx.session!.user, input),
+                  updateCustomerProfile(mongodb, customer, input),
                   "Failed to update customer profile",
                 ),
             })
@@ -241,6 +243,70 @@ export const appRouter = router({
           .map(({ beautyParties }) => buildPublicBeautyParties(beautyParties)),
       );
     }),
+  }),
+  highlights: router({
+    home: publicProcedure.query(({ ctx }) => {
+      const authenticated = Boolean(ctx.session?.user);
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "highlights",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                listHomeHighlights(mongodb, { authenticated }),
+                "Failed to load home highlights",
+              ),
+          })
+          .run()
+          .map(({ highlights }) => highlights),
+      );
+    }),
+  }),
+  news: router({
+    list: publicProcedure.input(newsPageInputSchema.optional()).query(({ ctx, input }) => {
+      const offset = input?.offset ?? 0;
+      const limit = input?.limit ?? 12;
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "newsPage",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                listNewsPage(mongodb, { offset, limit }),
+                "Failed to load news list",
+              ),
+          })
+          .run()
+          .map(({ newsPage }) => newsPage),
+      );
+    }),
+    bySlug: publicProcedure
+      .input(z.object({ slug: z.string().trim().min(1) }))
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "newsDetail",
+              execute: ({ mongodb }) =>
+                fromMongoPromise(
+                  findNewsBySlug(mongodb, input.slug),
+                  "Failed to load news article",
+                ).andThen((detail) =>
+                  detail
+                    ? okAsync(detail)
+                    : errAsync(
+                        apiError({
+                          code: "NOT_FOUND",
+                          message: "News article not found",
+                          service: "news",
+                        }),
+                      ),
+                ),
+            })
+            .run()
+            .map(({ newsDetail }) => newsDetail),
+        );
+      }),
   }),
   gifts: router({
     byId: publicProcedure
