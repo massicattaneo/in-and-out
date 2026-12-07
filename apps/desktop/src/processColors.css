@@ -1,0 +1,189 @@
+.desktop-dark-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+.desktop-dark-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.desktop-dark-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.desktop-dark-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 9999px;
+}
+
+.desktop-dark-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.process-color-1 {
+  background-color: violet;
+  color: black;
+}
+
+.process-color-2 {
+  background-color: orange;
+  color: black;
+}
+
+.process-color-3 {
+  background-color: darkcyan;
+  color: white;
+}
+
+.process-color-4 {
+  background-color: red;
+  color: white;
+}
+
+.process-color-5 {
+  background-color: yellow;
+  color: black;
+}
+
+.process-color-6 {
+  background-color: cornflowerblue;
+  color: black;
+}
+
+.process-color-7 {
+  background-color: purple;
+  color: white;
+}
+
+.process-color-8 {
+  background-color: greenyellow;
+  color: black;
+}
+
+.process-color-9 {
+  background-color: blue;
+  color: white;
+}
+
+.process-color-10 {
+  background-color: coral;
+  color: white;
+}
+
+.process-color-11 {
+  background-color: orangered;
+  color: white;
+}
+
+.process-color-13 {
+  background: #c5cbcb;
+  color: black;
+}
+
+.process-color-14 {
+  background-color: paleturquoise;
+  color: black;
+}
+
+.process-color-15 {
+  background-color: darkslategray;
+  color: white;
+}
+
+.process-color-17 {
+  background-color: #53ffbc;
+  color: black;
+}
+
+.process-color-18 {
+  background-color: #ffac6f;
+  color: black;
+}
+
+.process-color-19 {
+  background-color: #ffb9c7;
+  color: black;
+}
+
+.process-color-20 {
+  background-color: #95f3ff;
+  color: black;
+}
+
+.process-color-21 {
+  background-color: #0dff29;
+  color: black;
+}
+
+.process-color-22 {
+  background-color: magenta;
+  color: white;
+}
+
+.process-color-23 {
+  background-color: #5c00b8;
+  color: #ffffff;
+}
+
+.process-color-24 {
+  background-color: #478e6d;
+  color: #ffffff;
+}
+
+.process-color-25 {
+  background-color: #9f9513;
+  color: #ffffff;
+}
+
+.process-color-26 {
+  background-color: #d4d4d4;
+  color: #000000;
+}
+
+.process-color-27 {
+  background-color: #9a2020;
+  color: #ffffff;
+}
+
+.process-color-97 {
+  background-color: black;
+  color: white;
+}
+
+.process-color-98 {
+  background-color: grey;
+  color: white;
+}
+
+.process-color-99,
+.process-color-100,
+.process-color-101 {
+  background: repeating-linear-gradient(
+    45deg,
+    #9c9c9c,
+    #888 10px,
+    rgba(0, 0, 0, 0) 10px,
+    rgba(0, 0, 0, 0) 20px
+  );
+  color: black;
+}
+
+.process-color-102 {
+  background-color: rgb(64, 64, 64);
+  color: white;
+}
+
+.process-color-103 {
+  background-color: darkolivegreen;
+  color: white;
+}
+
+.process-color-104 {
+  background-color: mediumvioletred;
+  color: white;
+}
+
+.process-color-105 {
+  background-color: #46b1bb;
+  color: white;
+}

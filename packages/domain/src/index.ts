@@ -38,6 +38,7 @@ export * from "./catalogPaths.js";
 export * from "./locale.js";
 export * from "./schemas/auth.js";
 export * from "./schemas/desktopAuth.js";
+export * from "./schemas/desktopClients.js";
 export * from "./schemas/careers.js";
 export * from "./schemas/catalog.js";
 export * from "./schemas/collections.js";

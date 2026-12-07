@@ -4,6 +4,9 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../app.js";
 import { createDesktopSessionTokenService } from "../auth/desktopSessionToken.js";
 import type { AuthMailer, SendEmailPayload } from "../auth/mailer.js";
+import { getMadridDateParts, madridLocalToUtcMs } from "../repositories/booking.js";
+import { resolveDesktopAllowedCenters } from "../repositories/desktopAuth.js";
+import { fetchDesktopTodayBookings } from "../repositories/desktopClients.js";
 import { desktopRouter } from "./desktopRouter.js";
 import type { TrpcContext } from "./trpc.js";
 
@@ -38,6 +41,7 @@ function createDesktopCaller(
 
 function createDesktopFakeDb(): Db {
   const otpChallenges = new Map<string, Record<string, unknown>>();
+  const desktopSessions = new Map<string, Record<string, unknown>>();
   return {
     collection(name: string) {
       if (name === "centers") {
@@ -86,9 +90,148 @@ function createDesktopFakeDb(): Db {
         return {
           find: () => ({
             sort: () => ({
-              toArray: async () => [],
+              toArray: async () => [
+                {
+                  _id: "cal-1",
+                  from: Date.UTC(2026, 0, 1),
+                  to: Date.UTC(2027, 0, 1),
+                  weeks: [
+                    {
+                      created: Date.UTC(2026, 0, 1),
+                      days: [0, 1, 2, 3, 4, 5, 6].map(() => [
+                        { centerIndex: 0, workerIndex: 0, from: 9, to: 20, created: 1 },
+                        { centerIndex: 1, workerIndex: 1, from: 9, to: 20, created: 1 },
+                      ]),
+                    },
+                  ],
+                  exceptions: [],
+                },
+              ],
               limit: () => ({ next: async () => null }),
             }),
+          }),
+        };
+      }
+      if (name === "treatments") {
+        return {
+          find: () => ({
+            toArray: async () => [{ id: "TRT-101", title: "Lpg Corporal", equipments: ["EQUI-2"] }],
+          }),
+        };
+      }
+      if (name === "processes") {
+        return {
+          find: () => ({
+            toArray: async () => [{ processId: 3, treatments: ["TRT-101"] }],
+          }),
+        };
+      }
+      if (name === "users") {
+        const activeClients = [
+          {
+            _id: "cli-2",
+            name: "Lucía",
+            surname: "gómez",
+            tel: "600111222",
+            email: "lucia@example.com",
+            user: "salitre",
+          },
+          {
+            _id: "cli-1",
+            name: "Aaron",
+            surname: "",
+            tel: "625380633",
+            email: "aaron@example.com",
+            user: "online",
+          },
+        ];
+        const matchesFilter = (
+          doc: Record<string, unknown>,
+          filter: Record<string, unknown>,
+        ): boolean => {
+          const andClauses = filter.$and;
+          if (!Array.isArray(andClauses)) return true;
+          return andClauses.every((clause) => {
+            const orList = (clause as { $or?: Array<Record<string, RegExp>> }).$or ?? [];
+            return orList.some((cond) => {
+              const entry = Object.entries(cond)[0];
+              if (!entry) return false;
+              const [field, rx] = entry;
+              const val = doc[field];
+              return typeof val === "string" && rx.test(val);
+            });
+          });
+        };
+        return {
+          countDocuments: async (filter: Record<string, unknown>) =>
+            activeClients.filter((c) => matchesFilter(c, filter)).length,
+          find: (filter: Record<string, unknown>) => {
+            if ("$or" in filter) {
+              return { toArray: async () => activeClients };
+            }
+            const matched = activeClients.filter((c) => matchesFilter(c, filter));
+            const makeCursor = (list: typeof activeClients, skipN = 0, limitN = list.length) => ({
+              sort: () =>
+                makeCursor(
+                  [...list].sort((a, b) => a.name.localeCompare(b.name, "es")),
+                  skipN,
+                  limitN,
+                ),
+              skip: (n: number) => makeCursor(list, n, limitN),
+              limit: (n: number) => makeCursor(list, skipN, n),
+              toArray: async () => list.slice(skipN, skipN + limitN),
+            });
+            return makeCursor(matched);
+          },
+        };
+      }
+      if (name === "bookings") {
+        const todayStr = getMadridDateParts(Date.now()).dateStr;
+        const futureStart = madridLocalToUtcMs(todayStr, 22);
+        const futureEnd = madridLocalToUtcMs(todayStr, 23);
+        return {
+          find: () => ({
+            toArray: async () => [
+              {
+                _id: "book-1",
+                workerId: "w-1",
+                summary: "",
+                start: futureStart,
+                end: futureEnd,
+                label: "",
+                processId: 98,
+                clientId: "cli-2",
+                treatments: ["TRT-101"],
+                email: "lucia@example.com",
+                blockedWith: "",
+              },
+              {
+                _id: "book-2",
+                workerId: "w-2",
+                summary: "",
+                start: futureStart,
+                end: futureEnd,
+                label: "",
+                processId: 98,
+                clientId: "cli-1",
+                treatments: ["TRT-101"],
+                email: "aaron@example.com",
+                blockedWith: "",
+              },
+              {
+                _id: "book-ignored",
+                workerId: "w-1",
+                summary: "Bloqueo",
+                start: futureStart,
+                end: futureEnd,
+                label: "Bloqueo",
+                processId: 99,
+                clientId: "",
+                treatments: [],
+                email: "",
+                blockedWith: "",
+              },
+            ],
           }),
         };
       }
@@ -118,9 +261,44 @@ function createDesktopFakeDb(): Db {
                   totalHolidays: 22,
                   treatments: [{ id: "TRT-101", duration: 60 }],
                 },
+                {
+                  _id: "641f447ae6e56816dae57002",
+                  id: "w-2",
+                  index: 1,
+                  label: "Sofia",
+                  fullName: "Sofia Perez",
+                  email: "sofia@inandoutbelleza.es",
+                  photo: "",
+                  breakTimeDuration: 30,
+                  isWaitingList: false,
+                  autoAcceptHours: true,
+                  totalHolidays: 22,
+                  treatments: [{ id: "TRT-101", duration: 60 }],
+                },
               ],
             }),
           }),
+        };
+      }
+      if (name === "desktop_sessions") {
+        return {
+          findOne: async (filter: { sid?: string }) =>
+            filter.sid ? (desktopSessions.get(filter.sid) ?? null) : null,
+          insertOne: async (doc: Record<string, unknown>) => {
+            const sid = typeof doc.sid === "string" ? doc.sid : "";
+            if (sid) desktopSessions.set(sid, doc);
+            return { insertedId: sid };
+          },
+          updateOne: async (
+            filter: { sid?: string },
+            update: { $set?: Record<string, unknown> },
+          ) => {
+            const sid = filter.sid;
+            const existing = sid ? desktopSessions.get(sid) : undefined;
+            if (!sid || !existing) return { matchedCount: 0, modifiedCount: 0 };
+            desktopSessions.set(sid, { ...existing, ...(update.$set ?? {}) });
+            return { matchedCount: 1, modifiedCount: 1 };
+          },
         };
       }
       if (name === "desktop_otp_challenges") {
@@ -174,6 +352,7 @@ describe("desktopRouter", () => {
       "maxi",
       "carmen",
       "641f447ae6e56816dae57001",
+      "641f447ae6e56816dae57002",
     ]);
     for (const account of accounts) {
       expect(account.permissions).toEqual({ pages: [], centers: [] });
@@ -181,18 +360,24 @@ describe("desktopRouter", () => {
     expect(accounts[0]).toMatchObject({
       id: "salitre",
       name: "Salitre",
+      kind: "center",
+      subject: "center:salitre",
       adminLevel: 0,
       otp: ["carmencitamr26@hotmail.com", "massi.cattaneo.it@gmail.com"],
     });
     expect(accounts[3]).toMatchObject({
       id: "maxi",
       name: "Maxi",
+      kind: "admin",
+      subject: "admin:maxi",
       adminLevel: 2,
       otp: ["massi.cattaneo.it@gmail.com"],
     });
     expect(accounts[5]).toMatchObject({
       id: "641f447ae6e56816dae57001",
       name: "Elena Ruiz",
+      kind: "worker",
+      subject: "worker:641f447ae6e56816dae57001",
       adminLevel: 1,
       otp: ["elena@inandoutbelleza.es"],
     });
@@ -238,11 +423,22 @@ describe("desktopRouter", () => {
       "Invalid or expired OTP code",
     );
 
-    // Valid OTP returns bearer token + user
+    // Valid OTP returns bearer token + user with unique actor subject & sid
     const verified = await anonCaller.auth.verifyOtp({ userId: "salitre", code: validOtp });
     expect(verified.user.id).toBe("salitre");
+    expect(verified.user.kind).toBe("center");
+    expect(verified.user.subject).toBe("center:salitre");
     expect(verified.user.permissions).toEqual({ pages: [], centers: [] });
     expect(verified.token).toBeTruthy();
+
+    const verifiedPayload = tokenService.verifyToken(verified.token);
+    expect(verifiedPayload).toMatchObject({
+      userId: "salitre",
+      kind: "center",
+      adminLevel: 0,
+      subject: "center:salitre",
+    });
+    expect(verifiedPayload?.sid).toBeTruthy();
 
     // OTP cannot be reused
     await expect(anonCaller.auth.verifyOtp({ userId: "salitre", code: validOtp })).rejects.toThrow(
@@ -259,9 +455,7 @@ describe("desktopRouter", () => {
     await prodCaller.auth.requestOtp({ userId: "641f447ae6e56816dae57001" });
     expect(sentEmails[1]?.to).toBe("elena@inandoutbelleza.es");
 
-    // Authenticated desktop caller can access centers and workers
-    const verifiedPayload = tokenService.verifyToken(verified.token);
-    expect(verifiedPayload).not.toBeNull();
+    // Authenticated desktop caller can access centers, workers, clients, and revoke on logout
     const staffCaller = createDesktopCaller(db, {
       desktopSession: verifiedPayload,
       desktopSessionTokens: tokenService,
@@ -270,6 +464,7 @@ describe("desktopRouter", () => {
     const me = await staffCaller.auth.me();
     expect(me.authenticated).toBe(true);
     expect(me.user?.id).toBe("salitre");
+    expect(me.user?.subject).toBe("center:salitre");
 
     const centers = await staffCaller.centers.list();
     expect(centers).toHaveLength(2);
@@ -282,11 +477,67 @@ describe("desktopRouter", () => {
     });
 
     const workers = await staffCaller.workers.list();
-    expect(workers).toHaveLength(1);
+    expect(workers).toHaveLength(2);
     expect(workers[0]?.fullName).toBe("Elena Ruiz");
+
+    const page1 = await staffCaller.clients.list({ offset: 0, limit: 1 });
+    expect(page1).toEqual({
+      items: [expect.objectContaining({ id: "cli-1", name: "Aaron" })],
+      total: 2,
+      nextOffset: 1,
+    });
+
+    const page2 = await staffCaller.clients.list({ offset: 1, limit: 1 });
+    expect(page2).toEqual({
+      items: [expect.objectContaining({ id: "cli-2", name: "Lucía" })],
+      total: 2,
+      nextOffset: null,
+    });
+
+    const searched = await staffCaller.clients.list({ search: "lucia" });
+    expect(searched.total).toBe(1);
+    expect(searched.items[0]?.id).toBe("cli-2");
+    expect(searched.nextOffset).toBeNull();
+
+    const todayStr = getMadridDateParts(Date.now()).dateStr;
+    const salitreToday = await fetchDesktopTodayBookings(db, {
+      nowMs: madridLocalToUtcMs(todayStr, 9),
+      allowedCenters: resolveDesktopAllowedCenters(verified.user),
+    });
+    expect(salitreToday.centers.map((c) => c.id)).toEqual(["salitre"]);
+    expect(salitreToday.bookings).toEqual([
+      expect.objectContaining({
+        id: "book-1",
+        processId: 3,
+        workerLabel: "Elena",
+        centerId: "salitre",
+        centerColor: "#cdfaff",
+        clientId: "cli-2",
+        clientName: "Lucía",
+        clientSurname: "gómez",
+        clientTel: "600111222",
+        description: "Lpg Corporal",
+        timeLabel: "22:00",
+        endTimeLabel: "23:00",
+      }),
+    ]);
+
+    const adminToday = await fetchDesktopTodayBookings(db, {
+      nowMs: madridLocalToUtcMs(todayStr, 9),
+    });
+    expect(adminToday.centers.map((c) => c.id)).toEqual(["salitre", "buenaventura"]);
+    expect(adminToday.bookings.map((b) => b.centerId)).toEqual(["salitre", "buenaventura"]);
+
+    // Logout revokes the session token server-side
+    await expect(staffCaller.auth.logout()).resolves.toEqual({ loggedOut: true });
+    await expect(staffCaller.auth.me()).resolves.toEqual({
+      authenticated: false,
+      user: null,
+    });
+    await expect(staffCaller.centers.list()).rejects.toThrow("Desktop session expired or revoked");
   });
 
-  it("mounts desktopRouter separately at /trpc-desktop and verifies Bearer tokens", async () => {
+  it("mounts desktopRouter separately at /trpc-desktop and verifies stateful Bearer tokens", async () => {
     const db = createDesktopFakeDb();
     const tokenService = createDesktopSessionTokenService("http-desktop-secret");
     const app = createApp({
@@ -309,9 +560,28 @@ describe("desktopRouter", () => {
     const desktopCentersAnonRes = await app.request("/trpc-desktop/centers.list");
     expect(desktopCentersAnonRes.status).toBe(401);
 
-    const bearer = tokenService.signToken("maxi");
+    // Forged/unpersisted token without desktop_sessions row is rejected
+    const unpersistedBearer = tokenService.signToken({ userId: "maxi", adminLevel: 2 });
+    const rejectedRes = await app.request("/trpc-desktop/centers.list", {
+      headers: { Authorization: `Bearer ${unpersistedBearer}` },
+    });
+    expect(rejectedRes.status).toBe(401);
+
+    // Persisted session token works
+    const signed = tokenService.signSession({ userId: "maxi", adminLevel: 2 });
+    await db.collection("desktop_sessions").insertOne({
+      sid: signed.payload.sid,
+      userId: signed.payload.userId,
+      kind: signed.payload.kind,
+      subject: signed.payload.subject,
+      adminLevel: signed.payload.adminLevel,
+      createdAtMs: signed.payload.iat,
+      expiresAtMs: signed.payload.exp,
+      revokedAtMs: null,
+    });
+
     const desktopCentersAuthRes = await app.request("/trpc-desktop/centers.list", {
-      headers: { Authorization: `Bearer ${bearer}` },
+      headers: { Authorization: `Bearer ${signed.token}` },
     });
     expect(desktopCentersAuthRes.status).toBe(200);
     const body = (await desktopCentersAuthRes.json()) as {

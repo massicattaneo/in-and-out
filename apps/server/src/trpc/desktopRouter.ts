@@ -1,4 +1,5 @@
 import {
+  desktopClientsPageInputSchema,
   desktopRequestOtpInputSchema,
   desktopVerifyOtpInputSchema,
   unwrapOrThrowTRPC,
@@ -12,11 +13,17 @@ import {
   fetchStudioClosures,
 } from "../repositories/centers.js";
 import {
-  findDesktopAdminUserById,
   listDesktopAdminUsers,
   requestDesktopOtp,
+  resolveActiveDesktopSessionUser,
+  resolveDesktopAllowedCenters,
+  revokeDesktopSession,
   verifyDesktopOtp,
 } from "../repositories/desktopAuth.js";
+import {
+  fetchDesktopClientsPage,
+  fetchDesktopTodayBookings,
+} from "../repositories/desktopClients.js";
 import { buildDesktopWorkers, fetchActiveWorkers } from "../repositories/workers.js";
 import { fromMongoPromise } from "./helpers.js";
 import { desktopStaffProcedure, publicProcedure, router } from "./trpc.js";
@@ -61,7 +68,9 @@ export const desktopRouter = router({
             name: "desktopUser",
             execute: ({ mongodb }) =>
               fromMongoPromise(
-                findDesktopAdminUserById(mongodb, desktopSession.userId, ctx.webmasterEmail),
+                resolveActiveDesktopSessionUser(mongodb, desktopSession, {
+                  webmasterEmail: ctx.webmasterEmail,
+                }),
                 "Failed to resolve desktop user",
               ),
           })
@@ -70,6 +79,23 @@ export const desktopRouter = router({
             authenticated: Boolean(desktopUser),
             user: desktopUser,
           })),
+      );
+    }),
+    logout: desktopStaffProcedure.mutation(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "logout",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                revokeDesktopSession(mongodb, ctx.desktopSession.sid).then(() => ({
+                  loggedOut: true as const,
+                })),
+                "Failed to revoke desktop session",
+              ),
+          })
+          .run()
+          .map(({ logout }) => logout),
       );
     }),
     requestOtp: publicProcedure.input(desktopRequestOtpInputSchema).mutation(({ ctx, input }) => {
@@ -153,6 +179,48 @@ export const desktopRouter = router({
           })
           .run()
           .map(({ workers }) => buildDesktopWorkers(workers)),
+      );
+    }),
+  }),
+  clients: router({
+    list: desktopStaffProcedure
+      .input(desktopClientsPageInputSchema.optional())
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "clientsPage",
+              execute: ({ mongodb }) =>
+                fromMongoPromise(
+                  fetchDesktopClientsPage(mongodb, {
+                    offset: input?.offset,
+                    limit: input?.limit,
+                    search: input?.search,
+                  }),
+                  "Failed to load clients",
+                ),
+            })
+            .run()
+            .map(({ clientsPage }) => clientsPage),
+        );
+      }),
+  }),
+  bookings: router({
+    today: desktopStaffProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "todayBookings",
+            execute: ({ mongodb, desktopUser }) =>
+              fromMongoPromise(
+                fetchDesktopTodayBookings(mongodb, {
+                  allowedCenters: resolveDesktopAllowedCenters(desktopUser),
+                }),
+                "Failed to load today's bookings",
+              ),
+          })
+          .run()
+          .map(({ todayBookings }) => todayBookings),
       );
     }),
   }),

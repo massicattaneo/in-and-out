@@ -4,6 +4,7 @@ import {
   getTrpcLoggerMiddleware,
   unwrapOrThrowTRPC,
   type AuthProviders,
+  type DesktopActorKind,
   type UserRole,
 } from "@in-and-out/domain";
 import { initTRPC } from "@trpc/server";
@@ -20,7 +21,7 @@ import type { NewsletterTokenService } from "../newsletter/tokens.js";
 import type { OrderReceiptTokenService } from "../pdf/orderReceiptToken.js";
 import type { SabadellClient } from "../payments/sabadell.js";
 import { resolveAuthenticatedCustomer } from "../repositories/customerAccount.js";
-import { findDesktopAdminUserById } from "../repositories/desktopAuth.js";
+import { resolveActiveDesktopSessionUser } from "../repositories/desktopAuth.js";
 
 export interface TrpcContext {
   headers: Headers;
@@ -142,52 +143,75 @@ export const staffProcedure = roleProcedure(CENTER_STAFF_ROLES);
 /** Restricts access to beauty center administrators (`admin`). */
 export const adminProcedure = roleProcedure(["admin"]);
 
-/** Restricts access to authenticated desktop OTP sessions (`desktopRouter`). */
-export const desktopStaffProcedure = publicProcedure.use(async ({ ctx, next }) => {
-  const preStep = ctx.orchestrator.step({
-    name: "desktopUser",
-    options: { retries: 0 },
-    execute: ({ mongodb }) => {
-      const desktopSession = ctx.desktopSession;
-      if (!desktopSession) {
-        return errAsync(
-          apiError({
-            code: "UNAUTHORIZED",
-            message: "Desktop authentication required",
-            service: "desktop-auth",
+/** Restricts access to authenticated desktop OTP sessions, optionally filtered by actor kind (`admin`, `center`, `worker`). */
+export function desktopActorProcedure(allowedKinds?: readonly DesktopActorKind[]) {
+  return publicProcedure.use(async ({ ctx, next }) => {
+    const preStep = ctx.orchestrator.step({
+      name: "desktopUser",
+      options: { retries: 0 },
+      execute: ({ mongodb }) => {
+        const desktopSession = ctx.desktopSession;
+        if (!desktopSession) {
+          return errAsync(
+            apiError({
+              code: "UNAUTHORIZED",
+              message: "Desktop authentication required",
+              service: "desktop-auth",
+            }),
+          );
+        }
+
+        if (allowedKinds && !allowedKinds.includes(desktopSession.kind)) {
+          return errAsync(
+            apiError({
+              code: "FORBIDDEN",
+              message: "Insufficient desktop permissions",
+              service: "desktop-auth",
+            }),
+          );
+        }
+
+        return ResultAsync.fromPromise(
+          resolveActiveDesktopSessionUser(mongodb, desktopSession, {
+            webmasterEmail: ctx.webmasterEmail,
           }),
+          (error) =>
+            apiError({
+              code: "INTERNAL_SERVER_ERROR",
+              message: "Failed to resolve desktop user",
+              service: "mongodb",
+              originalError: error,
+            }),
+        ).andThen((desktopUser) =>
+          desktopUser
+            ? okAsync(desktopUser)
+            : errAsync(
+                apiError({
+                  code: "UNAUTHORIZED",
+                  message: "Desktop session expired or revoked",
+                  service: "desktop-auth",
+                }),
+              ),
         );
-      }
+      },
+    });
 
-      return ResultAsync.fromPromise(
-        findDesktopAdminUserById(mongodb, desktopSession.userId, ctx.webmasterEmail),
-        (error) =>
-          apiError({
-            code: "INTERNAL_SERVER_ERROR",
-            message: "Failed to resolve desktop user",
-            service: "mongodb",
-            originalError: error,
-          }),
-      ).andThen((desktopUser) =>
-        desktopUser
-          ? okAsync(desktopUser)
-          : errAsync(
-              apiError({
-                code: "UNAUTHORIZED",
-                message: "Desktop account is no longer active",
-                service: "desktop-auth",
-              }),
-            ),
-      );
-    },
+    const orchestrator = await unwrapOrThrowTRPC(preStep.preRun());
+    return next({
+      ctx: {
+        ...ctx,
+        desktopSession: ctx.desktopSession!,
+        orchestrator,
+      },
+    });
   });
+}
 
-  const orchestrator = await unwrapOrThrowTRPC(preStep.preRun());
-  return next({
-    ctx: {
-      ...ctx,
-      desktopSession: ctx.desktopSession!,
-      orchestrator,
-    },
-  });
-});
+/** Restricts access to any authenticated desktop OTP session (`admin`, `center`, or `worker`). */
+export const desktopStaffProcedure = desktopActorProcedure();
+
+/** Restricts access to desktop center terminal and admin accounts (`center` or `admin`). */
+export const desktopCenterProcedure = desktopActorProcedure(["center", "admin"]);
+
+/** Restricts access to desktop super-admin accounts (`admin`). */
+export const desktopAdminProcedure = desktopActorProcedure(["admin"]);

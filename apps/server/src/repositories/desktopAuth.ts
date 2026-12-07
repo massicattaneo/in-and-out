@@ -2,23 +2,46 @@ import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import {
   apiError,
   desktopUserSchema,
+  formatDesktopSubject,
+  resolveDesktopActorKind,
   type ApiError,
+  type DesktopAdminLevel,
   type DesktopRequestOtpResponse,
   type DesktopUser,
   type DesktopVerifyOtpResponse,
 } from "@in-and-out/domain";
 import type { Db } from "mongodb";
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
-import type { DesktopSessionTokenService } from "../auth/desktopSessionToken.js";
+import type {
+  DesktopSessionPayload,
+  DesktopSessionTokenService,
+} from "../auth/desktopSessionToken.js";
 import { buildDesktopAdminOtpEmailMessage, type AuthMailer } from "../auth/mailer.js";
 import { fetchActiveWorkers } from "./workers.js";
 
 export const DEFAULT_DESKTOP_WEBMASTER_EMAIL = "massi.cattaneo.it@gmail.com";
 const DESKTOP_OTP_CHALLENGES_COLLECTION = "desktop_otp_challenges";
+const DESKTOP_SESSIONS_COLLECTION = "desktop_sessions";
 const DESKTOP_OTP_TTL_MS = 10 * 60 * 1000;
 const DESKTOP_OTP_MAX_ATTEMPTS = 5;
 
-const EMPTY_PERMISSIONS = { pages: [], centers: [] } as const;
+function buildDesktopUserRecord(params: {
+  id: string;
+  name: string;
+  adminLevel: DesktopAdminLevel;
+  otp: string[];
+}): DesktopUser {
+  const kind = resolveDesktopActorKind(params.adminLevel);
+  return {
+    id: params.id,
+    name: params.name,
+    kind,
+    subject: formatDesktopSubject(kind, params.id),
+    permissions: { pages: [], centers: [] },
+    adminLevel: params.adminLevel,
+    otp: params.otp,
+  };
+}
 
 /** Static center/admin accounts mirroring legacy `apps/server/src/app/serverInfo.ts`. */
 export function buildStaticDesktopAdminUsers(
@@ -28,41 +51,36 @@ export function buildStaticDesktopAdminUsers(
   const sharedAdmins = Array.from(new Set(["carmencitamr26@hotmail.com", cleanWebmaster]));
 
   return [
-    {
+    buildDesktopUserRecord({
       id: "salitre",
       name: "Salitre",
-      permissions: { pages: [...EMPTY_PERMISSIONS.pages], centers: [...EMPTY_PERMISSIONS.centers] },
       adminLevel: 0,
       otp: sharedAdmins,
-    },
-    {
+    }),
+    buildDesktopUserRecord({
       id: "buenaventura",
       name: "Buenaventura",
-      permissions: { pages: [...EMPTY_PERMISSIONS.pages], centers: [...EMPTY_PERMISSIONS.centers] },
       adminLevel: 0,
       otp: sharedAdmins,
-    },
-    {
+    }),
+    buildDesktopUserRecord({
       id: "portanueva",
       name: "Puertanueva",
-      permissions: { pages: [...EMPTY_PERMISSIONS.pages], centers: [...EMPTY_PERMISSIONS.centers] },
       adminLevel: 0,
       otp: sharedAdmins,
-    },
-    {
+    }),
+    buildDesktopUserRecord({
       id: "maxi",
       name: "Maxi",
-      permissions: { pages: [...EMPTY_PERMISSIONS.pages], centers: [...EMPTY_PERMISSIONS.centers] },
       adminLevel: 2,
       otp: [cleanWebmaster],
-    },
-    {
+    }),
+    buildDesktopUserRecord({
       id: "carmen",
       name: "Carmen Mellado",
-      permissions: { pages: [...EMPTY_PERMISSIONS.pages], centers: [...EMPTY_PERMISSIONS.centers] },
       adminLevel: 2,
       otp: sharedAdmins,
-    },
+    }),
   ];
 }
 
@@ -81,13 +99,14 @@ export async function listDesktopAdminUsers(
   for (const worker of workers) {
     const email = worker.email?.trim().toLowerCase() ?? "";
     if (!email) continue;
-    const candidate = desktopUserSchema.safeParse({
-      id: worker._id,
-      name: worker.fullName.trim() || worker.label.trim(),
-      permissions: { pages: [], centers: [] },
-      adminLevel: 1,
-      otp: [email],
-    });
+    const candidate = desktopUserSchema.safeParse(
+      buildDesktopUserRecord({
+        id: worker._id,
+        name: worker.fullName.trim() || worker.label.trim(),
+        adminLevel: 1,
+        otp: [email],
+      }),
+    );
     if (candidate.success) {
       workerUsers.push(candidate.data);
     }
@@ -125,6 +144,17 @@ interface DesktopOtpChallengeDoc {
   attempts: number;
   expiresAtMs: number;
   createdAtMs: number;
+}
+
+export interface DesktopSessionDoc {
+  sid: string;
+  userId: string;
+  kind: DesktopUser["kind"];
+  subject: string;
+  adminLevel: DesktopAdminLevel;
+  createdAtMs: number;
+  expiresAtMs: number;
+  revokedAtMs: number | null;
 }
 
 /** Generates a 6-digit OTP for the selected desktop account and emails it to the configured recipients. */
@@ -188,7 +218,7 @@ export function requestDesktopOtp(
     ).andThen(() => {
       const to = options.isProduction ? adminUser.otp.join(", ") : webmasterEmail;
       if (!options.isProduction) {
-        console.info(`[desktop-auth] OTP for ${adminUser.name} (${adminUser.id}): ${otp}`);
+        console.info(`[desktop-auth] OTP for ${adminUser.subject}: ${otp}`);
       }
 
       if (!options.mailer) {
@@ -215,7 +245,7 @@ export function requestDesktopOtp(
   });
 }
 
-/** Verifies the 6-digit OTP for a desktop account and issues a signed desktop session bearer token. */
+/** Verifies the 6-digit OTP, creates a revocable `desktop_sessions` entry, and returns a signed bearer token. */
 export function verifyDesktopOtp(
   db: Db,
   input: { userId: string; code: string },
@@ -232,6 +262,7 @@ export function verifyDesktopOtp(
   const userId = input.userId.trim();
   const code = input.code.trim();
   const challengesCol = db.collection<DesktopOtpChallengeDoc>(DESKTOP_OTP_CHALLENGES_COLLECTION);
+  const sessionsCol = db.collection<DesktopSessionDoc>(DESKTOP_SESSIONS_COLLECTION);
 
   return ResultAsync.fromPromise(challengesCol.findOne({ userId }), (error) =>
     apiError({
@@ -304,11 +335,81 @@ export function verifyDesktopOtp(
         );
       }
 
-      const token = options.tokenService.signToken(adminUser.id, nowMs);
-      return okAsync({
-        token,
+      const signed = options.tokenService.signSession(
+        {
+          userId: adminUser.id,
+          adminLevel: adminUser.adminLevel,
+        },
+        nowMs,
+      );
+
+      return ResultAsync.fromPromise(
+        sessionsCol.insertOne({
+          sid: signed.payload.sid,
+          userId: signed.payload.userId,
+          kind: signed.payload.kind,
+          subject: signed.payload.subject,
+          adminLevel: signed.payload.adminLevel,
+          createdAtMs: signed.payload.iat,
+          expiresAtMs: signed.payload.exp,
+          revokedAtMs: null,
+        }),
+        (error) =>
+          apiError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: "Failed to create desktop session",
+            service: "mongodb",
+            originalError: error,
+          }),
+      ).map(() => ({
+        token: signed.token,
         user: adminUser,
-      });
+      }));
     });
   });
+}
+
+/** Validates both the server-side session (`desktop_sessions`) and the live desktop account identity. */
+export async function resolveActiveDesktopSessionUser(
+  db: Db,
+  session: DesktopSessionPayload,
+  options: { webmasterEmail?: string; nowMs?: number } = {},
+): Promise<DesktopUser | null> {
+  const nowMs = options.nowMs ?? Date.now();
+  const [sessionDoc, adminUser] = await Promise.all([
+    db.collection<DesktopSessionDoc>(DESKTOP_SESSIONS_COLLECTION).findOne({ sid: session.sid }),
+    findDesktopAdminUserById(db, session.userId, options.webmasterEmail),
+  ]);
+
+  if (!sessionDoc || !adminUser) return null;
+  if (sessionDoc.revokedAtMs !== null) return null;
+  if (sessionDoc.expiresAtMs < nowMs) return null;
+  if (sessionDoc.subject !== session.subject || sessionDoc.userId !== session.userId) {
+    return null;
+  }
+  if (adminUser.kind !== session.kind || adminUser.adminLevel !== session.adminLevel) {
+    return null;
+  }
+
+  return adminUser;
+}
+
+/** Resolves effective center IDs accessible to a desktop user (scoping `center` accounts to their own center). */
+export function resolveDesktopAllowedCenters(user: DesktopUser): string[] {
+  if (user.permissions.centers.length > 0) {
+    return [...user.permissions.centers];
+  }
+  if (user.kind === "center") {
+    return [user.id];
+  }
+  return [];
+}
+
+/** Revokes a desktop session by its unique session ID (`sid`). */
+export async function revokeDesktopSession(db: Db, sid: string, nowMs = Date.now()): Promise<void> {
+  const trimmed = sid.trim();
+  if (!trimmed) return;
+  await db
+    .collection<DesktopSessionDoc>(DESKTOP_SESSIONS_COLLECTION)
+    .updateOne({ sid: trimmed }, { $set: { revokedAtMs: nowMs } });
 }
