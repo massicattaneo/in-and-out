@@ -60,6 +60,21 @@ function scrollToSection(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+function isMobileViewport(): boolean {
+  if (isServer || typeof window === "undefined") return false;
+  if (typeof window.matchMedia === "function") {
+    return window.matchMedia("(max-width: 1023px)").matches;
+  }
+  return window.innerWidth < 1024;
+}
+
+function scrollToSectionAfterPaint(id: string) {
+  if (isServer || typeof window === "undefined") return;
+  window.requestAnimationFrame(() => {
+    scrollToSection(id);
+  });
+}
+
 function normalizeSearchText(value: string): string {
   return value
     .normalize("NFD")
@@ -557,10 +572,13 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
 
   const collapseAndScrollToStep2 = () => {
     setStep1Expanded(false);
-    if (!isServer && typeof window !== "undefined") {
-      window.requestAnimationFrame(() => {
-        scrollToSection("booking-step-2");
-      });
+    scrollToSectionAfterPaint("booking-step-2");
+  };
+
+  const handleSelectSlot = (slot: BookingSlot) => {
+    setSelectedSlot(slot);
+    if (isMobileViewport()) {
+      scrollToSectionAfterPaint("booking-summary");
     }
   };
 
@@ -635,6 +653,7 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
 
       availabilityCache.clear();
       setConfirmedBooking(result);
+      scrollToSectionAfterPaint("booking-confirmed");
       void auth.refreshNextBooking();
     } catch (err) {
       const msg = err && typeof err === "object" && "message" in err ? String(err.message) : "";
@@ -770,7 +789,10 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
                   tomorrowStr,
                 );
                 return (
-                  <div class="mx-auto max-w-2xl rounded-3xl border border-black/8 bg-white p-8 text-center shadow-lg md:p-10">
+                  <div
+                    id="booking-confirmed"
+                    class="mx-auto max-w-2xl scroll-mt-24 rounded-3xl border border-black/8 bg-white p-8 text-center shadow-lg md:p-10"
+                  >
                     <div class="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#d3edc4] text-2xl font-bold text-[#36671b]">
                       ✓
                     </div>
@@ -1557,7 +1579,7 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
                                               return (
                                                 <button
                                                   type="button"
-                                                  onClick={() => setSelectedSlot(slot)}
+                                                  onClick={() => handleSelectSlot(slot)}
                                                   aria-pressed={active()}
                                                   class={`cursor-pointer rounded-xl border py-2.5 text-center text-sm font-semibold tabular-nums transition-all ${
                                                     active()
@@ -1587,7 +1609,10 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
             </div>
 
             {/* Right 5/4 cols: Sticky Summary Sidebar */}
-            <aside class="lg:sticky lg:top-24 lg:col-span-5 xl:col-span-4">
+            <aside
+              id="booking-summary"
+              class="scroll-mt-24 lg:sticky lg:top-24 lg:col-span-5 xl:col-span-4"
+            >
               <div class="rounded-3xl border border-black/8 bg-white p-6 shadow-md md:p-7">
                 <h2 class="font-display text-xl font-bold text-[#111111] uppercase">
                   {t(COPY.booking.summaryTitle)}

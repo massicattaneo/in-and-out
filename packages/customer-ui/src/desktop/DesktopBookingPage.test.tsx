@@ -386,4 +386,154 @@ describe("DesktopBookingPage", () => {
     await expect.element(screen.getByText("Tratamiento 5")).toBeVisible();
     await expect.element(screen.getByText("Tratamiento 1")).not.toBeInTheDocument();
   });
+
+  it("auto-scrolls to summary when selecting a slot on mobile and to the confirmation card when confirmed", async () => {
+    const authClient = createMockAuthClient();
+    const fetchAuth = vi.fn(async (): Promise<AuthMeResponse> => ({
+      authenticated: true,
+      user: {
+        id: "user-1",
+        email: "lucia@example.com",
+        name: "Lucia",
+        surname: null,
+        phone: null,
+        emailVerified: true,
+        role: "customer",
+        legacyUserId: null,
+        preferredLocale: "es",
+        notifications: null,
+      },
+      providers: { google: false, apple: false },
+    }));
+
+    const fetchAvailability = vi.fn(
+      async (input: {
+        date: string;
+        treatmentIds: string[];
+      }): Promise<BookingAvailabilityResponse> => ({
+        date: input.date,
+        bookingOnlineEnabled: true,
+        totalDurationMinutes: input.treatmentIds.length * 15,
+        centers: [
+          {
+            centerId: "salitre",
+            centerIndex: 0,
+            closed: false,
+            slots: [
+              {
+                start: Date.now() + 86_400_000,
+                end: Date.now() + 86_400_000 + 1200_000,
+                durationMinutes: 20,
+                timeLabel: "10:30",
+                endTimeLabel: "10:50",
+                availableCount: 1,
+              },
+            ],
+          },
+        ],
+      }),
+    );
+
+    const createBooking = vi.fn(
+      async (input: CreateBookingInput): Promise<CreatedBookingResponse> => ({
+        id: "bkg-mobile-1",
+        start: input.start,
+        end: input.start + 1200_000,
+        durationMinutes: 20,
+        timeLabel: "10:30",
+        endTimeLabel: "10:50",
+        centerId: input.centerId,
+        centerLabel: "Salitre",
+        centerAddress: "C. Salitre, 11",
+        treatments: input.treatmentIds,
+        summary: "Cejas con hilo",
+        workerName: "Marta",
+      }),
+    );
+
+    const originalMatchMedia = window.matchMedia;
+    const matchMediaSpy = vi.spyOn(window, "matchMedia").mockImplementation((query: string) => {
+      if (query === "(max-width: 1023px)") {
+        return {
+          matches: true,
+          media: query,
+          onchange: null,
+          addListener: () => {},
+          removeListener: () => {},
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          dispatchEvent: () => false,
+        } as MediaQueryList;
+      }
+      return originalMatchMedia.call(window, query);
+    });
+
+    const scrolledIds: string[] = [];
+    const scrollIntoViewSpy = vi
+      .spyOn(HTMLElement.prototype, "scrollIntoView")
+      .mockImplementation(function (this: HTMLElement) {
+        scrolledIds.push(this.id);
+      });
+
+    try {
+      const history = createMemoryHistory();
+      history.set({ value: "/es/reservar" });
+
+      const screen = render(() => (
+        <CustomerPlatformProvider
+          adapter={{ platform: "web", authClient, apiClient: {} as ApiClient }}
+        >
+          <MemoryRouter
+            history={history}
+            root={(routeProps) => (
+              <DesktopShell
+                initialLocale="es"
+                fetchAuth={fetchAuth}
+                initialCenters={CENTERS}
+                initialTreatments={TREATMENTS}
+                initialMostRequested={TREATMENTS.slice(0, 2)}
+                initialBonuses={BONUSES}
+              >
+                {routeProps.children}
+              </DesktopShell>
+            )}
+          >
+            <Route
+              path="/es/reservar"
+              component={() => (
+                <DesktopBookingPage
+                  initialDate={toMadridDateStr()}
+                  initialCenterId="salitre"
+                  fetchAvailability={fetchAvailability}
+                  createBooking={createBooking}
+                />
+              )}
+            />
+          </MemoryRouter>
+        </CustomerPlatformProvider>
+      ));
+
+      await screen
+        .getByRole("button", { name: /Cejas con hilo/i })
+        .first()
+        .click();
+
+      await expect.element(screen.getByRole("button", { name: "10:30" })).toBeVisible();
+      await screen.getByRole("button", { name: "10:30" }).click();
+
+      await vi.waitFor(() => {
+        expect(scrolledIds).toContain("booking-summary");
+      });
+
+      await screen.getByRole("button", { name: /Confirmar cita/i }).click();
+      await expect.element(screen.getByText(/¡Tu cita ha sido confirmada!/i)).toBeVisible();
+
+      await vi.waitFor(() => {
+        expect(scrolledIds).toContain("booking-confirmed");
+      });
+    } finally {
+      scrollIntoViewSpy.mockRestore();
+      matchMediaSpy.mockRestore();
+    }
+  });
 });

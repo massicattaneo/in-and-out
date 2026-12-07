@@ -105,7 +105,8 @@ function getTrpcLoggerMiddleware<
       opts.ctx.logger.info({
         requestId: opts.ctx.requestId,
         path: opts.path,
-        timestamp: start,
+        input: await opts.getRawInput(),
+        start: new Date(start).toISOString(),
         totalDurationMs: Date.now() - start,
         steps,
       });
@@ -119,7 +120,8 @@ function getTrpcLoggerMiddleware<
             message: res.error.message,
             cause: res.error.cause,
           }),
-          timestamp: start,
+          input: await opts.getRawInput(),
+          start: new Date(start).toISOString(),
           totalDurationMs: Date.now() - start,
           steps,
         });
