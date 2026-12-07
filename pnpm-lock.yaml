@@ -532,6 +532,9 @@ importers:
       '@in-and-out/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@in-and-out/server':
+        specifier: workspace:*
+        version: link:../server
       '@in-and-out/ui':
         specifier: workspace:*
         version: link:../../packages/ui

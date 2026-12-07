@@ -1,10 +1,13 @@
 import { createApiClient } from "@in-and-out/api-client";
-import { renderSeoHeadTags, type SeoCollector } from "@in-and-out/customer-ui";
+import { renderSeoHeadTags, type SeoCollector } from "@in-and-out/customer-ui/desktop/seo";
 import { generateHydrationScript, renderToStringAsync } from "solid-js/web";
 import { App } from "./app";
 
 export interface RenderOptions {
   headers?: Headers;
+  apiBaseUrl?: string;
+  clientApiBaseUrl?: string;
+  fetchImpl?: typeof fetch;
 }
 
 export async function render(
@@ -12,6 +15,7 @@ export async function render(
   options?: RenderOptions,
 ): Promise<{ head: string; html: string }> {
   const apiBaseUrl =
+    options?.apiBaseUrl ??
     process.env.API_URL ??
     process.env.VITE_API_URL ??
     import.meta.env.VITE_API_URL ??
@@ -31,6 +35,7 @@ export async function render(
 
   const apiClient = createApiClient({
     baseUrl: apiBaseUrl,
+    fetchImpl: options?.fetchImpl,
     getHeaders: Object.keys(forwardedHeaders).length > 0 ? () => forwardedHeaders : undefined,
   });
 
@@ -55,7 +60,11 @@ export async function render(
   const seoHead = seoCollector.current
     ? renderSeoHeadTags(seoCollector.current, seoCollector.siteOrigin)
     : "";
+  const apiBaseScript =
+    options?.clientApiBaseUrl !== undefined
+      ? `<script>window.__INOUT_API_BASE__=${JSON.stringify(options.clientApiBaseUrl).replace(/</g, "\\u003c")};</script>`
+      : "";
   const hydration = generateHydrationScript();
-  const head = seoHead ? `${seoHead}\n    ${hydration}` : hydration;
+  const head = [seoHead, apiBaseScript, hydration].filter(Boolean).join("\n    ");
   return { head, html };
 }

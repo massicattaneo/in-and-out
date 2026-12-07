@@ -87,6 +87,8 @@ export function ProductCard(props: ProductCardProps) {
           <img
             src={imgSrc()}
             alt={displayTitle()}
+            loading="lazy"
+            decoding="async"
             onError={() => {
               const fallback = resolveBrandImage(props.product.brand);
               if (imgSrc() !== fallback) {

@@ -79,6 +79,8 @@ function MosaicTile(props: { item: MosaicTileItem; containerClass: string; aspec
     <img
       src={errored() ? props.item.fallback : props.item.src}
       alt={props.item.alt}
+      loading="lazy"
+      decoding="async"
       onError={() => {
         if (!errored() && props.item.src !== props.item.fallback) {
           setErrored(true);
@@ -195,11 +197,18 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
       {/* 1. HERO FULL-SCREEN EDITORIAL WITH OVERLAY & MANZANA */}
       <section class="relative flex min-h-[calc(100dvh-4.5rem)] flex-col justify-between overflow-hidden bg-[#111111] text-white">
         {/* Full-bleed background portrait */}
-        <img
-          src="/assets/images/hero-beauty.jpg"
-          alt="In&Out Belleza Málaga — Rostro y piel luminosa"
-          class="animate-hero-zoom pointer-events-none absolute inset-0 h-full w-full object-cover object-[75%_20%]"
-        />
+        <picture>
+          <source srcset="/assets/images/hero-beauty.webp" type="image/webp" />
+          <img
+            src="/assets/images/hero-beauty.jpg"
+            alt="In&Out Belleza Málaga — Rostro y piel luminosa"
+            width="1376"
+            height="768"
+            fetchpriority="high"
+            decoding="sync"
+            class="animate-hero-zoom pointer-events-none absolute inset-0 h-full w-full object-cover object-[75%_20%]"
+          />
+        </picture>
 
         {/* Editorial gradient scrims for crisp contrast */}
         <div
@@ -212,23 +221,35 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
         />
 
         {/* Subtle oversized brand manzana watermark on left */}
-        <img
-          src="/assets/images/manzana.png"
-          alt=""
-          aria-hidden="true"
-          class="pointer-events-none absolute top-1/2 -left-16 h-[440px] w-[440px] -translate-y-1/2 object-contain opacity-[0.09] blur-[1px] select-none"
-        />
+        <picture>
+          <source srcset="/assets/images/manzana.webp" type="image/webp" />
+          <img
+            src="/assets/images/manzana.png"
+            alt=""
+            aria-hidden="true"
+            width="451"
+            height="519"
+            decoding="async"
+            class="pointer-events-none absolute top-1/2 -left-16 h-[440px] w-[440px] -translate-y-1/2 object-contain opacity-[0.09] blur-[1px] select-none"
+          />
+        </picture>
 
         {/* Main overlaid content */}
         <div class="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 items-center px-6 py-16 xl:px-8">
-          <div class="animate-fade-up max-w-2xl">
+          <div class="max-w-2xl">
             <div class="flex items-center gap-4">
               <div class="animate-float flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 p-2.5 shadow-lg backdrop-blur-md">
-                <img
-                  src="/assets/images/manzana.png"
-                  alt="Manzana In&Out Belleza"
-                  class="h-full w-full object-contain drop-shadow-[0_4px_12px_rgba(86,171,41,0.45)]"
-                />
+                <picture class="h-full w-full">
+                  <source srcset="/assets/images/manzana.webp" type="image/webp" />
+                  <img
+                    src="/assets/images/manzana.png"
+                    alt="Manzana In&Out Belleza"
+                    width="451"
+                    height="519"
+                    decoding="async"
+                    class="h-full w-full object-contain drop-shadow-[0_4px_12px_rgba(86,171,41,0.45)]"
+                  />
+                </picture>
               </div>
 
               <div class="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-black/40 px-4 py-2 text-xs font-semibold text-stone-100 backdrop-blur-md">
@@ -267,7 +288,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
         {/* Bottom glass strip: Málaga studios from DB */}
         <Suspense>
           <Show when={centers().length > 0}>
-            <div class="animate-fade-up-delay-1 relative z-10 border-t border-white/15 bg-black/45 backdrop-blur-md">
+            <div class="relative z-10 border-t border-white/15 bg-black/45 backdrop-blur-md">
               <div class="mx-auto grid max-w-[1440px] grid-cols-1 divide-y divide-white/10 px-6 sm:grid-cols-3 sm:divide-x sm:divide-y-0 xl:px-8">
                 <For each={centers()}>
                   {(center) => {
@@ -439,6 +460,8 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
                         <img
                           src={product.image}
                           alt={t(product.title)}
+                          loading="lazy"
+                          decoding="async"
                           class="card-photo-zoom h-full w-full object-cover"
                         />
                         <Show when={product.badge}>

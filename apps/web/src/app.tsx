@@ -1,32 +1,108 @@
 import { createApiClient, type ApiClient } from "@in-and-out/api-client";
-import {
-  CustomerPlatformProvider,
-  DesktopAccountPage,
-  DesktopAuthPage,
-  DesktopBeautyPartiesPage,
-  DesktopBeautyPartyDetailPage,
-  DesktopBonusesPage,
-  DesktopBookingPage,
-  DesktopCareersPage,
-  DesktopGiftCardPage,
-  DesktopGiftPage,
-  DesktopHomePage,
-  DesktopNewsDetailPage,
-  DesktopNewsPage,
-  DesktopPrivacyPage,
-  DesktopProductCategoryPage,
-  DesktopProductDetailPage,
-  DesktopProductsPage,
-  DesktopShell,
-  DesktopTermsPage,
-  DesktopTreatmentCategoryPage,
-  DesktopTreatmentDetailPage,
-  DesktopTreatmentsPage,
-  detectLocaleFromPath,
-  type SeoCollector,
-} from "@in-and-out/customer-ui";
+import { CustomerPlatformProvider } from "@in-and-out/customer-ui/CustomerHomePage";
+import { DesktopHomePage } from "@in-and-out/customer-ui/desktop/DesktopHomePage";
+import { DesktopShell } from "@in-and-out/customer-ui/desktop/DesktopShell";
+import type { SeoCollector } from "@in-and-out/customer-ui/desktop/seo";
+import { detectLocaleFromPath } from "@in-and-out/customer-ui/desktop/treatmentHelpers";
 import { Navigate, Route, Router } from "@solidjs/router";
+import { lazy } from "solid-js";
 import { isServer } from "solid-js/web";
+
+const DesktopAccountPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopAccountPage").then((m) => ({
+    default: m.DesktopAccountPage,
+  })),
+);
+const DesktopAuthPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopAuthPage").then((m) => ({
+    default: m.DesktopAuthPage,
+  })),
+);
+const DesktopBeautyPartiesPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopBeautyPartiesPage").then((m) => ({
+    default: m.DesktopBeautyPartiesPage,
+  })),
+);
+const DesktopBeautyPartyDetailPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopBeautyPartyDetailPage").then((m) => ({
+    default: m.DesktopBeautyPartyDetailPage,
+  })),
+);
+const DesktopBonusesPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopBonusesPage").then((m) => ({
+    default: m.DesktopBonusesPage,
+  })),
+);
+const DesktopBookingPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopBookingPage").then((m) => ({
+    default: m.DesktopBookingPage,
+  })),
+);
+const DesktopCareersPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopCareersPage").then((m) => ({
+    default: m.DesktopCareersPage,
+  })),
+);
+const DesktopGiftCardPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopGiftCardPage").then((m) => ({
+    default: m.DesktopGiftCardPage,
+  })),
+);
+const DesktopGiftPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopGiftPage").then((m) => ({
+    default: m.DesktopGiftPage,
+  })),
+);
+const DesktopNewsDetailPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopNewsDetailPage").then((m) => ({
+    default: m.DesktopNewsDetailPage,
+  })),
+);
+const DesktopNewsPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopNewsPage").then((m) => ({
+    default: m.DesktopNewsPage,
+  })),
+);
+const DesktopPrivacyPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopPrivacyPage").then((m) => ({
+    default: m.DesktopPrivacyPage,
+  })),
+);
+const DesktopProductCategoryPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopProductCategoryPage").then((m) => ({
+    default: m.DesktopProductCategoryPage,
+  })),
+);
+const DesktopProductDetailPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopProductDetailPage").then((m) => ({
+    default: m.DesktopProductDetailPage,
+  })),
+);
+const DesktopProductsPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopProductsPage").then((m) => ({
+    default: m.DesktopProductsPage,
+  })),
+);
+const DesktopTermsPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopTermsPage").then((m) => ({
+    default: m.DesktopTermsPage,
+  })),
+);
+const DesktopTreatmentCategoryPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopTreatmentCategoryPage").then((m) => ({
+    default: m.DesktopTreatmentCategoryPage,
+  })),
+);
+const DesktopTreatmentDetailPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopTreatmentDetailPage").then((m) => ({
+    default: m.DesktopTreatmentDetailPage,
+  })),
+);
+const DesktopTreatmentsPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopTreatmentsPage").then((m) => ({
+    default: m.DesktopTreatmentsPage,
+  })),
+);
 
 export interface AppProps {
   apiBaseUrl?: string;

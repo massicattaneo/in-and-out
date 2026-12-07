@@ -7,6 +7,8 @@
     "node": ">=24.19.0"
   },
   "exports": {
+    "./app": "./src/app.ts",
+    "./bootstrap": "./src/bootstrap.ts",
     "./router": "./src/trpc/router.ts"
   },
   "scripts": {
@@ -19,7 +21,7 @@
     "db:translate:products": "tsx --env-file-if-exists=.env.local src/scripts/translate-products-db.ts",
     "db:translate:treatments": "tsx --env-file-if-exists=.env.local src/scripts/translate-treatments-db.ts",
     "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/index.js",
+    "start": "NODE_ENV=production tsx --env-file-if-exists=.env.local dist/index.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

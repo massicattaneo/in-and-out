@@ -63,11 +63,16 @@ function DesktopTreatmentsSectionContent(props: DesktopTreatmentsSectionProps) {
                 href={href()}
                 class="group relative flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-3xl bg-[#111111] text-left text-white shadow-sm transition-shadow hover:shadow-lg"
               >
-                <img
-                  src={cat.image}
-                  alt={t(cat.title)}
-                  class="card-photo-zoom absolute inset-0 h-full w-full object-cover"
-                />
+                <picture>
+                  <source srcset={cat.image.replace(/\.jpg$/, ".webp")} type="image/webp" />
+                  <img
+                    src={cat.image}
+                    alt={t(cat.title)}
+                    loading="lazy"
+                    decoding="async"
+                    class="card-photo-zoom absolute inset-0 h-full w-full object-cover"
+                  />
+                </picture>
                 <div class="absolute inset-0 bg-gradient-to-t from-black/88 via-black/25 to-transparent" />
 
                 <div class="relative z-10 p-6">

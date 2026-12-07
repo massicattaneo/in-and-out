@@ -96,6 +96,8 @@ function HighlightCard(props: {
       <img
         src={imgSrc()}
         alt={title()}
+        loading="lazy"
+        decoding="async"
         onError={() => {
           if (imgSrc() !== props.card.fallbackImage) {
             setImgSrc(props.card.fallbackImage);
@@ -206,6 +208,8 @@ function DesktopHighlightsContent(props: { onOpenDetail: (item: HomeHighlightCar
                 <img
                   src={promo.image}
                   alt={t(promo.title)}
+                  loading="lazy"
+                  decoding="async"
                   class="card-photo-zoom absolute inset-0 h-full w-full object-cover"
                 />
                 <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />

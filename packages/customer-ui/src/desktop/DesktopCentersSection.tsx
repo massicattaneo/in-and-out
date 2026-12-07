@@ -107,6 +107,8 @@ function DesktopCentersSectionContent(props: DesktopCentersSectionProps) {
                 <img
                   src={getCenterImage(center().id)}
                   alt={getCenterDisplayName(center())}
+                  loading="lazy"
+                  decoding="async"
                   class="h-full w-full object-cover transition-transform duration-500"
                 />
                 <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />

@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./CustomerHomePage": "./src/CustomerHomePage.tsx",
+    "./desktop/treatmentHelpers": "./src/desktop/treatmentHelpers.ts",
+    "./desktop/*": "./src/desktop/*.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

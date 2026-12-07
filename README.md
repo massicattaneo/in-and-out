@@ -143,6 +143,51 @@ pnpm dev
 
 ---
 
+## Building & Running Production Bundles Locally
+
+### Option A: Single-Process Unified Server (EvenNode / Single Port)
+
+To run both the backend API (`/trpc/*`, `/api/*`, `/google/drive/*`, `/uploads/*`) and the SolidJS SSR web server (`/es/*`, `/en/*`, `/assets/*`, `/favicon.ico`) inside **one Node process** on `process.env.PORT` (default `3000`):
+
+1. **Build the workspace bundles:**
+
+   ```bash
+   pnpm build
+   ```
+
+2. **Start the unified production entrypoint:**
+
+   ```bash
+   pnpm start
+   ```
+
+   This executes `apps/web/dist/node/unified.js` with `NODE_ENV=production`, serving both API and SSR on the same origin (`http://localhost:3000` locally, or `process.env.PORT` on EvenNode) and calling the API in-memory during SSR. Locally it automatically loads `apps/server/.env.local` and `apps/web/.env.local` if present.
+
+### Option B: Separate 2-Process Production Servers
+
+If deploying `apps/server` and `apps/web` as two separate services:
+
+1. **Build both apps:**
+
+   ```bash
+   pnpm --filter @in-and-out/server build
+   pnpm --filter @in-and-out/web build
+   ```
+
+2. **Start the built servers in two terminals (`NODE_ENV=production`):**
+
+   ```bash
+   # Terminal 1: Backend API server (`apps/server/dist/index.js` on port 4000)
+   pnpm --filter @in-and-out/server start
+
+   # Terminal 2: Web SSR server (`apps/web/dist/node/server.js` on port 3000)
+   pnpm --filter @in-and-out/web start
+   ```
+
+For Lighthouse audits on `http://localhost:3000/es`, run Chrome/Lighthouse in an **Incognito** window against the built `start` server rather than `pnpm dev`.
+
+---
+
 ## Testing, Linting & Building
 
 ```bash

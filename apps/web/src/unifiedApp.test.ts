@@ -1,0 +1,40 @@
+import { Hono } from "hono";
+import { describe, expect, it } from "vitest";
+import { createUnifiedApp } from "./unifiedApp.js";
+
+describe("createUnifiedApp", () => {
+  it("routes API and media paths to apiApp and SSR/static routes to webHono", async () => {
+    const apiApp = new Hono();
+    apiApp.all("/trpc/*", (c) => c.json({ target: "api", path: c.req.path }));
+    apiApp.all("/api/*", (c) => c.json({ target: "api", path: c.req.path }));
+    apiApp.get("/google/drive/*", (c) => c.json({ target: "api", path: c.req.path }));
+    apiApp.get("/uploads/*", (c) => c.json({ target: "api", path: c.req.path }));
+
+    const webHono = new Hono();
+    webHono.all("*", (c) => c.json({ target: "web", path: c.req.path }));
+
+    const unified = createUnifiedApp({ apiApp, webHono });
+
+    const healthRes = await unified.request("http://localhost:3000/health");
+    expect(healthRes.status).toBe(200);
+    await expect(healthRes.json()).resolves.toEqual({ ok: true, service: "in-and-out-unified" });
+
+    for (const apiPath of [
+      "/trpc/health.check",
+      "/api/auth/session",
+      "/api/careers/apply",
+      "/google/drive/treatments/cejas.jpg",
+      "/uploads/photo.jpg",
+    ]) {
+      const res = await unified.request(`http://localhost:3000${apiPath}`);
+      expect(res.status).toBe(200);
+      await expect(res.json()).resolves.toEqual({ target: "api", path: apiPath });
+    }
+
+    for (const webPath of ["/es", "/en/privacy", "/favicon.ico", "/assets/index.js"]) {
+      const res = await unified.request(`http://localhost:3000${webPath}`);
+      expect(res.status).toBe(200);
+      await expect(res.json()).resolves.toEqual({ target: "web", path: webPath });
+    }
+  });
+});

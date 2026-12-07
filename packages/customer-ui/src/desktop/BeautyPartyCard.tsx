@@ -74,6 +74,8 @@ export function BeautyPartyCard(props: BeautyPartyCardProps) {
           <img
             src={imgSrc()}
             alt={displayTitle()}
+            loading="lazy"
+            decoding="async"
             onError={() => {
               if (imgSrc() !== DEFAULT_BEAUTY_PARTY_IMAGE) {
                 setImgSrc(DEFAULT_BEAUTY_PARTY_IMAGE);
