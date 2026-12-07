@@ -364,6 +364,26 @@ export function registerLocaleRedirects(hono: Hono) {
     return c.redirect(`/en/terms${search}`, 301);
   });
 
+  hono.get("/newsletter", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/newsletter${search}`, 301);
+  });
+
+  hono.get("/newsletter/", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/newsletter${search}`, 301);
+  });
+
+  hono.get("/es/newsletter/", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/newsletter${search}`, 301);
+  });
+
+  hono.get("/en/newsletter/", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/newsletter${search}`, 301);
+  });
+
   hono.get("/comentarios", (c) => {
     const search = new URL(c.req.url).search;
     return c.redirect(`/es/comentarios${search}`, 301);

@@ -11,6 +11,7 @@ import type { Db } from "mongodb";
 import pino from "pino";
 import type { AuthInstance } from "../auth/auth.js";
 import type { AuthMailer } from "../auth/mailer.js";
+import type { NewsletterTokenService } from "../newsletter/tokens.js";
 import type { SabadellClient } from "../payments/sabadell.js";
 import { resolveAuthenticatedCustomer } from "../repositories/customerAccount.js";
 
@@ -21,6 +22,9 @@ export interface TrpcContext {
   db: Db | null;
   mailer?: AuthMailer;
   sabadell?: SabadellClient;
+  newsletterTokens?: NewsletterTokenService;
+  webOrigin?: string;
+  apiOrigin?: string;
   requestId: string;
   logger: ReturnType<typeof pino>;
 }

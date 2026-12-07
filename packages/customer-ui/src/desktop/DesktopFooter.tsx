@@ -1,5 +1,6 @@
 import { InOutLogo } from "@in-and-out/ui";
 import { createSignal, For, Show, Suspense } from "solid-js";
+import { useCustomerPlatform } from "../CustomerHomePage";
 import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
@@ -11,23 +12,46 @@ import {
   getCommentsBasePath,
   getGiftBasePath,
   getLocaleBasePath,
+  getNewsletterBasePath,
   getPrivacyBasePath,
   getTermsBasePath,
   getTreatmentsBasePath,
 } from "./treatmentHelpers";
 
+type FooterNewsletterState = "idle" | "submitting" | "subscribed" | "pending" | "error";
+
 /** Full multi-column desktop footer with Málaga studios, navigation, newsletter, and legal details. */
 export function DesktopFooter() {
+  const platform = useCustomerPlatform();
   const { locale, t } = useLocale();
   const { centers, selectCenter } = useCenters();
   const [email, setEmail] = createSignal("");
-  const [subscribed, setSubscribed] = createSignal(false);
+  const [status, setStatus] = createSignal<FooterNewsletterState>("idle");
 
-  const handleSubscribe = (event: SubmitEvent) => {
+  const handleSubscribe = async (event: SubmitEvent) => {
     event.preventDefault();
-    if (!email().trim()) return;
-    setSubscribed(true);
-    setEmail("");
+    const trimmed = email().trim();
+    if (!trimmed || status() === "submitting") return;
+
+    setStatus("submitting");
+    const subscribeMutation = platform().apiClient?.newsletter?.subscribe?.mutate;
+    if (!subscribeMutation) {
+      setStatus("pending");
+      setEmail("");
+      return;
+    }
+
+    try {
+      const response = await subscribeMutation({
+        email: trimmed,
+        locale: locale(),
+        source: "footer",
+      });
+      setStatus(response.status === "subscribed" ? "subscribed" : "pending");
+      setEmail("");
+    } catch {
+      setStatus("error");
+    }
   };
 
   return (
@@ -156,10 +180,12 @@ export function DesktopFooter() {
               {t(COPY.footer.newsletterDesc)}
             </p>
             <Show
-              when={!subscribed()}
+              when={status() !== "subscribed" && status() !== "pending"}
               fallback={
                 <div class="mt-4 rounded-xl border border-[#56ab29]/40 bg-[#56ab29]/15 px-4 py-3 text-xs font-medium text-[#d3edc4]">
-                  {t(COPY.footer.newsletterSuccess)}
+                  {status() === "subscribed"
+                    ? t(COPY.footer.newsletterSuccess)
+                    : t(COPY.footer.newsletterPending)}
                 </div>
               }
             >
@@ -168,18 +194,35 @@ export function DesktopFooter() {
                   type="email"
                   required
                   value={email()}
-                  onInput={(e) => setEmail(e.currentTarget.value)}
+                  onInput={(e) => {
+                    setEmail(e.currentTarget.value);
+                    if (status() === "error") setStatus("idle");
+                  }}
                   placeholder={t(COPY.footer.newsletterPlaceholder)}
                   class="min-w-0 flex-1 rounded-xl border border-white/15 bg-white/8 px-3.5 py-2.5 text-xs text-white placeholder:text-stone-500 focus:border-[#56ab29] focus:outline-none"
                 />
                 <button
                   type="submit"
-                  class="shrink-0 cursor-pointer rounded-xl bg-[#56ab29] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#36671b]"
+                  disabled={status() === "submitting"}
+                  class="shrink-0 cursor-pointer rounded-xl bg-[#56ab29] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#36671b] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {t(COPY.footer.newsletterButton)}
+                  {status() === "submitting"
+                    ? t(COPY.footer.newsletterSubmitting)
+                    : t(COPY.footer.newsletterButton)}
                 </button>
               </form>
+              <Show when={status() === "error"}>
+                <p class="mt-2 text-xs text-rose-300" role="alert">
+                  {t(COPY.footer.newsletterError)}
+                </p>
+              </Show>
             </Show>
+            <a
+              href={getNewsletterBasePath(locale())}
+              class="mt-3 inline-block text-[11px] text-stone-400 underline-offset-4 transition-colors hover:text-stone-200 hover:underline"
+            >
+              {t(COPY.footer.newsletterManageLink)}
+            </a>
           </div>
         </div>
 

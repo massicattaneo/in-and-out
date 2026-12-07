@@ -10,6 +10,7 @@ import {
 function createAccountFakeDb() {
   const userUpdates: Array<{ filter: unknown; update: unknown }> = [];
   const legacyUpdates: Array<{ filter: unknown; update: unknown }> = [];
+  const newsletterSyncUpdates: Array<{ filter: unknown; update: unknown }> = [];
 
   const legacyDoc = {
     _id: "641f447ae6e56816dae57001",
@@ -145,11 +146,20 @@ function createAccountFakeDb() {
           }),
         };
       }
+      if (name === "newsletter_subscribers") {
+        return {
+          findOne: async () => null,
+          updateOne: vi.fn(async (filter: unknown, update: unknown) => {
+            newsletterSyncUpdates.push({ filter, update });
+            return { matchedCount: 0, modifiedCount: 0, upsertedCount: 1 };
+          }),
+        };
+      }
       throw new Error(`Unexpected collection: ${name}`);
     },
   } as unknown as Db;
 
-  return { db, userUpdates, legacyUpdates, legacyDoc };
+  return { db, userUpdates, legacyUpdates, newsletterSyncUpdates, legacyDoc };
 }
 
 describe("customerAccount repository", () => {
@@ -210,7 +220,7 @@ describe("customerAccount repository", () => {
   });
 
   it("updates both Better Auth user and linked legacy user profile", async () => {
-    const { db, userUpdates, legacyUpdates } = createAccountFakeDb();
+    const { db, userUpdates, legacyUpdates, newsletterSyncUpdates } = createAccountFakeDb();
     const updated = await updateCustomerProfile(
       db,
       {
@@ -233,5 +243,6 @@ describe("customerAccount repository", () => {
     expect(updated.preferredLocale).toBe("en");
     expect(userUpdates.length).toBeGreaterThanOrEqual(1);
     expect(legacyUpdates).toHaveLength(1);
+    expect(newsletterSyncUpdates).toHaveLength(1);
   });
 });

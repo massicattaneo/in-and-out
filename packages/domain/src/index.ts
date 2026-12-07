@@ -41,6 +41,7 @@ export * from "./schemas/careers.js";
 export * from "./schemas/catalog.js";
 export * from "./schemas/collections.js";
 export * from "./schemas/commerce.js";
+export * from "./schemas/newsletter.js";
 export * from "./schemas/primitives.js";
 export * from "./schemas/scheduling.js";
 export * from "./schemas/studio.js";

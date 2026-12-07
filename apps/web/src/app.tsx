@@ -77,6 +77,11 @@ const DesktopNewsPage = lazy(() =>
     default: m.DesktopNewsPage,
   })),
 );
+const DesktopNewsletterPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopNewsletterPage").then((m) => ({
+    default: m.DesktopNewsletterPage,
+  })),
+);
 const DesktopPrivacyPage = lazy(() =>
   import("@in-and-out/customer-ui/desktop/DesktopPrivacyPage").then((m) => ({
     default: m.DesktopPrivacyPage,
@@ -195,6 +200,7 @@ export function App(props: AppProps = {}) {
         <Route path="/es/novedades/:newsSlug" component={DesktopNewsDetailPage} />
         <Route path="/es/comentarios" component={DesktopCommentsPage} />
         <Route path="/es/trabaja-con-nosotros" component={DesktopCareersPage} />
+        <Route path="/es/newsletter" component={DesktopNewsletterPage} />
         <Route path="/es/privacidad" component={DesktopPrivacyPage} />
         <Route path="/es/terminos-y-condiciones" component={DesktopTermsPage} />
         <Route path="/en" component={DesktopHomePage} />
@@ -223,6 +229,7 @@ export function App(props: AppProps = {}) {
         <Route path="/en/news/:newsSlug" component={DesktopNewsDetailPage} />
         <Route path="/en/comments" component={DesktopCommentsPage} />
         <Route path="/en/work-with-us" component={DesktopCareersPage} />
+        <Route path="/en/newsletter" component={DesktopNewsletterPage} />
         <Route path="/en/privacy" component={DesktopPrivacyPage} />
         <Route path="/en/terms" component={DesktopTermsPage} />
         <Route path="*" component={() => <Navigate href={fallbackLocalePath()} />} />

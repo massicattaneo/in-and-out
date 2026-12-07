@@ -7,9 +7,11 @@ import type { Db } from "mongodb";
 import type { AuthInstance } from "./auth/auth.js";
 import type { AuthMailer } from "./auth/mailer.js";
 import type { SabadellClient } from "./payments/sabadell.js";
+import { createNewsletterTokenService, type NewsletterTokenService } from "./newsletter/tokens.js";
 import { registerCareersApplyRoute } from "./routes/careersApply.js";
 import { registerGiftPdfRoute } from "./routes/giftPdf.js";
 import { registerMediaProxyRoutes } from "./routes/mediaProxy.js";
+import { registerNewsletterRoutes } from "./routes/newsletter.js";
 import { registerSabadellCheckoutRoutes } from "./routes/sabadellCheckout.js";
 import { registerWafMiddleware } from "./security/wafMiddleware.js";
 import { appRouter } from "./trpc/router.js";
@@ -20,9 +22,12 @@ export interface CreateAppOptions {
   db?: Db;
   mailer?: AuthMailer;
   sabadell?: SabadellClient;
+  authSecret?: string;
+  newsletterTokens?: NewsletterTokenService;
   careersEmail?: string;
   corsOrigins?: string[];
   webOrigin?: string;
+  apiOrigin?: string;
   waf?: Partial<WafConfig>;
 }
 
@@ -31,6 +36,8 @@ export function createApp(options: CreateAppOptions = {}) {
   const corsOrigins = options.corsOrigins ?? ["http://localhost:3000", "http://localhost:5173"];
   const webOrigin = options.webOrigin ?? corsOrigins[0] ?? "http://localhost:3000";
   const authProviders = options.authProviders ?? { google: false, apple: false };
+  const newsletterTokens =
+    options.newsletterTokens ?? createNewsletterTokenService(options.authSecret);
   const logger = getPinoLogger({ prettier: true });
 
   app.use(
@@ -77,6 +84,12 @@ export function createApp(options: CreateAppOptions = {}) {
   });
   registerGiftPdfRoute(app, { db: options.db, webOrigin, logger });
   registerMediaProxyRoutes(app);
+  registerNewsletterRoutes(app, {
+    db: options.db,
+    newsletterTokens,
+    webOrigin,
+    logger,
+  });
   registerSabadellCheckoutRoutes(app, {
     db: options.db,
     auth: options.auth,
@@ -110,6 +123,9 @@ export function createApp(options: CreateAppOptions = {}) {
           db: options.db ?? null,
           mailer: options.mailer,
           sabadell: options.sabadell,
+          newsletterTokens,
+          webOrigin,
+          apiOrigin: options.apiOrigin,
           logger,
           requestId: randomUUID(),
         };

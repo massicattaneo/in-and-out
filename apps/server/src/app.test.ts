@@ -2,26 +2,38 @@ import { getPinoLogger } from "@in-and-out/domain";
 import type { Db } from "mongodb";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
+import type { AuthMailer, SendEmailPayload } from "./auth/mailer.js";
 import { resolveAuthProviders } from "./auth/auth.js";
 import { resolveMongoUri } from "./config/env.js";
+import { createNewsletterTokenService } from "./newsletter/tokens.js";
 import { appRouter } from "./trpc/router.js";
 import type { TrpcContext } from "./trpc/trpc.js";
 
 function createTestCaller(
   db: Db | null = null,
-  overrides: Partial<Pick<TrpcContext, "session" | "authProviders">> = {},
+  overrides: Partial<
+    Pick<
+      TrpcContext,
+      "session" | "authProviders" | "mailer" | "newsletterTokens" | "webOrigin" | "apiOrigin"
+    >
+  > = {},
 ) {
   return appRouter.createCaller({
     headers: new Headers(),
     session: overrides.session ?? null,
     authProviders: overrides.authProviders,
     db,
+    mailer: overrides.mailer,
+    newsletterTokens: overrides.newsletterTokens,
+    webOrigin: overrides.webOrigin,
+    apiOrigin: overrides.apiOrigin,
     requestId: "test-request-id",
     logger: getPinoLogger({ prettier: false }),
   });
 }
 
 function createFakeDb(): Db {
+  const newsletterSubscribers = new Map<string, Record<string, unknown>>();
   return {
     collection(name: string) {
       if (name === "centers") {
@@ -230,6 +242,35 @@ function createFakeDb(): Db {
         return {
           findOne: async () => null,
           updateOne: async () => ({ modifiedCount: 0 }),
+          updateMany: async () => ({ modifiedCount: 0 }),
+        };
+      }
+      if (name === "newsletter_subscribers") {
+        return {
+          findOne: async (filter: { email?: string }) =>
+            filter.email ? (newsletterSubscribers.get(filter.email) ?? null) : null,
+          updateOne: async (
+            filter: { email: string },
+            update: { $set?: Record<string, unknown>; $setOnInsert?: Record<string, unknown> },
+            opts?: { upsert?: boolean },
+          ) => {
+            const existing = newsletterSubscribers.get(filter.email);
+            if (!existing) {
+              if (!opts?.upsert) return { matchedCount: 0, modifiedCount: 0 };
+              newsletterSubscribers.set(filter.email, {
+                _id: `sub-${newsletterSubscribers.size + 1}`,
+                email: filter.email,
+                ...(update.$setOnInsert ?? {}),
+                ...(update.$set ?? {}),
+              });
+              return { matchedCount: 0, modifiedCount: 0, upsertedCount: 1 };
+            }
+            newsletterSubscribers.set(filter.email, {
+              ...existing,
+              ...(update.$set ?? {}),
+            });
+            return { matchedCount: 1, modifiedCount: 1 };
+          },
         };
       }
       if (name === "bonus") {
@@ -836,5 +877,78 @@ describe("server app", () => {
     expect(bookingPresent).toBe(false);
     expect(logs).toHaveLength(1);
     expect(logs[0]?.action).toBe("delete");
+  });
+
+  it("supports trpc.newsletter flow and RFC 8058 POST one-click unsubscribe", async () => {
+    const db = createFakeDb();
+    const sentEmails: SendEmailPayload[] = [];
+    const mailer: AuthMailer = {
+      isConfigured: true,
+      sendEmail: async (payload) => {
+        sentEmails.push(payload);
+      },
+    };
+    const newsletterTokens = createNewsletterTokenService("test-newsletter-secret");
+    const caller = createTestCaller(db, {
+      mailer,
+      newsletterTokens,
+      webOrigin: "https://inandoutbelleza.es",
+      apiOrigin: "https://api.inandoutbelleza.es",
+    });
+
+    const sub = await caller.newsletter.subscribe({
+      email: "Visitor@Example.com",
+      locale: "es",
+      source: "footer",
+    });
+    expect(sub).toEqual({ status: "pending_confirmation" });
+    expect(sentEmails).toHaveLength(1);
+
+    const confirmMatch = sentEmails[0]?.html.match(/token=([A-Za-z0-9._-]+)/);
+    expect(confirmMatch?.[1]).toBeTruthy();
+
+    const confirmed = await caller.newsletter.confirm({
+      token: decodeURIComponent(confirmMatch![1]!),
+    });
+    expect(confirmed).toEqual({
+      status: "subscribed",
+      email: "visitor@example.com",
+    });
+
+    const app = createApp({
+      db,
+      newsletterTokens,
+      webOrigin: "https://inandoutbelleza.es",
+    });
+    const unsubToken = newsletterTokens.signUnsubscribeToken("visitor@example.com", "en");
+
+    const postMissing = await app.request("/api/newsletter/one-click-unsubscribe", {
+      method: "POST",
+    });
+    expect(postMissing.status).toBe(400);
+
+    const postBad = await app.request("/api/newsletter/one-click-unsubscribe?token=invalid", {
+      method: "POST",
+    });
+    expect(postBad.status).toBe(400);
+
+    const postOk = await app.request(
+      `/api/newsletter/one-click-unsubscribe?token=${encodeURIComponent(unsubToken)}`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: "List-Unsubscribe=One-Click",
+      },
+    );
+    expect(postOk.status).toBe(200);
+    await expect(postOk.json()).resolves.toEqual({ ok: true, status: "unsubscribed" });
+
+    const getRedirect = await app.request(
+      `/api/newsletter/one-click-unsubscribe?token=${encodeURIComponent(unsubToken)}`,
+    );
+    expect(getRedirect.status).toBe(302);
+    expect(getRedirect.headers.get("location")).toBe(
+      `https://inandoutbelleza.es/en/newsletter?action=unsubscribe&token=${encodeURIComponent(unsubToken)}`,
+    );
   });
 });

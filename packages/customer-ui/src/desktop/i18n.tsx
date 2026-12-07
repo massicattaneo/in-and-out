@@ -1109,9 +1109,22 @@ export const COPY = {
     },
     newsletterPlaceholder: { es: "tu@email.com", en: "you@email.com" },
     newsletterButton: { es: "Suscribirme", en: "Subscribe" },
+    newsletterSubmitting: { es: "Enviando...", en: "Sending..." },
     newsletterSuccess: {
-      es: "¡Gracias! Te avisaremos con las próximas novedades.",
-      en: "Thank you! You are on our studio list.",
+      es: "¡Suscripción activada! Te avisaremos con las próximas novedades.",
+      en: "Subscription active! You are on our studio list.",
+    },
+    newsletterPending: {
+      es: "Revisa tu bandeja de entrada: te hemos enviado un enlace para confirmar tu suscripción.",
+      en: "Check your inbox: we sent a confirmation link to complete your subscription.",
+    },
+    newsletterError: {
+      es: "No pudimos procesar tu solicitud. Revisa el email e inténtalo de nuevo.",
+      en: "We could not process your request. Please check your email and try again.",
+    },
+    newsletterManageLink: {
+      es: "Gestionar suscripción o darse de baja",
+      en: "Manage subscription or unsubscribe",
     },
     workWithUs: { es: "Trabaja con nosotros", en: "Careers" },
     privacy: { es: "Política de privacidad", en: "Privacy policy" },
@@ -1987,6 +2000,138 @@ export const COPY = {
     s11P1: {
       es: "En virtud del cumplimiento de la normativa EMVCo, MasterCard, VISA y la Directiva Europea PSDII, durante la operación de pago electrónico se comunicará información referida a la conexión empleada en la sesión al banco emisor de la tarjeta para proceder a la validación de la operación de pago realizada por el usuario.",
       en: "In compliance with EMVCo, MasterCard, VISA regulations and the European PSD2 Directive (PSDII), during electronic payment transactions connection metadata from the session will be shared with the card-issuing bank to validate the payment operation.",
+    },
+  },
+  newsletterPage: {
+    seoTitle: {
+      es: "Newsletter y preferencias | In&Out Belleza",
+      en: "Newsletter & preferences | In&Out Belleza",
+    },
+    seoDescription: {
+      es: "Suscríbete con doble confirmación o gestiona tu baja de la newsletter de In&Out Belleza Málaga en un solo clic.",
+      en: "Subscribe with double opt-in or manage your In&Out Belleza Málaga newsletter preferences in one click.",
+    },
+    backHome: { es: "Volver al inicio", en: "Back to home" },
+    eyebrow: { es: "Comunicaciones · Málaga", en: "Communications · Málaga" },
+    title: { es: "Newsletter y avisos privados", en: "Newsletter & private offers" },
+    subtitle: {
+      es: "Suscripción con doble confirmación, enlace seguro de baja y control total sobre tus comunicaciones.",
+      en: "Double opt-in subscription, secure unsubscribe link, and full control over your studio updates.",
+    },
+    confirmingTitle: {
+      es: "Confirmando tu suscripción...",
+      en: "Confirming your subscription...",
+    },
+    confirmingDesc: {
+      es: "Estamos validando tu enlace de confirmación.",
+      en: "We are validating your confirmation link.",
+    },
+    confirmedTitle: {
+      es: "¡Suscripción confirmada!",
+      en: "Subscription confirmed!",
+    },
+    confirmedDesc: {
+      es: "Tu correo ya está activo para recibir novedades, lanzamientos y promociones privadas.",
+      en: "Your email is now active to receive launches, news, and private studio offers.",
+    },
+    unsubscribingTitle: {
+      es: "Procesando tu baja...",
+      en: "Processing your unsubscribe request...",
+    },
+    unsubscribingDesc: {
+      es: "Estamos actualizando tus preferencias de comunicación.",
+      en: "We are updating your communication preferences.",
+    },
+    unsubscribedTokenTitle: {
+      es: "Baja completada",
+      en: "You have been unsubscribed",
+    },
+    unsubscribedTokenDesc: {
+      es: "No volverás a recibir emails promocionales en esta dirección. Puedes volver cuando quieras.",
+      en: "You will no longer receive promotional emails at this address. You can re-subscribe anytime.",
+    },
+    tokenErrorTitle: {
+      es: "Enlace inválido o caducado",
+      en: "Invalid or expired link",
+    },
+    tokenErrorDesc: {
+      es: "Este enlace ya ha caducado o no es válido. Solicita uno nuevo desde el formulario.",
+      en: "This link has expired or is no longer valid. Request a fresh one using the form.",
+    },
+    manageManuallyCta: {
+      es: "Ir al formulario de newsletter",
+      en: "Go to newsletter form",
+    },
+    accountBadge: { es: "Tu cuenta", en: "Your account" },
+    accountSubscribedTitle: {
+      es: "Estás suscrita a las novedades de In&Out",
+      en: "You are subscribed to In&Out studio updates",
+    },
+    accountUnsubscribedTitle: {
+      es: "No estás recibiendo emails promocionales",
+      en: "You are not receiving promotional emails",
+    },
+    subscribeNowCta: { es: "Activar suscripción", en: "Enable newsletter" },
+    unsubscribeNowCta: { es: "Darme de baja", en: "Unsubscribe now" },
+    savingLabel: { es: "Guardando...", en: "Saving..." },
+    accountProfileHint: {
+      es: "Sincronizado también con las preferencias de tu cuenta.",
+      en: "Also synced with your account notification preferences.",
+    },
+    openAccountLink: { es: "Ir a Mi Cuenta", en: "Go to My Account" },
+    subscribeTab: { es: "Suscribirme", en: "Subscribe" },
+    unsubscribeTab: { es: "Darme de baja", en: "Unsubscribe" },
+    emailLabel: { es: "Correo electrónico", en: "Email address" },
+    emailPlaceholder: { es: "nombre@correo.com", en: "name@email.com" },
+    subscribeButton: { es: "Enviar enlace de confirmación", en: "Send confirmation link" },
+    unsubscribeButton: { es: "Solicitar baja por email", en: "Send unsubscribe link" },
+    pendingConfirmationTitle: {
+      es: "Revisa tu bandeja de entrada",
+      en: "Check your inbox",
+    },
+    pendingConfirmationDesc: {
+      es: "Te hemos enviado un correo con un enlace válido durante 48 horas para confirmar tu alta.",
+      en: "We sent you an email with a link valid for 48 hours to confirm your subscription.",
+    },
+    instantSubscribedTitle: {
+      es: "¡Suscripción activada!",
+      en: "Subscription enabled!",
+    },
+    instantSubscribedDesc: {
+      es: "Hemos activado las novedades para tu cuenta verificada y enviado un correo de bienvenida.",
+      en: "We activated studio updates for your verified account and sent a welcome email.",
+    },
+    unsubscribeEmailSentTitle: {
+      es: "Revisa tu correo electrónico",
+      en: "Check your email inbox",
+    },
+    unsubscribeEmailSentDesc: {
+      es: "Si esa dirección está dada de alta en nuestra lista, te hemos enviado un enlace seguro para completar la baja.",
+      en: "If that address is registered on our list, we have sent a secure link to complete your unsubscription.",
+    },
+    instantUnsubscribedTitle: {
+      es: "Baja aplicada",
+      en: "Unsubscribed",
+    },
+    instantUnsubscribedDesc: {
+      es: "Hemos desactivado los avisos promocionales de tu cuenta verificada.",
+      en: "We turned off promotional newsletter emails for your verified account.",
+    },
+    genericError: {
+      es: "No pudimos completar la solicitud. Inténtalo de nuevo en unos segundos.",
+      en: "We could not complete your request. Please try again in a few seconds.",
+    },
+    privacyBefore: {
+      es: "Tratamos tu correo conforme a nuestra ",
+      en: "We process your email according to our ",
+    },
+    privacyLink: {
+      es: "Política de privacidad",
+      en: "Privacy policy",
+    },
+    privacyAfter: {
+      es: ". Puedes darte de baja en cualquier momento.",
+      en: ". You can unsubscribe at any time.",
     },
   },
 } as const;

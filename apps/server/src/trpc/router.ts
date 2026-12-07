@@ -6,6 +6,9 @@ import {
   createBookingInputSchema,
   dismissFeedbackInputSchema,
   newsPageInputSchema,
+  newsletterRequestUnsubscribeInputSchema,
+  newsletterSubscribeInputSchema,
+  newsletterTokenInputSchema,
   reviewsPageInputSchema,
   sabadellCheckoutConfigSchema,
   submitReviewInputSchema,
@@ -13,6 +16,7 @@ import {
   updateCustomerProfileInputSchema,
   type ApiError,
   type AuthMeResponse,
+  type AuthSessionUser,
 } from "@in-and-out/domain";
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
 import { z } from "zod";
@@ -42,6 +46,7 @@ import {
   fetchCheckoutSettings,
 } from "../repositories/checkout.js";
 import { PAYCOMET_JET_IFRAME_BASE_URL } from "../payments/sabadell.js";
+import { createNewsletterTokenService } from "../newsletter/tokens.js";
 import {
   fetchCustomerAccountOverview,
   resolveAuthenticatedCustomer,
@@ -49,6 +54,13 @@ import {
 } from "../repositories/customerAccount.js";
 import { fetchPublicGiftByOrderAndIndex } from "../repositories/gifts.js";
 import { findNewsBySlug, listHomeHighlights, listNewsPage } from "../repositories/highlights.js";
+import {
+  confirmNewsletterSubscription,
+  fetchAuthenticatedNewsletterStatus,
+  requestNewsletterUnsubscribe,
+  subscribeToNewsletter,
+  unsubscribeNewsletterWithToken,
+} from "../repositories/newsletter.js";
 import {
   buildBestSellingProducts,
   buildPublicProducts,
@@ -600,6 +612,114 @@ export const appRouter = router({
           .map(({ quote }) => quote),
       );
     }),
+  }),
+  newsletter: router({
+    myStatus: protectedProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "status",
+            execute: ({ mongodb, customer }) =>
+              fromMongoPromise(
+                fetchAuthenticatedNewsletterStatus(mongodb, customer),
+                "Failed to load newsletter subscription status",
+              ),
+          })
+          .run()
+          .map(({ status }) => status),
+      );
+    }),
+    subscribe: publicProcedure.input(newsletterSubscribeInputSchema).mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "optionalCustomer",
+            execute: ({ mongodb }) =>
+              fromMongoPromise<AuthSessionUser | null>(
+                ctx.session?.user
+                  ? resolveAuthenticatedCustomer(mongodb, ctx.session.user)
+                  : Promise.resolve(null),
+                "Failed to resolve customer session",
+              ),
+          })
+          .step({
+            name: "subscription",
+            execute: ({ mongodb, optionalCustomer }) =>
+              subscribeToNewsletter(mongodb, input, {
+                mailer: ctx.mailer,
+                tokenService: ctx.newsletterTokens ?? createNewsletterTokenService(),
+                webOrigin: ctx.webOrigin ?? "http://localhost:3000",
+                apiOrigin: ctx.apiOrigin,
+                authenticatedCustomer: optionalCustomer,
+              }),
+          })
+          .run()
+          .map(({ subscription }) => subscription),
+      );
+    }),
+    confirm: publicProcedure.input(newsletterTokenInputSchema).mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "confirmation",
+            execute: ({ mongodb }) =>
+              confirmNewsletterSubscription(mongodb, input.token, {
+                mailer: ctx.mailer,
+                tokenService: ctx.newsletterTokens ?? createNewsletterTokenService(),
+                webOrigin: ctx.webOrigin ?? "http://localhost:3000",
+                apiOrigin: ctx.apiOrigin,
+              }),
+          })
+          .run()
+          .map(({ confirmation }) => confirmation),
+      );
+    }),
+    requestUnsubscribe: publicProcedure
+      .input(newsletterRequestUnsubscribeInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "optionalCustomer",
+              execute: ({ mongodb }) =>
+                fromMongoPromise<AuthSessionUser | null>(
+                  ctx.session?.user
+                    ? resolveAuthenticatedCustomer(mongodb, ctx.session.user)
+                    : Promise.resolve(null),
+                  "Failed to resolve customer session",
+                ),
+            })
+            .step({
+              name: "unsubscribeRequest",
+              execute: ({ mongodb, optionalCustomer }) =>
+                requestNewsletterUnsubscribe(mongodb, input, {
+                  mailer: ctx.mailer,
+                  tokenService: ctx.newsletterTokens ?? createNewsletterTokenService(),
+                  webOrigin: ctx.webOrigin ?? "http://localhost:3000",
+                  apiOrigin: ctx.apiOrigin,
+                  authenticatedCustomer: optionalCustomer,
+                }),
+            })
+            .run()
+            .map(({ unsubscribeRequest }) => unsubscribeRequest),
+        );
+      }),
+    unsubscribeWithToken: publicProcedure
+      .input(newsletterTokenInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "unsubscribed",
+              execute: ({ mongodb }) =>
+                unsubscribeNewsletterWithToken(mongodb, input.token, {
+                  tokenService: ctx.newsletterTokens ?? createNewsletterTokenService(),
+                }),
+            })
+            .run()
+            .map(({ unsubscribed }) => unsubscribed),
+        );
+      }),
   }),
 });
 

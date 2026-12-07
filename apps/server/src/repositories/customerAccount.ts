@@ -9,6 +9,7 @@ import {
   type UpdateCustomerProfileInput,
 } from "@in-and-out/domain";
 import { ObjectId, type Db, type Document } from "mongodb";
+import { syncNewsletterSubscriberFromProfile } from "./newsletter.js";
 
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -238,6 +239,15 @@ export async function updateCustomerProfile(
     }
 
     await db.collection("users").updateOne(legacyFilter, { $set: legacySet });
+  }
+
+  if (input.notifications && current.email) {
+    await syncNewsletterSubscriberFromProfile(db, {
+      email: current.email,
+      promotionsPref: input.notifications.promotions,
+      locale: nextLocale,
+      legacyUserId: current.legacyUserId ?? null,
+    });
   }
 
   return {

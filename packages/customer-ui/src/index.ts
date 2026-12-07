@@ -72,6 +72,7 @@ export {
 export { ReviewComposerModal, type ReviewComposerModalProps } from "./desktop/ReviewComposerModal";
 export { DesktopPrivacyPage } from "./desktop/DesktopPrivacyPage";
 export { DesktopTermsPage } from "./desktop/DesktopTermsPage";
+export { DesktopNewsletterPage } from "./desktop/DesktopNewsletterPage";
 export {
   DesktopCentersSection,
   type DesktopCentersSectionProps,
@@ -134,6 +135,7 @@ export {
   getGiftCardHref,
   getLocaleBasePath,
   getLoginBasePath,
+  getNewsletterBasePath,
   getNewsBasePath,
   getPrivacyBasePath,
   getTermsBasePath,

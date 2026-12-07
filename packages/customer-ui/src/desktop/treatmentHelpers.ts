@@ -258,6 +258,11 @@ export function getPrivacyBasePath(locale: Locale): string {
   return locale === "en" ? "/en/privacy" : "/es/privacidad";
 }
 
+/** Returns the localized newsletter management path (`/es/newsletter` or `/en/newsletter`). */
+export function getNewsletterBasePath(locale: Locale): string {
+  return locale === "en" ? "/en/newsletter" : "/es/newsletter";
+}
+
 /** Returns the localized terms & conditions path (`/es/terminos-y-condiciones` or `/en/terms`). */
 export function getTermsBasePath(locale: Locale): string {
   return locale === "en" ? "/en/terms" : "/es/terminos-y-condiciones";
@@ -688,6 +693,10 @@ export function buildAlternateLocalePath(
     section === "terms-and-conditions"
   ) {
     return `${getTermsBasePath(targetLocale)}${search}${hash}`;
+  }
+
+  if (section === "newsletter") {
+    return `${getNewsletterBasePath(targetLocale)}${search}${hash}`;
   }
 
   if (section === "tratamientos" || section === "treatments") {

@@ -83,9 +83,11 @@ export async function createConfiguredServer(
     db,
     mailer,
     sabadell,
+    authSecret: env.authSecret,
     careersEmail: env.careersEmail,
     corsOrigins: env.corsOrigins,
     webOrigin: env.webOrigin,
+    apiOrigin: env.authBaseUrl,
     waf: {
       enabled: env.wafEnabled,
       allowlistIps: env.wafAllowlistIps,
