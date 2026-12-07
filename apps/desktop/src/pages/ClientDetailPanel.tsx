@@ -1,7 +1,7 @@
 import type { DesktopApiClient } from "@in-and-out/api-client";
 import type { DesktopClientDetail } from "@in-and-out/domain";
 import { createEffect, createSignal, Show } from "solid-js";
-import { EditClientModal } from "./EditClientModal";
+import { ClientFormModal } from "./ClientFormModal";
 
 function formatPhone(raw: string): string {
   return raw.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
@@ -226,12 +226,13 @@ export function ClientDetailPanel(props: ClientDetailPanelProps) {
         </Show>
       </div>
 
-      <EditClientModal
+      <ClientFormModal
         open={editOpen()}
+        mode="edit"
         client={client()}
         desktopClient={props.desktopClient}
         onClose={() => setEditOpen(false)}
-        onUpdated={(updated) => {
+        onSaved={(updated) => {
           setClient(updated);
           setEditOpen(false);
           props.onClientUpdated?.(updated);

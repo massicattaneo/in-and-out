@@ -216,13 +216,40 @@ function createDesktopFakeDb(): Db {
           });
         };
         return {
-          findOne: async (filter: { $or?: Array<{ _id?: unknown }>; _id?: unknown }) => {
-            const ids = filter.$or
-              ? filter.$or.map((entry) => String(entry._id))
-              : filter._id
-                ? [String(filter._id)]
-                : [];
-            return activeClients.find((c) => ids.includes(c._id)) ?? null;
+          findOne: async (filter: {
+            $or?: Array<{ _id?: unknown; email?: unknown }>;
+            _id?: unknown;
+          }) => {
+            if (filter.$or) {
+              for (const entry of filter.$or) {
+                if (entry._id !== undefined) {
+                  const found = activeClients.find((c) => c._id === String(entry._id));
+                  if (found) return found;
+                }
+                if (entry.email !== undefined) {
+                  const found = activeClients.find((c) => {
+                    const emailVal = typeof c.email === "string" ? c.email : "";
+                    if (entry.email instanceof RegExp) return entry.email.test(emailVal);
+                    return emailVal.toLowerCase() === String(entry.email).toLowerCase();
+                  });
+                  if (found) return found;
+                }
+              }
+              return null;
+            }
+            if (filter._id !== undefined) {
+              return activeClients.find((c) => c._id === String(filter._id)) ?? null;
+            }
+            return null;
+          },
+          insertOne: async (doc: Record<string, unknown>) => {
+            const idStr = String(doc._id);
+            activeClients.push({
+              ...doc,
+              _id: idStr,
+              name: String(doc.name ?? ""),
+            });
+            return { insertedId: doc._id };
           },
           updateOne: async (
             filter: { $or?: Array<{ _id?: unknown }>; _id?: unknown },
@@ -582,6 +609,16 @@ describe("desktopRouter", () => {
         wantsNewsletter: false,
       }),
     ).rejects.toThrow("Desktop authentication required");
+    await expect(
+      anonCaller.clients.create({
+        name: "Nuevo",
+        surname: "",
+        tel: "",
+        email: "",
+        notes: "",
+        wantsNewsletter: true,
+      }),
+    ).rejects.toThrow("Desktop authentication required");
 
     // Request OTP in dev mode -> routes to webmasterEmail
     const requested = await anonCaller.auth.requestOtp({ userId: "salitre" });
@@ -749,6 +786,55 @@ describe("desktopRouter", () => {
         wantsNewsletter: true,
       }),
     ).rejects.toThrow();
+
+    // Creating a client with duplicate email is rejected with CONFLICT
+    await expect(
+      staffCaller.clients.create({
+        name: "Duplicada",
+        surname: "",
+        tel: "",
+        email: "LUCIA.NUEVO@EXAMPLE.COM",
+        notes: "",
+        wantsNewsletter: true,
+      }),
+    ).rejects.toThrow("Ya existe un cliente con este email");
+
+    // Creating a new client persists in users with center origin and returns detail DTO
+    const createdClient = await staffCaller.clients.create({
+      name: "Sofía",
+      surname: "Martínez",
+      tel: "622333444",
+      email: "SOFIA@EXAMPLE.COM",
+      notes: "Cliente nueva",
+      wantsNewsletter: true,
+    });
+    expect(createdClient).toMatchObject({
+      name: "Sofía",
+      surname: "Martínez",
+      tel: "622333444",
+      email: "sofia@example.com",
+      user: "salitre",
+      notes: "Cliente nueva",
+      wantsNewsletter: true,
+      inactive: false,
+    });
+    expect(await staffCaller.clients.byId({ id: createdClient.id })).toEqual(createdClient);
+
+    // Creating a walk-in client without email succeeds
+    const walkInClient = await staffCaller.clients.create({
+      name: "Sin Email",
+      surname: "",
+      tel: "699888777",
+      email: "",
+      notes: "",
+      wantsNewsletter: false,
+    });
+    expect(walkInClient).toMatchObject({
+      name: "Sin Email",
+      email: "",
+      wantsNewsletter: false,
+      user: "salitre",
+    });
 
     const todayStr = getMadridDateParts(Date.now()).dateStr;
     const salitreToday = await fetchDesktopTodayBookings(db, {

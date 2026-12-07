@@ -1,6 +1,7 @@
 import type { DesktopApiClient } from "@in-and-out/api-client";
 import type { DesktopClientDetail, DesktopClientSummary } from "@in-and-out/domain";
 import { createEffect, For, type JSX, onCleanup, onMount, Show, createSignal } from "solid-js";
+import { ClientFormModal } from "./ClientFormModal";
 
 const CLIENTS_PAGE_SIZE = 50;
 const SEARCH_DEBOUNCE_MS = 200;
@@ -26,6 +27,7 @@ export function ClientSearchRail(props: ClientSearchRailProps) {
   const [loadingClients, setLoadingClients] = createSignal(true);
   const [loadingMore, setLoadingMore] = createSignal(false);
   const [search, setSearch] = createSignal("");
+  const [createOpen, setCreateOpen] = createSignal(false);
 
   let clientsRequestSeq = 0;
   let searchDebounceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -160,6 +162,7 @@ export function ClientSearchRail(props: ClientSearchRailProps) {
         <button
           type="button"
           aria-label="Nuevo cliente"
+          onClick={() => setCreateOpen(true)}
           class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-[#56ab29] text-base font-semibold text-white transition hover:bg-[#64bf34]"
         >
           +
@@ -228,6 +231,26 @@ export function ClientSearchRail(props: ClientSearchRailProps) {
           </Show>
         </Show>
       </div>
+
+      <ClientFormModal
+        open={createOpen()}
+        mode="create"
+        desktopClient={props.desktopClient}
+        onClose={() => setCreateOpen(false)}
+        onSaved={(created) => {
+          setCreateOpen(false);
+          const summary: DesktopClientSummary = {
+            id: created.id,
+            name: created.name,
+            surname: created.surname,
+            tel: created.tel,
+            email: created.email,
+            user: created.user,
+          };
+          void fetchClientsFirstPage(search());
+          props.onClientSelect(summary);
+        }}
+      />
     </section>
   );
 }

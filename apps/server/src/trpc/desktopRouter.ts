@@ -5,6 +5,7 @@ import {
   desktopCashDeleteInputSchema,
   desktopCashDepositInputSchema,
   desktopCashUpdateInputSchema,
+  desktopClientCreateInputSchema,
   desktopClientDetailInputSchema,
   desktopClientUpdateInputSchema,
   desktopClientsPageInputSchema,
@@ -37,6 +38,7 @@ import {
   updateDesktopCashEntry,
 } from "../repositories/desktopCash.js";
 import {
+  createDesktopClient,
   fetchDesktopClientById,
   fetchDesktopClientsPage,
   fetchDesktopTodayBookings,
@@ -247,6 +249,20 @@ export const desktopRouter = router({
           .map(({ clientDetail }) => clientDetail),
       );
     }),
+    create: desktopStaffProcedure
+      .input(desktopClientCreateInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "createClient",
+              execute: ({ mongodb, desktopUser }) =>
+                createDesktopClient(mongodb, desktopUser, input),
+            })
+            .run()
+            .map(({ createClient }) => createClient),
+        );
+      }),
     update: desktopStaffProcedure
       .input(desktopClientUpdateInputSchema)
       .mutation(({ ctx, input }) => {

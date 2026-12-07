@@ -29,8 +29,7 @@ export const desktopClientDetailInputSchema = z.object({
 });
 export type DesktopClientDetailInput = z.infer<typeof desktopClientDetailInputSchema>;
 
-export const desktopClientUpdateInputSchema = z.object({
-  id: z.string().trim().min(1),
+const desktopClientProfileFieldsShape = {
   name: z.string().trim().min(1).max(120),
   surname: z.string().trim().max(120).default(""),
   tel: z.string().trim().max(40).default(""),
@@ -45,6 +44,17 @@ export const desktopClientUpdateInputSchema = z.object({
     .default(""),
   notes: z.string().trim().max(4000).default(""),
   wantsNewsletter: z.boolean(),
+};
+
+export const desktopClientCreateInputSchema = z.object({
+  ...desktopClientProfileFieldsShape,
+  wantsNewsletter: z.boolean().default(true),
+});
+export type DesktopClientCreateInput = z.infer<typeof desktopClientCreateInputSchema>;
+
+export const desktopClientUpdateInputSchema = z.object({
+  id: z.string().trim().min(1),
+  ...desktopClientProfileFieldsShape,
 });
 export type DesktopClientUpdateInput = z.infer<typeof desktopClientUpdateInputSchema>;
 

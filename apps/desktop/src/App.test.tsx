@@ -6,6 +6,7 @@ import type {
   DesktopCashDepositInput,
   DesktopCashEntry,
   DesktopCashUpdateInput,
+  DesktopClientCreateInput,
   DesktopClientDetail,
   DesktopClientSummary,
   DesktopClientUpdateInput,
@@ -129,6 +130,7 @@ const MOCK_TODAY: DesktopTodayBookingsResponse = {
 
 function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiClient {
   let currentMe = initialMe;
+  const clientsStore: DesktopClientSummary[] = MOCK_CLIENTS.map((c) => ({ ...c }));
   const detailsStore: Record<string, DesktopClientDetail> = {
     "cli-1": { ...MOCK_DETAILS["cli-1"]! },
     "cli-2": { ...MOCK_DETAILS["cli-2"]! },
@@ -178,14 +180,14 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
             .replace(/[\u0300-\u036f]/g, "")
             .trim();
           const filtered = q
-            ? MOCK_CLIENTS.filter((c) =>
+            ? clientsStore.filter((c) =>
                 `${c.name} ${c.surname} ${c.tel} ${c.email}`
                   .toLowerCase()
                   .normalize("NFD")
                   .replace(/[\u0300-\u036f]/g, "")
                   .includes(q),
               )
-            : MOCK_CLIENTS;
+            : clientsStore;
           const items = filtered.slice(offset, offset + limit);
           const nextOffset =
             items.length > 0 && offset + items.length < filtered.length
@@ -203,6 +205,36 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
           const detail = detailsStore[id];
           if (!detail) throw new Error("Cliente no encontrado");
           return detail;
+        }),
+      },
+      create: {
+        mutate: vi.fn(async (input: DesktopClientCreateInput) => {
+          const newId = `cli-${clientsStore.length + 1}`;
+          const created: DesktopClientDetail = {
+            id: newId,
+            name: input.name.trim(),
+            surname: (input.surname ?? "").trim(),
+            tel: (input.tel ?? "").trim(),
+            email: (input.email ?? "").trim().toLowerCase(),
+            user: currentMe.user?.kind === "center" ? currentMe.user.id : "salitre",
+            notes: (input.notes ?? "").trim(),
+            wantsNewsletter: input.wantsNewsletter ?? true,
+            inactive: false,
+            created: Date.now(),
+            lastVisited: null,
+            lastVisitedCenterLabel: null,
+            lastActionOnline: null,
+          };
+          clientsStore.unshift({
+            id: created.id,
+            name: created.name,
+            surname: created.surname,
+            tel: created.tel,
+            email: created.email,
+            user: created.user,
+          });
+          detailsStore[created.id] = created;
+          return created;
         }),
       },
       update: {
@@ -508,6 +540,52 @@ describe("DesktopApp", () => {
     // Left rail and today's bookings reflect the updated name & phone
     await screen.getByRole("button", { name: /Citas de hoy/ }).click();
     await expect.element(screen.getByText("Tel: 611222333")).toBeVisible();
+  });
+
+  it("opens the create client modal from + in Clientes, validates input, creates client, and opens its detail", async () => {
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[0]!,
+    });
+
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/clientes" />
+    ));
+
+    await screen.getByRole("button", { name: "Nuevo cliente" }).click();
+
+    const dialog = screen.getByRole("dialog", { name: "Nuevo cliente" });
+    await expect.element(dialog).toBeVisible();
+
+    // Validation requires non-empty name
+    await dialog.getByRole("button", { name: "Crear cliente" }).click();
+    await expect.element(dialog.getByRole("alert")).toHaveTextContent("El nombre es obligatorio.");
+    expect(desktopClient.clients.create.mutate).not.toHaveBeenCalled();
+
+    // Fill details and create client
+    await dialog.getByLabelText("Nombre *").fill("Elena");
+    await dialog.getByLabelText("Apellidos").fill("Vega");
+    await dialog.getByLabelText("Teléfono").fill("633444555");
+    await dialog.getByLabelText("Email").fill("elena.vega@example.com");
+    await dialog.getByLabelText("Notas").fill("Primera visita");
+    await dialog.getByRole("button", { name: "Crear cliente" }).click();
+
+    expect(desktopClient.clients.create.mutate).toHaveBeenCalledWith({
+      name: "Elena",
+      surname: "Vega",
+      tel: "633444555",
+      email: "elena.vega@example.com",
+      notes: "Primera visita",
+      wantsNewsletter: true,
+    });
+
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("region", { name: "Información básica del cliente" }))
+      .toBeVisible();
+    await expect.element(screen.getByText("elena.vega@example.com")).toBeVisible();
+    await expect.element(screen.getByText("Primera visita")).toBeVisible();
+    await expect.element(screen.getByText("633 444 555").first()).toBeVisible();
   });
 
   it("completes the 2-step OTP-only login flow and lands on Inicio with Clientes navigation", async () => {

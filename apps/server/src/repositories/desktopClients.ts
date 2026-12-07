@@ -1,18 +1,24 @@
 import {
+  apiError,
   calendarDocSchema,
   desktopClientDetailSchema,
   desktopClientSummarySchema,
   desktopClientsPageSchema,
   desktopTodayBookingsResponseSchema,
+  type ApiError,
   type CalendarDoc,
+  type DesktopClientCreateInput,
   type DesktopClientDetail,
   type DesktopClientSummary,
   type DesktopClientUpdateInput,
   type DesktopClientsPage,
   type DesktopTodayBooking,
   type DesktopTodayBookingsResponse,
+  type DesktopUser,
 } from "@in-and-out/domain";
 import { ObjectId, type Db } from "mongodb";
+import { errAsync, okAsync, ResultAsync } from "neverthrow";
+import { fromMongoPromise } from "../trpc/helpers.js";
 import { getMadridDateParts, getMadridDayRange, resolveDayCalendarSlots } from "./booking.js";
 import { fetchActivePhysicalCenters } from "./centers.js";
 
@@ -246,6 +252,77 @@ export async function updateDesktopClient(
   });
 
   return fetchDesktopClientById(db, trimmed);
+}
+
+function escapeEmailRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Creates a new client in `users` from the desktop `+` button and returns its detail DTO. */
+export function createDesktopClient(
+  db: Db,
+  desktopUser: DesktopUser,
+  input: DesktopClientCreateInput,
+): ResultAsync<DesktopClientDetail, ApiError> {
+  const cleanEmail = input.email.trim().toLowerCase();
+
+  const duplicateCheck = cleanEmail
+    ? fromMongoPromise(
+        db.collection("users").findOne({
+          deleted: { $ne: true },
+          isSmartInactive: { $ne: true },
+          $or: [
+            { email: cleanEmail },
+            { email: new RegExp(`^${escapeEmailRegex(cleanEmail)}$`, "i") },
+          ],
+        }),
+        "Failed to verify duplicate email",
+      )
+    : okAsync(null);
+
+  return duplicateCheck.andThen((existing) => {
+    if (existing) {
+      return errAsync(
+        apiError({
+          code: "CONFLICT",
+          message: "Ya existe un cliente con este email",
+          service: "desktop-clients",
+        }),
+      );
+    }
+
+    return fromMongoPromise(
+      (async () => {
+        const physicalCenters =
+          desktopUser.kind === "center" ? [] : await fetchActivePhysicalCenters(db);
+        const originUser =
+          desktopUser.kind === "center" ? desktopUser.id : (physicalCenters[0]?.id ?? "salitre");
+
+        const newId = new ObjectId();
+        await db.collection("users").insertOne({
+          _id: newId,
+          created: Date.now(),
+          email: cleanEmail,
+          name: input.name.trim(),
+          surname: input.surname.trim(),
+          tel: input.tel.trim(),
+          notes: input.notes.trim(),
+          lang: "es",
+          privacy: false,
+          user: originUser,
+          notifications: {
+            bookReminder: "email",
+            promotions: input.wantsNewsletter ? "email" : "none",
+          },
+        });
+
+        const created = await fetchDesktopClientById(db, newId.toHexString());
+        if (!created) throw new Error("Failed to load created client");
+        return created;
+      })(),
+      "Failed to create client",
+    );
+  });
 }
 
 interface RawWorkerRow {
