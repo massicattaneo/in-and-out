@@ -1,9 +1,14 @@
-import type {
-  PublicBeautyParty,
-  PublicBonus,
-  PublicBonusTreatment,
-  PublicProduct,
-  PublicTreatment,
+import {
+  getCatalogTreatmentsBasePath,
+  getCatalogTreatmentHref,
+  getCatalogTreatmentSlug,
+  getTreatmentCategorySlug,
+  slugifyCatalogText,
+  type PublicBeautyParty,
+  type PublicBonus,
+  type PublicBonusTreatment,
+  type PublicProduct,
+  type PublicTreatment,
 } from "@in-and-out/domain";
 import {
   findBeautyPartyBySlug,
@@ -176,12 +181,7 @@ export function buildTreatmentSpecialties(
 
 /** Normalizes arbitrary text into a clean URL-safe slug. */
 export function slugifyText(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+  return slugifyCatalogText(value);
 }
 
 /** Detects the active locale from a URL pathname (`/en...` vs `/es...`). */
@@ -391,12 +391,12 @@ export function buildGiftPdfPreviewUrl(
 
 /** Returns the localized treatments catalog index path (`/es/tratamientos` or `/en/treatments`). */
 export function getTreatmentsBasePath(locale: Locale): string {
-  return locale === "en" ? "/en/treatments" : "/es/tratamientos";
+  return getCatalogTreatmentsBasePath(locale);
 }
 
 /** Converts a treatment category name into a clean URL-safe slug. */
 export function slugifyCategory(value: string): string {
-  return slugifyText(value);
+  return slugifyCatalogText(value);
 }
 
 /** Returns the URL slug for a treatment's category in the specified locale. */
@@ -404,7 +404,7 @@ export function getCategorySlugForLocale(
   treatment: Pick<PublicTreatment, "type" | "translations">,
   locale: Locale = "es",
 ): string {
-  return slugifyCategory(getLocalizedTreatmentType(treatment, locale));
+  return getTreatmentCategorySlug(treatment, locale);
 }
 
 /** Returns the canonical category subpage href for a treatment or category summary in the given locale. */
@@ -428,20 +428,7 @@ export function getTreatmentSlug(
   allTreatments: readonly Pick<PublicTreatment, "id" | "title" | "type" | "translations">[] = [],
   locale: Locale = "es",
 ): string {
-  const localizedTitle = getLocalizedTreatmentTitle(treatment, locale);
-  const baseSlug = slugifyText(localizedTitle) || slugifyText(treatment.id);
-  const categorySlug = getCategorySlugForLocale(treatment, locale);
-  const duplicates = allTreatments.filter((other) => {
-    const otherTitle = getLocalizedTreatmentTitle(other, locale);
-    return (
-      getCategorySlugForLocale(other, locale) === categorySlug &&
-      (slugifyText(otherTitle) || slugifyText(other.id)) === baseSlug
-    );
-  });
-  if (duplicates.length > 1) {
-    return `${baseSlug}-${slugifyText(treatment.id)}`;
-  }
-  return baseSlug;
+  return getCatalogTreatmentSlug(treatment, allTreatments, locale);
 }
 
 /** Returns the canonical SEO path for a treatment detail page in the given locale. */
@@ -450,7 +437,7 @@ export function getTreatmentHref(
   allTreatments: readonly Pick<PublicTreatment, "id" | "title" | "type" | "translations">[] = [],
   locale: Locale = "es",
 ): string {
-  return `${getTreatmentsBasePath(locale)}/${getCategorySlugForLocale(treatment, locale)}/${getTreatmentSlug(treatment, allTreatments, locale)}`;
+  return getCatalogTreatmentHref(treatment, allTreatments, locale);
 }
 
 /** Finds a treatment matching category and treatment URL slugs (checking active locale first, then alternate locale and ID). */
@@ -654,12 +641,7 @@ export function buildAlternateLocalePath(
     return `${getAccountBasePath(targetLocale)}${search}${hash}`;
   }
 
-  if (
-    section === "cesta" ||
-    section === "checkout" ||
-    section === "bag" ||
-    section === "cart"
-  ) {
+  if (section === "cesta" || section === "checkout" || section === "bag" || section === "cart") {
     return `${getCheckoutBasePath(targetLocale)}${search}${hash}`;
   }
 

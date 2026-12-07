@@ -1,4 +1,9 @@
-import type { PublicBeautyParty } from "@in-and-out/domain";
+import {
+  getCatalogBeautyPartiesBasePath,
+  getCatalogBeautyPartyHref,
+  getCatalogBeautyPartySlug,
+  type PublicBeautyParty,
+} from "@in-and-out/domain";
 import type { Locale } from "./i18n";
 import { formatTreatmentDescription, slugifyText } from "./treatmentHelpers";
 
@@ -6,7 +11,7 @@ const DEFAULT_BEAUTY_PARTY_IMAGE = "/assets/images/beauty-party.jpg";
 
 /** Returns the localized beauty parties index path (`/es/beauty-parties` or `/en/beauty-parties`). */
 export function getBeautyPartiesBasePath(locale: Locale): string {
-  return locale === "en" ? "/en/beauty-parties" : "/es/beauty-parties";
+  return getCatalogBeautyPartiesBasePath(locale);
 }
 
 /** Returns the beauty party title in the active locale, falling back to Spanish when English is missing. */
@@ -76,16 +81,7 @@ export function getBeautyPartySlug(
   allParties: readonly Pick<PublicBeautyParty, "id" | "title" | "translations">[] = [],
   locale: Locale = "es",
 ): string {
-  const localizedTitle = getLocalizedBeautyPartyTitle(party, locale);
-  const baseSlug = slugifyText(localizedTitle) || slugifyText(party.id);
-  const duplicates = allParties.filter((other) => {
-    const otherTitle = getLocalizedBeautyPartyTitle(other, locale);
-    return (slugifyText(otherTitle) || slugifyText(other.id)) === baseSlug;
-  });
-  if (duplicates.length > 1) {
-    return `${baseSlug}-${slugifyText(party.id)}`;
-  }
-  return baseSlug;
+  return getCatalogBeautyPartySlug(party, allParties, locale);
 }
 
 /** Returns the canonical SEO path for a beauty party detail page in the given locale. */
@@ -94,7 +90,7 @@ export function getBeautyPartyHref(
   allParties: readonly Pick<PublicBeautyParty, "id" | "title" | "translations">[] = [],
   locale: Locale = "es",
 ): string {
-  return `${getBeautyPartiesBasePath(locale)}/${getBeautyPartySlug(party, allParties, locale)}`;
+  return getCatalogBeautyPartyHref(party, allParties, locale);
 }
 
 /** Finds a beauty party matching a URL slug (checking active locale first, then alternate locale and ID). */

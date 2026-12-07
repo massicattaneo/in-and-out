@@ -5,5 +5,11 @@
     "outDir": "dist/node",
     "noEmit": false
   },
-  "include": ["src/server.ts", "src/webRoutes.ts", "src/unified.ts", "src/unifiedApp.ts"]
+  "include": [
+    "src/server.ts",
+    "src/webRoutes.ts",
+    "src/unified.ts",
+    "src/unifiedApp.ts",
+    "src/sitemap.ts"
+  ]
 }

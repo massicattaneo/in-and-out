@@ -8,10 +8,11 @@
   },
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env.local src/server.ts",
-    "build": "pnpm build:client && pnpm build:server && pnpm build:node",
+    "build": "pnpm build:client && pnpm build:server && pnpm build:node && pnpm build:sitemap",
     "build:client": "vite build --outDir dist/client",
     "build:server": "vite build --ssr src/entry-server.tsx --outDir dist/server",
     "build:node": "tsc -p tsconfig.server.json",
+    "build:sitemap": "tsx --env-file-if-exists=../server/.env.local --env-file-if-exists=.env.local src/generateSitemap.ts",
     "start": "NODE_ENV=production tsx --env-file-if-exists=.env.local dist/node/server.js",
     "start:unified": "NODE_ENV=production tsx --env-file-if-exists=../server/.env.local --env-file-if-exists=.env.local dist/node/unified.js",
     "typecheck": "tsc --noEmit",

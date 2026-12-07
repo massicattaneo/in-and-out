@@ -1,6 +1,11 @@
-import type { HomeHighlights, PublicNews, PublicPromotion } from "@in-and-out/domain";
+import {
+  getCatalogNewsHref,
+  getNewsItemSlug as getCatalogNewsItemSlug,
+  type HomeHighlights,
+  type PublicNews,
+  type PublicPromotion,
+} from "@in-and-out/domain";
 import type { Locale } from "./i18n";
-import { getNewsBasePath, slugifyText } from "./treatmentHelpers";
 
 const DEFAULT_PROMO_IMAGE = "/assets/images/promo-editorial.jpg";
 const NEWS_FALLBACK_IMAGES = [
@@ -178,16 +183,7 @@ export function getNewsItemSlug(
   allNews: readonly Pick<PublicNews, "id" | "title" | "translations">[] = [],
   locale: Locale = "es",
 ): string {
-  const localizedTitle = getLocalizedNewsTitle(item, locale);
-  const baseSlug = slugifyText(localizedTitle) || slugifyText(item.id);
-  const duplicates = allNews.filter((other) => {
-    const otherTitle = getLocalizedNewsTitle(other, locale);
-    return (slugifyText(otherTitle) || slugifyText(other.id)) === baseSlug;
-  });
-  if (duplicates.length > 1) {
-    return `${baseSlug}-${slugifyText(item.id)}`;
-  }
-  return baseSlug;
+  return getCatalogNewsItemSlug(item, allNews, locale);
 }
 
 /** Returns the canonical SEO detail path (`/es/novedades/:slug` or `/en/news/:slug`) for a news article. */
@@ -196,7 +192,7 @@ export function getNewsHref(
   locale: Locale = "es",
   allNews: readonly Pick<PublicNews, "id" | "title" | "translations">[] = [],
 ): string {
-  return `${getNewsBasePath(locale)}/${getNewsItemSlug(item, allNews, locale)}`;
+  return getCatalogNewsHref(item, allNews, locale);
 }
 
 export type HomeHighlightCardItem =

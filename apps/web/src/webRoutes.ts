@@ -7,6 +7,7 @@ import { compress } from "hono/compress";
 import { parsePreferredLocaleCookie } from "@in-and-out/domain/locale";
 import type { ViteDevServer } from "vite";
 import { registerWebWafMiddleware } from "./security/webWaf.js";
+import { renderSitemapXml, resolveSiteOrigin, STATIC_SITEMAP_ROUTES } from "./sitemap.js";
 
 export type SsrRenderOptions = {
   headers?: Headers;
@@ -455,6 +456,15 @@ export async function createWebHonoApp(
     });
     hono.use("/favicon.ico", serveStatic({ root: clientRoot }));
 
+    hono.use("/sitemap.xml", async (c, next) => {
+      await next();
+      if (c.res.status === 200) {
+        c.header("Content-Type", "application/xml; charset=utf-8");
+        c.header("Cache-Control", "public, max-age=3600");
+      }
+    });
+    hono.use("/sitemap.xml", serveStatic({ root: clientRoot }));
+
     hono.get("*", async (c) => {
       if (isNonPagePath(c.req.path)) return c.notFound();
       const extra = options.resolveRenderOptions?.(c.req.url, c.req.raw.headers);
@@ -473,6 +483,23 @@ export async function createWebHonoApp(
     root: options.appRoot,
     server: { middlewareMode: true },
     appType: "custom",
+  });
+
+  hono.get("/sitemap.xml", async (c) => {
+    const publicSitemap = path.resolve(options.appRoot, "public/sitemap.xml");
+    try {
+      const existing = await fs.readFile(publicSitemap, "utf-8");
+      return c.body(existing, 200, {
+        "Content-Type": "application/xml; charset=utf-8",
+        "Cache-Control": "no-cache",
+      });
+    } catch {
+      const xml = renderSitemapXml(STATIC_SITEMAP_ROUTES, resolveSiteOrigin());
+      return c.body(xml, 200, {
+        "Content-Type": "application/xml; charset=utf-8",
+        "Cache-Control": "no-cache",
+      });
+    }
   });
 
   hono.get("*", async (c) => {

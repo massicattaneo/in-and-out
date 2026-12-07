@@ -1,4 +1,10 @@
-import type { PublicProduct } from "@in-and-out/domain";
+import {
+  getCatalogProductBrandSlug,
+  getCatalogProductHref,
+  getCatalogProductsBasePath,
+  getCatalogProductSlug,
+  type PublicProduct,
+} from "@in-and-out/domain";
 import { canViewProductPrice, normalizeBrandKey } from "@in-and-out/domain/pricing";
 import type { Locale } from "./i18n";
 import { slugifyText } from "./treatmentHelpers";
@@ -35,7 +41,7 @@ const DEFAULT_PRODUCT_IMAGE = "/assets/images/product-serum.jpg";
 
 /** Returns the localized products catalog index path (`/es/productos` or `/en/products`). */
 export function getProductsBasePath(locale: Locale): string {
-  return locale === "en" ? "/en/products" : "/es/productos";
+  return getCatalogProductsBasePath(locale);
 }
 
 /** Returns the product brand display label in the active locale. */
@@ -130,7 +136,7 @@ export function getProductBrandSlug(
   product: Pick<PublicProduct, "brand" | "translations">,
   locale: Locale = "es",
 ): string {
-  return slugifyText(getLocalizedProductBrand(product, locale));
+  return getCatalogProductBrandSlug(product, locale);
 }
 
 /** Returns the canonical brand category subpage href for a product or brand tab. */
@@ -154,20 +160,7 @@ export function getProductSlug(
   allProducts: readonly Pick<PublicProduct, "id" | "title" | "brand" | "translations">[] = [],
   locale: Locale = "es",
 ): string {
-  const localizedTitle = getLocalizedProductTitle(product, locale);
-  const baseSlug = slugifyText(localizedTitle) || slugifyText(product.id);
-  const brandSlug = getProductBrandSlug(product, locale);
-  const duplicates = allProducts.filter((other) => {
-    const otherTitle = getLocalizedProductTitle(other, locale);
-    return (
-      getProductBrandSlug(other, locale) === brandSlug &&
-      (slugifyText(otherTitle) || slugifyText(other.id)) === baseSlug
-    );
-  });
-  if (duplicates.length > 1) {
-    return `${baseSlug}-${slugifyText(product.id)}`;
-  }
-  return baseSlug;
+  return getCatalogProductSlug(product, allProducts, locale);
 }
 
 /** Returns the canonical SEO path for a product detail page in the given locale. */
@@ -176,7 +169,7 @@ export function getProductHref(
   allProducts: readonly Pick<PublicProduct, "id" | "title" | "brand" | "translations">[] = [],
   locale: Locale = "es",
 ): string {
-  return `${getProductsBasePath(locale)}/${getProductBrandSlug(product, locale)}/${getProductSlug(product, allProducts, locale)}`;
+  return getCatalogProductHref(product, allProducts, locale);
 }
 
 /** Returns distinct product brand categories sorted by count descending. */

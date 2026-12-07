@@ -1,6 +1,9 @@
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import { registerLocaleRedirects } from "./webRoutes.js";
+import { createWebHonoApp, registerLocaleRedirects } from "./webRoutes.js";
 
 describe("registerLocaleRedirects", () => {
   it("redirects root path to the preferred locale cookie when present and defaults to Spanish", async () => {
@@ -43,6 +46,44 @@ describe("registerLocaleRedirects", () => {
       const res = await hono.request(`http://localhost:3000${from}`);
       expect(res.status).toBe(301);
       expect(res.headers.get("location")).toBe(to);
+    }
+  });
+});
+
+describe("createWebHonoApp sitemap serving", () => {
+  it("serves built sitemap.xml with XML content-type in production", async () => {
+    const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), "inout-web-routes-"));
+    try {
+      await fs.mkdir(path.join(tmpRoot, "dist/client"), { recursive: true });
+      await fs.mkdir(path.join(tmpRoot, "dist/server"), { recursive: true });
+      await fs.writeFile(
+        path.join(tmpRoot, "dist/client/index.html"),
+        "<!doctype html><html lang='es'><head><!--ssr-head--></head><body><!--ssr-outlet--></body></html>",
+        "utf-8",
+      );
+      await fs.writeFile(
+        path.join(tmpRoot, "dist/client/sitemap.xml"),
+        '<?xml version="1.0" encoding="UTF-8"?><urlset></urlset>',
+        "utf-8",
+      );
+      await fs.writeFile(
+        path.join(tmpRoot, "dist/server/entry-server.js"),
+        'export async function render() { return { head: "", html: "" }; }',
+        "utf-8",
+      );
+
+      const { hono } = await createWebHonoApp({
+        appRoot: tmpRoot,
+        isProduction: true,
+      });
+
+      const res = await hono.request("http://localhost:3000/sitemap.xml");
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toContain("application/xml");
+      expect(res.headers.get("cache-control")).toBe("public, max-age=3600");
+      await expect(res.text()).resolves.toContain("<urlset></urlset>");
+    } finally {
+      await fs.rm(tmpRoot, { recursive: true, force: true });
     }
   });
 });
