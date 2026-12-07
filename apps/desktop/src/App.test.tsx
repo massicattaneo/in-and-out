@@ -10,6 +10,7 @@ import type {
   DesktopClientDetail,
   DesktopClientSummary,
   DesktopClientUpdateInput,
+  DesktopClientWorkspaceResponse,
   DesktopTodayBookingsResponse,
   DesktopUser,
 } from "@in-and-out/domain";
@@ -254,6 +255,284 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
           return updated;
         }),
       },
+      ...(() => {
+        const workspaceStore: Record<string, DesktopClientWorkspaceResponse> = {
+          "cli-2": {
+            clientId: "cli-2",
+            bonuses: [
+              {
+                id: "bon-1",
+                title: "2 Lpg Corporal",
+                created: Date.now() - 86_400_000,
+                price: 100,
+                payed: 50,
+                credit: 0,
+                finished: false,
+                expired: false,
+                isCreditBonus: false,
+                canDeleteWithCash: false,
+                remainingAmountToPay: 50,
+                remainingCredit: 0,
+                treatments: [
+                  {
+                    index: 0,
+                    treatmentId: "TRT-101",
+                    title: "Lpg Corporal",
+                    used: false,
+                    usedAt: null,
+                    centerId: null,
+                    unpaid: false,
+                  },
+                  {
+                    index: 1,
+                    treatmentId: "TRT-101",
+                    title: "Lpg Corporal",
+                    used: false,
+                    usedAt: null,
+                    centerId: null,
+                    unpaid: true,
+                  },
+                ],
+                creditTransactions: [],
+              },
+              {
+                id: "bon-finished",
+                title: "Bono acabado antiguo",
+                created: Date.UTC(2025, 0, 10),
+                price: 80,
+                payed: 80,
+                credit: 0,
+                finished: true,
+                expired: true,
+                isCreditBonus: false,
+                canDeleteWithCash: false,
+                remainingAmountToPay: 0,
+                remainingCredit: 0,
+                treatments: [
+                  {
+                    index: 0,
+                    treatmentId: "TRT-101",
+                    title: "Lpg Corporal",
+                    used: true,
+                    usedAt: Date.UTC(2025, 0, 12),
+                    centerId: "salitre",
+                    unpaid: false,
+                  },
+                ],
+                creditTransactions: [],
+              },
+            ],
+            orders: [
+              {
+                id: "ord-1",
+                created: "2026-12-06T10:00:00.000Z",
+                timestamp: Date.now() - 86_400_000,
+                amountEur: 95,
+                payed: true,
+                expired: false,
+                hasUnusedItems: true,
+                sendTo: null,
+                cartItems: [
+                  {
+                    id: "TRT-101",
+                    title: "Presoterapia",
+                    kind: "treatment",
+                    used: false,
+                    timestamp: null,
+                  },
+                ],
+                gifts: [],
+                activeTreatmentGroups: [
+                  {
+                    treatmentId: "TRT-101",
+                    title: "Presoterapia",
+                    unusedCount: 1,
+                    allUsed: false,
+                  },
+                ],
+                activeBonusAndProductItems: [],
+              },
+            ],
+            cash: [
+              {
+                id: "cc-1",
+                amount: 50,
+                date: Date.now(),
+                description: "Abono Lpg",
+                type: "tarjeta",
+                user: "salitre",
+                cart: ["TAR-1"],
+                isToday: true,
+              },
+            ],
+            bookings: [
+              {
+                id: "bk-past",
+                start: Date.UTC(2026, 9, 1, 10, 0),
+                end: Date.UTC(2026, 9, 1, 11, 0),
+                summary: "Higiene facial completa",
+                centerLabel: "Salitre",
+                workerLabel: "Elena",
+                workerFullName: "Elena Ruiz",
+                isFuture: false,
+              },
+            ],
+            editableCenters: [{ id: "salitre", label: "Salitre" }],
+            isMultipleCenter: false,
+          },
+        };
+
+        const emptyWorkspace = (id: string): DesktopClientWorkspaceResponse => ({
+          clientId: id,
+          bonuses: [],
+          orders: [],
+          cash: [],
+          bookings: [],
+          editableCenters: [{ id: "salitre", label: "Salitre" }],
+          isMultipleCenter: false,
+        });
+
+        return {
+          workspace: {
+            query: vi.fn(
+              async ({ id }: { id: string }) => workspaceStore[id] ?? emptyWorkspace(id),
+            ),
+          },
+          useBonusSession: {
+            mutate: vi.fn(async ({ bonusId }: { bonusId: string; treatmentId: string }) => {
+              const ws = workspaceStore["cli-2"];
+              const bon = ws?.bonuses.find((b) => b.id === bonusId);
+              const firstUnused = bon?.treatments.find((t) => !t.used);
+              if (firstUnused) {
+                firstUnused.used = true;
+                firstUnused.usedAt = Date.now();
+                firstUnused.centerId = "salitre";
+              }
+              return { ok: true as const };
+            }),
+          },
+          reactivateBonusSession: {
+            mutate: vi.fn(async () => ({ ok: true as const })),
+          },
+          useBonusCredit: {
+            mutate: vi.fn(async () => ({ ok: true as const })),
+          },
+          completeBonusPayment: {
+            mutate: vi.fn(async () => ({ ok: true as const })),
+          },
+          deleteBonusWithCash: {
+            mutate: vi.fn(async () => ({ ok: true as const })),
+          },
+          useOrderTreatment: {
+            mutate: vi.fn(async () => {
+              const ws = workspaceStore["cli-2"];
+              const ord = ws?.orders[0];
+              if (ord) {
+                ord.hasUnusedItems = false;
+                if (ord.activeTreatmentGroups[0]) {
+                  ord.activeTreatmentGroups[0].unusedCount = 0;
+                  ord.activeTreatmentGroups[0].allUsed = true;
+                }
+              }
+              return { ok: true as const };
+            }),
+          },
+          convertOrderTreatmentBonus: {
+            mutate: vi.fn(async () => ({ ok: true as const })),
+          },
+          convertOrderBonusCard: {
+            mutate: vi.fn(async () => ({ ok: true as const })),
+          },
+          giftOrderItemToClient: {
+            mutate: vi.fn(async ({ targetClientId }: { targetClientId: string }) => ({
+              recipientClientId: targetClientId,
+            })),
+          },
+          markOrderProductSent: {
+            mutate: vi.fn(async () => ({ ok: true as const })),
+          },
+          catalog: {
+            query: vi.fn(async () => ({
+              items: [
+                {
+                  key: "promotions-PROMO-1",
+                  id: "PROMO-1",
+                  type: "promotions" as const,
+                  label: "Promo Verano Lpg",
+                  price: 90,
+                  cart: ["TRT-101", "TRT-101"],
+                  active: true,
+                  canBookOnline: false,
+                  available: true,
+                  quantity: "",
+                  credit: 0,
+                  treatments: [],
+                  promoFrom: 0,
+                  promoTo: Date.UTC(2028, 0, 1),
+                  disabled: false,
+                },
+                {
+                  key: "bonusCards-TAR-CREDIT",
+                  id: "TAR-CREDIT",
+                  type: "bonusCards" as const,
+                  label: "Tarjeta Regalo",
+                  price: 0,
+                  cart: [],
+                  active: true,
+                  canBookOnline: false,
+                  available: true,
+                  quantity: "",
+                  credit: 50,
+                  treatments: [],
+                  promoFrom: 0,
+                  promoTo: Date.UTC(2028, 0, 1),
+                  disabled: false,
+                },
+                {
+                  key: "treatments-TRT-101",
+                  id: "TRT-101",
+                  type: "treatments" as const,
+                  label: "Lpg Corporal Corporales",
+                  price: 50,
+                  cart: [],
+                  active: true,
+                  canBookOnline: true,
+                  available: true,
+                  quantity: "",
+                  credit: 0,
+                  treatments: [],
+                  promoFrom: null,
+                  promoTo: null,
+                  disabled: false,
+                },
+                {
+                  key: "products-PRD-1",
+                  id: "PRD-1",
+                  type: "products" as const,
+                  label: "Crema Hidratante",
+                  price: 25,
+                  cart: [],
+                  active: true,
+                  canBookOnline: false,
+                  available: true,
+                  quantity: "3 uds",
+                  credit: 0,
+                  treatments: [],
+                  promoFrom: null,
+                  promoTo: null,
+                  disabled: false,
+                },
+              ],
+            })),
+          },
+          purchaseCart: {
+            mutate: vi.fn(async () => ({ ok: true as const })),
+          },
+          sellBonus: {
+            mutate: vi.fn(async () => ({ ok: true as const })),
+          },
+        };
+      })(),
     },
     bookings: {
       today: {
@@ -710,5 +989,136 @@ describe("DesktopApp", () => {
     const nav = screen.getByRole("navigation", { name: "Navegación principal" });
     await expect.element(nav.getByRole("link", { name: "Clientes" })).toBeVisible();
     await expect.element(nav.getByRole("link", { name: "Caja" })).not.toBeInTheDocument();
+  });
+
+  it("renders all 5 tabs in /clientes/:id and supports bonus session & online order actions", async () => {
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[0]!,
+    });
+
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/clientes/cli-2" />
+    ));
+
+    // Verify all 5 tabs match legacy order
+    const tablist = screen.getByRole("tablist", { name: "Secciones del cliente" });
+    await expect.element(tablist.getByRole("tab", { name: "BONOS ACTIVOS" })).toBeVisible();
+    await expect.element(tablist.getByRole("tab", { name: "BONOS ACABADOS" })).toBeVisible();
+    await expect.element(tablist.getByRole("tab", { name: "ONLINE" })).toBeVisible();
+    await expect.element(tablist.getByRole("tab", { name: "CAJA" })).toBeVisible();
+    await expect.element(tablist.getByRole("tab", { name: "HISTORICO CITAS" })).toBeVisible();
+
+    // Tab 1 (BONOS ACTIVOS): shows COMPRADO HOY, COMPRAS ONLINE NO USADAS, and active bonus
+    await expect.element(screen.getByText("COMPRADO HOY:")).toBeVisible();
+    await expect.element(screen.getByText("Abono Lpg")).toBeVisible();
+    await expect.element(screen.getByText("COMPRAS ONLINE NO USADAS")).toBeVisible();
+    await expect.element(screen.getByText("2 Lpg Corporal")).toBeVisible();
+
+    // Expand active bonus and consume a session
+    await screen.getByRole("button", { name: /2 Lpg Corporal/ }).click();
+    await expect.element(screen.getByText("TERMINAR DE PAGAR")).toBeVisible();
+    await screen.getByRole("button", { name: "Utilizar sesión Lpg Corporal" }).first().click();
+    const confirmDialog = screen.getByRole("dialog", { name: "Confirma" });
+    await confirmDialog.getByRole("button", { name: "Confirmar" }).click();
+    expect(desktopClient.clients.useBonusSession.mutate).toHaveBeenCalledWith({
+      bonusId: "bon-1",
+      treatmentId: "TRT-101",
+    });
+
+    // Switch to BONOS ACABADOS
+    await tablist.getByRole("tab", { name: "BONOS ACABADOS" }).click();
+    await expect.element(screen.getByText("Bono acabado antiguo")).toBeVisible();
+
+    // Switch to ONLINE
+    await tablist.getByRole("tab", { name: "ONLINE" }).click();
+    await expect.element(screen.getByText("Presoterapia")).toBeVisible();
+
+    // Switch to CAJA
+    await tablist.getByRole("tab", { name: "CAJA" }).click();
+    await expect.element(screen.getByText("Abono Lpg")).toBeVisible();
+
+    // Switch to HISTORICO CITAS
+    await tablist.getByRole("tab", { name: "HISTORICO CITAS" }).click();
+    await expect.element(screen.getByText("Higiene facial completa")).toBeVisible();
+    await expect.element(screen.getByText("Salitre - Elena Ruiz")).toBeVisible();
+  });
+
+  it("uses the Finder sidebar to add cart items, create bonuses, and sell credit/promo cards", async () => {
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[0]!,
+    });
+
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/clientes/cli-2" />
+    ));
+
+    // Finder sidebar renders catalog items and filters by search query
+    const finderInput = screen.getByLabelText(/Tratamientos, bonos, productos/i);
+    await expect.element(finderInput).toBeVisible();
+    await expect.element(screen.getByText("Promo Verano Lpg")).toBeVisible();
+    await expect.element(screen.getByText("Tarjeta Regalo")).toBeVisible();
+    await expect.element(screen.getByText("Lpg Corporal Corporales")).toBeVisible();
+    await expect.element(screen.getByText("Crema Hidratante")).toBeVisible();
+
+    await finderInput.fill("Lpg");
+    await expect.element(screen.getByText("Crema Hidratante")).not.toBeInTheDocument();
+    await finderInput.fill("");
+
+    // Add treatment -> CREA BONO and CONFIRMA COMPRA both appear
+    await screen.getByRole("button", { name: /Lpg Corporal Corporales/i }).click();
+    await expect.element(screen.getByText("COMPRAS PENDIENTE:")).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "CREA BONO" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "CONFIRMA COMPRA" })).toBeVisible();
+
+    // Add product -> only CONFIRMA COMPRA remains
+    await screen.getByRole("button", { name: /Crema Hidratante/i }).click();
+    await expect.element(screen.getByRole("button", { name: "CREA BONO" })).not.toBeInTheDocument();
+
+    // Confirm cart purchase
+    await screen.getByRole("button", { name: "CONFIRMA COMPRA" }).click();
+    const saleDialog = screen.getByRole("dialog", { name: "Termina compra" });
+    await expect.element(saleDialog).toBeVisible();
+    await saleDialog.getByRole("radio", { name: "Efectivo" }).click();
+    await saleDialog.getByRole("button", { name: "Guardar" }).click();
+    expect(desktopClient.clients.purchaseCart.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clientId: "cli-2",
+        cart: ["TRT-101", "PRD-1"],
+        amount: 75,
+        type: "efectivo",
+      }),
+    );
+
+    // Sell credit bonus card (Tarjeta Regalo)
+    await screen.getByRole("button", { name: /Tarjeta Regalo/i }).click();
+    const creditDialog = screen.getByRole("dialog", { name: "Tarjeta regalo" });
+    await expect.element(creditDialog).toBeVisible();
+    await creditDialog.getByLabelText("Valor (€) *").fill("50");
+    await creditDialog.getByRole("radio", { name: "Tarjeta" }).click();
+    await creditDialog.getByRole("button", { name: "Guardar" }).click();
+    expect(desktopClient.clients.sellBonus.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clientId: "cli-2",
+        credit: 50,
+        type: "tarjeta",
+      }),
+    );
+
+    // Sell promotion
+    await screen.getByRole("button", { name: /Promo Verano Lpg/i }).click();
+    const promoDialog = screen.getByRole("dialog", { name: "Compra promoción" });
+    await expect.element(promoDialog).toBeVisible();
+    await promoDialog.getByRole("radio", { name: "Efectivo" }).click();
+    await promoDialog.getByRole("button", { name: "Guardar" }).click();
+    expect(desktopClient.clients.sellBonus.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clientId: "cli-2",
+        title: "Promo Verano Lpg",
+        price: 90,
+        cart: ["TRT-101", "TRT-101"],
+      }),
+    );
   });
 });

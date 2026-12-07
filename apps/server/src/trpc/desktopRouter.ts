@@ -1,5 +1,10 @@
 import {
   apiError,
+  desktopBonusCompletePayInputSchema,
+  desktopBonusDeleteInputSchema,
+  desktopBonusReactivateSessionInputSchema,
+  desktopBonusSessionMutationInputSchema,
+  desktopBonusUseCreditInputSchema,
   desktopCashCreateInputSchema,
   desktopCashDayInputSchema,
   desktopCashDeleteInputSchema,
@@ -7,8 +12,13 @@ import {
   desktopCashUpdateInputSchema,
   desktopClientCreateInputSchema,
   desktopClientDetailInputSchema,
+  desktopClientPurchaseCartInputSchema,
+  desktopClientSellBonusInputSchema,
   desktopClientUpdateInputSchema,
   desktopClientsPageInputSchema,
+  desktopOrderCartItemActionInputSchema,
+  desktopOrderGiftToClientInputSchema,
+  desktopOrderTreatmentActionInputSchema,
   desktopRequestOtpInputSchema,
   desktopVerifyOtpInputSchema,
   unwrapOrThrowTRPC,
@@ -37,6 +47,22 @@ import {
   fetchDesktopCashDay,
   updateDesktopCashEntry,
 } from "../repositories/desktopCash.js";
+import {
+  completeDesktopBonusPayment,
+  convertDesktopOrderBonusCard,
+  convertDesktopOrderTreatmentsToBonus,
+  deleteDesktopBonusWithCash,
+  fetchDesktopCatalogFinder,
+  fetchDesktopClientWorkspace,
+  giftDesktopOrderItemToClient,
+  markDesktopOrderProductSent,
+  purchaseDesktopClientCart,
+  reactivateDesktopBonusSession,
+  sellDesktopClientBonus,
+  useDesktopBonusCredit,
+  useDesktopBonusSession,
+  useDesktopOrderTreatment,
+} from "../repositories/desktopClientWorkspace.js";
 import {
   createDesktopClient,
   fetchDesktopClientById,
@@ -288,6 +314,206 @@ export const desktopRouter = router({
             })
             .run()
             .map(({ updateClient }) => updateClient),
+        );
+      }),
+    workspace: desktopStaffProcedure
+      .input(desktopClientDetailInputSchema)
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "clientWorkspace",
+              execute: ({ mongodb, desktopUser }) =>
+                fromMongoPromise(
+                  fetchDesktopClientWorkspace(mongodb, desktopUser, input.id),
+                  "Failed to load client workspace",
+                ).andThen((workspace) =>
+                  workspace
+                    ? okAsync(workspace)
+                    : errAsync(
+                        apiError({
+                          code: "NOT_FOUND",
+                          message: "Cliente no encontrado",
+                          service: "desktop-clients",
+                        }),
+                      ),
+                ),
+            })
+            .run()
+            .map(({ clientWorkspace }) => clientWorkspace),
+        );
+      }),
+    useBonusSession: desktopStaffProcedure
+      .input(desktopBonusSessionMutationInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "useBonusSession",
+              execute: ({ mongodb, desktopUser }) =>
+                useDesktopBonusSession(mongodb, desktopUser, input),
+            })
+            .run()
+            .map(({ useBonusSession }) => useBonusSession),
+        );
+      }),
+    reactivateBonusSession: desktopStaffProcedure
+      .input(desktopBonusReactivateSessionInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "reactivateBonusSession",
+              execute: ({ mongodb }) => reactivateDesktopBonusSession(mongodb, input),
+            })
+            .run()
+            .map(({ reactivateBonusSession }) => reactivateBonusSession),
+        );
+      }),
+    useBonusCredit: desktopStaffProcedure
+      .input(desktopBonusUseCreditInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "useBonusCredit",
+              execute: ({ mongodb, desktopUser }) =>
+                useDesktopBonusCredit(mongodb, desktopUser, input),
+            })
+            .run()
+            .map(({ useBonusCredit }) => useBonusCredit),
+        );
+      }),
+    completeBonusPayment: desktopStaffProcedure
+      .input(desktopBonusCompletePayInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "completeBonusPayment",
+              execute: ({ mongodb, desktopUser }) =>
+                completeDesktopBonusPayment(mongodb, desktopUser, input),
+            })
+            .run()
+            .map(({ completeBonusPayment }) => completeBonusPayment),
+        );
+      }),
+    deleteBonusWithCash: desktopStaffProcedure
+      .input(desktopBonusDeleteInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "deleteBonusWithCash",
+              execute: ({ mongodb }) => deleteDesktopBonusWithCash(mongodb, input.bonusId),
+            })
+            .run()
+            .map(({ deleteBonusWithCash }) => deleteBonusWithCash),
+        );
+      }),
+    useOrderTreatment: desktopStaffProcedure
+      .input(desktopOrderTreatmentActionInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "useOrderTreatment",
+              execute: ({ mongodb }) => useDesktopOrderTreatment(mongodb, input),
+            })
+            .run()
+            .map(({ useOrderTreatment }) => useOrderTreatment),
+        );
+      }),
+    convertOrderTreatmentBonus: desktopStaffProcedure
+      .input(desktopOrderTreatmentActionInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "convertOrderTreatmentBonus",
+              execute: ({ mongodb }) => convertDesktopOrderTreatmentsToBonus(mongodb, input),
+            })
+            .run()
+            .map(({ convertOrderTreatmentBonus }) => convertOrderTreatmentBonus),
+        );
+      }),
+    convertOrderBonusCard: desktopStaffProcedure
+      .input(desktopOrderCartItemActionInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "convertOrderBonusCard",
+              execute: ({ mongodb }) => convertDesktopOrderBonusCard(mongodb, input),
+            })
+            .run()
+            .map(({ convertOrderBonusCard }) => convertOrderBonusCard),
+        );
+      }),
+    giftOrderItemToClient: desktopStaffProcedure
+      .input(desktopOrderGiftToClientInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "giftOrderItemToClient",
+              execute: ({ mongodb }) => giftDesktopOrderItemToClient(mongodb, input),
+            })
+            .run()
+            .map(({ giftOrderItemToClient }) => giftOrderItemToClient),
+        );
+      }),
+    markOrderProductSent: desktopStaffProcedure
+      .input(desktopOrderCartItemActionInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "markOrderProductSent",
+              execute: ({ mongodb }) => markDesktopOrderProductSent(mongodb, input),
+            })
+            .run()
+            .map(({ markOrderProductSent }) => markOrderProductSent),
+        );
+      }),
+    catalog: desktopStaffProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "clientCatalog",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(fetchDesktopCatalogFinder(mongodb), "Failed to load catalog"),
+          })
+          .run()
+          .map(({ clientCatalog }) => clientCatalog),
+      );
+    }),
+    purchaseCart: desktopStaffProcedure
+      .input(desktopClientPurchaseCartInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "purchaseCart",
+              execute: ({ mongodb, desktopUser }) =>
+                purchaseDesktopClientCart(mongodb, desktopUser, input),
+            })
+            .run()
+            .map(({ purchaseCart }) => purchaseCart),
+        );
+      }),
+    sellBonus: desktopStaffProcedure
+      .input(desktopClientSellBonusInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "sellBonus",
+              execute: ({ mongodb, desktopUser }) =>
+                sellDesktopClientBonus(mongodb, desktopUser, input),
+            })
+            .run()
+            .map(({ sellBonus }) => sellBonus),
         );
       }),
   }),

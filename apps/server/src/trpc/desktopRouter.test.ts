@@ -85,6 +85,60 @@ function createDesktopFakeDb(): Db {
       cart: ["PRD-1"],
     },
   ];
+  const bonusDocs: Array<Record<string, unknown>> = [
+    {
+      _id: "bonus-trt-1",
+      clientId: "cli-2",
+      created: Date.now(),
+      price: 100,
+      credit: 0,
+      payed: 50,
+      finished: false,
+      title: "2 Lpg Corporal",
+      transactionId: "cash-day-billed",
+      transactions: [],
+      treatments: ["TRT-101", "TRT-101"],
+    },
+    {
+      _id: "bonus-credit-1",
+      clientId: "cli-2",
+      created: Date.now() - 86_400_000,
+      price: 50,
+      credit: 50,
+      payed: 50,
+      finished: false,
+      title: "Tarjeta Regalo 50",
+      transactionId: "",
+      transactions: [],
+      treatments: [],
+    },
+  ];
+  const orderDocs: Array<Record<string, unknown>> = [
+    {
+      _id: "order-1",
+      amount: 14500,
+      created: "2026-12-07T10:00:00.000Z",
+      timestamp: Date.now() - 3_600_000,
+      email: "lucia@example.com",
+      payed: true,
+      userId: "cli-2",
+      sendTo: {
+        name: "Lucía Gómez",
+        address: "C. Larios 1",
+        city: "Málaga",
+        cap: "29001",
+        tel: "600111222",
+        isGift: 0,
+      },
+      cart: [
+        { id: "TRT-101", used: false },
+        { id: "TRT-101", used: false },
+        { id: "PRD-1", used: false },
+        { id: "TAR-1", used: false },
+      ],
+      gifts: [],
+    },
+  ];
   const activeClients: Array<Record<string, unknown> & { _id: string; name: string }> = [
     {
       _id: "cli-2",
@@ -184,9 +238,85 @@ function createDesktopFakeDb(): Db {
         };
       }
       if (name === "treatments") {
+        const treatmentRows = [
+          {
+            id: "TRT-101",
+            title: "Lpg Corporal",
+            price: 50,
+            type: "Corporales",
+            active: true,
+            canBookOnline: true,
+            equipments: ["EQUI-2"],
+          },
+        ];
+        return {
+          findOne: async (filter: { id?: string }) =>
+            treatmentRows.find((t) => t.id === filter.id) ?? null,
+          find: () => ({
+            toArray: async () => treatmentRows,
+          }),
+        };
+      }
+      if (name === "products") {
         return {
           find: () => ({
-            toArray: async () => [{ id: "TRT-101", title: "Lpg Corporal", equipments: ["EQUI-2"] }],
+            toArray: async () => [
+              {
+                id: "PRD-1",
+                title: "Crema Hidratante",
+                price: 25,
+                available: true,
+                quantity: "3 uds",
+              },
+            ],
+          }),
+        };
+      }
+      if (name === "promotions") {
+        return {
+          find: () => ({
+            toArray: async () => [
+              {
+                _id: "promo-1",
+                id: "PROMO-1",
+                title: "Promo Lpg x2",
+                from: 0,
+                to: Date.UTC(2028, 0, 1),
+                discounts: [{ operator: "and", id: "TRT-101", quantity: 2, multiplier: 0.9 }],
+              },
+            ],
+          }),
+        };
+      }
+      if (name === "bonusCards") {
+        return {
+          find: () => ({
+            toArray: async () => [
+              {
+                id: "TAR-1",
+                title: "Bono 3 Lpg",
+                price: 120,
+                credit: 0,
+                treatments: [{ id: "TRT-101", quantity: 3 }],
+                from: 0,
+                to: Date.UTC(2028, 0, 1),
+                position: 0,
+                description: "",
+                deleted: false,
+              },
+              {
+                id: "TAR-CREDIT",
+                title: "Tarjeta Regalo",
+                price: 0,
+                credit: 50,
+                treatments: [],
+                from: 0,
+                to: Date.UTC(2028, 0, 1),
+                position: 1,
+                description: "",
+                deleted: false,
+              },
+            ],
           }),
         };
       }
@@ -294,50 +424,103 @@ function createDesktopFakeDb(): Db {
         const todayStr = getMadridDateParts(Date.now()).dateStr;
         const futureStart = madridLocalToUtcMs(todayStr, 22);
         const futureEnd = madridLocalToUtcMs(todayStr, 23);
+        const pastStart = Date.UTC(2026, 10, 1, 10, 0);
+        const pastEnd = Date.UTC(2026, 10, 1, 11, 0);
+        const bookingRows = [
+          {
+            _id: "book-future-1",
+            workerId: "w-1",
+            summary: "Cita futura",
+            start: Date.now() + 86_400_000,
+            end: Date.now() + 86_400_000 + 3_600_000,
+            label: "",
+            processId: 98,
+            clientId: "cli-2",
+            treatments: ["TRT-101"],
+            email: "lucia@example.com",
+            blockedWith: "",
+          },
+          {
+            _id: "book-1",
+            workerId: "w-1",
+            summary: "",
+            start: futureStart,
+            end: futureEnd,
+            label: "",
+            processId: 98,
+            clientId: "cli-2",
+            treatments: ["TRT-101"],
+            email: "lucia@example.com",
+            blockedWith: "",
+          },
+          {
+            _id: "book-past-1",
+            workerId: "w-1",
+            summary: "Visita pasada",
+            start: pastStart,
+            end: pastEnd,
+            label: "",
+            processId: 98,
+            clientId: "cli-2",
+            treatments: ["TRT-101"],
+            email: "lucia@example.com",
+            blockedWith: "",
+          },
+          {
+            _id: "book-2",
+            workerId: "w-2",
+            summary: "",
+            start: futureStart,
+            end: futureEnd,
+            label: "",
+            processId: 98,
+            clientId: "cli-1",
+            treatments: ["TRT-101"],
+            email: "aaron@example.com",
+            blockedWith: "",
+          },
+          {
+            _id: "book-ignored",
+            workerId: "w-1",
+            summary: "Bloqueo",
+            start: futureStart,
+            end: futureEnd,
+            label: "Bloqueo",
+            processId: 99,
+            clientId: "",
+            treatments: [],
+            email: "",
+            blockedWith: "",
+          },
+        ];
         return {
-          find: () => ({
-            toArray: async () => [
-              {
-                _id: "book-1",
-                workerId: "w-1",
-                summary: "",
-                start: futureStart,
-                end: futureEnd,
-                label: "",
-                processId: 98,
-                clientId: "cli-2",
-                treatments: ["TRT-101"],
-                email: "lucia@example.com",
-                blockedWith: "",
-              },
-              {
-                _id: "book-2",
-                workerId: "w-2",
-                summary: "",
-                start: futureStart,
-                end: futureEnd,
-                label: "",
-                processId: 98,
-                clientId: "cli-1",
-                treatments: ["TRT-101"],
-                email: "aaron@example.com",
-                blockedWith: "",
-              },
-              {
-                _id: "book-ignored",
-                workerId: "w-1",
-                summary: "Bloqueo",
-                start: futureStart,
-                end: futureEnd,
-                label: "Bloqueo",
-                processId: 99,
-                clientId: "",
-                treatments: [],
-                email: "",
-                blockedWith: "",
-              },
-            ],
-          }),
+          find: (filter: Record<string, unknown> = {}) => {
+            const matched = bookingRows.filter((b) => {
+              if (typeof filter.clientId === "string" && b.clientId !== filter.clientId) {
+                return false;
+              }
+              if (Array.isArray(filter.$or)) {
+                const ok = filter.$or.some((clause) => {
+                  if (!clause || typeof clause !== "object") return false;
+                  return Object.entries(clause as Record<string, unknown>).some(
+                    ([k, v]) => String((b as Record<string, unknown>)[k]) === String(v),
+                  );
+                });
+                if (!ok) return false;
+              }
+              const startFilter = filter.start as { $lt?: number } | undefined;
+              if (startFilter?.$lt !== undefined && !(b.start < startFilter.$lt)) return false;
+              const endFilter = filter.end as { $gt?: number } | undefined;
+              if (endFilter?.$gt !== undefined && !(b.end > endFilter.$gt)) return false;
+              return true;
+            });
+            return {
+              sort: () => ({
+                toArray: async () => [...matched].sort((a, b) => b.start - a.start),
+              }),
+              toArray: async () => matched,
+            };
+          },
         };
       }
       if (name === "closures") {
@@ -417,7 +600,15 @@ function createDesktopFakeDb(): Db {
           filter: Record<string, unknown>,
         ): boolean => {
           for (const [key, val] of Object.entries(filter)) {
-            if (key === "user" && val && typeof val === "object" && "$in" in val) {
+            if (key === "$or" && Array.isArray(val)) {
+              const orMatched = val.some((clause) => {
+                if (!clause || typeof clause !== "object") return false;
+                return Object.entries(clause as Record<string, unknown>).some(
+                  ([k, v]) => String(doc[k]) === String(v),
+                );
+              });
+              if (!orMatched) return false;
+            } else if (key === "user" && val && typeof val === "object" && "$in" in val) {
               const allowed = (val as { $in: string[] }).$in;
               if (!allowed.includes(String(doc.user))) return false;
             } else if (key === "date" && val && typeof val === "object") {
@@ -469,6 +660,90 @@ function createDesktopFakeDb(): Db {
               return matched.length > 0 ? [{ _id: null, total }] : [];
             },
           }),
+        };
+      }
+      if (name === "bonus") {
+        const matchesId = (
+          doc: Record<string, unknown>,
+          filter: { $or?: Array<{ _id?: unknown }>; _id?: unknown },
+        ) => {
+          const ids = filter.$or
+            ? filter.$or.map((e) => String(e._id))
+            : filter._id
+              ? [String(filter._id)]
+              : [];
+          return ids.includes(String(doc._id));
+        };
+        return {
+          findOne: async (filter: { $or?: Array<{ _id?: unknown }>; _id?: unknown }) =>
+            bonusDocs.find((b) => matchesId(b, filter)) ?? null,
+          insertOne: async (doc: Record<string, unknown>) => {
+            bonusDocs.push({ ...doc, _id: String(doc._id) });
+            return { insertedId: doc._id };
+          },
+          updateOne: async (
+            filter: { $or?: Array<{ _id?: unknown }>; _id?: unknown },
+            update: { $set?: Record<string, unknown> },
+          ) => {
+            const idx = bonusDocs.findIndex((b) => matchesId(b, filter));
+            if (idx === -1) return { matchedCount: 0, modifiedCount: 0 };
+            bonusDocs[idx] = { ...bonusDocs[idx]!, ...(update.$set ?? {}) };
+            return { matchedCount: 1, modifiedCount: 1 };
+          },
+          deleteOne: async (filter: { $or?: Array<{ _id?: unknown }>; _id?: unknown }) => {
+            const idx = bonusDocs.findIndex((b) => matchesId(b, filter));
+            if (idx === -1) return { deletedCount: 0 };
+            bonusDocs.splice(idx, 1);
+            return { deletedCount: 1 };
+          },
+          find: (filter: { clientId?: unknown }) => {
+            const matched = filter.clientId
+              ? bonusDocs.filter((b) => String(b.clientId) === String(filter.clientId))
+              : bonusDocs;
+            return {
+              sort: () => ({
+                toArray: async () =>
+                  [...matched].sort((a, b) => Number(b.created) - Number(a.created)),
+              }),
+            };
+          },
+        };
+      }
+      if (name === "orders") {
+        const matchesId = (
+          doc: Record<string, unknown>,
+          filter: { $or?: Array<{ _id?: unknown }>; _id?: unknown },
+        ) => {
+          const ids = filter.$or
+            ? filter.$or.map((e) => String(e._id))
+            : filter._id
+              ? [String(filter._id)]
+              : [];
+          return ids.includes(String(doc._id));
+        };
+        return {
+          findOne: async (filter: { $or?: Array<{ _id?: unknown }>; _id?: unknown }) =>
+            orderDocs.find((o) => matchesId(o, filter)) ?? null,
+          updateOne: async (
+            filter: { $or?: Array<{ _id?: unknown }>; _id?: unknown },
+            update: { $set?: Record<string, unknown> },
+          ) => {
+            const idx = orderDocs.findIndex((o) => matchesId(o, filter));
+            if (idx === -1) return { matchedCount: 0, modifiedCount: 0 };
+            orderDocs[idx] = { ...orderDocs[idx]!, ...(update.$set ?? {}) };
+            return { matchedCount: 1, modifiedCount: 1 };
+          },
+          find: (filter: { userId?: unknown }) => {
+            const matched = filter.userId
+              ? orderDocs.filter((o) => String(o.userId) === String(filter.userId))
+              : orderDocs;
+            return {
+              sort: () => ({
+                toArray: async () =>
+                  [...matched].sort((a, b) => Number(b.timestamp) - Number(a.timestamp)),
+              }),
+            };
+          },
         };
       }
       if (name === "desktop_sessions") {
@@ -1108,5 +1383,185 @@ describe("desktopRouter", () => {
       sabadell: 80,
     });
     expect(adminDay.totalEntradas).toBe(185); // 55 card + 50 cash + 80 sabadell
+  });
+
+  it("loads client workspace tabs (bonuses, orders, cash, bookings) and runs bonus/order mutations", async () => {
+    const db = createDesktopFakeDb();
+    const tokenService = createDesktopSessionTokenService("workspace-test-secret");
+    const salitreSigned = tokenService.signSession({ userId: "salitre", adminLevel: 0 });
+    await db.collection("desktop_sessions").insertOne({
+      sid: salitreSigned.payload.sid,
+      userId: salitreSigned.payload.userId,
+      kind: salitreSigned.payload.kind,
+      subject: salitreSigned.payload.subject,
+      adminLevel: salitreSigned.payload.adminLevel,
+      createdAtMs: salitreSigned.payload.iat,
+      expiresAtMs: salitreSigned.payload.exp,
+      revokedAtMs: null,
+    });
+    const caller = createDesktopCaller(db, {
+      desktopSession: salitreSigned.payload,
+      desktopSessionTokens: tokenService,
+    });
+
+    const ws = await caller.clients.workspace({ id: "cli-2" });
+    expect(ws.clientId).toBe("cli-2");
+    expect(ws.bonuses).toHaveLength(2);
+    expect(ws.bonuses[0]).toMatchObject({
+      id: "bonus-trt-1",
+      price: 100,
+      payed: 50,
+      remainingAmountToPay: 50,
+      canDeleteWithCash: true,
+    });
+    expect(ws.bonuses[0]?.treatments.map((t) => t.unpaid)).toEqual([false, true]);
+    expect(ws.orders[0]).toMatchObject({
+      id: "order-1",
+      amountEur: 145,
+      hasUnusedItems: true,
+    });
+    expect(ws.bookings).toHaveLength(3);
+    expect(ws.bookings.some((b) => b.isFuture && b.summary === "Cita futura")).toBe(true);
+    expect(ws.bookings.some((b) => !b.isFuture && b.summary === "Visita pasada")).toBe(true);
+
+    // Complete payment on treatment bonus
+    await expect(
+      caller.clients.completeBonusPayment({
+        bonusId: "bonus-trt-1",
+        amount: 50,
+        type: "efectivo",
+      }),
+    ).resolves.toEqual({ ok: true });
+
+    // Use a session, reject wrong reactivation code, reactivate with "carmen"
+    await expect(
+      caller.clients.useBonusSession({ bonusId: "bonus-trt-1", treatmentId: "TRT-101" }),
+    ).resolves.toEqual({ ok: true });
+    await expect(
+      caller.clients.reactivateBonusSession({
+        bonusId: "bonus-trt-1",
+        treatmentId: "TRT-101",
+        code: "wrong",
+      }),
+    ).rejects.toThrow("Código de reactivación incorrecto");
+    await expect(
+      caller.clients.reactivateBonusSession({
+        bonusId: "bonus-trt-1",
+        treatmentId: "TRT-101",
+        code: "carmen",
+      }),
+    ).resolves.toEqual({ ok: true });
+
+    // Delete same-day unused bonus with linked cash
+    await expect(caller.clients.deleteBonusWithCash({ bonusId: "bonus-trt-1" })).resolves.toEqual({
+      ok: true,
+    });
+
+    // Use credit bonus
+    await expect(
+      caller.clients.useBonusCredit({
+        bonusId: "bonus-credit-1",
+        amount: 20,
+        note: "Manicura",
+      }),
+    ).resolves.toEqual({ ok: true });
+
+    // Convert online treatments (>1) to bonus, mark product sent, gift bonusCard to cli-1
+    await expect(
+      caller.clients.convertOrderTreatmentBonus({
+        orderId: "order-1",
+        treatmentId: "TRT-101",
+      }),
+    ).resolves.toEqual({ ok: true });
+    await expect(
+      caller.clients.markOrderProductSent({ orderId: "order-1", cartIndex: 2 }),
+    ).resolves.toEqual({ ok: true });
+    await expect(
+      caller.clients.giftOrderItemToClient({
+        orderId: "order-1",
+        cartIndex: 3,
+        targetClientId: "cli-1",
+      }),
+    ).resolves.toEqual({ recipientClientId: "cli-1" });
+
+    const updatedCli1Ws = await caller.clients.workspace({ id: "cli-1" });
+    expect(updatedCli1Ws.bonuses.some((b) => b.title.startsWith("REGALO DESDE Lucía"))).toBe(true);
+
+    // Finder catalog + cart purchase + sell bonus
+    const catalog = await caller.clients.catalog();
+    expect(catalog.items.map((item) => item.type)).toEqual([
+      "promotions",
+      "bonusCards",
+      "bonusCards",
+      "treatments",
+      "products",
+    ]);
+    expect(catalog.items[0]).toMatchObject({
+      type: "promotions",
+      label: "Promo Lpg x2",
+      price: 90,
+      cart: ["TRT-101", "TRT-101"],
+    });
+    expect(catalog.items[2]).toMatchObject({
+      type: "bonusCards",
+      label: "Tarjeta Regalo",
+      credit: 50,
+    });
+    expect(catalog.items[3]).toMatchObject({
+      type: "treatments",
+      label: "Corporales: Lpg Corporal",
+      price: 50,
+      canBookOnline: true,
+    });
+    expect(catalog.items[4]).toMatchObject({
+      type: "products",
+      label: "Crema Hidratante",
+      price: 25,
+      available: true,
+      quantity: "3 uds",
+    });
+
+    await expect(
+      caller.clients.purchaseCart({
+        clientId: "cli-2",
+        cart: ["TRT-101", "PRD-1"],
+        description: "COMPRA MANUAL: Lpg Corporal + Crema Hidratante",
+        amount: 75,
+        type: "tarjeta",
+        centerId: "salitre",
+      }),
+    ).resolves.toEqual({ ok: true });
+
+    await expect(
+      caller.clients.sellBonus({
+        clientId: "cli-2",
+        title: "Tarjeta Regalo 50",
+        cashDescription: "TARJETA REGALO: Tarjeta Regalo 50",
+        amount: 50,
+        price: 50,
+        credit: 50,
+        type: "efectivo",
+        cart: [],
+        treatments: [],
+        centerId: "salitre",
+      }),
+    ).resolves.toEqual({ ok: true });
+
+    const finalCli2Ws = await caller.clients.workspace({ id: "cli-2" });
+    expect(
+      finalCli2Ws.cash.some(
+        (c) =>
+          c.description === "COMPRA MANUAL: Lpg Corporal + Crema Hidratante (75.00 Euro)" &&
+          c.amount === 75,
+      ),
+    ).toBe(true);
+    expect(
+      finalCli2Ws.cash.some(
+        (c) => c.description === "TARJETA REGALO: Tarjeta Regalo 50" && c.amount === 50,
+      ),
+    ).toBe(true);
+    expect(
+      finalCli2Ws.bonuses.some((b) => b.title === "Tarjeta Regalo 50" && b.credit === 50),
+    ).toBe(true);
   });
 });
