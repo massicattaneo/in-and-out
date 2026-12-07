@@ -43,12 +43,17 @@ export function registerWafMiddleware(app: Hono, options: RegisterWafMiddlewareO
 
   app.use("*", async (c, next) => {
     await next();
-    const isMediaPath =
+    const isCrossOriginMedia =
       c.req.path.startsWith("/google/drive/") ||
       c.req.path.startsWith("/uploads/") ||
-      c.req.path.startsWith("/wp-uploads/");
-    c.header("Cross-Origin-Resource-Policy", isMediaPath ? "cross-origin" : "same-origin");
-    if (c.req.path.startsWith("/api/gift-pdf")) {
+      c.req.path.startsWith("/wp-uploads/") ||
+      c.req.path.startsWith("/api/qr-code/");
+    c.header("Cross-Origin-Resource-Policy", isCrossOriginMedia ? "cross-origin" : "same-origin");
+    if (
+      c.req.path.startsWith("/api/gift-pdf") ||
+      c.req.path.startsWith("/api/order-pdf") ||
+      c.req.path.startsWith("/api/pdf/")
+    ) {
       c.header("Content-Security-Policy", `frame-ancestors ${allowedFrameAncestors}`);
     } else {
       c.header("X-Frame-Options", "DENY");

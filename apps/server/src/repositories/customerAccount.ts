@@ -15,6 +15,7 @@ import {
 import { ObjectId, type Db, type Document } from "mongodb";
 import { ResultAsync } from "neverthrow";
 import { buildAccountDeletedEmailMessage, type AuthMailer } from "../auth/mailer.js";
+import type { OrderReceiptTokenService } from "../pdf/orderReceiptToken.js";
 import { syncNewsletterSubscriberFromProfile } from "./newsletter.js";
 
 export function normalizeEmail(email: string): string {
@@ -354,7 +355,10 @@ function mapBonusDoc(doc: Document): CustomerBonusSummary | null {
   };
 }
 
-function mapOrderDoc(doc: Document): CustomerOrderSummary | null {
+function mapOrderDoc(
+  doc: Document,
+  orderReceiptTokens?: OrderReceiptTokenService,
+): CustomerOrderSummary | null {
   const id = doc._id ? String(doc._id) : "";
   if (!id) return null;
 
@@ -373,14 +377,19 @@ function mapOrderDoc(doc: Document): CustomerOrderSummary | null {
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
 
+  const payed = Boolean(doc.payed);
+  const rawAmount = typeof doc.amount === "number" && Number.isFinite(doc.amount) ? doc.amount : 0;
+  const amountEur = Math.round((rawAmount / 100) * 100) / 100;
+
   return {
     id,
-    amount: typeof doc.amount === "number" ? doc.amount : 0,
+    amount: amountEur,
     created: typeof doc.created === "string" ? doc.created : "",
     timestamp: typeof doc.timestamp === "number" ? doc.timestamp : 0,
-    payed: Boolean(doc.payed),
+    payed,
     itemsCount: Array.isArray(doc.cart) ? doc.cart.length : 0,
     gifts,
+    ...(payed && orderReceiptTokens ? { receiptToken: orderReceiptTokens.signToken(id) } : {}),
   };
 }
 
@@ -388,6 +397,7 @@ function mapOrderDoc(doc: Document): CustomerOrderSummary | null {
 export async function fetchCustomerAccountOverview(
   db: Db,
   customer: AuthSessionUser,
+  options: { orderReceiptTokens?: OrderReceiptTokenService } = {},
 ): Promise<CustomerAccountOverview> {
   const bookingFilter = buildBookingClientMatch(customer);
   const orderFilter = buildOrderClientMatch(customer);
@@ -409,6 +419,8 @@ export async function fetchCustomerAccountOverview(
       : Promise.resolve([]),
   ]);
 
+  const qrSubject = customer.legacyUserId ?? customer.id;
+
   return {
     bookings: bookingDocs
       .map(mapBookingDoc)
@@ -417,8 +429,11 @@ export async function fetchCustomerAccountOverview(
       .map(mapBonusDoc)
       .filter((item): item is CustomerBonusSummary => item !== null),
     orders: orderDocs
-      .map(mapOrderDoc)
+      .map((doc) => mapOrderDoc(doc, options.orderReceiptTokens))
       .filter((item): item is CustomerOrderSummary => item !== null),
+    ...(options.orderReceiptTokens
+      ? { qrToken: options.orderReceiptTokens.signToken(qrSubject) }
+      : {}),
   };
 }
 

@@ -368,5 +368,6 @@ export const checkoutOrderConfirmationSchema = z.object({
   sendTo: orderSendToSchema.optional(),
   items: z.array(checkoutOrderConfirmationItemSchema),
   gifts: z.array(checkoutOrderConfirmationGiftSchema),
+  receiptToken: z.string().optional(),
 });
 export type CheckoutOrderConfirmation = z.infer<typeof checkoutOrderConfirmationSchema>;

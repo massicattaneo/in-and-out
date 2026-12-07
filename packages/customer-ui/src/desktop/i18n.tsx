@@ -289,6 +289,7 @@ export const COPY = {
     giftCardsReadyTitle: { es: "Tus tarjetas regalo listas", en: "Your gift cards are ready" },
     openGiftCard: { es: "Ver tarjeta digital", en: "Open digital gift card" },
     downloadGiftPdf: { es: "Descargar PDF", en: "Download PDF" },
+    downloadOrderReceipt: { es: "Descargar recibo PDF", en: "Download receipt PDF" },
     goToAccount: { es: "Ver en Mi cuenta", en: "View in My Account" },
     retryConfirmButton: { es: "Comprobar estado de pago", en: "Recheck payment status" },
     errors: {
@@ -1304,6 +1305,14 @@ export const COPY = {
     orderPaid: { es: "Pagado", en: "Paid" },
     orderPending: { es: "Pendiente", en: "Pending" },
     viewGiftCard: { es: "Ver tarjeta regalo", en: "View gift card" },
+    downloadOrderPdf: { es: "Descargar recibo PDF", en: "Download receipt PDF" },
+    showQrButton: { es: "Mi código QR", en: "My QR pass" },
+    qrModalTitle: { es: "Tu código QR de clienta", en: "Your client QR pass" },
+    qrModalDesc: {
+      es: "Presenta este código QR en recepción al llegar a cualquiera de nuestros 3 centros en Málaga.",
+      en: "Present this QR code at reception when checking in at any of our 3 Málaga studios.",
+    },
+    qrCloseButton: { es: "Cerrar", en: "Close" },
     profileTitle: { es: "Datos personales y preferencias", en: "Personal details & preferences" },
     preferredLocaleLabel: { es: "Idioma preferido", en: "Preferred language" },
     bookReminderLabel: { es: "Recordatorios de cita", en: "Booking reminders" },

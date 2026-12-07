@@ -6,6 +6,7 @@ import type { AuthMailer, SendEmailPayload } from "./auth/mailer.js";
 import { resolveAuthProviders } from "./auth/auth.js";
 import { resolveMongoUri } from "./config/env.js";
 import { createNewsletterTokenService } from "./newsletter/tokens.js";
+import { createOrderReceiptTokenService } from "./pdf/orderReceiptToken.js";
 import { appRouter } from "./trpc/router.js";
 import type { TrpcContext } from "./trpc/trpc.js";
 
@@ -1003,5 +1004,49 @@ describe("server app", () => {
     expect(deleted).toEqual({ deleted: true });
     expect(sentEmails).toHaveLength(1);
     expect(sentEmails[0]?.to).toBe("lucia@example.com");
+  });
+
+  it("serves order receipt PDF (/api/order-pdf/:orderId and /api/pdf/:orderId) and QR PNG (/api/qr-code/:id) with token/session guards", async () => {
+    const db = createFakeDb();
+    const orderReceiptTokens = createOrderReceiptTokenService("test-order-receipt-secret");
+    const app = createApp({
+      db,
+      orderReceiptTokens,
+      webOrigin: "https://inandoutbelleza.es",
+      corsOrigins: ["https://inandoutbelleza.es"],
+    });
+
+    // Reject unauthenticated requests without a valid token
+    const noTokenPdf = await app.request("/api/order-pdf/order-99");
+    expect(noTokenPdf.status).toBe(401);
+
+    const badTokenPdf = await app.request("/api/order-pdf/order-99?token=invalid");
+    expect(badTokenPdf.status).toBe(403);
+
+    const noTokenQr = await app.request("/api/qr-code/order-99");
+    expect(noTokenQr.status).toBe(401);
+
+    // Valid HMAC receipt token returns binary %PDF- attachment & legacy /api/pdf alias works
+    const token = orderReceiptTokens.signToken("order-99");
+    const okPdf = await app.request(
+      `/api/order-pdf/order-99?lang=es&download=1&token=${encodeURIComponent(token)}`,
+    );
+    expect(okPdf.status).toBe(200);
+    expect(okPdf.headers.get("content-type")).toBe("application/pdf");
+    expect(okPdf.headers.get("content-disposition")).toContain('attachment; filename="pedido-');
+    const pdfBytes = Buffer.from(await okPdf.arrayBuffer());
+    expect(pdfBytes.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+
+    const legacyPdf = await app.request(`/api/pdf/order-99?token=${encodeURIComponent(token)}`);
+    expect(legacyPdf.status).toBe(200);
+    expect(legacyPdf.headers.get("content-type")).toBe("application/pdf");
+
+    // Valid QR token returns PNG image with CORP cross-origin header
+    const okQr = await app.request(`/api/qr-code/order-99?token=${encodeURIComponent(token)}`);
+    expect(okQr.status).toBe(200);
+    expect(okQr.headers.get("content-type")).toBe("image/png");
+    expect(okQr.headers.get("cross-origin-resource-policy")).toBe("cross-origin");
+    const qrBytes = Buffer.from(await okQr.arrayBuffer());
+    expect(qrBytes.subarray(0, 4)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
   });
 });

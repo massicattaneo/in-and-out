@@ -27,6 +27,8 @@ import { useAuth } from "./authStore";
 import { COPY, readPreferredLocale, useLocale } from "./i18n";
 import { SeoHead } from "./seo";
 import {
+  buildOrderPdfUrl,
+  buildQrCodeUrl,
   formatEuroPrice,
   getAccountBasePath,
   getBookingBasePath,
@@ -235,6 +237,7 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
   const [cancelSuccess, setCancelSuccess] = createSignal(false);
 
   const [deleteModalOpen, setDeleteModalOpen] = createSignal(false);
+  const [qrModalOpen, setQrModalOpen] = createSignal(false);
   const [deleteAcknowledged, setDeleteAcknowledged] = createSignal(false);
   const [deletingAccount, setDeletingAccount] = createSignal(false);
   const [deleteError, setDeleteError] = createSignal<string | null>(null);
@@ -247,6 +250,8 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
           closeCancelModal();
         } else if (deleteModalOpen() && !deletingAccount()) {
           closeDeleteModal();
+        } else if (qrModalOpen()) {
+          setQrModalOpen(false);
         }
       }
     };
@@ -594,6 +599,13 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
             <Button
               variant="outline"
               class="border-white/25 bg-white/5 text-white hover:bg-white/15"
+              onClick={() => setQrModalOpen(true)}
+            >
+              {t(COPY.account.showQrButton)}
+            </Button>
+            <Button
+              variant="outline"
+              class="border-white/25 bg-white/5 text-white hover:bg-white/15"
               onClick={() => {
                 void handleSignOut();
               }}
@@ -739,21 +751,39 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
                           {order.payed ? t(COPY.account.orderPaid) : t(COPY.account.orderPending)}
                         </span>
                       </div>
-                      <Show when={order.gifts.length > 0 && order.payed}>
+                      <Show when={order.payed || order.gifts.length > 0}>
                         <div class="mt-3 flex flex-wrap gap-2">
-                          <For each={order.gifts}>
-                            {(gift) => (
-                              <a
-                                href={getGiftCardHref(gift.id, locale())}
-                                class="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#eeeeee] px-3 py-1.5 text-xs font-semibold text-[#111111] transition-colors hover:border-[#56ab29]"
-                              >
-                                <span>
-                                  {t(COPY.account.viewGiftCard)}: {gift.name}
-                                </span>
-                                <span>→</span>
-                              </a>
-                            )}
-                          </For>
+                          <Show when={order.payed}>
+                            <a
+                              href={buildOrderPdfUrl(platform().apiBaseUrl, order.id, {
+                                locale: locale(),
+                                download: true,
+                                token: order.receiptToken,
+                              })}
+                              target="_blank"
+                              rel="noopener"
+                              download={`pedido-${order.id.slice(-8).toLowerCase()}.pdf`}
+                              class="inline-flex items-center gap-1.5 rounded-xl bg-[#111111] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#56ab29]"
+                            >
+                              <span>{t(COPY.account.downloadOrderPdf)}</span>
+                              <span aria-hidden="true">↓</span>
+                            </a>
+                          </Show>
+                          <Show when={order.gifts.length > 0 && order.payed}>
+                            <For each={order.gifts}>
+                              {(gift) => (
+                                <a
+                                  href={getGiftCardHref(gift.id, locale())}
+                                  class="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#eeeeee] px-3 py-1.5 text-xs font-semibold text-[#111111] transition-colors hover:border-[#56ab29]"
+                                >
+                                  <span>
+                                    {t(COPY.account.viewGiftCard)}: {gift.name}
+                                  </span>
+                                  <span>→</span>
+                                </a>
+                              )}
+                            </For>
+                          </Show>
                         </div>
                       </Show>
                     </div>
@@ -943,6 +973,60 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
               </div>
             </div>
           </Show>
+        </div>
+      </Show>
+
+      {/* Studio Check-In QR Pass Modal */}
+      <Show when={qrModalOpen()}>
+        <div
+          class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="client-qr-modal-title"
+        >
+          <button
+            type="button"
+            aria-label={t(COPY.account.qrCloseButton)}
+            onClick={() => setQrModalOpen(false)}
+            class="animate-backdrop-in fixed inset-0 cursor-pointer bg-black/60 backdrop-blur-xs"
+          />
+
+          <div class="animate-fade-up relative z-10 w-full max-w-sm overflow-hidden rounded-3xl border border-black/10 bg-white shadow-2xl">
+            <div class="bg-[#111111] px-6 py-5 text-white">
+              <h3 id="client-qr-modal-title" class="font-serif text-xl font-normal text-white">
+                {t(COPY.account.qrModalTitle)}
+              </h3>
+              <p class="mt-1.5 text-xs leading-relaxed text-white/75">
+                {t(COPY.account.qrModalDesc)}
+              </p>
+            </div>
+            <div class="flex flex-col items-center p-6 text-center">
+              <div class="rounded-2xl border border-stone-200 bg-[#f7f7f6] p-3">
+                <img
+                  src={buildQrCodeUrl(
+                    platform().apiBaseUrl,
+                    user().legacyUserId ?? user().id,
+                    overview().qrToken,
+                  )}
+                  alt={t(COPY.account.qrModalTitle)}
+                  width={180}
+                  height={180}
+                  class="h-44 w-44 rounded-xl bg-white object-contain"
+                />
+              </div>
+              <p class="mt-3 text-xs font-semibold text-[#111111]">
+                {user().name} {user().surname ?? ""}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setQrModalOpen(false)}
+                class="mt-5 px-5 py-2 text-xs font-semibold"
+              >
+                {t(COPY.account.qrCloseButton)}
+              </Button>
+            </div>
+          </div>
         </div>
       </Show>
 

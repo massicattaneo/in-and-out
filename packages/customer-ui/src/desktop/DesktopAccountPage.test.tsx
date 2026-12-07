@@ -702,4 +702,72 @@ describe("DesktopAccountPage", () => {
     expect(deleteAccountMutate).toHaveBeenCalledWith({ confirm: true });
     expect(signOutFn).toHaveBeenCalledTimes(1);
   });
+
+  it("shows order PDF receipt download link and client QR modal in My Account", async () => {
+    const history = createMemoryHistory();
+    history.set({ value: "/es/mi-cuenta" });
+
+    const screen = render(() => (
+      <CustomerPlatformProvider adapter={{ platform: "web", apiBaseUrl: "http://localhost:4000" }}>
+        <MemoryRouter
+          history={history}
+          root={(routeProps) => (
+            <DesktopShell
+              initialLocale="es"
+              initialAuth={{
+                authenticated: true,
+                user: SAMPLE_USER,
+                providers: { google: false, apple: false },
+              }}
+              initialCenters={[]}
+              initialTreatments={[]}
+              initialMostRequested={[]}
+              initialBonuses={[]}
+            >
+              {routeProps.children}
+            </DesktopShell>
+          )}
+        >
+          <Route
+            path="/es/mi-cuenta"
+            component={() => (
+              <DesktopAccountPage
+                initialOverview={{
+                  ...SAMPLE_OVERVIEW,
+                  qrToken: "qr-tok-123",
+                  orders: [
+                    {
+                      ...SAMPLE_OVERVIEW.orders[0]!,
+                      receiptToken: "ord-tok-99",
+                    },
+                  ],
+                }}
+              />
+            )}
+          />
+        </MemoryRouter>
+      </CustomerPlatformProvider>
+    ));
+
+    // Client QR pass modal in account header
+    await screen.getByRole("button", { name: /Mi código QR/i }).click();
+    const qrDialog = screen.getByRole("dialog", { name: /Tu código QR de clienta/i });
+    await expect.element(qrDialog).toBeVisible();
+    await expect
+      .element(qrDialog.getByRole("img"))
+      .toHaveAttribute(
+        "src",
+        "http://localhost:4000/api/qr-code/641f447ae6e56816dae57001?token=qr-tok-123",
+      );
+    await qrDialog.getByRole("button", { name: "Cerrar", exact: true }).last().click();
+
+    // Order receipt PDF download link inside Orders tab
+    await screen.getByRole("tab", { name: /^Pedidos\s*1$/i }).click();
+    await expect
+      .element(screen.getByRole("link", { name: /Descargar recibo PDF/i }))
+      .toHaveAttribute(
+        "href",
+        "http://localhost:4000/api/order-pdf/order-99?lang=es&download=1&token=ord-tok-99",
+      );
+  });
 });

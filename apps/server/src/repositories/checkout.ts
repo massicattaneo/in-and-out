@@ -20,9 +20,16 @@ import { ObjectId, type Db, type Document } from "mongodb";
 import type { AuthMailer, EmailAttachment } from "../auth/mailer.js";
 import { buildOrderConfirmationEmailMessage } from "../auth/mailer.js";
 import { createGiftPdfBuffer } from "../pdf/createGiftPdf.js";
+import {
+  createOrderPdfBuffer,
+  type CreateOrderPdfInput,
+  type OrderPdfLineCategory,
+} from "../pdf/createOrderPdf.js";
+import type { OrderReceiptTokenService } from "../pdf/orderReceiptToken.js";
 import type { SabadellClient } from "../payments/sabadell.js";
 import { fetchActiveBeautyParties } from "./beautyParties.js";
 import { fetchActiveBonusCards, fetchAllNonDeletedTreatments } from "./bonuses.js";
+import { fetchActivePhysicalCenters } from "./centers.js";
 import { findLegacyUserByEmail, normalizeEmail } from "./customerAccount.js";
 import { groupGiftTreatments } from "./gifts.js";
 import { fetchActiveProductPromotions, fetchActiveProducts } from "./products.js";
@@ -100,9 +107,9 @@ export async function fetchCheckoutSettings(db: Db): Promise<CheckoutSettings> {
 }
 
 /** Validates Spanish shipping details required when an order includes physical products. */
-export function validateShippingAddress(
-  sendTo: CheckoutSendToInput | undefined,
-): Required<Pick<CheckoutSendToInput, "name" | "address" | "city" | "cap" | "tel">> & {
+export function validateShippingAddress(sendTo: CheckoutSendToInput | undefined): Required<
+  Pick<CheckoutSendToInput, "name" | "address" | "city" | "cap" | "tel">
+> & {
   isGift: number;
 } {
   if (!sendTo) {
@@ -125,7 +132,11 @@ export function validateShippingAddress(
     throw new CheckoutError("INVALID_SHIPPING", "City is required", 400);
   }
   if (!/^(?:0[1-9]|[1-4]\d|5[0-2])\d{3}$/.test(cap)) {
-    throw new CheckoutError("INVALID_SHIPPING", "Valid 5-digit Spanish postal code is required", 400);
+    throw new CheckoutError(
+      "INVALID_SHIPPING",
+      "Valid 5-digit Spanish postal code is required",
+      400,
+    );
   }
   if (digits.length < 7 || digits.length > 15) {
     throw new CheckoutError("INVALID_SHIPPING", "Valid contact phone number is required", 400);
@@ -315,7 +326,10 @@ export async function computeAuthoritativeOrderQuote(
     }
   }
 
-  const treatmentBundle = calculateBonusBundlePricing(standaloneTreatmentsForBundles, publicBonuses);
+  const treatmentBundle = calculateBonusBundlePricing(
+    standaloneTreatmentsForBundles,
+    publicBonuses,
+  );
   const bundleDiscountCents = roundToCents(treatmentBundle.discount);
 
   const quotedGifts: CheckoutQuoteGift[] = [];
@@ -335,11 +349,7 @@ export async function computeAuthoritativeOrderQuote(
     for (const trId of gift.treatmentIds) {
       const tr = treatmentById.get(trId);
       if (!tr) {
-        throw new CheckoutError(
-          "INVALID_CART_ITEM",
-          `Gift treatment ${trId} is unavailable`,
-          400,
-        );
+        throw new CheckoutError("INVALID_CART_ITEM", `Gift treatment ${trId} is unavailable`, 400);
       }
       const unitPriceEur = tr.promoPrice ?? tr.price;
       giftTreatmentsCents += roundToCents(unitPriceEur);
@@ -564,9 +574,10 @@ export async function createPendingSabadellOrder(
   };
 }
 
-async function resolveOrderItemTitles(db: Db, orderDoc: Document): Promise<
-  Array<{ id: string; title: string; quantity: number }>
-> {
+async function resolveOrderItemTitles(
+  db: Db,
+  orderDoc: Document,
+): Promise<Array<{ id: string; title: string; quantity: number }>> {
   const rawCart = Array.isArray(orderDoc.cart) ? orderDoc.cart : [];
   if (rawCart.length === 0) return [];
 
@@ -603,6 +614,7 @@ async function resolveOrderItemTitles(db: Db, orderDoc: Document): Promise<
 function mapOrderToConfirmation(
   orderDoc: Document,
   items: Array<{ id: string; title: string; quantity: number }>,
+  receiptToken?: string,
 ): CheckoutOrderConfirmation {
   const orderId = String(orderDoc._id);
   const rawGifts = Array.isArray(orderDoc.gifts) ? orderDoc.gifts : [];
@@ -641,7 +653,15 @@ function mapOrderToConfirmation(
     ...(sendTo ? { sendTo } : {}),
     items,
     gifts,
+    ...(receiptToken ? { receiptToken } : {}),
   });
+}
+
+function classifyOrderLineCategory(id: string): OrderPdfLineCategory {
+  if (id.startsWith("PRD-")) return "product";
+  if (id.startsWith("TAR-")) return "bonus";
+  if (id.startsWith("BEA-")) return "beautyParty";
+  return "treatment";
 }
 
 function sanitizePdfAttachmentName(rawName: string): string {
@@ -654,13 +674,114 @@ function sanitizePdfAttachmentName(rawName: string): string {
   return clean ? `regalo-${clean}.pdf` : "tarjeta-regalo.pdf";
 }
 
+/** Resolves total paid in EUR from an `orders` document (stored in integer cents). */
+export function resolveOrderTotalEur(orderDoc: Document): number {
+  const raw =
+    typeof orderDoc.amount === "number" && Number.isFinite(orderDoc.amount) ? orderDoc.amount : 0;
+  if (raw <= 0) return 0;
+  return Math.round((raw / 100) * 100) / 100;
+}
+
+/** Builds a structured bilingual payload to render an order receipt PDF from MongoDB. */
+export async function buildOrderPdfPayloadFromDoc(
+  db: Db,
+  orderDoc: Document,
+  options: { locale: "es" | "en"; webOrigin: string; totalEurOverride?: number },
+): Promise<CreateOrderPdfInput> {
+  const orderId = String(orderDoc._id);
+  const rawCart = Array.isArray(orderDoc.cart) ? orderDoc.cart : [];
+
+  const buckets = new Map<string, { quantity: number; usedCount: number }>();
+  for (const entry of rawCart) {
+    if (!entry || typeof entry !== "object") continue;
+    const rawId = "id" in entry && typeof entry.id === "string" ? entry.id.trim() : "";
+    if (!rawId) continue;
+    const prev = buckets.get(rawId) ?? { quantity: 0, usedCount: 0 };
+    prev.quantity += 1;
+    if ("used" in entry && entry.used === true) {
+      prev.usedCount += 1;
+    }
+    buckets.set(rawId, prev);
+  }
+
+  const [treatments, products, bonuses, parties, centers] = await Promise.all([
+    fetchAllNonDeletedTreatments(db),
+    fetchActiveProducts(db),
+    fetchActiveBonusCards(db),
+    fetchActiveBeautyParties(db),
+    fetchActivePhysicalCenters(db).catch(() => []),
+  ]);
+
+  const titleById = new Map<string, string>();
+  const resolveTitle = (fallback: string, translations?: { en?: { title?: string } }) =>
+    options.locale === "en" && translations?.en?.title?.trim()
+      ? translations.en.title.trim()
+      : fallback;
+
+  for (const t of treatments) titleById.set(t.id, resolveTitle(t.title, t.translations));
+  for (const p of products) titleById.set(p.id, resolveTitle(p.title, p.translations));
+  for (const b of bonuses) titleById.set(b.id, resolveTitle(b.title, b.translations));
+  for (const bp of parties) titleById.set(bp.id, resolveTitle(bp.title, bp.translations));
+
+  const items = Array.from(buckets.entries()).map(([id, info]) => ({
+    id,
+    title: titleById.get(id) ?? id,
+    category: classifyOrderLineCategory(id),
+    quantity: info.quantity,
+    used: info.usedCount >= info.quantity && info.quantity > 0,
+  }));
+
+  const rawGifts = Array.isArray(orderDoc.gifts) ? orderDoc.gifts : [];
+  const gifts = rawGifts.map((rawGift: unknown, index: number) => {
+    const g = (rawGift && typeof rawGift === "object" ? rawGift : {}) as {
+      id?: unknown;
+      name?: unknown;
+      amount?: unknown;
+      cart?: unknown;
+      credit?: { amount?: unknown };
+    };
+    return {
+      id: typeof g.id === "string" && g.id ? g.id : `${orderId}-${index}`,
+      name: typeof g.name === "string" ? g.name : "",
+      amountEur: typeof g.amount === "number" ? g.amount : 0,
+      creditEur: typeof g.credit?.amount === "number" ? g.credit.amount : 0,
+      treatmentsCount: Array.isArray(g.cart) ? g.cart.length : 0,
+    };
+  });
+
+  const sendTo =
+    orderDoc.sendTo && typeof orderDoc.sendTo === "object"
+      ? (orderDoc.sendTo as CheckoutSendToInput)
+      : undefined;
+
+  return {
+    orderId,
+    email: typeof orderDoc.email === "string" ? orderDoc.email : "",
+    totalEur: options.totalEurOverride ?? resolveOrderTotalEur(orderDoc),
+    payed: Boolean(orderDoc.payed),
+    timestamp: typeof orderDoc.timestamp === "number" ? orderDoc.timestamp : 0,
+    locale: options.locale,
+    siteOrigin: options.webOrigin,
+    items,
+    gifts,
+    ...(sendTo ? { sendTo } : {}),
+    centers: centers.map((c) => ({
+      label: c.label,
+      address: c.address,
+      phone: c.phone,
+    })),
+  };
+}
+
 export interface ConfirmSabadellOrderOptions {
   orderId: string;
   returnToken?: string;
   authenticatedCustomer?: AuthSessionUser | null;
   trustedWebhook?: boolean;
   mailer?: AuthMailer;
+  orderReceiptTokens?: OrderReceiptTokenService;
   webOrigin: string;
+  apiOrigin?: string;
   logger?: { warn: (obj: Record<string, unknown>, msg: string) => void };
 }
 
@@ -692,19 +813,21 @@ export async function confirmSabadellOrder(
   );
   const ownsViaSession = Boolean(
     options.authenticatedCustomer &&
-      options.authenticatedCustomer.emailVerified &&
-      (options.authenticatedCustomer.email === orderEmail ||
-        (options.authenticatedCustomer.legacyUserId &&
-          options.authenticatedCustomer.legacyUserId === orderUserId)),
+    options.authenticatedCustomer.emailVerified &&
+    (options.authenticatedCustomer.email === orderEmail ||
+      (options.authenticatedCustomer.legacyUserId &&
+        options.authenticatedCustomer.legacyUserId === orderUserId)),
   );
 
   if (!options.trustedWebhook && !hasValidToken && !ownsViaSession) {
     throw new CheckoutError("FORBIDDEN", "Not authorized to confirm this order", 403);
   }
 
+  const receiptToken = options.orderReceiptTokens?.signToken(cleanOrderId);
+
   if (existing.payed === true) {
     const items = await resolveOrderItemTitles(db, existing);
-    return mapOrderToConfirmation(existing, items);
+    return mapOrderToConfirmation(existing, items, receiptToken);
   }
 
   if (!sabadell.isConfigured) {
@@ -755,7 +878,7 @@ export async function confirmSabadellOrder(
 
   const finalizedDoc = updated ?? (await db.collection("orders").findOne(idFilter)) ?? existing;
   const items = await resolveOrderItemTitles(db, finalizedDoc);
-  const confirmation = mapOrderToConfirmation(finalizedDoc, items);
+  const confirmation = mapOrderToConfirmation(finalizedDoc, items, receiptToken);
 
   // Only the caller that won the atomic `payed: false -> true` transition writes cash & sends email.
   if (updated) {
@@ -803,6 +926,19 @@ export async function confirmSabadellOrder(
       try {
         const locale: "es" | "en" = finalizedDoc.locale === "en" ? "en" : "es";
         const attachments: EmailAttachment[] = [];
+        const shortId = cleanOrderId.slice(-8).toUpperCase();
+
+        const orderPdfPayload = await buildOrderPdfPayloadFromDoc(db, finalizedDoc, {
+          locale,
+          webOrigin: options.webOrigin,
+          totalEurOverride: Math.round((confirmation.amountCents / 100) * 100) / 100,
+        });
+        const orderPdfBuffer = await createOrderPdfBuffer(orderPdfPayload);
+        attachments.push({
+          filename: `pedido-${shortId.toLowerCase()}.pdf`,
+          content: orderPdfBuffer,
+          contentType: "application/pdf",
+        });
 
         if (Array.isArray(finalizedDoc.gifts) && finalizedDoc.gifts.length > 0) {
           const publicTreatments = await listPublicTreatments(db);
@@ -845,6 +981,11 @@ export async function confirmSabadellOrder(
           }
         }
 
+        const apiOrigin = (options.apiOrigin ?? options.webOrigin).replace(/\/+$/, "");
+        const orderPdfUrl = receiptToken
+          ? `${apiOrigin}/api/order-pdf/${encodeURIComponent(cleanOrderId)}?lang=${locale}&download=1&token=${encodeURIComponent(receiptToken)}`
+          : undefined;
+
         const emailPayload = buildOrderConfirmationEmailMessage({
           orderId: cleanOrderId,
           email: confirmation.email,
@@ -858,6 +999,7 @@ export async function confirmSabadellOrder(
             amountEur: g.amountEur,
           })),
           sendTo: confirmation.sendTo,
+          orderPdfUrl,
           attachments,
         });
 

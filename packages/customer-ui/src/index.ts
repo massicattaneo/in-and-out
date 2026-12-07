@@ -123,6 +123,8 @@ export {
 } from "./desktop/seo";
 export {
   buildGiftPdfPreviewUrl,
+  buildOrderPdfUrl,
+  buildQrCodeUrl,
   detectLocaleFromPath,
   getAccountBasePath,
   getBonusesBasePath,

@@ -1,13 +1,10 @@
-import {
-  checkoutSubmitInputSchema,
-  extractClientIp,
-  type getPinoLogger,
-} from "@in-and-out/domain";
+import { checkoutSubmitInputSchema, extractClientIp, type getPinoLogger } from "@in-and-out/domain";
 import type { Hono } from "hono";
 import { ObjectId, type Db } from "mongodb";
 import { z } from "zod";
 import type { AuthInstance } from "../auth/auth.js";
 import type { AuthMailer } from "../auth/mailer.js";
+import type { OrderReceiptTokenService } from "../pdf/orderReceiptToken.js";
 import {
   validateChallengeUrl,
   verifyPaycometNotificationSignature,
@@ -26,7 +23,9 @@ export interface RegisterSabadellCheckoutRoutesOptions {
   auth?: AuthInstance;
   mailer?: AuthMailer;
   sabadell?: SabadellClient;
+  orderReceiptTokens?: OrderReceiptTokenService;
   webOrigin: string;
+  apiOrigin?: string;
   corsOrigins: string[];
   logger: ReturnType<typeof getPinoLogger>;
 }
@@ -81,7 +80,8 @@ function isAllowedFormOrigin(
 ): boolean {
   const originHeader = headers.get("origin");
   const refererHeader = headers.get("referer");
-  const candidate = normalizeOrigin(originHeader ?? undefined) ?? normalizeOrigin(refererHeader ?? undefined);
+  const candidate =
+    normalizeOrigin(originHeader ?? undefined) ?? normalizeOrigin(refererHeader ?? undefined);
   if (!candidate) {
     // Allow requests without Origin/Referer (e.g. non-browser integration tests),
     // while enforcing strict origin matching whenever a browser sends either header.
@@ -120,14 +120,7 @@ export function registerSabadellCheckoutRoutes(
     const webOrigin = options.webOrigin.replace(/\/+$/, "");
     let locale: "es" | "en" = "es";
 
-    if (
-      !isAllowedFormOrigin(
-        c.req.raw.headers,
-        c.req.url,
-        webOrigin,
-        options.corsOrigins,
-      )
-    ) {
+    if (!isAllowedFormOrigin(c.req.raw.headers, c.req.url, webOrigin, options.corsOrigins)) {
       options.logger.warn(
         {
           origin: c.req.header("origin"),
@@ -179,8 +172,7 @@ export function registerSabadellCheckoutRoutes(
     }
     locale = parsedInput.data.locale;
 
-    const paytpvToken =
-      typeof rawBody.paytpvToken === "string" ? rawBody.paytpvToken.trim() : "";
+    const paytpvToken = typeof rawBody.paytpvToken === "string" ? rawBody.paytpvToken.trim() : "";
     if (paytpvToken.length < 8 || paytpvToken.length > 512) {
       return c.redirect(
         buildCheckoutRedirectUrl(webOrigin, locale, {
@@ -233,12 +225,15 @@ export function registerSabadellCheckoutRoutes(
           { orderId: pending.orderId, errorCode: cardUser.errorCode },
           "PAYCOMET addUser rejected card token",
         );
-        await db.collection("orders").updateOne(
-          ObjectId.isValid(pending.orderId)
-            ? { _id: new ObjectId(pending.orderId) }
-            : { _id: pending.orderId as unknown as ObjectId },
-          { $set: { payedCheckTimestamp: Date.now() } },
-        ).catch(() => {});
+        await db
+          .collection("orders")
+          .updateOne(
+            ObjectId.isValid(pending.orderId)
+              ? { _id: new ObjectId(pending.orderId) }
+              : { _id: pending.orderId as unknown as ObjectId },
+            { $set: { payedCheckTimestamp: Date.now() } },
+          )
+          .catch(() => {});
         return c.redirect(
           buildCheckoutRedirectUrl(webOrigin, locale, {
             status: "ko",
@@ -262,16 +257,19 @@ export function registerSabadellCheckoutRoutes(
         customerId: pending.userId,
       });
 
-      await db.collection("orders").updateOne(
-        ObjectId.isValid(pending.orderId)
-          ? { _id: new ObjectId(pending.orderId) }
-          : { _id: pending.orderId as unknown as ObjectId },
-        {
-          $set: {
-            sabadellUserId: String(purchase.idUser ?? cardUser.idUser),
+      await db
+        .collection("orders")
+        .updateOne(
+          ObjectId.isValid(pending.orderId)
+            ? { _id: new ObjectId(pending.orderId) }
+            : { _id: pending.orderId as unknown as ObjectId },
+          {
+            $set: {
+              sabadellUserId: String(purchase.idUser ?? cardUser.idUser),
+            },
           },
-        },
-      ).catch(() => {});
+        )
+        .catch(() => {});
 
       if (purchase.errorCode !== 0) {
         options.logger.warn(
@@ -310,7 +308,9 @@ export function registerSabadellCheckoutRoutes(
           returnToken,
           authenticatedCustomer,
           mailer: options.mailer,
+          orderReceiptTokens: options.orderReceiptTokens,
           webOrigin,
+          apiOrigin: options.apiOrigin,
           logger: options.logger,
         });
       } catch (confirmErr) {
@@ -372,13 +372,18 @@ export function registerSabadellCheckoutRoutes(
         returnToken: parsed.data.token,
         authenticatedCustomer,
         mailer: options.mailer,
+        orderReceiptTokens: options.orderReceiptTokens,
         webOrigin: options.webOrigin,
+        apiOrigin: options.apiOrigin,
         logger: options.logger,
       });
       return c.json(confirmation, 200);
     } catch (err) {
       if (err instanceof CheckoutError) {
-        return c.json({ error: err.message, code: err.code }, err.status as 400 | 401 | 402 | 403 | 404 | 503);
+        return c.json(
+          { error: err.message, code: err.code },
+          err.status as 400 | 401 | 402 | 403 | 404 | 503,
+        );
       }
       options.logger.error({ err }, "Failed to confirm Sabadell order");
       return c.json({ error: "Failed to confirm order", code: "INTERNAL_ERROR" }, 500);
@@ -442,7 +447,9 @@ export function registerSabadellCheckoutRoutes(
         orderId,
         trustedWebhook: true,
         mailer: options.mailer,
+        orderReceiptTokens: options.orderReceiptTokens,
         webOrigin: options.webOrigin,
+        apiOrigin: options.apiOrigin,
         logger: options.logger,
       });
       return c.json({ ok: true }, 200);

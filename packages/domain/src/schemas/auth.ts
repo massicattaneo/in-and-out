@@ -71,6 +71,7 @@ export const customerOrderSummarySchema = z.object({
   payed: z.boolean(),
   itemsCount: z.number(),
   gifts: z.array(customerOrderGiftSummarySchema),
+  receiptToken: z.string().optional(),
 });
 export type CustomerOrderSummary = z.infer<typeof customerOrderSummarySchema>;
 
@@ -78,6 +79,7 @@ export const customerAccountOverviewSchema = z.object({
   bookings: z.array(customerBookingSummarySchema),
   bonuses: z.array(customerBonusSummarySchema),
   orders: z.array(customerOrderSummarySchema),
+  qrToken: z.string().optional(),
 });
 export type CustomerAccountOverview = z.infer<typeof customerAccountOverviewSchema>;
 

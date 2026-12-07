@@ -12,6 +12,7 @@ import pino from "pino";
 import type { AuthInstance } from "../auth/auth.js";
 import type { AuthMailer } from "../auth/mailer.js";
 import type { NewsletterTokenService } from "../newsletter/tokens.js";
+import type { OrderReceiptTokenService } from "../pdf/orderReceiptToken.js";
 import type { SabadellClient } from "../payments/sabadell.js";
 import { resolveAuthenticatedCustomer } from "../repositories/customerAccount.js";
 
@@ -23,6 +24,7 @@ export interface TrpcContext {
   mailer?: AuthMailer;
   sabadell?: SabadellClient;
   newsletterTokens?: NewsletterTokenService;
+  orderReceiptTokens?: OrderReceiptTokenService;
   webOrigin?: string;
   apiOrigin?: string;
   requestId: string;

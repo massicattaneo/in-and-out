@@ -8,10 +8,15 @@ import type { AuthInstance } from "./auth/auth.js";
 import type { AuthMailer } from "./auth/mailer.js";
 import type { SabadellClient } from "./payments/sabadell.js";
 import { createNewsletterTokenService, type NewsletterTokenService } from "./newsletter/tokens.js";
+import {
+  createOrderReceiptTokenService,
+  type OrderReceiptTokenService,
+} from "./pdf/orderReceiptToken.js";
 import { registerCareersApplyRoute } from "./routes/careersApply.js";
 import { registerGiftPdfRoute } from "./routes/giftPdf.js";
 import { registerMediaProxyRoutes } from "./routes/mediaProxy.js";
 import { registerNewsletterRoutes } from "./routes/newsletter.js";
+import { registerOrderPdfRoutes } from "./routes/orderPdf.js";
 import { registerSabadellCheckoutRoutes } from "./routes/sabadellCheckout.js";
 import { registerWafMiddleware } from "./security/wafMiddleware.js";
 import { appRouter } from "./trpc/router.js";
@@ -24,6 +29,7 @@ export interface CreateAppOptions {
   sabadell?: SabadellClient;
   authSecret?: string;
   newsletterTokens?: NewsletterTokenService;
+  orderReceiptTokens?: OrderReceiptTokenService;
   careersEmail?: string;
   corsOrigins?: string[];
   webOrigin?: string;
@@ -38,6 +44,8 @@ export function createApp(options: CreateAppOptions = {}) {
   const authProviders = options.authProviders ?? { google: false, apple: false };
   const newsletterTokens =
     options.newsletterTokens ?? createNewsletterTokenService(options.authSecret);
+  const orderReceiptTokens =
+    options.orderReceiptTokens ?? createOrderReceiptTokenService(options.authSecret);
   const logger = getPinoLogger({ prettier: true });
 
   app.use(
@@ -83,6 +91,14 @@ export function createApp(options: CreateAppOptions = {}) {
     logger,
   });
   registerGiftPdfRoute(app, { db: options.db, webOrigin, logger });
+  registerOrderPdfRoutes(app, {
+    db: options.db,
+    auth: options.auth,
+    sabadell: options.sabadell,
+    orderReceiptTokens,
+    webOrigin,
+    logger,
+  });
   registerMediaProxyRoutes(app);
   registerNewsletterRoutes(app, {
     db: options.db,
@@ -95,7 +111,9 @@ export function createApp(options: CreateAppOptions = {}) {
     auth: options.auth,
     mailer: options.mailer,
     sabadell: options.sabadell,
+    orderReceiptTokens,
     webOrigin,
+    apiOrigin: options.apiOrigin,
     corsOrigins,
     logger,
   });
@@ -124,6 +142,7 @@ export function createApp(options: CreateAppOptions = {}) {
           mailer: options.mailer,
           sabadell: options.sabadell,
           newsletterTokens,
+          orderReceiptTokens,
           webOrigin,
           apiOrigin: options.apiOrigin,
           logger,

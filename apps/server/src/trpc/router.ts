@@ -136,7 +136,9 @@ export const appRouter = router({
             name: "overview",
             execute: ({ mongodb, customer }) =>
               fromMongoPromise(
-                fetchCustomerAccountOverview(mongodb, customer),
+                fetchCustomerAccountOverview(mongodb, customer, {
+                  orderReceiptTokens: ctx.orderReceiptTokens,
+                }),
                 "Failed to load customer account overview",
               ),
           })

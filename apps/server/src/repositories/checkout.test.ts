@@ -16,11 +16,13 @@ import {
   createPendingSabadellOrder,
 } from "./checkout.js";
 
-function createCheckoutTestDb(initialDocs: {
-  orders?: Array<Record<string, unknown>>;
-  cash?: Array<Record<string, unknown>>;
-  users?: Array<Record<string, unknown>>;
-} = {}) {
+function createCheckoutTestDb(
+  initialDocs: {
+    orders?: Array<Record<string, unknown>>;
+    cash?: Array<Record<string, unknown>>;
+    users?: Array<Record<string, unknown>>;
+  } = {},
+) {
   const orders = [...(initialDocs.orders ?? [])];
   const cash = [...(initialDocs.cash ?? [])];
   const users = [...(initialDocs.users ?? [])];
@@ -129,7 +131,9 @@ function createCheckoutTestDb(initialDocs: {
     if ("$or" in filter && Array.isArray(filter.$or)) {
       const wantPaid = "payed" in filter ? filter.payed : undefined;
       if (wantPaid !== undefined && doc.payed !== wantPaid) return false;
-      return filter.$or.some((clause: Record<string, unknown>) => String(doc._id) === String(clause._id));
+      return filter.$or.some(
+        (clause: Record<string, unknown>) => String(doc._id) === String(clause._id),
+      );
     }
     if ("_id" in filter) {
       const wantPaid = "payed" in filter ? filter.payed : undefined;
@@ -175,7 +179,9 @@ function createCheckoutTestDb(initialDocs: {
               for (const clause of filter.$or) {
                 const emailVal = (clause as { email?: unknown }).email;
                 if (typeof emailVal === "string") {
-                  const found = users.find((u) => String(u.email).toLowerCase() === emailVal.toLowerCase());
+                  const found = users.find(
+                    (u) => String(u.email).toLowerCase() === emailVal.toLowerCase(),
+                  );
                   if (found) return found;
                 }
               }
@@ -187,7 +193,10 @@ function createCheckoutTestDb(initialDocs: {
             users.push(doc);
             return { insertedId: doc._id };
           },
-          updateOne: async (filter: Record<string, unknown>, update: { $set?: Record<string, unknown> }) => {
+          updateOne: async (
+            filter: Record<string, unknown>,
+            update: { $set?: Record<string, unknown> },
+          ) => {
             const target = users.find((u) => matchesId(u, filter));
             if (target && update.$set) {
               Object.assign(target, update.$set);
@@ -204,7 +213,10 @@ function createCheckoutTestDb(initialDocs: {
             orders.push(doc);
             return { insertedId: doc._id };
           },
-          updateOne: async (filter: Record<string, unknown>, update: { $set?: Record<string, unknown> }) => {
+          updateOne: async (
+            filter: Record<string, unknown>,
+            update: { $set?: Record<string, unknown> },
+          ) => {
             const target = orders.find((o) => matchesId(o, filter));
             if (target && update.$set) {
               Object.assign(target, update.$set);
@@ -232,6 +244,15 @@ function createCheckoutTestDb(initialDocs: {
             cash.push(doc);
             return { insertedId: doc._id };
           },
+        };
+      }
+      if (name === "centers") {
+        return {
+          find: () => ({
+            sort: () => ({
+              toArray: async () => [],
+            }),
+          }),
         };
       }
       throw new Error(`Unexpected collection: ${name}`);
@@ -547,7 +568,10 @@ describe("Sabadell checkout security and pricing", () => {
     const badConfirmRes = await app.request("/api/sabadell/confirm", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderId: createdOrderId, token: "forged.00000000000000000000000000000000" }),
+      body: JSON.stringify({
+        orderId: createdOrderId,
+        token: "forged.00000000000000000000000000000000",
+      }),
     });
     expect(badConfirmRes.status).toBe(403);
 
@@ -572,7 +596,11 @@ describe("Sabadell checkout security and pricing", () => {
     expect(cash).toHaveLength(1);
     expect(cash[0]).toMatchObject({ type: "sabadell", amount: 120, orderId: createdOrderId });
     expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0]?.attachments).toHaveLength(2);
+    expect(sentEmails[0]?.attachments?.[0]?.filename).toMatch(/^pedido-.*\.pdf$/);
     expect(sentEmails[0]?.attachments?.[0]?.contentType).toBe("application/pdf");
+    expect(sentEmails[0]?.attachments?.[1]?.filename).toBe("regalo-ana.pdf");
+    expect(sentEmails[0]?.attachments?.[1]?.contentType).toBe("application/pdf");
 
     // 5. Repeat confirmation is idempotent (no duplicate cash, no duplicate email)
     const repeatRes = await app.request("/api/sabadell/confirm", {

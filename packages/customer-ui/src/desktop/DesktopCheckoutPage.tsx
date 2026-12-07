@@ -28,6 +28,7 @@ import { getProductsBasePath } from "./productHelpers";
 import { SeoHead } from "./seo";
 import {
   buildGiftPdfPreviewUrl,
+  buildOrderPdfUrl,
   formatEuroPrice,
   getAccountBasePath,
   getCheckoutBasePath,
@@ -44,10 +45,17 @@ export interface DesktopCheckoutPageProps {
   initialConfirmation?: CheckoutOrderConfirmation;
   fetchConfig?: () => Promise<SabadellCheckoutConfig>;
   fetchQuote?: (payload: {
-    items: Array<{ id: string; kind: "product" | "treatment" | "bonus" | "beautyParty"; quantity: number }>;
+    items: Array<{
+      id: string;
+      kind: "product" | "treatment" | "bonus" | "beautyParty";
+      quantity: number;
+    }>;
     gifts: Array<{ name: string; treatmentIds: string[]; credit: number; message?: string }>;
   }) => Promise<CheckoutQuoteResponse>;
-  confirmOrder?: (params: { orderId: string; token?: string }) => Promise<CheckoutOrderConfirmation>;
+  confirmOrder?: (params: {
+    orderId: string;
+    token?: string;
+  }) => Promise<CheckoutOrderConfirmation>;
 }
 
 const DEFAULT_CONFIG: SabadellCheckoutConfig = {
@@ -83,8 +91,8 @@ function buildQuoteRequestFromCart(cartItems: readonly CartItem[]) {
   for (const item of cartItems) {
     if (item.kind === "gift") {
       if (!item.giftConfig) continue;
-      const validTreatmentIds = item.giftConfig.treatmentIds.filter(
-        (id): id is `TRT-${number}` => /^TRT-\d+$/.test(id),
+      const validTreatmentIds = item.giftConfig.treatmentIds.filter((id): id is `TRT-${number}` =>
+        /^TRT-\d+$/.test(id),
       );
       for (let q = 0; q < item.quantity; q += 1) {
         gifts.push({
@@ -194,8 +202,7 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
   createEffect(() => {
     if (isServer) return;
     const rawSearch =
-      router?.location.search ??
-      (typeof window !== "undefined" ? window.location.search : "");
+      router?.location.search ?? (typeof window !== "undefined" ? window.location.search : "");
     const search = new URLSearchParams(rawSearch);
     const status = search.get("status") ?? (search.get("success") ? "ok" : null);
     const orderId = search.get("orderId") ?? search.get("r");
@@ -289,7 +296,10 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
 
   const remainingForFreeShippingEur = createMemo(() => {
     if (!hasProducts()) return 0;
-    return Math.max(0, Math.round((freeShippingThresholdEur() - productsSubtotalEur()) * 100) / 100);
+    return Math.max(
+      0,
+      Math.round((freeShippingThresholdEur() - productsSubtotalEur()) * 100) / 100,
+    );
   });
 
   const displaySubtotalEur = createMemo(() => {
@@ -497,7 +507,8 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
     return t(COPY.checkout.errors[key]);
   });
 
-  const isReturningSuccess = () => returnParams().status === "ok" && Boolean(returnParams().orderId);
+  const isReturningSuccess = () =>
+    returnParams().status === "ok" && Boolean(returnParams().orderId);
 
   return (
     <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
@@ -597,7 +608,8 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
                         #{order().orderId.slice(-8).toUpperCase()}
                       </div>
                       <div class="mt-1 text-xs font-semibold text-[#36671b] tabular-nums">
-                        {t(COPY.checkout.totalPaidLabel)}: {formatEuroPrice(order().amountCents / 100)}
+                        {t(COPY.checkout.totalPaidLabel)}:{" "}
+                        {formatEuroPrice(order().amountCents / 100)}
                       </div>
                     </div>
                   </div>
@@ -647,6 +659,22 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
                   </Show>
 
                   <div class="flex flex-wrap gap-3 pt-2">
+                    <Show when={order().payed}>
+                      <a
+                        href={buildOrderPdfUrl(platform().apiBaseUrl, order().orderId, {
+                          locale: locale(),
+                          download: true,
+                          token: order().receiptToken ?? returnParams().token ?? undefined,
+                        })}
+                        target="_blank"
+                        rel="noopener"
+                        download={`pedido-${order().orderId.slice(-8).toLowerCase()}.pdf`}
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-[#111111] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#56ab29]"
+                      >
+                        <span>{t(COPY.checkout.downloadOrderReceipt)}</span>
+                        <span aria-hidden="true">↓</span>
+                      </a>
+                    </Show>
                     <Show when={auth.authenticated()}>
                       <a
                         href={getAccountBasePath(locale())}
@@ -766,9 +794,7 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
                   <h2 class="text-sm font-bold text-[#111111]">
                     {t(COPY.checkout.loginSuggestTitle)}
                   </h2>
-                  <p class="mt-0.5 text-xs text-[#4b5a42]">
-                    {t(COPY.checkout.loginSuggestDesc)}
-                  </p>
+                  <p class="mt-0.5 text-xs text-[#4b5a42]">{t(COPY.checkout.loginSuggestDesc)}</p>
                 </div>
               </div>
               <button
@@ -786,7 +812,9 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
             <div class="space-y-6 lg:col-span-7">
               {/* 1. Contact */}
               <section class="rounded-3xl border border-black/8 bg-white p-6 shadow-xs">
-                <h2 class="text-lg font-bold text-[#111111]">{t(COPY.checkout.contactStepTitle)}</h2>
+                <h2 class="text-lg font-bold text-[#111111]">
+                  {t(COPY.checkout.contactStepTitle)}
+                </h2>
                 <p class="mt-1 text-xs text-[#7d7d7d]">{t(COPY.checkout.contactStepDesc)}</p>
 
                 <div class="mt-4">
@@ -1021,7 +1049,11 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
                     method="post"
                     class="mt-5 space-y-4"
                   >
-                    <input type="hidden" name="checkoutPayload" value={serializedCheckoutPayload()} />
+                    <input
+                      type="hidden"
+                      name="checkoutPayload"
+                      value={serializedCheckoutPayload()}
+                    />
                     <input type="hidden" name="locale" value={locale()} />
                     <input
                       type="hidden"
@@ -1320,7 +1352,9 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
                   </Show>
 
                   <div class="flex items-center justify-between border-t border-stone-200 pt-3">
-                    <span class="text-base font-bold text-[#111111]">{t(COPY.cart.totalToPay)}</span>
+                    <span class="text-base font-bold text-[#111111]">
+                      {t(COPY.cart.totalToPay)}
+                    </span>
                     <span class="font-display text-2xl font-bold text-[#111111] tabular-nums">
                       {formatEuroPrice(displayTotalEur())}
                     </span>

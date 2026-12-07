@@ -1,9 +1,15 @@
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import PdfDocument from "pdfkit";
 import QRCode from "qrcode";
 import type { GiftPdfTreatmentItem } from "../repositories/gifts.js";
+import {
+  drawPdfBrandWordmark,
+  drawPdfPill,
+  formatPdfEuro,
+  PDF_COLORS as COLORS,
+  registerPdfFonts,
+  truncatePdfTextAtWord as truncateAtWord,
+  type PdfFontSet as FontSet,
+} from "./pdfTheme.js";
 
 export interface CreateGiftPdfInput {
   giftId: string;
@@ -15,133 +21,8 @@ export interface CreateGiftPdfInput {
   message?: string;
 }
 
-const COLORS = {
-  ink: "#111111",
-  inkSoft: "#1c1c1c",
-  canvas: "#f5f5f3",
-  white: "#ffffff",
-  brand: "#56ab29",
-  brandDark: "#36671b",
-  brandSoft: "#d3edc4",
-  lime: "#d3ff00",
-  blush: "#feaeff",
-  muted: "#7d7d7d",
-  stoneLight: "#d4d4d4",
-  borderLight: "#e4e4e0",
-  borderDark: "#2a2a2a",
-} as const;
-
 const PAGE_WIDTH = 640;
 const PAGE_HEIGHT = 340;
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ASSETS_DIR = path.resolve(__dirname, "../../assets");
-
-const FONT_COND_PATH = path.join(ASSETS_DIR, "fonts", "HelveticaNeueLTStd-MdCn.ttf");
-const FONT_BOLD_PATH = path.join(ASSETS_DIR, "fonts", "HelveticaNeueLTStd-Bd.ttf");
-const APPLE_ICON_PATH = path.join(ASSETS_DIR, "manzana.png");
-
-interface FontSet {
-  cond: string;
-  bold: string;
-  regular: string;
-}
-
-function registerFonts(doc: PDFKit.PDFDocument): FontSet {
-  const hasCond = fs.existsSync(FONT_COND_PATH);
-  const hasBold = fs.existsSync(FONT_BOLD_PATH);
-
-  if (hasCond) {
-    doc.registerFont("inout-cond", FONT_COND_PATH);
-  }
-  if (hasBold) {
-    doc.registerFont("inout-bold", FONT_BOLD_PATH);
-  }
-
-  return {
-    cond: hasCond ? "inout-cond" : "Helvetica",
-    bold: hasBold ? "inout-bold" : "Helvetica-Bold",
-    regular: "Helvetica",
-  };
-}
-
-function drawBrandWordmark(
-  doc: PDFKit.PDFDocument,
-  fonts: FontSet,
-  options: { x: number; y: number; tone: "light" | "dark" },
-) {
-  const { x, y, tone } = options;
-  const textColor = tone === "light" ? COLORS.white : COLORS.ink;
-  const subColor = tone === "light" ? "#a3a3a3" : COLORS.muted;
-
-  let textOffsetX = 0;
-  if (fs.existsSync(APPLE_ICON_PATH)) {
-    doc.image(APPLE_ICON_PATH, x, y, { width: 20 });
-    textOffsetX = 26;
-  }
-
-  doc
-    .font(fonts.bold)
-    .fontSize(14)
-    .fillColor(textColor)
-    .text("In", x + textOffsetX, y + 1, { continued: true })
-    .fillColor(COLORS.brand)
-    .text("&", { continued: true })
-    .fillColor(textColor)
-    .text("Out");
-
-  doc
-    .font(fonts.cond)
-    .fontSize(7.5)
-    .fillColor(subColor)
-    .text("CENTRO BELLEZA · MÁLAGA", x + textOffsetX, y + 16, { characterSpacing: 0.9 });
-}
-
-function drawPill(
-  doc: PDFKit.PDFDocument,
-  fonts: FontSet,
-  options: {
-    x: number;
-    y: number;
-    text: string;
-    bgColor: string;
-    textColor: string;
-    fontSize?: number;
-    padX?: number;
-    padY?: number;
-  },
-): number {
-  const fontSize = options.fontSize ?? 8.5;
-  const padX = options.padX ?? 10;
-  const padY = options.padY ?? 4.5;
-
-  doc.font(fonts.bold).fontSize(fontSize);
-  const textWidth = doc.widthOfString(options.text);
-  const boxWidth = textWidth + padX * 2;
-  const boxHeight = fontSize + padY * 2;
-
-  doc.save();
-  doc.roundedRect(options.x, options.y, boxWidth, boxHeight, boxHeight / 2).fill(options.bgColor);
-  doc
-    .fillColor(options.textColor)
-    .text(options.text, options.x + padX, options.y + padY - 0.5, { lineBreak: false });
-  doc.restore();
-
-  return boxWidth;
-}
-
-function truncateAtWord(text: string, maxLength: number): string {
-  const trimmed = text.trim();
-  if (trimmed.length <= maxLength) return trimmed;
-  const slice = trimmed.slice(0, maxLength);
-  const lastSpace = slice.lastIndexOf(" ");
-  const clean = lastSpace > maxLength * 0.6 ? slice.slice(0, lastSpace) : slice;
-  return `${clean.trimEnd()}...`;
-}
-
-function formatEuro(amount: number): string {
-  return Number.isInteger(amount) ? `${amount} €` : `${amount.toFixed(2)} €`;
-}
 
 function buildGiftSummaryLine(
   items: readonly GiftPdfTreatmentItem[],
@@ -160,7 +41,7 @@ function buildGiftSummaryLine(
   }
   if (credit > 0) {
     parts.push(
-      locale === "en" ? `${formatEuro(credit)} gift credit` : `Cheque ${formatEuro(credit)}`,
+      locale === "en" ? `${formatPdfEuro(credit)} gift credit` : `Cheque ${formatPdfEuro(credit)}`,
     );
   }
 
@@ -187,8 +68,14 @@ function drawCoverPage(
 
   // Subtle ambient glow circles
   doc.save();
-  doc.circle(PAGE_WIDTH - 45, 35, 110).fillOpacity(0.14).fill(COLORS.brand);
-  doc.circle(130, PAGE_HEIGHT + 15, 95).fillOpacity(0.08).fill(COLORS.blush);
+  doc
+    .circle(PAGE_WIDTH - 45, 35, 110)
+    .fillOpacity(0.14)
+    .fill(COLORS.brand);
+  doc
+    .circle(130, PAGE_HEIGHT + 15, 95)
+    .fillOpacity(0.08)
+    .fill(COLORS.blush);
   doc.restore();
 
   // Left accent bar & inner hairline frame
@@ -200,12 +87,12 @@ function drawCoverPage(
     .stroke();
 
   // Header row
-  drawBrandWordmark(doc, fonts, { x: 38, y: 32, tone: "light" });
+  drawPdfBrandWordmark(doc, fonts, { x: 38, y: 32, tone: "light" });
 
   const badgeText = isEn ? "GIFT CARD" : "TARJETA REGALO";
   doc.font(fonts.bold).fontSize(8.5);
   const badgeWidth = doc.widthOfString(badgeText) + 22;
-  drawPill(doc, fonts, {
+  drawPdfPill(doc, fonts, {
     x: PAGE_WIDTH - 38 - badgeWidth,
     y: 34,
     text: badgeText,
@@ -236,15 +123,11 @@ function drawCoverPage(
     .text(isEn ? "FOR" : "PARA", leftX, 108, { width: leftWidth });
 
   const nameSize = recipient.length > 26 ? 20 : recipient.length > 18 ? 24 : 30;
-  doc
-    .font(fonts.bold)
-    .fontSize(nameSize)
-    .fillColor(COLORS.white)
-    .text(recipient, leftX, 126, {
-      width: leftWidth,
-      height: 44,
-      ellipsis: true,
-    });
+  doc.font(fonts.bold).fontSize(nameSize).fillColor(COLORS.white).text(recipient, leftX, 126, {
+    width: leftWidth,
+    height: 44,
+    ellipsis: true,
+  });
 
   // Personal message or editorial tagline
   const dedication = input.message?.trim()
@@ -288,15 +171,11 @@ function drawCoverPage(
 
   // Interactive CTA link
   const ctaLabel = isEn ? "OPEN YOUR GIFT CARD →" : "DESCUBRE TU REGALO Y RESERVA →";
-  doc
-    .font(fonts.bold)
-    .fontSize(10.5)
-    .fillColor(COLORS.lime)
-    .text(ctaLabel, leftX, 282, {
-      width: leftWidth,
-      underline: true,
-      link: giftUrl,
-    });
+  doc.font(fonts.bold).fontSize(10.5).fillColor(COLORS.lime).text(ctaLabel, leftX, 282, {
+    width: leftWidth,
+    underline: true,
+    link: giftUrl,
+  });
 
   // Right column QR code container
   const qrBoxX = 426;
@@ -357,9 +236,9 @@ function drawCreditPage(doc: PDFKit.PDFDocument, fonts: FontSet, input: CreateGi
   doc.rect(16, 16, 194, PAGE_HEIGHT - 32).fill(COLORS.ink);
   doc.restore();
 
-  drawBrandWordmark(doc, fonts, { x: 34, y: 34, tone: "light" });
+  drawPdfBrandWordmark(doc, fonts, { x: 34, y: 34, tone: "light" });
 
-  drawPill(doc, fonts, {
+  drawPdfPill(doc, fonts, {
     x: 34,
     y: 120,
     text: isEn ? "GIFT CREDIT" : "CHEQUE REGALO",
@@ -399,7 +278,7 @@ function drawCreditPage(doc: PDFKit.PDFDocument, fonts: FontSet, input: CreateGi
     .font(fonts.bold)
     .fontSize(50)
     .fillColor(COLORS.ink)
-    .text(formatEuro(input.credit), contentX, 74, { width: contentW });
+    .text(formatPdfEuro(input.credit), contentX, 74, { width: contentW });
 
   doc.rect(contentX, 142, 64, 3).fill(COLORS.brand);
 
@@ -452,13 +331,13 @@ function drawTreatmentPage(
   doc.rect(16, 16, 194, PAGE_HEIGHT - 32).fill(COLORS.ink);
   doc.restore();
 
-  drawBrandWordmark(doc, fonts, { x: 34, y: 34, tone: "light" });
+  drawPdfBrandWordmark(doc, fonts, { x: 34, y: 34, tone: "light" });
 
   const sessionsLabel = isEn
     ? `${item.quantity} ${item.quantity === 1 ? "SESSION" : "SESSIONS"}`
     : `${item.quantity} ${item.quantity === 1 ? "SESIÓN" : "SESIONES"}`;
 
-  drawPill(doc, fonts, {
+  drawPdfPill(doc, fonts, {
     x: 34,
     y: 118,
     text: sessionsLabel,
@@ -500,7 +379,7 @@ function drawTreatmentPage(
   const contentX = 236;
   const contentW = 366;
 
-  drawPill(doc, fonts, {
+  drawPdfPill(doc, fonts, {
     x: contentX,
     y: 36,
     text: item.type.toUpperCase(),
@@ -512,15 +391,11 @@ function drawTreatmentPage(
   });
 
   const titleSize = item.title.length > 36 ? 17 : item.title.length > 24 ? 20 : 23;
-  doc
-    .font(fonts.bold)
-    .fontSize(titleSize)
-    .fillColor(COLORS.ink)
-    .text(item.title, contentX, 72, {
-      width: contentW,
-      height: 58,
-      ellipsis: true,
-    });
+  doc.font(fonts.bold).fontSize(titleSize).fillColor(COLORS.ink).text(item.title, contentX, 72, {
+    width: contentW,
+    height: 58,
+    ellipsis: true,
+  });
 
   const descriptionText =
     item.description.length > 0
@@ -529,19 +404,15 @@ function drawTreatmentPage(
         ? "Personalized beauty ritual performed by our specialists at In&Out Belleza Málaga."
         : "Ritual de belleza personalizado realizado por nuestras especialistas en In&Out Belleza Málaga.";
 
-  doc
-    .font(fonts.regular)
-    .fontSize(9.5)
-    .fillColor("#525252")
-    .text(descriptionText, contentX, 134, {
-      width: contentW,
-      height: 76,
-      lineGap: 2.5,
-    });
+  doc.font(fonts.regular).fontSize(9.5).fillColor("#525252").text(descriptionText, contentX, 134, {
+    width: contentW,
+    height: 76,
+    lineGap: 2.5,
+  });
 
   if (item.bookingUrl) {
     const ctaText = isEn ? "BOOK THIS TREATMENT →" : "RESERVAR ESTE TRATAMIENTO →";
-    const pillW = drawPill(doc, fonts, {
+    const pillW = drawPdfPill(doc, fonts, {
       x: contentX,
       y: 222,
       text: ctaText,
@@ -604,7 +475,7 @@ export async function createGiftPdfBuffer(input: CreateGiftPdfInput): Promise<Bu
     doc.on("error", reject);
   });
 
-  const fonts = registerFonts(doc);
+  const fonts = registerPdfFonts(doc);
 
   drawCoverPage(doc, fonts, input, qrBuffer, giftUrl);
 

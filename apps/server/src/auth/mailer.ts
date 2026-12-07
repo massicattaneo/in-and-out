@@ -400,6 +400,7 @@ export function buildOrderConfirmationEmailMessage(params: {
     tel?: string;
     isGift?: number;
   };
+  orderPdfUrl?: string;
   attachments?: EmailAttachment[];
 }): SendEmailPayload {
   const isEn = params.locale === "en";
@@ -424,6 +425,12 @@ export function buildOrderConfirmationEmailMessage(params: {
     giftsText,
     "",
     `${isEn ? "Total paid" : "Total pagado"}: ${totalLabel}`,
+    ...(params.orderPdfUrl
+      ? [
+          "",
+          `${isEn ? "Download your PDF receipt" : "Descarga tu recibo en PDF"}: ${params.orderPdfUrl}`,
+        ]
+      : []),
   ].filter(Boolean);
 
   const itemRowsHtml = params.items
@@ -493,16 +500,25 @@ export function buildOrderConfirmationEmailMessage(params: {
       </table>
       ${shippingHtml}
       ${
-        params.gifts.length > 0
-          ? `<p style="margin:18px 0 0;font-size:13px;color:#36671b;line-height:1.5;">
-              ${
-                isEn
-                  ? "Your personalized Gift Card PDF(s) are attached to this email."
-                  : "Adjuntamos en este correo el PDF personalizado de tu(s) tarjeta(s) regalo."
-              }
-            </p>`
+        params.orderPdfUrl
+          ? `<div style="margin-top:20px;text-align:center;">
+               <a href="${escapeHtml(params.orderPdfUrl)}" style="display:inline-block;background:#56ab29;color:#ffffff;text-decoration:none;font-weight:600;font-size:13px;padding:11px 22px;border-radius:12px;">
+                 ${isEn ? "Download order receipt PDF →" : "Descargar recibo en PDF →"}
+               </a>
+             </div>`
           : ""
       }
+      <p style="margin:18px 0 0;font-size:13px;color:#36671b;line-height:1.5;">
+        ${
+          params.gifts.length > 0
+            ? isEn
+              ? "Your order receipt and personalized Gift Card PDF(s) are attached to this email."
+              : "Adjuntamos en este correo el recibo de tu pedido en PDF junto con tu(s) tarjeta(s) regalo."
+            : isEn
+              ? "Your order receipt PDF (with studio check-in QR code) is attached to this email."
+              : "Adjuntamos en este correo el recibo de tu pedido en PDF con su código QR."
+        }
+      </p>
     `,
   );
 

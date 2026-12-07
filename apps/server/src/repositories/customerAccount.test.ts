@@ -137,7 +137,7 @@ function createAccountFakeDb() {
                 toArray: async () => [
                   {
                     _id: "ord-1",
-                    amount: 85,
+                    amount: 8500,
                     created: "2026-10-01",
                     timestamp: 1730000000000,
                     payed: true,
@@ -220,6 +220,7 @@ describe("customerAccount repository", () => {
     expect(overview.bookings[0]?.duration).toBe(20);
     expect(overview.bookings[1]?.duration).toBe(60);
     expect(overview.bonuses[0]?.remainingTreatments).toBe(4);
+    expect(overview.orders[0]?.amount).toBe(85);
     expect(overview.orders[0]?.gifts[0]?.id).toBe("ord-1-0");
   });
 

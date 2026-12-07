@@ -396,6 +396,44 @@ export function buildGiftPdfPreviewUrl(
   return `${base}/api/gift-pdf/${giftId}?${search.toString()}`;
 }
 
+export interface OrderPdfUrlParams {
+  locale: Locale;
+  download?: boolean;
+  token?: string;
+}
+
+/** Builds the authenticated or token-signed order receipt PDF URL (`/api/order-pdf/:orderId`). */
+export function buildOrderPdfUrl(
+  apiBaseUrl: string | undefined,
+  orderId: string,
+  params: OrderPdfUrlParams,
+): string {
+  const base = (apiBaseUrl ?? "").replace(/\/+$/, "");
+  const search = new URLSearchParams();
+  search.set("lang", params.locale);
+  if (params.download) {
+    search.set("download", "1");
+  }
+  if (params.token?.trim()) {
+    search.set("token", params.token.trim());
+  }
+  return `${base}/api/order-pdf/${encodeURIComponent(orderId)}?${search.toString()}`;
+}
+
+/** Builds the PNG QR code endpoint URL (`/api/qr-code/:id`) for studio check-in or order verification. */
+export function buildQrCodeUrl(
+  apiBaseUrl: string | undefined,
+  subjectId: string,
+  token?: string,
+): string {
+  const base = (apiBaseUrl ?? "").replace(/\/+$/, "");
+  const encodedId = encodeURIComponent(subjectId);
+  if (token?.trim()) {
+    return `${base}/api/qr-code/${encodedId}?token=${encodeURIComponent(token.trim())}`;
+  }
+  return `${base}/api/qr-code/${encodedId}`;
+}
+
 /** Returns the localized treatments catalog index path (`/es/tratamientos` or `/en/treatments`). */
 export function getTreatmentsBasePath(locale: Locale): string {
   return getCatalogTreatmentsBasePath(locale);
