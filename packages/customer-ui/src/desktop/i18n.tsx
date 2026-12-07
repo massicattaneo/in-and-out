@@ -221,6 +221,8 @@ export const COPY = {
       es: "Términos y condiciones de venta",
       en: "Terms and Conditions of sale",
     },
+    termsModalClose: { es: "Cerrar", en: "Close" },
+    termsModalAccept: { es: "Aceptar términos", en: "Accept terms" },
     payButtonPrefix: { es: "Pagar", en: "Pay" },
     payButtonSuffix: { es: "con Sabadell", en: "with Sabadell" },
     payingLabel: {

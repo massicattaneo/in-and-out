@@ -8,8 +8,8 @@ interface TermsSection {
   content: () => JSX.Element;
 }
 
-/** Public bilingual terms & conditions page imported from the legacy site (`HIDIME BELLEZA S.L.`). */
-export function DesktopTermsPage() {
+/** Shared bilingual terms & conditions sections used on `/es/terminos-y-condiciones`, `/en/terms`, and checkout modal. */
+export function TermsAndConditionsContent(props: { compact?: boolean }) {
   const { locale, t } = useLocale();
 
   const sections = (): TermsSection[] => [
@@ -134,6 +134,40 @@ export function DesktopTermsPage() {
   ];
 
   return (
+    <div class={props.compact ? "space-y-4" : "space-y-6"}>
+      <For each={sections()}>
+        {(section) => (
+          <article
+            class={
+              props.compact
+                ? "rounded-2xl border border-stone-200 bg-[#fafaf9] p-5"
+                : "rounded-3xl border border-black/8 bg-white p-7 shadow-xs md:p-9"
+            }
+          >
+            <h2
+              class={
+                props.compact
+                  ? "font-display text-base font-bold tracking-tight text-[#111111] uppercase"
+                  : "font-display text-xl font-bold tracking-tight text-[#111111] uppercase md:text-2xl"
+              }
+            >
+              {section.title}
+            </h2>
+            <div class="mt-3 space-y-2.5 text-sm leading-relaxed text-[#444444]">
+              {section.content()}
+            </div>
+          </article>
+        )}
+      </For>
+    </div>
+  );
+}
+
+/** Public bilingual terms & conditions page imported from the legacy site (`HIDIME BELLEZA S.L.`). */
+export function DesktopTermsPage() {
+  const { locale, t } = useLocale();
+
+  return (
     <div class="bg-[#eeeeee] text-[#111111]">
       <SeoHead
         title={t(COPY.terms.seoTitle)}
@@ -178,19 +212,8 @@ export function DesktopTermsPage() {
       </section>
 
       {/* Main Content */}
-      <section class="mx-auto max-w-4xl space-y-6 px-6 py-12 xl:px-8">
-        <For each={sections()}>
-          {(section) => (
-            <article class="rounded-3xl border border-black/8 bg-white p-7 shadow-xs md:p-9">
-              <h2 class="font-display text-xl font-bold tracking-tight text-[#111111] uppercase md:text-2xl">
-                {section.title}
-              </h2>
-              <div class="mt-4 space-y-3 text-sm leading-relaxed text-[#444444]">
-                {section.content()}
-              </div>
-            </article>
-          )}
-        </For>
+      <section class="mx-auto max-w-4xl px-6 py-12 xl:px-8">
+        <TermsAndConditionsContent />
       </section>
     </div>
   );

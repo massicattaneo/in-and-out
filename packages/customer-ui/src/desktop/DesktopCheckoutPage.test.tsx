@@ -122,7 +122,15 @@ describe("DesktopCheckoutPage", () => {
     await screen.getByLabelText(/Dirección completa/i).fill("Calle Salitre 11");
     await screen.getByLabelText(/Población/i).fill("Málaga");
     await screen.getByLabelText(/Código postal/i).fill("29002");
-    await screen.getByRole("checkbox").click();
+
+    // Clicking the terms button opens an in-page modal instead of leaving checkout
+    await screen.getByRole("button", { name: /Términos y condiciones de venta/i }).click();
+    const termsDialog = screen.getByRole("dialog", { name: /Términos y condiciones/i });
+    await expect.element(termsDialog).toBeVisible();
+    await expect.element(termsDialog.getByText(/HIDIME BELLEZA S\.L\./i).first()).toBeVisible();
+    await termsDialog.getByRole("button", { name: /Aceptar términos/i }).click();
+    await expect.element(termsDialog).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("checkbox")).toBeChecked();
 
     await expect.element(payButton).toBeEnabled();
 
