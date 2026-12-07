@@ -1,4 +1,4 @@
-import type { PublicCenter } from "@in-and-out/domain";
+import type { PublicCenter, PublicCenterClosure } from "@in-and-out/domain";
 import type { Locale, LocalizedText } from "./i18n";
 
 const CENTER_IMAGES: Record<string, string> = {
@@ -64,7 +64,28 @@ export function getMadridDayOfWeek(date = new Date()): number {
   return MADRID_WEEKDAY_TO_INDEX[shortDay] ?? date.getDay();
 }
 
+/** Resolves `YYYY-MM-DD` calendar date in Málaga (Europe/Madrid) for SSR parity. */
+export function getMadridDateStr(date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Madrid",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+/** Returns the active studio closure for a given date in Málaga, if any. */
+export function getCenterClosureOnDate(
+  center: PublicCenter,
+  date = new Date(),
+): PublicCenterClosure | null {
+  if (!center.closures || center.closures.length === 0) return null;
+  const dateStr = getMadridDateStr(date);
+  return center.closures.find((c) => c.from <= dateStr && dateStr <= c.to) ?? null;
+}
+
 export function isCenterOpenToday(center: PublicCenter, date = new Date()): boolean | null {
+  if (getCenterClosureOnDate(center, date)) return false;
   if (center.weeklyHours.length === 0) return null;
   const today = getMadridDayOfWeek(date);
   return center.weeklyHours.some((entry) => entry.dayOfWeek === today);
@@ -75,6 +96,9 @@ export function getCenterTodayHours(
   locale: Locale,
   date = new Date(),
 ): string | null {
+  if (getCenterClosureOnDate(center, date)) {
+    return locale === "es" ? "Cerrado" : "Closed";
+  }
   if (center.weeklyHours.length === 0) return null;
   const today = getMadridDayOfWeek(date);
   const entry = center.weeklyHours.find((h) => h.dayOfWeek === today);

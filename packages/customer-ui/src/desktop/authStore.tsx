@@ -3,6 +3,7 @@ import type {
   AuthMeResponse,
   AuthProviders,
   AuthSessionUser,
+  CustomerAccountOverview,
   CustomerBookingSummary,
 } from "@in-and-out/domain";
 import {
@@ -40,6 +41,10 @@ export interface AuthContextValue {
   error: Accessor<unknown>;
   authClient: Accessor<AuthApiClient | null>;
   nextBooking: Accessor<CustomerBookingSummary | null>;
+  accountOverview: Accessor<CustomerAccountOverview | null>;
+  setAccountOverview: (overview: CustomerAccountOverview | null) => void;
+  accountTab: Accessor<string>;
+  setAccountTab: (tab: string) => void;
   refreshNextBooking: () => Promise<void>;
   refetch: () => Promise<void>;
   setAuthenticatedUser: (user: AuthSessionUser | null) => void;
@@ -62,6 +67,10 @@ const defaultAuthContext: AuthContextValue = {
   error: () => undefined,
   authClient: () => null,
   nextBooking: () => null,
+  accountOverview: () => null,
+  setAccountOverview: () => {},
+  accountTab: () => "bookings",
+  setAccountTab: () => {},
   refreshNextBooking: async () => {},
   refetch: async () => {},
   setAuthenticatedUser: () => {},
@@ -84,6 +93,9 @@ export function AuthProvider(props: AuthProviderProps) {
   const [fetchedNextBooking, setFetchedNextBooking] = createSignal<CustomerBookingSummary | null>(
     null,
   );
+  const [cachedAccountOverview, setCachedAccountOverview] =
+    createSignal<CustomerAccountOverview | null>(null);
+  const [accountTab, setAccountTab] = createSignal<string>("bookings");
   const [hasExplicitRefresh, setHasExplicitRefresh] = createSignal(false);
   let nextBookingRequestId = 0;
 
@@ -134,6 +146,9 @@ export function AuthProvider(props: AuthProviderProps) {
         const overviewQuery = platform().apiClient?.account?.overview?.query;
         if (!overviewQuery) return;
         const overview = await overviewQuery();
+        if (reqId === nextBookingRequestId) {
+          setCachedAccountOverview(overview);
+        }
         next = pickUpcomingBookingWithinReminderWindow(overview.bookings);
       }
       if (reqId === nextBookingRequestId) {
@@ -152,6 +167,10 @@ export function AuthProvider(props: AuthProviderProps) {
     if (!current.authenticated || !current.user?.emailVerified) {
       nextBookingRequestId += 1;
       setFetchedNextBooking(null);
+      if (!current.authenticated) {
+        setCachedAccountOverview(null);
+        setAccountTab("bookings");
+      }
       return;
     }
     if (isServer) return;
@@ -184,6 +203,8 @@ export function AuthProvider(props: AuthProviderProps) {
     nextBookingRequestId += 1;
     setHasExplicitRefresh(true);
     setFetchedNextBooking(null);
+    setCachedAccountOverview(null);
+    setAccountTab("bookings");
     const currentProviders = resolvedAuth().providers;
     setOverrideAuth({
       authenticated: false,
@@ -223,6 +244,10 @@ export function AuthProvider(props: AuthProviderProps) {
     },
     authClient,
     nextBooking: resolvedNextBooking,
+    accountOverview: () => (resolvedAuth().authenticated ? cachedAccountOverview() : null),
+    setAccountOverview: setCachedAccountOverview,
+    accountTab,
+    setAccountTab,
     refreshNextBooking: loadNextBooking,
     refetch: handleRefetch,
     setAuthenticatedUser: handleSetAuthenticatedUser,

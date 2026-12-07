@@ -1,6 +1,7 @@
 import { InOutLogo } from "@in-and-out/ui";
 import { RouterContext } from "@solidjs/router";
 import {
+  batch,
   createMemo,
   createSignal,
   For,
@@ -15,7 +16,6 @@ import { useCustomerPlatform } from "../CustomerHomePage";
 import { useAuth } from "./authStore";
 import { useBeautyParties } from "./beautyPartiesStore";
 import {
-  getBeautyPartiesBasePath,
   getBeautyPartyHref,
   getLocalizedBeautyPartyDescription,
   getLocalizedBeautyPartyTitle,
@@ -23,7 +23,12 @@ import {
 } from "./beautyPartyHelpers";
 import { useBonuses } from "./bonusesStore";
 import { useCart } from "./cartStore";
-import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
+import {
+  getCenterDisplayName,
+  getCenterSectionHref,
+  getCenterTodayHours,
+  isCenterOpenToday,
+} from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import {
   formatHighlightExcerpt,
@@ -116,22 +121,24 @@ export function DesktopHeader(props: DesktopHeaderProps) {
   const router = useContext(RouterContext);
 
   const switchLocale = (next: Locale) => {
-    setLocale(next);
-    if (router) {
-      const currentFull = `${router.location.pathname}${router.location.search}${router.location.hash}`;
-      const nextPath = buildAlternateLocalePath(
-        router.location.pathname,
-        router.location.search,
-        router.location.hash,
-        next,
-        treatments(),
-        products(),
-        beautyParties(),
-      );
-      if (nextPath !== currentFull) {
-        router.navigatorFactory()(nextPath);
+    batch(() => {
+      setLocale(next);
+      if (router) {
+        const currentFull = `${router.location.pathname}${router.location.search}${router.location.hash}`;
+        const nextPath = buildAlternateLocalePath(
+          router.location.pathname,
+          router.location.search,
+          router.location.hash,
+          next,
+          treatments(),
+          products(),
+          beautyParties(),
+        );
+        if (nextPath !== currentFull) {
+          router.navigatorFactory()(nextPath);
+        }
       }
-    }
+    });
   };
 
   const [centersOpen, setCentersOpen] = createSignal(false);
@@ -445,12 +452,6 @@ export function DesktopHeader(props: DesktopHeaderProps) {
           >
             {t(COPY.nav.gift)}
           </a>
-          <a
-            href={getBeautyPartiesBasePath(locale())}
-            class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
-          >
-            Beauty Parties
-          </a>
 
           <div class="relative shrink-0" ref={centersRef}>
             <button
@@ -510,7 +511,13 @@ export function DesktopHeader(props: DesktopHeaderProps) {
                             </div>
                             <div class="text-xs text-[#7d7d7d]">{center.address}</div>
                           </div>
-                          <span class="shrink-0 rounded-full bg-[#d3edc4] px-2 py-0.5 text-[11px] font-medium text-[#36671b]">
+                          <span
+                            class={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                              isCenterOpenToday(center) === false
+                                ? "bg-stone-200 text-stone-600"
+                                : "bg-[#d3edc4] text-[#36671b]"
+                            }`}
+                          >
                             {getCenterTodayHours(center, locale()) ?? center.phone}
                           </span>
                         </a>

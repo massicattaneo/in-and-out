@@ -6,8 +6,10 @@ import {
   createSignal,
   For,
   onCleanup,
+  onMount,
   Show,
   Suspense,
+  untrack,
 } from "solid-js";
 import { isServer } from "solid-js/web";
 import { useCustomerPlatform } from "../CustomerHomePage";
@@ -20,6 +22,7 @@ import {
   getNewsHref,
   resolveHighlightImage,
 } from "./highlightHelpers";
+import { useHomeHighlights } from "./homeHighlightsStore";
 import { COPY, useLocale } from "./i18n";
 import { SeoHead } from "./seo";
 import { getLocaleBasePath, getNewsBasePath } from "./treatmentHelpers";
@@ -32,7 +35,12 @@ export interface DesktopNewsPageProps {
 
 const DEFAULT_PAGE_SIZE = 12;
 
-function NewsListRow(props: { item: PublicNews; index: number; allItems: readonly PublicNews[] }) {
+function NewsListRow(props: {
+  item: PublicNews;
+  index: number;
+  allItems: readonly PublicNews[];
+  onOpenDetail?: () => void;
+}) {
   const { locale, t } = useLocale();
   const platform = useCustomerPlatform();
 
@@ -55,6 +63,7 @@ function NewsListRow(props: { item: PublicNews; index: number; allItems: readonl
       <div class="grid grid-cols-1 md:grid-cols-12">
         <a
           href={href()}
+          onClick={() => props.onOpenDetail?.()}
           class="relative block aspect-[16/10] w-full overflow-hidden bg-[#111111] md:col-span-4 md:aspect-auto md:min-h-56"
         >
           <img
@@ -82,7 +91,7 @@ function NewsListRow(props: { item: PublicNews; index: number; allItems: readonl
               </time>
             </div>
 
-            <a href={href()} class="mt-2 block">
+            <a href={href()} onClick={() => props.onOpenDetail?.()} class="mt-2 block">
               <h2 class="font-display text-xl font-bold tracking-tight text-[#111111] uppercase transition-colors group-hover:text-[#36671b] md:text-2xl">
                 {displayTitle()}
               </h2>
@@ -97,6 +106,7 @@ function NewsListRow(props: { item: PublicNews; index: number; allItems: readonl
             <span class="font-mono text-[11px] text-stone-400">{props.item.id}</span>
             <a
               href={href()}
+              onClick={() => props.onOpenDetail?.()}
               class="rounded-xl bg-[#111111] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#56ab29]"
             >
               {t(COPY.promos.readMore)} →
@@ -111,8 +121,19 @@ function NewsListRow(props: { item: PublicNews; index: number; allItems: readonl
 function DesktopNewsPageContent(props: DesktopNewsPageProps) {
   const { locale, t } = useLocale();
   const platform = useCustomerPlatform();
+  const highlightsStore = useHomeHighlights();
 
   const pageSize = () => Math.max(1, props.pageSize ?? DEFAULT_PAGE_SIZE);
+  const initialSnapshot = untrack(() => ({
+    pageSize: pageSize(),
+    archive:
+      !isServer && props.initialNewsPage === undefined ? highlightsStore.newsArchive() : null,
+  }));
+  const initialCachedArchive = initialSnapshot.archive;
+  const hasUsableCache =
+    initialCachedArchive !== null &&
+    initialCachedArchive.items.length > 0 &&
+    initialCachedArchive.pageSize === initialSnapshot.pageSize;
 
   const loadPage = async (offset: number): Promise<NewsPage> => {
     if (props.fetchNewsPage) {
@@ -127,23 +148,39 @@ function DesktopNewsPageContent(props: DesktopNewsPageProps) {
 
   const shouldFetchInitial = () => {
     if (props.initialNewsPage !== undefined) return false;
+    if (hasUsableCache) return false;
     return Boolean(props.fetchNewsPage ?? platform().apiClient);
   };
 
   const [initialResource, { refetch }] = createResource(shouldFetchInitial, () => loadPage(0));
-  const [extraItems, setExtraItems] = createSignal<PublicNews[]>([]);
-  const [overrideNextOffset, setOverrideNextOffset] = createSignal<number | null | undefined>(
-    undefined,
+  const [extraItems, setExtraItems] = createSignal<PublicNews[]>(
+    hasUsableCache ? initialCachedArchive.items : [],
   );
-  const [overrideTotal, setOverrideTotal] = createSignal<number | undefined>(undefined);
+  const [overrideNextOffset, setOverrideNextOffset] = createSignal<number | null | undefined>(
+    hasUsableCache ? initialCachedArchive.nextOffset : undefined,
+  );
+  const [overrideTotal, setOverrideTotal] = createSignal<number | undefined>(
+    hasUsableCache ? initialCachedArchive.total : undefined,
+  );
   const [loadingMore, setLoadingMore] = createSignal(false);
   const [loadMoreError, setLoadMoreError] = createSignal(false);
   const [sentinelEl, setSentinelEl] = createSignal<HTMLDivElement | undefined>(undefined);
 
+  // Use resource() on SSR so renderToStringAsync waits, and .latest on client so Suspense never blanks the page.
   const firstPage = (): NewsPage | undefined => {
     if (props.initialNewsPage !== undefined) return props.initialNewsPage;
+    if (hasUsableCache) {
+      return {
+        items: initialCachedArchive.items,
+        total: initialCachedArchive.total,
+        nextOffset: initialCachedArchive.nextOffset,
+      };
+    }
     if (!shouldFetchInitial()) return { items: [], total: 0, nextOffset: null };
-    return initialResource.error ? undefined : initialResource();
+    if (isServer) {
+      return initialResource.error ? undefined : initialResource();
+    }
+    return initialResource.error ? undefined : initialResource.latest;
   };
 
   const allItems = createMemo<PublicNews[]>(() => {
@@ -167,10 +204,91 @@ function DesktopNewsPageContent(props: DesktopNewsPageProps) {
   };
 
   const hasMore = () => nextOffset() !== null;
-  const isInitialLoading = () =>
-    props.initialNewsPage === undefined && shouldFetchInitial() && initialResource.loading;
+  const isInitialLoading = () => {
+    if (props.initialNewsPage !== undefined || hasUsableCache || !shouldFetchInitial()) {
+      return false;
+    }
+    return initialResource.loading && initialResource.latest === undefined;
+  };
   const hasInitialError = () =>
-    props.initialNewsPage === undefined && shouldFetchInitial() && Boolean(initialResource.error);
+    props.initialNewsPage === undefined &&
+    !hasUsableCache &&
+    shouldFetchInitial() &&
+    Boolean(initialResource.error);
+
+  let lastScrollY = typeof window !== "undefined" ? window.scrollY : 0;
+  let navigatingToDetail = false;
+
+  // Keep archive cache synced on client so returning from detail or switching ES/EN preserves loaded pages.
+  createEffect(() => {
+    if (isServer || props.initialNewsPage !== undefined) return;
+    const items = allItems();
+    const total = totalCount();
+    const next = nextOffset();
+    const limit = pageSize();
+    if (items.length === 0 && isInitialLoading()) return;
+    const existing = untrack(() => highlightsStore.newsArchive());
+    if (
+      existing &&
+      existing.items.length === items.length &&
+      existing.total === total &&
+      existing.nextOffset === next &&
+      existing.pageSize === limit
+    ) {
+      return;
+    }
+    highlightsStore.setNewsArchive({
+      items,
+      total,
+      nextOffset: next,
+      pageSize: limit,
+      scrollY: existing?.scrollY ?? lastScrollY,
+      shouldRestoreScroll: existing?.shouldRestoreScroll ?? false,
+    });
+  });
+
+  onMount(() => {
+    if (isServer || typeof window === "undefined") return;
+    const archive = highlightsStore.newsArchive();
+    if (archive?.shouldRestoreScroll) {
+      const targetY = archive.scrollY;
+      highlightsStore.clearNewsScrollRestore();
+      if (targetY > 0) {
+        lastScrollY = targetY;
+        const restore = () => {
+          window.scrollTo({ top: targetY, behavior: "instant" as ScrollBehavior });
+        };
+        restore();
+        window.requestAnimationFrame(restore);
+        window.setTimeout(restore, 0);
+      }
+    }
+
+    const handleScroll = () => {
+      lastScrollY = window.scrollY;
+    };
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    onCleanup(() => {
+      window.removeEventListener("scroll", handleScroll);
+      if (!navigatingToDetail) {
+        const current = highlightsStore.newsArchive();
+        if (current) {
+          highlightsStore.setNewsArchive({
+            ...current,
+            scrollY: lastScrollY,
+          });
+        }
+      }
+    });
+  });
+
+  const handleOpenDetail = () => {
+    if (isServer || typeof window === "undefined") return;
+    navigatingToDetail = true;
+    const currentY = window.scrollY;
+    lastScrollY = currentY;
+    highlightsStore.markNewsScrollRestore(currentY);
+  };
 
   const loadMore = async () => {
     const offset = nextOffset();
@@ -311,7 +429,12 @@ function DesktopNewsPageContent(props: DesktopNewsPageProps) {
               <div class="space-y-5">
                 <For each={allItems()}>
                   {(item, index) => (
-                    <NewsListRow item={item} index={index()} allItems={allItems()} />
+                    <NewsListRow
+                      item={item}
+                      index={index()}
+                      allItems={allItems()}
+                      onOpenDetail={handleOpenDetail}
+                    />
                   )}
                 </For>
               </div>

@@ -1,8 +1,13 @@
 import type { Db } from "mongodb";
 import { describe, expect, it } from "vitest";
+import { madridLocalToUtcMs } from "./booking.js";
 import { formatDecimalHour, listPublicCenters } from "./centers.js";
 
-function createFakeDb(collections: { centers: unknown[]; calendars: unknown[] }): Db {
+function createFakeDb(collections: {
+  centers: unknown[];
+  calendars: unknown[];
+  closures?: unknown[];
+}): Db {
   return {
     collection(name: string) {
       if (name === "centers") {
@@ -44,6 +49,16 @@ function createFakeDb(collections: { centers: unknown[]; calendars: unknown[] })
                   },
                 };
               },
+            };
+          },
+        };
+      }
+
+      if (name === "closures") {
+        return {
+          find() {
+            return {
+              toArray: async () => collections.closures ?? [],
             };
           },
         };
@@ -175,5 +190,80 @@ describe("centers repository", () => {
       weeklyHours: [{ dayOfWeek: 1, open: "09:30", close: "20:00" }],
     });
     expect(result[1]?.weeklyHours).toEqual([{ dayOfWeek: 1, open: "10:00", close: "20:00" }]);
+  });
+
+  it("attaches studio bankHoliday and closure spans per center while ignoring worker holidays", async () => {
+    const dateStr = "2026-12-07";
+    const now = madridLocalToUtcMs(dateStr, 9);
+    const db = createFakeDb({
+      centers: [
+        {
+          _id: "640f8baea6ec0f3ec1f7132d",
+          id: "salitre",
+          index: 0,
+          label: "Salitre",
+          color: "#cdfaff",
+          address: "C. Salitre, 11",
+          phone: "951 131 460",
+          mobile: "633 909 103",
+          closed: false,
+          physical: true,
+          billRef: "14",
+          bbvaRef: "14",
+          rooms: ["Cera"],
+          google: { latitude: "36.7", longitude: "-4.4", placeId: "p0", embedSrc: "e0" },
+        },
+        {
+          _id: "640f8baea6ec0f3ec1f71330",
+          id: "buenaventura",
+          index: 2,
+          label: "Buenaventura",
+          color: "#ffcdcd",
+          address: "C. Prta Buenaventura, 4",
+          phone: "951 387 919",
+          mobile: "695 685 291",
+          closed: false,
+          physical: true,
+          billRef: "18",
+          bbvaRef: "18",
+          rooms: ["Faciales"],
+          google: { latitude: "36.7", longitude: "-4.4", placeId: "p2", embedSrc: "e2" },
+        },
+      ],
+      calendars: [],
+      closures: [
+        {
+          _id: "641f447ae6e56816dae57601",
+          type: "bankHoliday",
+          description: "Puente de la Constitución",
+          centerIndex: 0,
+          from: madridLocalToUtcMs(dateStr, 0),
+          to: madridLocalToUtcMs(dateStr, 23),
+          created: now,
+        },
+        {
+          _id: "641f447ae6e56816dae57602",
+          type: "holiday",
+          description: "Vacaciones Marta",
+          status: "accepted",
+          workerIndex: 1,
+          from: madridLocalToUtcMs(dateStr, 0),
+          to: madridLocalToUtcMs(dateStr, 23),
+          created: now,
+        },
+      ],
+    });
+
+    const result = await listPublicCenters(db, now);
+
+    expect(result[0]?.closures).toEqual([
+      {
+        from: "2026-12-07",
+        to: "2026-12-07",
+        type: "bankHoliday",
+        description: "Puente de la Constitución",
+      },
+    ]);
+    expect(result[1]?.closures).toBeUndefined();
   });
 });

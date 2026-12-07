@@ -540,6 +540,13 @@ export function getPrimaryCategorySlugForSpecialty(
   locale: Locale = "es",
 ): string | undefined {
   const tabs = getTreatmentTypeTabs(treatments, locale);
+  const definition = SPECIALTY_DEFINITIONS.find((def) => def.id === specialtyId);
+  if (definition) {
+    for (const exactType of definition.exactTypes) {
+      const match = tabs.find((tab) => normalizeType(tab.type) === exactType);
+      if (match) return match.slug;
+    }
+  }
   return tabs.find((tab) => tab.specialtyId === specialtyId)?.slug;
 }
 

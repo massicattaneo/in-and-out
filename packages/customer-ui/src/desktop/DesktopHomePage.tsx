@@ -1,6 +1,7 @@
 import { Button, InOutLogo } from "@in-and-out/ui";
 import { RouterContext } from "@solidjs/router";
-import { For, Show, Suspense, useContext } from "solid-js";
+import { createEffect, createSignal, For, Show, Suspense, useContext } from "solid-js";
+import { useCustomerPlatform } from "../CustomerHomePage";
 import { useBeautyParties } from "./beautyPartiesStore";
 import {
   getBeautyPartiesBasePath,
@@ -8,7 +9,7 @@ import {
   getLocalizedBeautyPartyTitle,
 } from "./beautyPartyHelpers";
 import { useCart } from "./cartStore";
-import { getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
+import { getCenterSectionHref, getCenterTodayHours, isCenterOpenToday } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { DesktopCentersSection } from "./DesktopCentersSection";
 import { DesktopHighlightsSection } from "./DesktopHighlightsSection";
@@ -24,22 +25,94 @@ import {
   getBookingHref,
   getGiftBasePath,
   getLocaleBasePath,
+  getLocalizedTreatmentTitle,
+  getTreatmentHref,
   getTreatmentsBasePath,
   navigateInternalUrl,
 } from "./treatmentHelpers";
+import { useTreatments } from "./treatmentsStore";
 
 export interface DesktopHomePageProps {
   onBookClick?: (context?: string) => void;
   onGiftClick?: () => void;
 }
 
+interface MosaicTileItem {
+  src: string;
+  fallback: string;
+  alt: string;
+  href?: string;
+}
+
+const MOSAIC_FALLBACK_IMAGES = [
+  { fallback: "/assets/images/beauty-party.jpg", alt: "In&Out Beauty Parties Málaga" },
+  { fallback: "/assets/images/treatment-facial.jpg", alt: "Facial cabin" },
+  { fallback: "/assets/images/treatment-indiba.jpg", alt: "Indiba suite" },
+] as const;
+
+function resolveDbPhotoUrl(rawPhoto: string, apiBaseUrl?: string): string | null {
+  const photo = rawPhoto.trim();
+  if (!photo) return null;
+  if (photo.startsWith("http://") || photo.startsWith("https://") || photo.startsWith("/assets/")) {
+    return photo;
+  }
+  if (
+    photo.startsWith("/google/drive/") ||
+    photo.startsWith("/uploads/") ||
+    photo.startsWith("/wp-uploads/")
+  ) {
+    const base = apiBaseUrl?.trim().replace(/\/+$/, "");
+    return base ? `${base}${photo}` : photo;
+  }
+  return null;
+}
+
+function MosaicTile(props: { item: MosaicTileItem; containerClass: string; aspectClass: string }) {
+  const [errored, setErrored] = createSignal(false);
+
+  createEffect(() => {
+    void props.item.src;
+    setErrored(false);
+  });
+
+  const img = () => (
+    <img
+      src={errored() ? props.item.fallback : props.item.src}
+      alt={props.item.alt}
+      onError={() => {
+        if (!errored() && props.item.src !== props.item.fallback) {
+          setErrored(true);
+        }
+      }}
+      class={`card-photo-zoom w-full object-cover ${props.aspectClass}`}
+    />
+  );
+
+  return (
+    <Show
+      when={props.item.href}
+      fallback={
+        <div class={`group overflow-hidden rounded-3xl ${props.containerClass}`}>{img()}</div>
+      }
+    >
+      {(href) => (
+        <a href={href()} class={`group block overflow-hidden rounded-3xl ${props.containerClass}`}>
+          {img()}
+        </a>
+      )}
+    </Show>
+  );
+}
+
 /** Editorial desktop web home page tailored for widescreen viewports (distinct from mobile UI). */
 export function DesktopHomePage(props: DesktopHomePageProps) {
   const { locale, t } = useLocale();
+  const platform = useCustomerPlatform();
   const { addItem, items } = useCart();
   const { centers, selectedCenterId, selectCenter } = useCenters();
   const productsStore = useProducts();
   const beautyPartiesStore = useBeautyParties();
+  const treatmentsStore = useTreatments();
   const router = useContext(RouterContext);
 
   const handleBookClick = (context?: string) => {
@@ -65,6 +138,50 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
   };
 
   const isInCart = (id: string) => items().some((item) => item.id === id);
+
+  const getBeautyMosaicSlots = (): [MosaicTileItem, MosaicTileItem, MosaicTileItem] => {
+    const apiBaseUrl = platform().apiBaseUrl;
+    const activeLocale = locale();
+    const seen = new Set<string>();
+    const result: MosaicTileItem[] = [];
+
+    const parties = beautyPartiesStore.beautyParties();
+    for (const party of parties) {
+      if (result.length >= 3) break;
+      const resolved = resolveDbPhotoUrl(party.photo, apiBaseUrl);
+      if (!resolved || seen.has(resolved)) continue;
+      seen.add(resolved);
+      result.push({
+        src: resolved,
+        fallback: MOSAIC_FALLBACK_IMAGES[result.length]!.fallback,
+        alt: getLocalizedBeautyPartyTitle(party, activeLocale),
+        href: getBeautyPartyHref(party, parties, activeLocale),
+      });
+    }
+
+    if (result.length < 3) {
+      const treatments = treatmentsStore.treatments();
+      for (const tr of treatments) {
+        if (result.length >= 3) break;
+        const resolved = resolveDbPhotoUrl(tr.photo, apiBaseUrl);
+        if (!resolved || seen.has(resolved)) continue;
+        seen.add(resolved);
+        result.push({
+          src: resolved,
+          fallback: MOSAIC_FALLBACK_IMAGES[result.length]!.fallback,
+          alt: getLocalizedTreatmentTitle(tr, activeLocale),
+          href: getTreatmentHref(tr, treatments, activeLocale),
+        });
+      }
+    }
+
+    while (result.length < 3) {
+      const fb = MOSAIC_FALLBACK_IMAGES[result.length]!;
+      result.push({ src: fb.fallback, fallback: fb.fallback, alt: fb.alt });
+    }
+
+    return [result[0]!, result[1]!, result[2]!];
+  };
 
   return (
     <div class="bg-[#eeeeee] text-[#111111]">
@@ -155,6 +272,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
                 <For each={centers()}>
                   {(center) => {
                     const todayHours = () => getCenterTodayHours(center, locale());
+                    const openToday = () => isCenterOpenToday(center);
                     return (
                       <a
                         href={getCenterSectionHref(center.id, locale())}
@@ -163,7 +281,11 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
                       >
                         <div>
                           <div class="flex items-center gap-2 text-xs font-bold tracking-wide text-white uppercase group-hover:text-[#d3ff00]">
-                            <span class="h-1.5 w-1.5 rounded-full bg-[#56ab29]" />
+                            <span
+                              class={`h-1.5 w-1.5 rounded-full ${
+                                openToday() === false ? "bg-stone-400" : "bg-[#56ab29]"
+                              }`}
+                            />
                             <span>{center.label}</span>
                           </div>
                           <div class="mt-0.5 text-xs text-stone-300">{center.address}</div>
@@ -172,7 +294,11 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
                           <div class="text-[11px] text-stone-400">
                             {todayHours() ? t(COPY.hero.todayHoursLabel) : t(COPY.centers.phone)}
                           </div>
-                          <div class="font-display text-base font-bold text-[#d3ff00] tabular-nums">
+                          <div
+                            class={`font-display text-base font-bold tabular-nums ${
+                              openToday() === false ? "text-stone-300" : "text-[#d3ff00]"
+                            }`}
+                          >
                             {todayHours() ?? center.phone}
                           </div>
                         </div>
@@ -230,30 +356,6 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
                   {t(COPY.gift.ctaPrimary)}
                 </Button>
               </Show>
-              <button
-                type="button"
-                onClick={() =>
-                  addItem({
-                    id: "gift-card-80",
-                    kind: "gift",
-                    title: COPY.gift.previewLabel,
-                    subtitle: {
-                      es: `${COPY.giftPage.cartCreditLabel.es} 80 €`,
-                      en: `${COPY.giftPage.cartCreditLabel.en} 80 €`,
-                    },
-                    price: 80,
-                    image: "/assets/images/promo-editorial.jpg",
-                    giftConfig: {
-                      name: t(COPY.gift.previewSampleName),
-                      treatmentIds: [],
-                      credit: 80,
-                    },
-                  })
-                }
-                class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-white/25 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/10"
-              >
-                {t(COPY.gift.ctaSecondary)}
-              </button>
             </div>
           </div>
 
@@ -414,27 +516,54 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
       <section id="beauty-parties" class="bg-white py-20">
         <div class="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-6 lg:grid-cols-12 xl:px-8">
           <div class="grid grid-cols-2 gap-4 lg:col-span-7">
-            <div class="group col-span-2 overflow-hidden rounded-3xl">
-              <img
-                src="/assets/images/beauty-party.jpg"
-                alt="In&Out Beauty Parties Málaga"
-                class="card-photo-zoom aspect-[16/9] w-full object-cover"
-              />
-            </div>
-            <div class="group overflow-hidden rounded-3xl">
-              <img
-                src="/assets/images/treatment-facial.jpg"
-                alt="Facial cabin"
-                class="card-photo-zoom aspect-[4/3] w-full object-cover"
-              />
-            </div>
-            <div class="group overflow-hidden rounded-3xl">
-              <img
-                src="/assets/images/treatment-indiba.jpg"
-                alt="Indiba suite"
-                class="card-photo-zoom aspect-[4/3] w-full object-cover"
-              />
-            </div>
+            <Suspense
+              fallback={
+                <>
+                  <MosaicTile
+                    item={{
+                      src: MOSAIC_FALLBACK_IMAGES[0].fallback,
+                      fallback: MOSAIC_FALLBACK_IMAGES[0].fallback,
+                      alt: MOSAIC_FALLBACK_IMAGES[0].alt,
+                    }}
+                    containerClass="col-span-2"
+                    aspectClass="aspect-[16/9]"
+                  />
+                  <MosaicTile
+                    item={{
+                      src: MOSAIC_FALLBACK_IMAGES[1].fallback,
+                      fallback: MOSAIC_FALLBACK_IMAGES[1].fallback,
+                      alt: MOSAIC_FALLBACK_IMAGES[1].alt,
+                    }}
+                    containerClass=""
+                    aspectClass="aspect-[4/3]"
+                  />
+                  <MosaicTile
+                    item={{
+                      src: MOSAIC_FALLBACK_IMAGES[2].fallback,
+                      fallback: MOSAIC_FALLBACK_IMAGES[2].fallback,
+                      alt: MOSAIC_FALLBACK_IMAGES[2].alt,
+                    }}
+                    containerClass=""
+                    aspectClass="aspect-[4/3]"
+                  />
+                </>
+              }
+            >
+              {(() => {
+                const slots = () => getBeautyMosaicSlots();
+                return (
+                  <>
+                    <MosaicTile
+                      item={slots()[0]}
+                      containerClass="col-span-2"
+                      aspectClass="aspect-[16/9]"
+                    />
+                    <MosaicTile item={slots()[1]} containerClass="" aspectClass="aspect-[4/3]" />
+                    <MosaicTile item={slots()[2]} containerClass="" aspectClass="aspect-[4/3]" />
+                  </>
+                );
+              })()}
+            </Suspense>
           </div>
 
           <div class="lg:col-span-5">

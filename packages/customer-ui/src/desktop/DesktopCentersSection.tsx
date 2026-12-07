@@ -3,6 +3,7 @@ import { Button } from "@in-and-out/ui";
 import { RouterContext } from "@solidjs/router";
 import { For, Show, Suspense, useContext } from "solid-js";
 import {
+  getCenterClosureOnDate,
   getCenterDisplayName,
   getCenterImage,
   getCenterMapsUrl,
@@ -98,6 +99,7 @@ function DesktopCentersSectionContent(props: DesktopCentersSectionProps) {
           const scheduleRows = () => getCenterScheduleRows(center());
           const todayHours = () => getCenterTodayHours(center(), locale());
           const openToday = () => isCenterOpenToday(center());
+          const todayClosure = () => getCenterClosureOnDate(center());
 
           return (
             <div class="mt-8 grid grid-cols-1 overflow-hidden rounded-3xl border border-black/8 bg-white shadow-sm lg:grid-cols-12">
@@ -125,7 +127,9 @@ function DesktopCentersSectionContent(props: DesktopCentersSectionProps) {
                             }`}
                           />
                           {openToday() === false
-                            ? t(COPY.centers.closedToday)
+                            ? todayClosure()?.description
+                              ? `${t(COPY.centers.closedToday)} · ${todayClosure()!.description}`
+                              : t(COPY.centers.closedToday)
                             : `${t(COPY.nav.openNow)} · ${hours()}`}
                         </span>
                       )}

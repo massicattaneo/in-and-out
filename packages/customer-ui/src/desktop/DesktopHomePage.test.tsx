@@ -1,9 +1,16 @@
-import type { HomeHighlights, PublicCenter, PublicTreatment } from "@in-and-out/domain";
+import type {
+  HomeHighlights,
+  PublicBeautyParty,
+  PublicCenter,
+  PublicTreatment,
+} from "@in-and-out/domain";
 import { createMemoryHistory, MemoryRouter, Route } from "@solidjs/router";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-solid";
+import { CustomerPlatformProvider } from "../CustomerHomePage";
 import { DesktopHomePage } from "./DesktopHomePage";
 import { DesktopShell } from "./DesktopShell";
+import { getMadridDateStr } from "./centerHelpers";
 
 const SAMPLE_CENTERS: PublicCenter[] = [
   {
@@ -105,6 +112,9 @@ describe("DesktopHomePage + DesktopShell", () => {
     await expect
       .element(screen.getByRole("link", { name: /Ver carta de tratamientos/i }))
       .toHaveAttribute("href", "/es/tratamientos");
+    await expect
+      .element(screen.getByRole("banner").getByRole("link", { name: /Beauty Parties/i }))
+      .not.toBeInTheDocument();
     await expect
       .element(screen.getByRole("heading", { level: 3, name: "Cejas con hilo" }))
       .not.toBeInTheDocument();
@@ -287,5 +297,185 @@ describe("DesktopHomePage + DesktopShell", () => {
     await expect
       .element(screen.getByRole("heading", { level: 3, name: "DiarioSur habla de nosotras" }))
       .toBeVisible();
+  });
+
+  it("links the first specialty card on the home page to Depilación con Hilo even when other threading-group categories have more items", async () => {
+    const treatments: PublicTreatment[] = [
+      {
+        id: "TRT-47",
+        type: "Depilación con Hilo",
+        title: "Cejas con hilo",
+        price: 12,
+        position: 1,
+        photo: "",
+        description: "Diseño milimétrico de cejas con hilo.",
+        canBookOnline: true,
+        averageDuration: 20,
+      },
+      {
+        id: "TRT-80",
+        type: "Depilación con Cera",
+        title: "Piernas completas",
+        price: 25,
+        position: 2,
+        photo: "",
+        description: "",
+        canBookOnline: true,
+        averageDuration: 30,
+      },
+      {
+        id: "TRT-81",
+        type: "Depilación con Cera",
+        title: "Axilas",
+        price: 10,
+        position: 3,
+        photo: "",
+        description: "",
+        canBookOnline: true,
+        averageDuration: 15,
+      },
+    ];
+
+    const loadSpecialtyTreatments = async () => treatments;
+    const history = createMemoryHistory();
+    history.set({ value: "/es" });
+
+    const screen = render(() => (
+      <MemoryRouter
+        history={history}
+        root={(routeProps) => (
+          <DesktopShell fetchCenters={loadSampleCenters} fetchTreatments={loadSpecialtyTreatments}>
+            {routeProps.children}
+          </DesktopShell>
+        )}
+      >
+        <Route path="/es" component={DesktopHomePage} />
+      </MemoryRouter>
+    ));
+
+    await expect
+      .element(screen.getByRole("link", { name: /Depilación con Hilo & Mirada/i }))
+      .toHaveAttribute("href", "/es/tratamientos/depilacion-con-hilo");
+    await expect.element(screen.getByRole("link", { name: /Crear tarjeta regalo/i })).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: /Añadir cheque 80 €/i }))
+      .not.toBeInTheDocument();
+  });
+
+  it("renders beauty parties mosaic images from database photos", async () => {
+    const parties: PublicBeautyParty[] = [
+      {
+        id: "BEA-1",
+        title: "Pack Basic",
+        description: "<p>Ritual grupal</p>",
+        price: 50,
+        photo: "/google/drive/beautyparties/desktop.packbasic.jpg",
+      },
+      {
+        id: "BEA-2",
+        title: "Pack Make up Party",
+        description: "<p>Maquillaje y cóctel</p>",
+        price: 60,
+        photo: "/google/drive/beautyparties/desktop.makupparty.jpg",
+      },
+      {
+        id: "BEA-3",
+        title: "Pack Star",
+        description: "<p>Experiencia completa</p>",
+        price: 80,
+        photo: "/google/drive/beautyparties/desktop.packstar.jpg",
+      },
+    ];
+
+    const history = createMemoryHistory();
+    history.set({ value: "/es" });
+
+    const screen = render(() => (
+      <CustomerPlatformProvider
+        adapter={{ platform: "web", apiBaseUrl: "https://api.example.test" }}
+      >
+        <MemoryRouter
+          history={history}
+          root={(routeProps) => (
+            <DesktopShell
+              fetchCenters={loadSampleCenters}
+              fetchTreatments={loadSampleTreatments}
+              initialBeautyParties={parties}
+            >
+              {routeProps.children}
+            </DesktopShell>
+          )}
+        >
+          <Route path="/es" component={DesktopHomePage} />
+        </MemoryRouter>
+      </CustomerPlatformProvider>
+    ));
+
+    await expect
+      .element(screen.getByRole("img", { name: "Pack Basic" }))
+      .toHaveAttribute(
+        "src",
+        "https://api.example.test/google/drive/beautyparties/desktop.packbasic.jpg",
+      );
+    await expect
+      .element(screen.getByRole("img", { name: "Pack Make up Party" }))
+      .toHaveAttribute(
+        "src",
+        "https://api.example.test/google/drive/beautyparties/desktop.makupparty.jpg",
+      );
+    await expect
+      .element(screen.getByRole("img", { name: "Pack Star" }))
+      .toHaveAttribute(
+        "src",
+        "https://api.example.test/google/drive/beautyparties/desktop.packstar.jpg",
+      );
+  });
+
+  it("shows centers as closed on the home page when today matches a studio closure", async () => {
+    const todayStr = getMadridDateStr();
+    const allWeekHours = [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({
+      dayOfWeek,
+      open: "09:30",
+      close: "20:00",
+    }));
+    const centersWithHoliday: PublicCenter[] = SAMPLE_CENTERS.map((center) =>
+      center.id === "salitre"
+        ? {
+            ...center,
+            weeklyHours: allWeekHours,
+            closures: [
+              {
+                from: todayStr,
+                to: todayStr,
+                type: "bankHoliday",
+                description: "Festivo local",
+              },
+            ],
+          }
+        : { ...center, weeklyHours: allWeekHours },
+    );
+    const loadCentersWithHoliday = async () => centersWithHoliday;
+
+    const history = createMemoryHistory();
+    history.set({ value: "/es" });
+
+    const screen = render(() => (
+      <MemoryRouter
+        history={history}
+        root={(routeProps) => (
+          <DesktopShell
+            fetchCenters={loadCentersWithHoliday}
+            fetchTreatments={loadSampleTreatments}
+          >
+            {routeProps.children}
+          </DesktopShell>
+        )}
+      >
+        <Route path="/es" component={DesktopHomePage} />
+      </MemoryRouter>
+    ));
+
+    await expect.element(screen.getByText(/Cerrado hoy · Festivo local/i)).toBeVisible();
+    await expect.element(screen.getByText("Cerrado").first()).toBeVisible();
   });
 });

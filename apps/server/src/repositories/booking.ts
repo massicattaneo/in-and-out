@@ -375,6 +375,10 @@ function computeBookingAvailabilityInternal(
     if (closure.type !== "holiday" && closure.type !== "exception") {
       if (closure.centerIndex !== undefined) {
         closedCenterIndexes.add(closure.centerIndex);
+      } else if (closure.workerIndex === undefined) {
+        for (const c of input.centers) {
+          closedCenterIndexes.add(c.index);
+        }
       }
     } else if (
       (closure.type === "holiday" && closure.status === "accepted") ||

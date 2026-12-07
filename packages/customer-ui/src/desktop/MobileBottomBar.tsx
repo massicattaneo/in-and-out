@@ -1,7 +1,12 @@
 import { createSignal, For, onCleanup, onMount, Show, Suspense } from "solid-js";
 import { isServer } from "solid-js/web";
 import { useAuth } from "./authStore";
-import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
+import {
+  getCenterDisplayName,
+  getCenterSectionHref,
+  getCenterTodayHours,
+  isCenterOpenToday,
+} from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
 import { getBeautyPartiesBasePath } from "./beautyPartyHelpers";
@@ -123,7 +128,11 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
                       class="flex items-center justify-between rounded-lg px-2 py-1.5 text-[11px] text-stone-300 hover:bg-white/8"
                     >
                       <span class="font-medium text-white">{getCenterDisplayName(center)}</span>
-                      <span class="text-[#d3edc4] tabular-nums">
+                      <span
+                        class={`tabular-nums ${
+                          isCenterOpenToday(center) === false ? "text-stone-400" : "text-[#d3edc4]"
+                        }`}
+                      >
                         {getCenterTodayHours(center, locale()) ?? center.phone}
                       </span>
                     </a>

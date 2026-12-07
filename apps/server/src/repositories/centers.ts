@@ -1,12 +1,15 @@
 import {
   calendarDocSchema,
   centerDocSchema,
+  closureDocSchema,
   publicCenterSchema,
   type CenterDayHours,
   type CenterDoc,
   type PublicCenter,
+  type PublicCenterClosure,
 } from "@in-and-out/domain";
 import type { Db } from "mongodb";
+import { getMadridDateParts, getMadridDayRange } from "./booking.js";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -85,25 +88,85 @@ export async function fetchActivePhysicalCenters(db: Db): Promise<CenterDoc[]> {
   return rawCenters.map((raw) => centerDocSchema.parse(raw));
 }
 
-/** Projects center documents and derived weekly hours into public DTOs. */
+export interface StudioClosureRecord extends PublicCenterClosure {
+  centerIndex?: number;
+}
+
+function toMadridClosureDateRange(fromMs: number, toMs: number): { from: string; to: string } {
+  const fromStr = getMadridDateParts(fromMs).dateStr;
+  const toParts = getMadridDateParts(toMs);
+  const effectiveToMs =
+    toMs > fromMs && toParts.hours === 0 && toParts.minutes === 0 && toParts.seconds === 0
+      ? toMs - 1
+      : toMs;
+  const toStr = getMadridDateParts(effectiveToMs).dateStr;
+  return {
+    from: fromStr,
+    to: toStr >= fromStr ? toStr : fromStr,
+  };
+}
+
+/** Fetches active and upcoming studio-level closures (`bankHoliday` / `closure`) from MongoDB. */
+export async function fetchStudioClosures(
+  db: Db,
+  nowMs = Date.now(),
+): Promise<StudioClosureRecord[]> {
+  const todayStr = getMadridDateParts(nowMs).dateStr;
+  const { dayStartMs } = getMadridDayRange(todayStr);
+
+  const rawClosures = await db
+    .collection("closures")
+    .find({
+      type: { $in: ["bankHoliday", "closure"] },
+      to: { $gte: dayStartMs },
+    })
+    .toArray();
+
+  const records: StudioClosureRecord[] = [];
+  for (const raw of rawClosures) {
+    const parsed = closureDocSchema.safeParse(raw);
+    if (!parsed.success) continue;
+    const doc = parsed.data;
+    if (doc.type !== "bankHoliday" && doc.type !== "closure") continue;
+    if (doc.workerIndex !== undefined) continue;
+    const { from, to } = toMadridClosureDateRange(doc.from, doc.to);
+    records.push({
+      centerIndex: doc.centerIndex,
+      from,
+      to,
+      type: doc.type,
+      description: doc.description.trim(),
+    });
+  }
+  return records;
+}
+
+/** Projects center documents, derived weekly hours, and studio closures into public DTOs. */
 export function buildPublicCenters(
   centers: readonly CenterDoc[],
   hoursByCenter: ReadonlyMap<number, CenterDayHours[]>,
+  closures: readonly StudioClosureRecord[] = [],
 ): PublicCenter[] {
-  return centers.map((center) =>
-    publicCenterSchema.parse({
+  return centers.map((center) => {
+    const matchingClosures: PublicCenterClosure[] = closures
+      .filter((c) => c.centerIndex === undefined || c.centerIndex === center.index)
+      .map(({ from, to, type, description }) => ({ from, to, type, description }));
+
+    return publicCenterSchema.parse({
       ...center,
       weeklyHours: hoursByCenter.get(center.index) ?? [],
-    }),
-  );
+      ...(matchingClosures.length > 0 ? { closures: matchingClosures } : {}),
+    });
+  });
 }
 
-/** Fetches active physical beauty centers from MongoDB with derived weekly opening hours. */
+/** Fetches active physical beauty centers from MongoDB with derived weekly opening hours and closures. */
 export async function listPublicCenters(db: Db, nowMs = Date.now()): Promise<PublicCenter[]> {
-  const [centers, hoursByCenter] = await Promise.all([
+  const [centers, hoursByCenter, closures] = await Promise.all([
     fetchActivePhysicalCenters(db),
     deriveWeeklyHoursByCenter(db, nowMs),
+    fetchStudioClosures(db, nowMs),
   ]);
 
-  return buildPublicCenters(centers, hoursByCenter);
+  return buildPublicCenters(centers, hoursByCenter, closures);
 }

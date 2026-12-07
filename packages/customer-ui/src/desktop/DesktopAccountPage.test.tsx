@@ -151,9 +151,8 @@ describe("DesktopAccountPage", () => {
       .element(screen.getByRole("button", { name: /Cancelar cita/i }))
       .not.toBeInTheDocument();
 
-    await screen.getByRole("tab", { name: /Mis bonos/i }).click();
-    await expect.element(screen.getByText("Hilo Cejas (5 sesiones)")).toBeVisible();
-    await expect.element(screen.getByText("4 / 5")).toBeVisible();
+    await expect.element(screen.getByRole("tab", { name: /Mis bonos/i })).not.toBeInTheDocument();
+    await expect.element(screen.getByText("Hilo Cejas (5 sesiones)")).not.toBeInTheDocument();
 
     await screen.getByRole("tab", { name: /Pedidos/i }).click();
     await expect
@@ -427,5 +426,79 @@ describe("DesktopAccountPage", () => {
     await expect.element(screen.getByText("Portada")).toBeVisible();
     expect(overviewQuery).toHaveBeenCalledTimes(1);
     await expect.element(screen.getByText(/Próxima cita:/i)).not.toBeInTheDocument();
+  });
+
+  it("does not blank out or reset tab when entering account page or switching ES/EN locale", async () => {
+    let resolvePendingOverview!: (value: CustomerAccountOverview) => void;
+    const overviewQuery = vi
+      .fn()
+      // 1st call from AuthProvider reminder loader resolves with SAMPLE_OVERVIEW
+      .mockResolvedValueOnce(SAMPLE_OVERVIEW)
+      // 2nd call from DesktopAccountPortal background refresh resolves cleanly
+      .mockResolvedValueOnce(SAMPLE_OVERVIEW)
+      // 3rd call after switching language stays pending to prove no blank/loading glitch occurs
+      .mockImplementationOnce(
+        () =>
+          new Promise<CustomerAccountOverview>((resolve) => {
+            resolvePendingOverview = resolve;
+          }),
+      );
+
+    const apiClient = {
+      account: {
+        overview: { query: overviewQuery },
+      },
+    } as unknown as ApiClient;
+
+    const history = createMemoryHistory();
+    history.set({ value: "/es/mi-cuenta" });
+
+    const screen = render(() => (
+      <CustomerPlatformProvider adapter={{ platform: "web", apiClient }}>
+        <MemoryRouter
+          history={history}
+          root={(routeProps) => (
+            <DesktopShell
+              initialLocale="es"
+              initialAuth={{
+                authenticated: true,
+                user: SAMPLE_USER,
+                providers: { google: false, apple: false },
+              }}
+              initialCenters={[]}
+              initialTreatments={[]}
+              initialMostRequested={[]}
+              initialBonuses={[]}
+            >
+              {routeProps.children}
+            </DesktopShell>
+          )}
+        >
+          <Route path="/es/mi-cuenta" component={DesktopAccountPage} />
+          <Route path="/en/account" component={DesktopAccountPage} />
+        </MemoryRouter>
+      </CustomerPlatformProvider>
+    ));
+
+    // Portal renders immediately without flashing sign-in gate
+    await expect.element(screen.getByRole("heading", { name: /Lucia Gomez/i })).toBeVisible();
+    await expect.element(screen.getByText(/Accede a tu área privada/i)).not.toBeInTheDocument();
+
+    // Switch to Pedidos tab
+    await screen.getByRole("tab", { name: /Pedidos/i }).click();
+    await expect
+      .element(screen.getByRole("link", { name: /Ver tarjeta regalo: Ana/i }))
+      .toBeVisible();
+
+    // Switch language ES -> EN while on the account page
+    await screen.getByRole("button", { name: "EN", exact: true }).click();
+    await expect.element(screen.getByRole("heading", { name: /Lucia Gomez/i })).toBeVisible();
+
+    // Tab and cached order remain visible immediately even while the background refresh is still pending
+    await expect.element(screen.getByRole("tab", { name: /Orders/i })).toBeVisible();
+    await expect.element(screen.getByRole("link", { name: /View gift card: Ana/i })).toBeVisible();
+    await expect.element(screen.getByText(/Loading your bookings/i)).not.toBeInTheDocument();
+
+    resolvePendingOverview?.(SAMPLE_OVERVIEW);
   });
 });

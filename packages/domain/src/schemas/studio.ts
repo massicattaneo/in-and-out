@@ -35,6 +35,15 @@ export const centerDayHoursSchema = z.object({
 });
 export type CenterDayHours = z.infer<typeof centerDayHoursSchema>;
 
+/** Studio-wide holiday or closure span in `Europe/Madrid` calendar dates (`YYYY-MM-DD`). */
+export const publicCenterClosureSchema = z.object({
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  type: z.enum(["bankHoliday", "closure"]),
+  description: z.string(),
+});
+export type PublicCenterClosure = z.infer<typeof publicCenterClosureSchema>;
+
 /** Public-facing beauty center DTO exposed to customer applications (omits internal billing refs). */
 export const publicCenterSchema = z.object({
   id: legacyCenterIdSchema,
@@ -47,6 +56,7 @@ export const publicCenterSchema = z.object({
   rooms: z.array(z.string()),
   google: centerGoogleInfoSchema,
   weeklyHours: z.array(centerDayHoursSchema),
+  closures: z.array(publicCenterClosureSchema).optional(),
 });
 export type PublicCenter = z.infer<typeof publicCenterSchema>;
 

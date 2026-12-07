@@ -18,7 +18,7 @@ import { CartProvider } from "./cartStore";
 import { CentersProvider } from "./centersStore";
 import { DesktopFooter } from "./DesktopFooter";
 import { DesktopHeader } from "./DesktopHeader";
-import { HomeHighlightsProvider } from "./homeHighlightsStore";
+import { HomeHighlightsProvider, useHomeHighlights } from "./homeHighlightsStore";
 import { COPY, LocaleProvider, useLocale, type Locale } from "./i18n";
 import { MobileBottomBar } from "./MobileBottomBar";
 import { ProductsProvider } from "./productsStore";
@@ -67,6 +67,25 @@ function RouterLocaleSync() {
     } else if (pathname === "/es" || pathname.startsWith("/es/")) {
       if (locale() !== "es") setLocale("es");
     }
+  });
+
+  return null;
+}
+
+function NewsScrollRouteGuard() {
+  const router = useContext(RouterContext);
+  const highlightsStore = useHomeHighlights();
+  let prevPath = "";
+
+  createEffect(() => {
+    if (!router) return;
+    const path = router.location.pathname;
+    const isNewsArchive = path === "/es/novedades" || path === "/en/news";
+    const isNewsDetail = path.startsWith("/es/novedades/") || path.startsWith("/en/news/");
+    if (prevPath && !isNewsArchive && !isNewsDetail) {
+      highlightsStore.clearNewsScrollRestore();
+    }
+    prevPath = path;
   });
 
   return null;
@@ -207,6 +226,7 @@ export function DesktopShell(props: DesktopShellProps) {
                       initialHighlights={props.initialHighlights}
                       fetchHighlights={props.fetchHighlights}
                     >
+                      <NewsScrollRouteGuard />
                       <CartProvider>
                         <div
                           id="top"

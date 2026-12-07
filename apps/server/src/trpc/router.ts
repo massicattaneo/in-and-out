@@ -29,6 +29,7 @@ import {
   buildPublicCenters,
   deriveWeeklyHoursByCenter,
   fetchActivePhysicalCenters,
+  fetchStudioClosures,
 } from "../repositories/centers.js";
 import {
   fetchCustomerAccountOverview,
@@ -152,8 +153,16 @@ export const appRouter = router({
                 "Failed to load weekly opening hours",
               ),
           })
+          .step({
+            name: "closures",
+            parallel: true,
+            execute: ({ mongodb }) =>
+              fromMongoPromise(fetchStudioClosures(mongodb), "Failed to load studio closures"),
+          })
           .run()
-          .map(({ centers, weeklyHours }) => buildPublicCenters(centers, weeklyHours)),
+          .map(({ centers, weeklyHours, closures }) =>
+            buildPublicCenters(centers, weeklyHours, closures),
+          ),
       );
     }),
   }),

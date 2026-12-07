@@ -9,6 +9,7 @@ import {
   Show,
   Suspense,
 } from "solid-js";
+import { isServer } from "solid-js/web";
 import { useCustomerPlatform } from "../CustomerHomePage";
 import {
   extractHighlightBody,
@@ -21,6 +22,7 @@ import {
   getNewsItemSlug,
   resolveHighlightImage,
 } from "./highlightHelpers";
+import { useHomeHighlights } from "./homeHighlightsStore";
 import { COPY, useLocale } from "./i18n";
 import { SeoHead } from "./seo";
 import { getLocaleBasePath, getNewsBasePath, getTreatmentsBasePath } from "./treatmentHelpers";
@@ -35,12 +37,20 @@ export interface DesktopNewsDetailPageProps {
 function DesktopNewsDetailPageContent(props: DesktopNewsDetailPageProps) {
   const { locale, t } = useLocale();
   const platform = useCustomerPlatform();
+  const highlightsStore = useHomeHighlights();
 
   const newsSlug = () => props.newsSlug ?? "";
+  const cachedDetail = () =>
+    props.initialNewsDetail !== undefined
+      ? props.initialNewsDetail
+      : !isServer && newsSlug()
+        ? highlightsStore.getCachedNewsDetail(newsSlug())
+        : null;
 
   const shouldFetch = () => {
     if (props.initialNewsDetail !== undefined) return false;
     if (!newsSlug()) return false;
+    if (!isServer && cachedDetail() !== null) return false;
     return Boolean(props.fetchNewsBySlug ?? platform().apiClient);
   };
 
@@ -63,16 +73,47 @@ function DesktopNewsDetailPageContent(props: DesktopNewsDetailPageProps) {
     },
   );
 
+  // Sync resolved detail under ES and EN slugs so locale switches render immediately without flashing.
+  createEffect(() => {
+    if (isServer || props.initialNewsDetail !== undefined) return;
+    if (resource.error) return;
+    const resolved = resource.latest;
+    if (!resolved) return;
+    const allItems = [resolved.item, ...resolved.related];
+    const slugKeys = [
+      newsSlug(),
+      resolved.slug,
+      resolved.slugs?.es ?? "",
+      resolved.slugs?.en ?? "",
+      getNewsItemSlug(resolved.item, allItems, "es"),
+      getNewsItemSlug(resolved.item, allItems, "en"),
+    ].filter(Boolean);
+    highlightsStore.setCachedNewsDetail(slugKeys, resolved);
+  });
+
+  // Read resource() on SSR so renderToStringAsync waits, and .latest on client so Suspense never blanks the page.
   const detail = (): NewsDetail | null | undefined => {
     if (props.initialNewsDetail !== undefined) return props.initialNewsDetail;
+    const cached = cachedDetail();
+    if (cached) return cached;
     if (!shouldFetch()) return null;
-    return resource.error ? undefined : resource();
+    if (isServer) {
+      return resource.error ? undefined : resource();
+    }
+    return resource.error ? undefined : resource.latest;
   };
 
   const isLoading = () =>
-    props.initialNewsDetail === undefined && shouldFetch() && resource.loading;
+    props.initialNewsDetail === undefined &&
+    cachedDetail() === null &&
+    shouldFetch() &&
+    resource.loading &&
+    resource.latest === undefined;
   const hasError = () =>
-    props.initialNewsDetail === undefined && shouldFetch() && Boolean(resource.error);
+    props.initialNewsDetail === undefined &&
+    cachedDetail() === null &&
+    shouldFetch() &&
+    Boolean(resource.error);
 
   const item = () => detail()?.item;
   const related = () => detail()?.related ?? [];
@@ -208,8 +249,17 @@ function DesktopNewsDetailPageContent(props: DesktopNewsDetailPageProps) {
           <Show
             when={!isLoading()}
             fallback={
-              <div class="rounded-3xl border border-black/8 bg-white p-10 text-center text-sm text-[#7d7d7d]">
-                {t(COPY.newsPage.loadingDetail)}
+              <div
+                aria-busy="true"
+                class="overflow-hidden rounded-3xl border border-black/8 bg-white shadow-xs"
+              >
+                <div class="aspect-[16/8] w-full animate-pulse bg-stone-200" />
+                <div class="space-y-4 p-6 md:p-10">
+                  <div class="h-4 w-36 animate-pulse rounded bg-stone-200" />
+                  <div class="h-8 w-2/3 animate-pulse rounded bg-stone-200" />
+                  <div class="h-4 w-full animate-pulse rounded bg-stone-100" />
+                  <div class="h-4 w-5/6 animate-pulse rounded bg-stone-100" />
+                </div>
               </div>
             }
           >

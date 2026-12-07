@@ -28,13 +28,12 @@ import {
   formatEuroPrice,
   getAccountBasePath,
   getBookingBasePath,
-  getBonusesBasePath,
   getGiftBasePath,
   getGiftCardHref,
   getLoginBasePath,
 } from "./treatmentHelpers";
 
-export type AccountTabId = "bookings" | "pastBookings" | "bonuses" | "orders" | "profile";
+export type AccountTabId = "bookings" | "pastBookings" | "orders" | "profile";
 
 export interface DesktopAccountPageProps {
   initialOverview?: CustomerAccountOverview;
@@ -166,6 +165,36 @@ interface DesktopAccountPortalProps extends DesktopAccountPageProps {
   user: Accessor<AuthSessionUser>;
 }
 
+const VALID_ACCOUNT_TABS: ReadonlySet<AccountTabId> = new Set([
+  "bookings",
+  "pastBookings",
+  "orders",
+  "profile",
+]);
+
+function resolveAccountTab(raw: string): AccountTabId {
+  return VALID_ACCOUNT_TABS.has(raw as AccountTabId) ? (raw as AccountTabId) : "bookings";
+}
+
+function AccountLoadingSkeleton() {
+  return (
+    <div class="space-y-6" aria-busy="true">
+      <div class="rounded-3xl bg-[#111111] p-7 shadow-xl md:p-9">
+        <div class="h-3 w-28 animate-pulse rounded bg-white/15" />
+        <div class="mt-3 h-8 w-56 animate-pulse rounded-lg bg-white/20" />
+        <div class="mt-2 h-4 w-44 animate-pulse rounded bg-white/10" />
+      </div>
+      <div class="rounded-3xl border border-stone-200 bg-white p-6 shadow-xs">
+        <div class="h-5 w-40 animate-pulse rounded bg-stone-200" />
+        <div class="mt-4 space-y-3">
+          <div class="h-16 animate-pulse rounded-2xl bg-stone-100" />
+          <div class="h-16 animate-pulse rounded-2xl bg-stone-100" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Authenticated account portal rendered inside <Suspense> after auth resolves so overviewResource participates in SSR. */
 function DesktopAccountPortal(props: DesktopAccountPortalProps) {
   const { locale, setLocale, t } = useLocale();
@@ -174,7 +203,8 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
   const router = useContext(RouterContext);
   const user = () => props.user();
 
-  const [activeTab, setActiveTab] = createSignal<AccountTabId>("bookings");
+  const activeTab = (): AccountTabId => resolveAccountTab(auth.accountTab());
+  const setActiveTab = (tab: AccountTabId) => auth.setAccountTab(tab);
   const [verifyOtpOpen, setVerifyOtpOpen] = createSignal(false);
   const [verifyOtpCode, setVerifyOtpCode] = createSignal("");
   const [verifyError, setVerifyError] = createSignal<string | null>(null);
@@ -208,8 +238,21 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
     onCleanup(() => document.removeEventListener("keydown", handleKeyDown));
   });
 
+  let syncedUserKey = "";
   createEffect(() => {
     const currentUser = user();
+    const key = [
+      currentUser.id,
+      currentUser.name,
+      currentUser.surname ?? "",
+      currentUser.phone ?? "",
+      currentUser.emailVerified ? "1" : "0",
+      currentUser.preferredLocale ?? "",
+      currentUser.notifications?.bookReminder ?? "",
+      currentUser.notifications?.promotions ?? "",
+    ].join("|");
+    if (key === syncedUserKey) return;
+    syncedUserKey = key;
     setProfileName(currentUser.name);
     setProfileSurname(currentUser.surname ?? "");
     setProfilePhone(currentUser.phone ?? "");
@@ -217,6 +260,9 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
     setBookReminder(currentUser.notifications?.bookReminder ?? "email");
     setPromotionsPref(currentUser.notifications?.promotions ?? "email");
   });
+
+  const cachedOverview = () =>
+    props.initialOverview !== undefined ? props.initialOverview : auth.accountOverview();
 
   const shouldFetchOverview = () => {
     if (props.initialOverview !== undefined) return false;
@@ -232,13 +278,37 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
       if (!client) return EMPTY_OVERVIEW;
       return client.account.overview.query();
     },
+    {
+      initialValue: cachedOverview() ?? undefined,
+    },
   );
 
-  // Plain accessor (not createMemo) so SSR <Suspense> picks up resolved overview data.
+  // Sync resolved overview into AuthProvider so route/locale changes reuse it without flashing.
+  createEffect(() => {
+    if (isServer || props.initialOverview !== undefined) return;
+    if (overviewResource.error) return;
+    const latest = overviewResource.latest;
+    if (latest) {
+      auth.setAccountOverview(latest);
+    }
+  });
+
+  // Read overviewResource() on SSR so renderToStringAsync waits, and .latest on client so Suspense never blanks the portal.
   const overview = (): CustomerAccountOverview => {
     if (props.initialOverview !== undefined) return props.initialOverview;
-    if (!shouldFetchOverview()) return EMPTY_OVERVIEW;
-    return overviewResource.error ? EMPTY_OVERVIEW : (overviewResource() ?? EMPTY_OVERVIEW);
+    if (!shouldFetchOverview()) return auth.accountOverview() ?? EMPTY_OVERVIEW;
+    if (isServer) {
+      return overviewResource.error ? EMPTY_OVERVIEW : (overviewResource() ?? EMPTY_OVERVIEW);
+    }
+    return overviewResource.error
+      ? (auth.accountOverview() ?? EMPTY_OVERVIEW)
+      : (overviewResource.latest ?? auth.accountOverview() ?? EMPTY_OVERVIEW);
+  };
+
+  const overviewLoading = () => {
+    if (props.initialOverview !== undefined) return false;
+    if (auth.accountOverview() !== null || overviewResource.latest !== undefined) return false;
+    return overviewResource.loading;
   };
 
   const visibleBookings = () => {
@@ -495,7 +565,6 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
             [
               ["bookings", COPY.account.tabs.bookings, upcomingBookings().length],
               ["pastBookings", COPY.account.tabs.pastBookings, pastBookings().length],
-              ["bonuses", COPY.account.tabs.bonuses, overview().bonuses.length],
               ["orders", COPY.account.tabs.orders, overview().orders.length],
               ["profile", COPY.account.tabs.profile, null],
             ] as const
@@ -532,7 +601,7 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
       <Show when={activeTab() === "bookings"}>
         <BookingListPanel
           bookings={upcomingBookings}
-          loading={() => overviewResource.loading}
+          loading={overviewLoading}
           allowCancel={true}
           emptyText={t(COPY.account.noBookings)}
           showBookCta={true}
@@ -545,132 +614,78 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
       <Show when={activeTab() === "pastBookings"}>
         <BookingListPanel
           bookings={pastBookings}
-          loading={() => overviewResource.loading}
+          loading={overviewLoading}
           allowCancel={false}
           emptyText={t(COPY.account.noPastBookings)}
         />
-      </Show>
-
-      {/* Bonuses Tab */}
-      <Show when={activeTab() === "bonuses"}>
-        <div class="rounded-3xl border border-stone-200 bg-white p-6 shadow-xs">
-          <Show
-            when={overview().bonuses.length > 0}
-            fallback={
-              <div class="py-8 text-center">
-                <p class="text-sm text-[#7d7d7d]">{t(COPY.account.noBonuses)}</p>
-                <a
-                  href={getBonusesBasePath(locale())}
-                  class="mt-4 inline-flex rounded-xl bg-[#56ab29] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#36671b]"
-                >
-                  {t(COPY.account.exploreBonuses)}
-                </a>
-              </div>
-            }
-          >
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <For each={overview().bonuses}>
-                {(bonus) => (
-                  <div class="rounded-2xl border border-stone-200 p-5">
-                    <div class="flex items-start justify-between gap-3">
-                      <h3 class="text-base font-semibold text-[#111111]">{bonus.title}</h3>
-                      <span
-                        class={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                          bonus.finished
-                            ? "bg-stone-200 text-stone-700"
-                            : "bg-[#d3edc4] text-[#36671b]"
-                        }`}
-                      >
-                        {bonus.finished
-                          ? t(COPY.account.packCompleted)
-                          : t(COPY.account.packActive)}
-                      </span>
-                    </div>
-                    <div class="mt-3 flex flex-wrap gap-4 text-xs text-[#555555]">
-                      <Show when={bonus.totalTreatments > 0}>
-                        <span>
-                          <strong class="text-[#111111]">
-                            {bonus.remainingTreatments} / {bonus.totalTreatments}
-                          </strong>{" "}
-                          {t(COPY.account.remainingSessions)}
-                        </span>
-                      </Show>
-                      <Show when={bonus.credit > 0}>
-                        <span>
-                          {t(COPY.account.creditBalance)}:{" "}
-                          <strong class="text-[#36671b]">{formatEuroPrice(bonus.credit)}</strong>
-                        </span>
-                      </Show>
-                    </div>
-                  </div>
-                )}
-              </For>
-            </div>
-          </Show>
-        </div>
       </Show>
 
       {/* Orders Tab */}
       <Show when={activeTab() === "orders"}>
         <div class="rounded-3xl border border-stone-200 bg-white p-6 shadow-xs">
           <Show
-            when={overview().orders.length > 0}
-            fallback={
-              <div class="py-8 text-center">
-                <p class="text-sm text-[#7d7d7d]">{t(COPY.account.noOrders)}</p>
-                <a
-                  href={getGiftBasePath(locale())}
-                  class="mt-4 inline-flex rounded-xl bg-[#56ab29] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#36671b]"
-                >
-                  {t(COPY.account.exploreGifts)}
-                </a>
-              </div>
-            }
+            when={!overviewLoading()}
+            fallback={<p class="text-sm text-[#7d7d7d]">{t(COPY.account.loadingOverview)}</p>}
           >
-            <div class="space-y-3">
-              <For each={overview().orders}>
-                {(order) => (
-                  <div class="rounded-2xl border border-stone-200 p-4">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <div class="text-sm font-semibold text-[#111111]">
-                          #{order.id.slice(-8).toUpperCase()} · {formatEuroPrice(order.amount)}
+            <Show
+              when={overview().orders.length > 0}
+              fallback={
+                <div class="py-8 text-center">
+                  <p class="text-sm text-[#7d7d7d]">{t(COPY.account.noOrders)}</p>
+                  <a
+                    href={getGiftBasePath(locale())}
+                    class="mt-4 inline-flex rounded-xl bg-[#56ab29] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#36671b]"
+                  >
+                    {t(COPY.account.exploreGifts)}
+                  </a>
+                </div>
+              }
+            >
+              <div class="space-y-3">
+                <For each={overview().orders}>
+                  {(order) => (
+                    <div class="rounded-2xl border border-stone-200 p-4">
+                      <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <div class="text-sm font-semibold text-[#111111]">
+                            #{order.id.slice(-8).toUpperCase()} · {formatEuroPrice(order.amount)}
+                          </div>
+                          <div class="mt-0.5 text-xs text-[#7d7d7d]">
+                            {formatDateTime(order.timestamp, locale())}
+                          </div>
                         </div>
-                        <div class="mt-0.5 text-xs text-[#7d7d7d]">
-                          {formatDateTime(order.timestamp, locale())}
-                        </div>
+                        <span
+                          class={`rounded-full px-3 py-1 text-xs font-semibold ${
+                            order.payed
+                              ? "bg-[#d3edc4] text-[#36671b]"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {order.payed ? t(COPY.account.orderPaid) : t(COPY.account.orderPending)}
+                        </span>
                       </div>
-                      <span
-                        class={`rounded-full px-3 py-1 text-xs font-semibold ${
-                          order.payed
-                            ? "bg-[#d3edc4] text-[#36671b]"
-                            : "bg-amber-100 text-amber-800"
-                        }`}
-                      >
-                        {order.payed ? t(COPY.account.orderPaid) : t(COPY.account.orderPending)}
-                      </span>
+                      <Show when={order.gifts.length > 0 && order.payed}>
+                        <div class="mt-3 flex flex-wrap gap-2">
+                          <For each={order.gifts}>
+                            {(gift) => (
+                              <a
+                                href={getGiftCardHref(gift.id, locale())}
+                                class="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#eeeeee] px-3 py-1.5 text-xs font-semibold text-[#111111] transition-colors hover:border-[#56ab29]"
+                              >
+                                <span>
+                                  {t(COPY.account.viewGiftCard)}: {gift.name}
+                                </span>
+                                <span>→</span>
+                              </a>
+                            )}
+                          </For>
+                        </div>
+                      </Show>
                     </div>
-                    <Show when={order.gifts.length > 0 && order.payed}>
-                      <div class="mt-3 flex flex-wrap gap-2">
-                        <For each={order.gifts}>
-                          {(gift) => (
-                            <a
-                              href={getGiftCardHref(gift.id, locale())}
-                              class="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#eeeeee] px-3 py-1.5 text-xs font-semibold text-[#111111] transition-colors hover:border-[#56ab29]"
-                            >
-                              <span>
-                                {t(COPY.account.viewGiftCard)}: {gift.name}
-                              </span>
-                              <span>→</span>
-                            </a>
-                          )}
-                        </For>
-                      </div>
-                    </Show>
-                  </div>
-                )}
-              </For>
-            </div>
+                  )}
+                </For>
+              </div>
+            </Show>
           </Show>
         </div>
       </Show>
@@ -933,44 +948,47 @@ export function DesktopAccountPage(props: DesktopAccountPageProps) {
 
       <section class="bg-[#eeeeee] py-10 md:py-14">
         <div class="mx-auto max-w-[1200px] px-6 xl:px-8">
-          <Suspense>
-            <Show
-              when={auth.authenticated() && auth.user()}
-              fallback={
-                <div class="mx-auto max-w-lg rounded-3xl border border-stone-200 bg-white p-8 text-center shadow-lg">
-                  <div class="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#d3edc4] text-[#36671b]">
-                    <svg
-                      class="h-6 w-6"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.8"
-                      aria-hidden="true"
+          <Suspense fallback={<AccountLoadingSkeleton />}>
+            <Show when={!auth.loading()} fallback={<AccountLoadingSkeleton />}>
+              <Show
+                when={auth.authenticated() && auth.user()}
+                fallback={
+                  <div class="mx-auto max-w-lg rounded-3xl border border-stone-200 bg-white p-8 text-center shadow-lg">
+                    <div class="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#d3edc4] text-[#36671b]">
+                      <svg
+                        class="h-6 w-6"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        aria-hidden="true"
+                      >
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                        <circle cx="12" cy="7" r="4" />
+                      </svg>
+                    </div>
+                    <h1 class="mt-4 text-2xl font-semibold text-[#111111]">
+                      {t(COPY.account.signInRequiredTitle)}
+                    </h1>
+                    <p class="mt-2 text-sm text-[#7d7d7d]">{t(COPY.account.signInRequiredDesc)}</p>
+                    <a
+                      href={loginRedirectHref()}
+                      class="mt-6 inline-flex items-center justify-center rounded-xl bg-[#56ab29] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#36671b]"
                     >
-                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                      <circle cx="12" cy="7" r="4" />
-                    </svg>
+                      {t(COPY.account.signInRequiredCta)}
+                    </a>
                   </div>
-                  <h1 class="mt-4 text-2xl font-semibold text-[#111111]">
-                    {t(COPY.account.signInRequiredTitle)}
-                  </h1>
-                  <p class="mt-2 text-sm text-[#7d7d7d]">{t(COPY.account.signInRequiredDesc)}</p>
-                  <a
-                    href={loginRedirectHref()}
-                    class="mt-6 inline-flex items-center justify-center rounded-xl bg-[#56ab29] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#36671b]"
-                  >
-                    {t(COPY.account.signInRequiredCta)}
-                  </a>
-                </div>
-              }
-            >
-              {(user) => (
-                <DesktopAccountPortal
-                  user={user}
-                  initialOverview={props.initialOverview}
-                  fetchOverview={props.fetchOverview}
-                />
-              )}
+                }
+              >
+                {(user) => (
+                  <DesktopAccountPortal
+                    user={user}
+                    initialOverview={props.initialOverview}
+                    fetchOverview={props.fetchOverview}
+                    cancelBooking={props.cancelBooking}
+                  />
+                )}
+              </Show>
             </Show>
           </Suspense>
         </div>

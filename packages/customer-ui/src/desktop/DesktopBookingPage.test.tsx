@@ -250,15 +250,44 @@ describe("DesktopBookingPage", () => {
     // Offline treatment should not be offered in the online booking picker
     await expect.element(screen.getByText("Microblading Consulta")).not.toBeInTheDocument();
 
-    // Select two treatments
+    // Progressive disclosure: steps 2 and 3 stay compact with clear waiting hints until a treatment is selected
+    await expect.element(screen.getByText(/Elige al menos un tratamiento arriba/i)).toBeVisible();
+    await expect
+      .element(screen.getByText(/Añade al menos un tratamiento para empezar/i))
+      .toBeVisible();
+
+    // Select first treatment -> Step 1 auto-collapses, shows Edit button, and smooth-scrolls to Step 2
+    const scrollIntoViewSpy = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
     await screen
       .getByRole("button", { name: /Cejas con hilo/i })
       .first()
       .click();
+
+    await expect.element(screen.getByText(/Tu selección \(1\)/i)).toBeVisible();
+    const editBtn = screen.getByRole("button", { name: /^Editar$/i });
+    await expect.element(editBtn).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: /Labio superior con hilo/i }))
+      .not.toBeInTheDocument();
+    await vi.waitFor(() => {
+      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+    });
+
+    // Click Edit to expand Step 1 again and add a second treatment
+    await editBtn.click();
     await screen
       .getByRole("button", { name: /Labio superior con hilo/i })
       .first()
       .click();
+
+    // Selected confirmation bar updates to 2 treatments; click Done to collapse back
+    await expect.element(screen.getByText(/Tu selección \(2\)/i)).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: /Quitar Cejas con hilo/i }))
+      .toBeVisible();
+    await screen.getByRole("button", { name: /Listo/i }).click();
+    await expect.element(screen.getByRole("button", { name: /^Editar$/i })).toBeVisible();
+    scrollIntoViewSpy.mockRestore();
 
     // Verify availability queried & auto-switched to Buenaventura because Salitre had 0 slots
     await expect
@@ -294,5 +323,67 @@ describe("DesktopBookingPage", () => {
     await expect.element(screen.getByText(/¡Tu cita ha sido confirmada!/i)).toBeVisible();
     await expect.element(screen.getByText(/10:30 – 11:00/i)).toBeVisible();
     await expect.element(screen.getByRole("link", { name: /Ver mis citas/i })).toBeVisible();
+  });
+
+  it("shows a single unified treatment list without duplicating popular picks and expands full catalog on demand", async () => {
+    const manyTreatments: PublicTreatment[] = Array.from({ length: 8 }, (_, idx) => ({
+      id: `TRT-${idx + 100}`,
+      type: idx < 4 ? "Faciales" : "Masajes",
+      title: `Tratamiento ${idx + 1}`,
+      price: 30 + idx * 5,
+      position: idx + 1,
+      photo: "",
+      description: "",
+      canBookOnline: true,
+      averageDuration: 45,
+    }));
+
+    const authClient = createMockAuthClient();
+    const fetchAuth = vi.fn(async (): Promise<AuthMeResponse> => ({
+      authenticated: false,
+      user: null,
+      providers: { google: false, apple: false },
+    }));
+
+    const history = createMemoryHistory();
+    history.set({ value: "/es/reservar" });
+
+    const screen = render(() => (
+      <CustomerPlatformProvider
+        adapter={{ platform: "web", authClient, apiClient: {} as ApiClient }}
+      >
+        <MemoryRouter
+          history={history}
+          root={(routeProps) => (
+            <DesktopShell
+              initialLocale="es"
+              fetchAuth={fetchAuth}
+              initialCenters={CENTERS}
+              initialTreatments={manyTreatments}
+              initialMostRequested={manyTreatments.slice(0, 2)}
+              initialBonuses={BONUSES}
+            >
+              {routeProps.children}
+            </DesktopShell>
+          )}
+        >
+          <Route path="/es/reservar" component={() => <DesktopBookingPage />} />
+        </MemoryRouter>
+      </CustomerPlatformProvider>
+    ));
+
+    // Only the unified "Más solicitados" list renders initially (Tratamiento 1 & 2 once each, not duplicated)
+    await expect.element(screen.getByText("Tratamiento 1")).toBeVisible();
+    await expect.element(screen.getByText("Tratamiento 2")).toBeVisible();
+    await expect.element(screen.getByText("Tratamiento 3")).not.toBeInTheDocument();
+
+    // Expanding full catalog reveals all 8 treatments in the same list
+    await screen.getByRole("button", { name: /Ver todos los tratamientos \(8\)/i }).click();
+    await expect.element(screen.getByText("Tratamiento 8")).toBeVisible();
+
+    // Category filter narrows down to Masajes
+    await screen.getByRole("button", { name: "Masajes", exact: true }).click();
+    await expect.element(screen.getByText("Tratamiento 5")).toBeVisible();
+    await expect.element(screen.getByText("Tratamiento 1")).not.toBeInTheDocument();
   });
 });
