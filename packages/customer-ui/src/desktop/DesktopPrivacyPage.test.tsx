@@ -42,7 +42,8 @@ describe("DesktopPrivacyPage", () => {
       .toBeVisible();
     await expect.element(screen.getByText(/HIDIME BELLEZA S\.L/i).first()).toBeVisible();
     await expect.element(screen.getByText("GOOGLE ANALYTICS", { exact: true })).toBeVisible();
-    await expect.element(screen.getByText("STRIPE", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("SABADELL", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("STRIPE", { exact: true })).not.toBeInTheDocument();
     await expect
       .element(
         screen.getByRole("heading", {

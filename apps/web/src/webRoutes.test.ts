@@ -87,3 +87,33 @@ describe("createWebHonoApp sitemap serving", () => {
     }
   });
 });
+
+describe("createWebHonoApp dev SSR lazy routes", () => {
+  it("renders lazy route content inside <main> on the first SSR request in dev mode", async () => {
+    const appRoot = path.resolve(import.meta.dirname, "..");
+    const mockFetch: typeof fetch = async () =>
+      new Response(JSON.stringify([{ result: { data: null } }]), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+
+    const { hono, vite } = await createWebHonoApp({
+      appRoot,
+      isProduction: false,
+      resolveRenderOptions: () => ({
+        fetchImpl: mockFetch,
+      }),
+    });
+
+    try {
+      const res = await hono.request("http://localhost:3000/es/privacidad");
+      expect(res.status).toBe(200);
+      const html = await res.text();
+      const mainMatch = html.match(/<main[^>]*>([\s\S]*?)<\/main>/);
+      expect(mainMatch?.[1]?.trim().length ?? 0).toBeGreaterThan(100);
+      expect(html).toContain("HIDIME BELLEZA");
+    } finally {
+      await vite?.close();
+    }
+  }, 20000);
+});

@@ -1,15 +1,17 @@
+import type {
+  PublicBeautyParty,
+  PublicBonus,
+  PublicBonusTreatment,
+  PublicProduct,
+  PublicTreatment,
+} from "@in-and-out/domain";
 import {
   getCatalogTreatmentsBasePath,
   getCatalogTreatmentHref,
   getCatalogTreatmentSlug,
   getTreatmentCategorySlug,
   slugifyCatalogText,
-  type PublicBeautyParty,
-  type PublicBonus,
-  type PublicBonusTreatment,
-  type PublicProduct,
-  type PublicTreatment,
-} from "@in-and-out/domain";
+} from "@in-and-out/domain/catalogPaths";
 import {
   findBeautyPartyBySlug,
   getBeautyPartiesBasePath,

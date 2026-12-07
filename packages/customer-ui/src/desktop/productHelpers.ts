@@ -1,10 +1,10 @@
+import type { PublicProduct } from "@in-and-out/domain";
 import {
   getCatalogProductBrandSlug,
   getCatalogProductHref,
   getCatalogProductsBasePath,
   getCatalogProductSlug,
-  type PublicProduct,
-} from "@in-and-out/domain";
+} from "@in-and-out/domain/catalogPaths";
 import { canViewProductPrice, normalizeBrandKey } from "@in-and-out/domain/pricing";
 import type { Locale } from "./i18n";
 import { slugifyText } from "./treatmentHelpers";

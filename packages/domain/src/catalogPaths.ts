@@ -8,6 +8,8 @@ import {
   type PublicTreatment,
 } from "./schemas/catalog.js";
 
+export { getNewsItemSlug, slugifyCatalogText };
+
 /** Resolves a localized value with Spanish fallback when English is missing. */
 function pickLocalized(esValue: string, enValue: string | undefined, locale: AppLocale): string {
   return locale === "en" && enValue ? enValue : esValue;

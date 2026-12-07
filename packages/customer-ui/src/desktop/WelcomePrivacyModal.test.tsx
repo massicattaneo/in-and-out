@@ -67,6 +67,8 @@ describe("WelcomePrivacyModal", () => {
     // Privacy policy notice is visible inside the modal
     await expect.element(dialog.getByText(/HIDIME BELLEZA S\.L/i)).toBeVisible();
     await expect.element(dialog.getByText(/GOOGLE ANALYTICS:/i)).toBeVisible();
+    await expect.element(dialog.getByText(/SABADELL:/i)).toBeVisible();
+    await expect.element(dialog.getByText(/STRIPE:/i)).not.toBeInTheDocument();
 
     // Switching to English updates both the modal and underlying route
     await enButton.click();

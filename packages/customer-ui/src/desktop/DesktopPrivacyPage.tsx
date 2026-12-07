@@ -15,9 +15,9 @@ export function DesktopPrivacyPage() {
       expiration: t(COPY.privacy.cookiesUsed.neverExpires),
     },
     {
-      domain: "https://www.stripe.com",
-      name: "STRIPE",
-      purpose: t(COPY.privacy.cookiesUsed.stripePurpose),
+      domain: "https://www.bancsabadell.com",
+      name: "SABADELL",
+      purpose: t(COPY.privacy.cookiesUsed.sabadellPurpose),
       expiration: t(COPY.privacy.cookiesUsed.neverExpires),
     },
   ];

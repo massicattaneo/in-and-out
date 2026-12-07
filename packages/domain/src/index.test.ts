@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  getCatalogBeautyPartiesBasePath,
+  getCatalogProductsBasePath,
+  getCatalogTreatmentsBasePath,
+  getNewsItemSlug,
+  slugifyCatalogText,
+} from "./catalogPaths.js";
+import {
   beautyCenterSchema,
   canOperateInCenter,
   publicBonusSchema,
@@ -138,5 +145,15 @@ describe("domain schemas", () => {
     expect("from" in parsed).toBe(false);
     expect("to" in parsed).toBe(false);
     expect("deleted" in parsed).toBe(false);
+  });
+
+  it("exports browser-safe catalog path helpers from catalogPaths subpath", () => {
+    expect(getCatalogTreatmentsBasePath("es")).toBe("/es/tratamientos");
+    expect(getCatalogProductsBasePath("en")).toBe("/en/products");
+    expect(getCatalogBeautyPartiesBasePath("es")).toBe("/es/beauty-parties");
+    expect(slugifyCatalogText("Depilación con Hilo")).toBe("depilacion-con-hilo");
+    expect(getNewsItemSlug({ id: "NOV-1", title: "Nuevo Tratamiento" }, [], "es")).toBe(
+      "nuevo-tratamiento",
+    );
   });
 });

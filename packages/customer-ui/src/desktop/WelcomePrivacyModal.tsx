@@ -242,8 +242,8 @@ export function WelcomePrivacyModal(props: WelcomePrivacyModalProps) {
                       {t(COPY.privacy.cookiesUsed.gaPurpose)}
                     </li>
                     <li>
-                      <strong class="text-[#111111]">STRIPE:</strong>{" "}
-                      {t(COPY.privacy.cookiesUsed.stripePurpose)}
+                      <strong class="text-[#111111]">SABADELL:</strong>{" "}
+                      {t(COPY.privacy.cookiesUsed.sabadellPurpose)}
                     </li>
                   </ul>
                 </div>

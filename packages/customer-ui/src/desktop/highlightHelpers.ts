@@ -1,10 +1,8 @@
+import type { HomeHighlights, PublicNews, PublicPromotion } from "@in-and-out/domain";
 import {
   getCatalogNewsHref,
   getNewsItemSlug as getCatalogNewsItemSlug,
-  type HomeHighlights,
-  type PublicNews,
-  type PublicPromotion,
-} from "@in-and-out/domain";
+} from "@in-and-out/domain/catalogPaths";
 import type { Locale } from "./i18n";
 
 const DEFAULT_PROMO_IMAGE = "/assets/images/promo-editorial.jpg";

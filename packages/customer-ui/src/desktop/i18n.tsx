@@ -1699,9 +1699,9 @@ export const COPY = {
         es: "Google Analytics recopila cookies propias, los datos relacionados con el dispositivo y el navegador, la dirección IP y datos sobre las actividades en el sitio web o la aplicación para medir y elaborar informes de estadísticas sobre las interacciones de los usuarios.",
         en: "Google Analytics collects first-party cookies, device and browser information, IP address, and data on website or application activity to measure and compile statistical reports on user interactions.",
       },
-      stripePurpose: {
-        es: "Stripe es un servicio de terceros que este sitio web utiliza para tus compras con tarjetas de crédito/débito.",
-        en: "Stripe is a third-party service that this website uses to process credit and debit card payments.",
+      sabadellPurpose: {
+        es: "Banco Sabadell (TPV PAYCOMET) es un servicio de terceros que este sitio web utiliza para tus compras con tarjetas de crédito/débito.",
+        en: "Banco Sabadell (PAYCOMET gateway) is a third-party service that this website uses to process credit and debit card payments.",
       },
       neverExpires: { es: "Nunca", en: "Never" },
     },

@@ -9,7 +9,7 @@ import {
   getLocaleBasePath,
 } from "@in-and-out/customer-ui/desktop/treatmentHelpers";
 import { Navigate, Route, Router } from "@solidjs/router";
-import { lazy } from "solid-js";
+import { lazy, Suspense } from "solid-js";
 import { isServer } from "solid-js/web";
 
 const DesktopAccountPage = lazy(() =>
@@ -164,7 +164,7 @@ export function App(props: AppProps = {}) {
             initialSelectedCenterId={extractCenterFromUrl(resolvedUrl)}
             seoCollector={props.seoCollector}
           >
-            {routeProps.children}
+            <Suspense>{routeProps.children}</Suspense>
           </DesktopShell>
         )}
       >
