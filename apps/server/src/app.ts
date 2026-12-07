@@ -6,6 +6,7 @@ import { cors } from "hono/cors";
 import type { Db } from "mongodb";
 import type { AuthInstance } from "./auth/auth.js";
 import type { AuthMailer } from "./auth/mailer.js";
+import { registerCareersApplyRoute } from "./routes/careersApply.js";
 import { registerGiftPdfRoute } from "./routes/giftPdf.js";
 import { registerMediaProxyRoutes } from "./routes/mediaProxy.js";
 import { registerWafMiddleware } from "./security/wafMiddleware.js";
@@ -16,6 +17,7 @@ export interface CreateAppOptions {
   authProviders?: AuthProviders;
   db?: Db;
   mailer?: AuthMailer;
+  careersEmail?: string;
   corsOrigins?: string[];
   webOrigin?: string;
   waf?: Partial<WafConfig>;
@@ -49,6 +51,12 @@ export function createApp(options: CreateAppOptions = {}) {
     return c.json({ ok: true, service: "in-and-out-server" });
   });
 
+  registerCareersApplyRoute(app, {
+    db: options.db,
+    mailer: options.mailer,
+    careersEmail: options.careersEmail,
+    logger,
+  });
   registerGiftPdfRoute(app, { db: options.db, webOrigin, logger });
   registerMediaProxyRoutes(app);
 

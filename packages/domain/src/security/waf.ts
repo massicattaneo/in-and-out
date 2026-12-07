@@ -18,6 +18,7 @@ export interface WafConfig {
   maxQueryParams: number;
   maxJsonDepth: number;
   maxBodyBytes: number;
+  maxUploadBytes?: number;
   /** Number of violations within `strikeWindowMs` before temporary IP ban triggers. */
   strikeThreshold: number;
   strikeWindowMs: number;
@@ -32,6 +33,7 @@ export interface WafInspectionInput {
   queryString?: string;
   userAgent?: string;
   contentLength?: number;
+  maxBodyBytesOverride?: number;
   body?: unknown;
 }
 
@@ -101,6 +103,7 @@ export const DEFAULT_WAF_CONFIG: WafConfig = {
   maxQueryParams: 40,
   maxJsonDepth: 12,
   maxBodyBytes: 256 * 1024,
+  maxUploadBytes: 6 * 1024 * 1024,
   strikeThreshold: 4,
   strikeWindowMs: 5 * 60_000,
   banDurationMs: 15 * 60_000,
@@ -108,15 +111,7 @@ export const DEFAULT_WAF_CONFIG: WafConfig = {
   rules: DEFAULT_WAF_RULES,
 };
 
-const ALLOWED_HTTP_METHODS = new Set([
-  "GET",
-  "HEAD",
-  "POST",
-  "PUT",
-  "PATCH",
-  "DELETE",
-  "OPTIONS",
-]);
+const ALLOWED_HTTP_METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
 
 const SCANNER_USER_AGENT_PATTERNS: readonly RegExp[] = [
   /\bsqlmap\b/i,
@@ -227,7 +222,10 @@ export function inspectObjectPayload(
 /** Validates request method, URL, path, query string, User-Agent, and payload structure against WAF signatures. */
 export function inspectWafRequest(
   input: WafInspectionInput,
-  config: Pick<WafConfig, "maxUrlLength" | "maxQueryParams" | "maxJsonDepth" | "maxBodyBytes"> = DEFAULT_WAF_CONFIG,
+  config: Pick<
+    WafConfig,
+    "maxUrlLength" | "maxQueryParams" | "maxJsonDepth" | "maxBodyBytes"
+  > = DEFAULT_WAF_CONFIG,
 ): WafVerdict {
   const method = input.method.toUpperCase();
   if (!ALLOWED_HTTP_METHODS.has(method)) {
@@ -239,7 +237,8 @@ export function inspectWafRequest(
     };
   }
 
-  if (input.contentLength !== undefined && input.contentLength > config.maxBodyBytes) {
+  const effectiveMaxBodyBytes = input.maxBodyBytesOverride ?? config.maxBodyBytes;
+  if (input.contentLength !== undefined && input.contentLength > effectiveMaxBodyBytes) {
     return {
       blocked: true,
       status: 413,
@@ -349,10 +348,14 @@ export function inspectWafRequest(
 /** Resolves which rate-limit bucket applies to an incoming request path. */
 export function resolveWafBucket(path: string): WafBucket {
   if (path.startsWith("/api/auth")) return "auth";
-  if (path.startsWith("/api/gift-pdf")) return "pdf";
+  if (path.startsWith("/api/gift-pdf") || path.startsWith("/api/careers/apply")) return "pdf";
   if (path.startsWith("/trpc")) return "trpc";
   if (path.startsWith("/api/")) return "api";
-  if (path.startsWith("/assets/") || path.startsWith("/public-fonts/") || path.startsWith("/icons/")) {
+  if (
+    path.startsWith("/assets/") ||
+    path.startsWith("/public-fonts/") ||
+    path.startsWith("/icons/")
+  ) {
     return "static";
   }
   return "web";

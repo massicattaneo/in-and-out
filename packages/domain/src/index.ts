@@ -35,6 +35,7 @@ export function canOperateInCenter(
 }
 
 export * from "./schemas/auth.js";
+export * from "./schemas/careers.js";
 export * from "./schemas/catalog.js";
 export * from "./schemas/collections.js";
 export * from "./schemas/commerce.js";

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./careers": "./src/schemas/careers.ts",
     "./pricing": "./src/pricing/index.ts"
   },
   "scripts": {

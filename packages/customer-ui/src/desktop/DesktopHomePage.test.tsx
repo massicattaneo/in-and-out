@@ -113,6 +113,9 @@ describe("DesktopHomePage + DesktopShell", () => {
       .element(screen.getByRole("link", { name: /Ver carta de tratamientos/i }))
       .toHaveAttribute("href", "/es/tratamientos");
     await expect
+      .element(screen.getByRole("link", { name: /Trabaja con nosotros/i }))
+      .toHaveAttribute("href", "/es/trabaja-con-nosotros");
+    await expect
       .element(screen.getByRole("banner").getByRole("link", { name: /Beauty Parties/i }))
       .not.toBeInTheDocument();
     await expect

@@ -41,6 +41,7 @@ async function bootstrap() {
     authProviders: resolveAuthProviders({ google, apple }),
     db,
     mailer,
+    careersEmail: env.careersEmail,
     corsOrigins: env.corsOrigins,
     webOrigin: env.webOrigin,
     waf: {

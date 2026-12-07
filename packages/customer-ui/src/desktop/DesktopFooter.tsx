@@ -7,6 +7,7 @@ import { getBeautyPartiesBasePath } from "./beautyPartyHelpers";
 import { getProductsBasePath } from "./productHelpers";
 import {
   getBonusesBasePath,
+  getCareersBasePath,
   getGiftBasePath,
   getLocaleBasePath,
   getTreatmentsBasePath,
@@ -91,6 +92,14 @@ export function DesktopFooter() {
                   Beauty Parties
                 </a>
               </li>
+              <li>
+                <a
+                  href={getCareersBasePath(locale())}
+                  class="transition-colors hover:text-[#56ab29]"
+                >
+                  {t(COPY.nav.careers)}
+                </a>
+              </li>
             </ul>
           </div>
 
@@ -163,9 +172,6 @@ export function DesktopFooter() {
         <div class="mt-14 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-8 text-xs text-stone-400 md:flex-row md:items-center">
           <p>HIDIME BELLEZA S.L · 29002 Málaga · CIF B93140986</p>
           <div class="flex flex-wrap items-center gap-6">
-            <a href="#top" class="transition-colors hover:text-white">
-              {t(COPY.footer.workWithUs)}
-            </a>
             <a href="#top" class="transition-colors hover:text-white">
               {t(COPY.footer.privacy)}
             </a>

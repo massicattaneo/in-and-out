@@ -231,6 +231,21 @@ function registerLocaleRedirects(hono: Hono) {
     const parsed = new URL(c.req.url);
     return c.redirect(`/es${parsed.pathname}${parsed.search}`, 301);
   });
+
+  hono.get("/trabaja-con-nosotros", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/trabaja-con-nosotros${search}`, 301);
+  });
+
+  hono.get("/work-with-us", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/work-with-us${search}`, 301);
+  });
+
+  hono.get("/careers", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/work-with-us${search}`, 301);
+  });
 }
 
 async function createWebServer() {

@@ -2,6 +2,7 @@ import {
   createWafEngine,
   DEFAULT_WAF_CONFIG,
   extractClientIp,
+  MAX_CAREERS_UPLOAD_REQUEST_BYTES,
   type getPinoLogger,
   type WafConfig,
 } from "@in-and-out/domain";
@@ -21,6 +22,12 @@ export interface RegisterWafMiddlewareOptions {
 export function registerWafMiddleware(app: Hono, options: RegisterWafMiddlewareOptions) {
   const engine = createWafEngine(options.wafConfig);
   const maxBodyBytes = engine.config.maxBodyBytes ?? DEFAULT_WAF_CONFIG.maxBodyBytes;
+  const maxUploadBytes =
+    engine.config.maxUploadBytes ??
+    DEFAULT_WAF_CONFIG.maxUploadBytes ??
+    MAX_CAREERS_UPLOAD_REQUEST_BYTES;
+  const isCareersUploadPath = (path: string, method: string) =>
+    path === "/api/careers/apply" && method.toUpperCase() === "POST";
   const skipRatePaths = new Set(options.skipRateLimitPaths ?? ["/health"]);
   const allowedFrameAncestors = ["'self'", ...options.corsOrigins].join(" ");
 
@@ -49,20 +56,27 @@ export function registerWafMiddleware(app: Hono, options: RegisterWafMiddlewareO
     }
   });
 
+  const handleBodyLimitError = (c: Parameters<Parameters<Hono["use"]>[1]>[0]) => {
+    const ip = extractClientIp(c.req.raw.headers);
+    options.logger.warn(
+      { ip, path: c.req.path, method: c.req.method, status: 413, ruleId: "payload-too-large" },
+      "WAF blocked oversized payload",
+    );
+    return c.json({ error: "Payload too large", ruleId: "payload-too-large" }, 413);
+  };
+
   app.use(
-    "*",
-    bodyLimit({
-      maxSize: maxBodyBytes,
-      onError: (c) => {
-        const ip = extractClientIp(c.req.raw.headers);
-        options.logger.warn(
-          { ip, path: c.req.path, method: c.req.method, status: 413, ruleId: "payload-too-large" },
-          "WAF blocked oversized payload",
-        );
-        return c.json({ error: "Payload too large", ruleId: "payload-too-large" }, 413);
-      },
-    }),
+    "/api/careers/apply",
+    bodyLimit({ maxSize: maxUploadBytes, onError: handleBodyLimitError }),
   );
+
+  app.use("*", async (c, next) => {
+    if (isCareersUploadPath(c.req.path, c.req.method)) {
+      await next();
+      return;
+    }
+    return bodyLimit({ maxSize: maxBodyBytes, onError: handleBodyLimitError })(c, next);
+  });
 
   app.use("*", async (c, next) => {
     const reqUrl = new URL(c.req.url);
@@ -109,6 +123,9 @@ export function registerWafMiddleware(app: Hono, options: RegisterWafMiddlewareO
       queryString: reqUrl.search ? reqUrl.search.slice(1) : "",
       userAgent: c.req.header("user-agent"),
       contentLength,
+      ...(isCareersUploadPath(reqUrl.pathname, method)
+        ? { maxBodyBytesOverride: maxUploadBytes }
+        : {}),
       body: parsedBody,
     });
 

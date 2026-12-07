@@ -25,6 +25,7 @@ export const COPY = {
     shop: { es: "Tienda", en: "Shop" },
     gift: { es: "Regala", en: "Gift cards" },
     bonuses: { es: "Bonos", en: "Packs" },
+    careers: { es: "Trabaja con nosotros", en: "Work with us" },
     centers: { es: "Centros", en: "Centers" },
     more: { es: "Más", en: "More" },
     searchPlaceholder: {
@@ -1159,6 +1160,114 @@ export const COPY = {
       en: "We will send your appointment confirmation and reminders here. Your selection stays saved.",
     },
     closeModal: { es: "Cerrar", en: "Close" },
+  },
+  careers: {
+    seoTitle: {
+      es: "Trabaja con nosotros | In&Out Belleza Málaga",
+      en: "Work with us | In&Out Belleza Málaga",
+    },
+    seoDescription: {
+      es: "Únete al equipo de In&Out Belleza en Málaga. Envíanos tu currículum y cuéntanos tu especialidad.",
+      en: "Join the In&Out Belleza team in Málaga. Upload your CV and tell us about your specialty.",
+    },
+    eyebrow: { es: "Únete al equipo · Málaga", en: "Join our team · Málaga" },
+    title: { es: "Trabaja con nosotros", en: "Work with us" },
+    subtitle: {
+      es: "Buscamos profesionales apasionadas por el detalle, la estética facial, corporal y el cuidado de la mirada para nuestros 3 centros en Málaga.",
+      en: "We are looking for detail-oriented professionals passionate about facials, body rituals, and brow artistry across our 3 Málaga studios.",
+    },
+    whyHeading: { es: "Por qué In&Out", en: "Why In&Out" },
+    perk1Title: { es: "Formación continua", en: "Continuous training" },
+    perk1Body: {
+      es: "Protocolos propios de depilación con hilo, Biologique Recherche, Natura Bissé e Indiba.",
+      en: "Hands-on training in threading artistry, Biologique Recherche, Natura Bissé, and Indiba.",
+    },
+    perk2Title: { es: "3 centros en Málaga", en: "3 Málaga studios" },
+    perk2Body: {
+      es: "Entorno cuidado, agenda organizada y equipo estable en el centro de Málaga.",
+      en: "Calm boutique studios, well-structured schedules, and a supportive local team.",
+    },
+    perk3Title: { es: "Crecimiento real", en: "Room to grow" },
+    perk3Body: {
+      es: "Incorporación estable y evolución profesional junto a marcas líderes.",
+      en: "Long-term career stability and professional growth alongside leading skincare brands.",
+    },
+    profilesHeading: { es: "Perfiles habituales", en: "Roles we look for" },
+    roles: {
+      threading: {
+        es: "Especialista en depilación con hilo y mirada",
+        en: "Threading & brow specialist",
+      },
+      esthetician: {
+        es: "Esteticista facial y aparatología",
+        en: "Facialist & advanced aesthetics",
+      },
+      nails: {
+        es: "Técnica en manicura y pedicura",
+        en: "Manicure & pedicure technician",
+      },
+      massage: {
+        es: "Quiromasajista / tratamientos corporales",
+        en: "Massage & body therapist",
+      },
+      reception: {
+        es: "Recepción y atención al cliente",
+        en: "Front desk & guest care",
+      },
+      other: { es: "Otra especialidad", en: "Other specialty" },
+    },
+    formTitle: { es: "Envíanos tu currículum", en: "Send us your CV" },
+    formSubtitle: {
+      es: "Completa tus datos y adjunta tu CV en PDF, DOC o DOCX.",
+      en: "Fill in your details and attach your CV in PDF, DOC, or DOCX.",
+    },
+    nameLabel: { es: "Nombre y apellidos", en: "Full name" },
+    namePlaceholder: { es: "Ej. Laura Gómez", en: "e.g. Laura Gómez" },
+    emailLabel: { es: "Correo electrónico", en: "Email address" },
+    phoneLabel: { es: "Teléfono", en: "Phone number" },
+    roleLabel: { es: "Especialidad", en: "Specialty" },
+    centerLabel: { es: "Centro de preferencia", en: "Preferred studio" },
+    anyCenterOption: { es: "Cualquier centro en Málaga", en: "Any Málaga studio" },
+    messageLabel: { es: "Cuéntanos sobre ti (opcional)", en: "Tell us about yourself (optional)" },
+    messagePlaceholder: {
+      es: "Experiencia previa, disponibilidad, certificaciones...",
+      en: "Previous experience, availability, certifications...",
+    },
+    cvLabel: { es: "Currículum Vitae", en: "Curriculum Vitae" },
+    cvDropTitle: {
+      es: "Haz clic para elegir tu archivo o arrástralo aquí",
+      en: "Click to choose your file or drag and drop here",
+    },
+    cvDropHint: {
+      es: "Formatos admitidos: PDF, DOC, DOCX · Máximo 5 MB",
+      en: "Accepted formats: PDF, DOC, DOCX · Max 5 MB",
+    },
+    cvRemove: { es: "Quitar archivo", en: "Remove file" },
+    submitCta: { es: "Enviar candidatura", en: "Submit application" },
+    submittingCta: { es: "Enviando candidatura...", en: "Sending application..." },
+    missingCvError: {
+      es: "Por favor adjunta tu currículum antes de enviar.",
+      en: "Please attach your CV file before submitting.",
+    },
+    invalidFileTypeError: {
+      es: "Formato no válido. Solo se admiten archivos PDF, DOC o DOCX.",
+      en: "Invalid file format. Only PDF, DOC, or DOCX files are accepted.",
+    },
+    fileTooLargeError: {
+      es: "El archivo supera el límite de 5 MB.",
+      en: "File exceeds the 5 MB size limit.",
+    },
+    submitError: {
+      es: "No pudimos enviar tu candidatura en este momento. Inténtalo de nuevo.",
+      en: "We couldn't submit your application right now. Please try again.",
+    },
+    successTitle: { es: "¡Candidatura recibida!", en: "Application received!" },
+    successBody: {
+      es: "Gracias por querer formar parte de In&Out Belleza. Hemos recibido tu currículum y te hemos enviado un correo de confirmación.",
+      en: "Thank you for applying to In&Out Belleza. We received your CV and sent you a confirmation email.",
+    },
+    fileAttachedLabel: { es: "Archivo enviado", en: "Submitted file" },
+    sendAnother: { es: "Enviar otra candidatura", en: "Submit another application" },
   },
 } as const;
 

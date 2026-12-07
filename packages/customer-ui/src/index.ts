@@ -62,6 +62,7 @@ export {
   type DesktopBookingPageProps,
 } from "./desktop/DesktopBookingPage";
 export { DesktopBonusesPage, type DesktopBonusesPageProps } from "./desktop/DesktopBonusesPage";
+export { DesktopCareersPage, type DesktopCareersPageProps } from "./desktop/DesktopCareersPage";
 export {
   DesktopCentersSection,
   type DesktopCentersSectionProps,
@@ -117,6 +118,7 @@ export {
   getBonusesBasePath,
   getBookingBasePath,
   getBookingHref,
+  getCareersBasePath,
   getGiftBasePath,
   getGiftCardBasePath,
   getGiftCardHref,

@@ -27,6 +27,7 @@ export interface ServerEnv {
   smtpUser?: string;
   smtpPass?: string;
   smtpFrom: string;
+  careersEmail: string;
   wafEnabled: boolean;
   wafAllowlistIps: string[];
   wafBlocklistIps: string[];
@@ -87,6 +88,7 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     smtpUser: optionalEnv(env.SMTP_USER),
     smtpPass: optionalEnv(env.SMTP_PASS),
     smtpFrom: optionalEnv(env.SMTP_FROM) ?? "In&Out Belleza <no-reply@inandoutbelleza.es>",
+    careersEmail: optionalEnv(env.CAREERS_EMAIL) ?? "info@inandoutbelleza.es",
     wafEnabled: env.WAF_ENABLED !== "false",
     wafAllowlistIps: parseCsvList(env.WAF_ALLOWLIST_IPS),
     wafBlocklistIps: parseCsvList(env.WAF_BLOCKLIST_IPS),

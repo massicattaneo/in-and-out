@@ -212,7 +212,11 @@ export function detectLocaleFromPath(pathname: string): Locale {
     pathname === "/account" ||
     pathname.startsWith("/account/") ||
     pathname === "/news" ||
-    pathname.startsWith("/news/")
+    pathname.startsWith("/news/") ||
+    pathname === "/work-with-us" ||
+    pathname.startsWith("/work-with-us/") ||
+    pathname === "/careers" ||
+    pathname.startsWith("/careers/")
   ) {
     return "en";
   }
@@ -222,6 +226,11 @@ export function detectLocaleFromPath(pathname: string): Locale {
 /** Returns the localized home base path (`/es` or `/en`). */
 export function getLocaleBasePath(locale: Locale): string {
   return `/${locale}`;
+}
+
+/** Returns the localized careers ("Trabaja con nosotros") path. */
+export function getCareersBasePath(locale: Locale): string {
+  return locale === "en" ? "/en/work-with-us" : "/es/trabaja-con-nosotros";
 }
 
 /** Returns the localized news listing path (`/es/novedades` or `/en/news`). */
@@ -613,6 +622,10 @@ export function buildAlternateLocalePath(
     return newsSlug
       ? `${getNewsBasePath(targetLocale)}/${newsSlug}${search}${hash}`
       : `${getNewsBasePath(targetLocale)}${search}${hash}`;
+  }
+
+  if (section === "trabaja-con-nosotros" || section === "work-with-us" || section === "careers") {
+    return `${getCareersBasePath(targetLocale)}${search}${hash}`;
   }
 
   if (section === "tratamientos" || section === "treatments") {
