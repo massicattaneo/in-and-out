@@ -9,6 +9,7 @@ import {
   getLocalizedBeautyPartyTitle,
   resolveBeautyPartyImage,
 } from "./beautyPartyHelpers";
+import { beautyPartyToCartItem } from "./cartHelpers";
 import { useCart } from "./cartStore";
 import { COPY, useLocale } from "./i18n";
 import { formatEuroPrice } from "./treatmentHelpers";
@@ -44,24 +45,7 @@ export function BeautyPartyCard(props: BeautyPartyCardProps) {
   const inCart = () => items().some((item) => item.id === props.party.id);
 
   const handleAddToCart = () => {
-    const p = props.party;
-    const countEs = extractBeautyPartyInclusions(
-      getLocalizedBeautyPartyDescription(p, "es"),
-    ).length;
-    const countEn = extractBeautyPartyInclusions(
-      getLocalizedBeautyPartyDescription(p, "en"),
-    ).length;
-    addItem({
-      id: p.id,
-      kind: "beautyParty",
-      title: { es: p.title, en: getLocalizedBeautyPartyTitle(p, "en") },
-      subtitle: {
-        es: `Beauty Party · ${countEs} ${countEs === 1 ? COPY.partiesPage.includedSingle.es : COPY.partiesPage.includedPlural.es}`,
-        en: `Beauty Party · ${countEn} ${countEn === 1 ? COPY.partiesPage.includedSingle.en : COPY.partiesPage.includedPlural.en}`,
-      },
-      price: p.price,
-      image: imgSrc(),
-    });
+    addItem(beautyPartyToCartItem(props.party, platform().apiBaseUrl, imgSrc()));
   };
 
   return (

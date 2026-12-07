@@ -3,6 +3,7 @@ import { useParams } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, For, Show, Suspense } from "solid-js";
 import { useCustomerPlatform } from "../CustomerHomePage";
 import { useAuth } from "./authStore";
+import { productToCartItem } from "./cartHelpers";
 import { useCart } from "./cartStore";
 import { COPY, useLocale } from "./i18n";
 import { ProductCard } from "./ProductCard";
@@ -155,20 +156,7 @@ function DesktopProductDetailPageContent(props: DesktopProductDetailPageProps) {
   const handleAddToCart = () => {
     const current = product();
     if (!current || !showPrice()) return;
-    addItem({
-      id: current.id,
-      kind: "product",
-      title: { es: current.title, en: getLocalizedProductTitle(current, "en") },
-      subtitle: {
-        es: [current.brand, current.quantity].filter(Boolean).join(" · "),
-        en: [getLocalizedProductBrand(current, "en"), getLocalizedProductQuantity(current, "en")]
-          .filter(Boolean)
-          .join(" · "),
-      },
-      price: effectivePrice(),
-      originalPrice: hasPromo() ? current.price : undefined,
-      image: imgSrc(),
-    });
+    addItem(productToCartItem(current, platform().apiBaseUrl, auth.authenticated(), imgSrc()));
   };
 
   const jsonLd = createMemo(() => {

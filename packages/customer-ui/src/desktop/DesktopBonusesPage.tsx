@@ -2,6 +2,7 @@ import type { PublicBonus } from "@in-and-out/domain";
 import { createMemo, createSignal, For, Show, Suspense } from "solid-js";
 import { useBonuses } from "./bonusesStore";
 import { useCart } from "./cartStore";
+import { bonusToCartItem, getBonusCategoryLabel } from "./cartHelpers";
 import { COPY, useLocale } from "./i18n";
 import { SeoHead } from "./seo";
 import {
@@ -29,12 +30,6 @@ interface BonusCategoryTab {
 
 function getBonusCategoryKey(bonus: PublicBonus): string {
   return bonus.treatments.find((tr) => tr.type)?.type ?? "Otros";
-}
-
-function getBonusCategoryLabel(bonus: PublicBonus, locale: "es" | "en"): string {
-  const firstWithType = bonus.treatments.find((tr) => tr.type);
-  if (!firstWithType) return locale === "en" ? "Other" : "Otros";
-  return getLocalizedBonusTreatmentType(firstWithType, locale) || firstWithType.type || "Otros";
 }
 
 function BonusCard(props: { bonus: PublicBonus }) {
@@ -73,21 +68,7 @@ function BonusCard(props: { bonus: PublicBonus }) {
   };
 
   const handleAddToCart = () => {
-    const b = props.bonus;
-    const esType = getBonusCategoryLabel(b, "es");
-    const enType = getBonusCategoryLabel(b, "en");
-    const total = b.totalSessions;
-    addItem({
-      id: b.id,
-      kind: "bonus",
-      title: { es: b.title, en: getLocalizedBonusTitle(b, "en") },
-      subtitle: {
-        es: `${esType} · ${total} ${total === 1 ? COPY.bonusesPage.sessionSingle.es : COPY.bonusesPage.sessionPlural.es}`,
-        en: `${enType} · ${total} ${total === 1 ? COPY.bonusesPage.sessionSingle.en : COPY.bonusesPage.sessionPlural.en}`,
-      },
-      price: b.price,
-      image: image(),
-    });
+    addItem(bonusToCartItem(props.bonus));
   };
 
   return (

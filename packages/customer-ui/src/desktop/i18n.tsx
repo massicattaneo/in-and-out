@@ -140,6 +140,7 @@ export const COPY = {
       en: "Complete your details in one simple step and pay securely via Banco Sabadell.",
     },
     backToShop: { es: "Seguir comprando", en: "Continue shopping" },
+    loadingCart: { es: "Cargando tu cesta...", en: "Loading your bag..." },
     emptyTitle: { es: "Tu cesta está vacía", en: "Your bag is empty" },
     emptyDesc: {
       es: "Añade tratamientos, productos cosméticos, bonos o tarjetas regalo antes de pasar por caja.",

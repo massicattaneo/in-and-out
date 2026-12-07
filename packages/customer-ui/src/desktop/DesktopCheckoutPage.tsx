@@ -7,6 +7,7 @@ import type {
 import { Button } from "@in-and-out/ui";
 import { RouterContext } from "@solidjs/router";
 import {
+  batch,
   createEffect,
   createMemo,
   createResource,
@@ -21,11 +22,16 @@ import { isServer } from "solid-js/web";
 import { useCustomerPlatform } from "../CustomerHomePage";
 import { useAuth } from "./authStore";
 import { AuthModal } from "./AuthModal";
+import { useBeautyParties } from "./beautyPartiesStore";
+import { useBonuses } from "./bonusesStore";
+import { parseAddCartParam, resolveAddCartItems } from "./cartHelpers";
 import { useCart, type CartItem } from "./cartStore";
 import { COPY, useLocale } from "./i18n";
 import { TermsAndConditionsContent } from "./DesktopTermsPage";
 import { getProductsBasePath } from "./productHelpers";
+import { useProducts } from "./productsStore";
 import { SeoHead } from "./seo";
+import { useTreatments } from "./treatmentsStore";
 import {
   buildGiftPdfPreviewUrl,
   buildOrderPdfUrl,
@@ -152,12 +158,17 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
   const auth = useAuth();
   const platform = useCustomerPlatform();
   const router = useContext(RouterContext);
+  const treatmentsStore = useTreatments();
+  const productsStore = useProducts();
+  const bonusesStore = useBonuses();
+  const beautyPartiesStore = useBeautyParties();
   const {
     items,
     subtotal,
     bundleDiscount,
     appliedBonuses,
     total,
+    addItem,
     updateQuantity,
     removeItem,
     clearCart,
@@ -191,12 +202,37 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
     token: string | null;
     error: string | null;
   }>({ status: null, orderId: null, token: null, error: null });
+  const [pendingAddCart, setPendingAddCart] = createSignal(false);
 
   let formRef: HTMLFormElement | undefined;
   let errorMsgRef: HTMLDivElement | undefined;
   let lastConfirmedKey = "";
+  let lastAppliedAddCartKey = "";
 
   const apiBaseUrl = () => (platform().apiBaseUrl ?? "").replace(/\/+$/, "");
+
+  const stripAddCartQueryParam = () => {
+    if (isServer) return;
+    if (router) {
+      const nextSearch = new URLSearchParams(router.location.search);
+      if (!nextSearch.has("addCart")) return;
+      nextSearch.delete("addCart");
+      const nextSearchStr = nextSearch.toString();
+      const nextPath = `${router.location.pathname}${nextSearchStr ? `?${nextSearchStr}` : ""}${router.location.hash}`;
+      router.navigatorFactory()(nextPath, { replace: true });
+      return;
+    }
+    if (typeof window !== "undefined") {
+      const nextUrl = new URL(window.location.href);
+      if (!nextUrl.searchParams.has("addCart")) return;
+      nextUrl.searchParams.delete("addCart");
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`,
+      );
+    }
+  };
 
   // Sync URL query params for 3DS return (?status=ok&orderId=...&token=... or ?status=ko&error=...)
   createEffect(() => {
@@ -209,6 +245,56 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
     const token = search.get("token");
     const error = search.get("error");
     setReturnParams({ status, orderId, token, error });
+  });
+
+  // Hydrate cart from ?addCart=ID1|ID2 once auth and catalog stores finish loading
+  createEffect(() => {
+    if (isServer) return;
+    const rawSearch =
+      router?.location.search ?? (typeof window !== "undefined" ? window.location.search : "");
+    const search = new URLSearchParams(rawSearch);
+    const hasReturnStatus = Boolean(search.get("status") ?? search.get("success"));
+    const rawAddCart = search.get("addCart");
+    if (!rawAddCart || hasReturnStatus) {
+      lastAppliedAddCartKey = "";
+      setPendingAddCart(false);
+      return;
+    }
+
+    const storesLoading =
+      auth.loading() ||
+      treatmentsStore.loading() ||
+      productsStore.loading() ||
+      bonusesStore.loading() ||
+      beautyPartiesStore.loading();
+    if (storesLoading) {
+      setPendingAddCart(parseAddCartParam(rawAddCart).length > 0);
+      return;
+    }
+
+    setPendingAddCart(false);
+    if (rawAddCart === lastAppliedAddCartKey) return;
+    lastAppliedAddCartKey = rawAddCart;
+
+    const resolvedItems = resolveAddCartItems(rawAddCart, {
+      treatments: treatmentsStore.treatments(),
+      products: productsStore.products(),
+      bonuses: bonusesStore.bonuses(),
+      beautyParties: beautyPartiesStore.beautyParties(),
+      apiBaseUrl: apiBaseUrl(),
+      authenticated: auth.authenticated(),
+    });
+
+    if (resolvedItems.length > 0) {
+      batch(() => {
+        clearCart();
+        for (const item of resolvedItems) {
+          addItem(item, false);
+        }
+      });
+    }
+
+    stripAddCartQueryParam();
   });
 
   // Pre-fill contact and shipping fields when customer signs in
@@ -702,46 +788,59 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
         <Show
           when={items().length > 0}
           fallback={
-            <section class="rounded-3xl border border-black/8 bg-white px-6 py-14 text-center shadow-xs">
-              <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#eeeeee] text-[#56ab29]">
-                <svg
-                  class="h-8 w-8"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.7"
-                  aria-hidden="true"
+            <Show
+              when={!pendingAddCart()}
+              fallback={
+                <section
+                  aria-busy="true"
+                  class="rounded-3xl border border-black/8 bg-white px-6 py-14 text-center shadow-xs"
                 >
-                  <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-                  <path d="M3 6h18" />
-                  <path d="M16 10a4 4 0 0 1-8 0" />
-                </svg>
-              </div>
-              <h2 class="mt-4 text-xl font-bold text-[#111111]">{t(COPY.checkout.emptyTitle)}</h2>
-              <p class="mx-auto mt-2 max-w-md text-sm text-[#7d7d7d]">
-                {t(COPY.checkout.emptyDesc)}
-              </p>
-              <div class="mt-6 flex flex-wrap justify-center gap-3">
-                <a
-                  href={getTreatmentsBasePath(locale())}
-                  class="inline-flex items-center rounded-xl bg-[#111111] px-5 py-2.5 text-sm font-semibold text-white hover:bg-black"
-                >
-                  {t(COPY.checkout.exploreTreatments)}
-                </a>
-                <a
-                  href={getProductsBasePath(locale())}
-                  class="inline-flex items-center rounded-xl border border-stone-300 bg-white px-5 py-2.5 text-sm font-semibold text-[#111111] hover:border-[#56ab29]"
-                >
-                  {t(COPY.cart.exploreShop)}
-                </a>
-                <a
-                  href={getGiftBasePath(locale())}
-                  class="inline-flex items-center rounded-xl border border-stone-300 bg-white px-5 py-2.5 text-sm font-semibold text-[#111111] hover:border-[#56ab29]"
-                >
-                  {t(COPY.checkout.exploreGifts)}
-                </a>
-              </div>
-            </section>
+                  <div class="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-[#d3edc4] border-t-[#56ab29]" />
+                  <p class="mt-4 text-sm text-[#7d7d7d]">{t(COPY.checkout.loadingCart)}</p>
+                </section>
+              }
+            >
+              <section class="rounded-3xl border border-black/8 bg-white px-6 py-14 text-center shadow-xs">
+                <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#eeeeee] text-[#56ab29]">
+                  <svg
+                    class="h-8 w-8"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                    <path d="M3 6h18" />
+                    <path d="M16 10a4 4 0 0 1-8 0" />
+                  </svg>
+                </div>
+                <h2 class="mt-4 text-xl font-bold text-[#111111]">{t(COPY.checkout.emptyTitle)}</h2>
+                <p class="mx-auto mt-2 max-w-md text-sm text-[#7d7d7d]">
+                  {t(COPY.checkout.emptyDesc)}
+                </p>
+                <div class="mt-6 flex flex-wrap justify-center gap-3">
+                  <a
+                    href={getTreatmentsBasePath(locale())}
+                    class="inline-flex items-center rounded-xl bg-[#111111] px-5 py-2.5 text-sm font-semibold text-white hover:bg-black"
+                  >
+                    {t(COPY.checkout.exploreTreatments)}
+                  </a>
+                  <a
+                    href={getProductsBasePath(locale())}
+                    class="inline-flex items-center rounded-xl border border-stone-300 bg-white px-5 py-2.5 text-sm font-semibold text-[#111111] hover:border-[#56ab29]"
+                  >
+                    {t(COPY.cart.exploreShop)}
+                  </a>
+                  <a
+                    href={getGiftBasePath(locale())}
+                    class="inline-flex items-center rounded-xl border border-stone-300 bg-white px-5 py-2.5 text-sm font-semibold text-[#111111] hover:border-[#56ab29]"
+                  >
+                    {t(COPY.checkout.exploreGifts)}
+                  </a>
+                </div>
+              </section>
+            </Show>
           }
         >
           {/* Gateway / Redirect Error Alert */}

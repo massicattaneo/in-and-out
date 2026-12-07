@@ -1,15 +1,23 @@
 import type {
   CheckoutOrderConfirmation,
   CheckoutQuoteResponse,
+  PublicBeautyParty,
+  PublicBonus,
+  PublicProduct,
+  PublicTreatment,
   SabadellCheckoutConfig,
 } from "@in-and-out/domain";
 import { createMemoryHistory, MemoryRouter, Route } from "@solidjs/router";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-solid";
 import { CustomerPlatformProvider } from "../CustomerHomePage";
+import { BeautyPartiesProvider } from "./beautyPartiesStore";
+import { BonusesProvider } from "./bonusesStore";
 import { CartProvider, type CartItem } from "./cartStore";
 import { DesktopCheckoutPage } from "./DesktopCheckoutPage";
 import { LocaleProvider } from "./i18n";
+import { ProductsProvider } from "./productsStore";
+import { TreatmentsProvider } from "./treatmentsStore";
 
 const ENABLED_CONFIG: SabadellCheckoutConfig = {
   enabled: true,
@@ -252,5 +260,187 @@ describe("DesktopCheckoutPage", () => {
     await expect
       .element(confirmScreen.getByRole("link", { name: /Open digital gift card/i }))
       .toHaveAttribute("href", "/en/my-gift-card/641f447ae6e56816dae57099-0");
+  });
+
+  it("loads catalog items directly from ?addCart=ID1|ID2, replaces prior cart, and strips addCart param", async () => {
+    window.localStorage.removeItem("inandout.cart.v1");
+
+    const catalogTreatments: PublicTreatment[] = [
+      {
+        id: "TRT-101",
+        type: "Facial",
+        title: "Higiene Facial",
+        price: 50,
+        position: 1,
+        photo: "",
+        description: "Higiene facial completa.",
+        canBookOnline: true,
+        averageDuration: 60,
+      },
+    ];
+    const catalogProducts: PublicProduct[] = [
+      {
+        id: "PRD-201",
+        brand: "Skeyndor",
+        category: "Limpieza",
+        position: 1,
+        title: "Gel Limpiador",
+        quantity: "200ml",
+        price: 40,
+        priceRequiresAuth: false,
+        description: "Gel facial.",
+        photo: "",
+        color: "",
+        launchDate: 1583017200000,
+      },
+    ];
+    const catalogBonuses: PublicBonus[] = [
+      {
+        id: "TAR-25",
+        position: 1,
+        title: "Bono Hilo Cejas",
+        description: "5 sesiones.",
+        price: 45,
+        regularPrice: 55,
+        credit: 0,
+        totalSessions: 5,
+        treatments: [],
+      },
+    ];
+    const catalogParties: PublicBeautyParty[] = [
+      {
+        id: "BEA-2",
+        title: "Pack Basic Party",
+        description: "<ul><li><p>Manicura</p></li></ul>",
+        price: 70,
+        photo: "",
+      },
+    ];
+
+    const history = createMemoryHistory();
+    history.set({ value: "/es/cesta?addCart=TRT-101|PRD-201|TAR-25|BEA-2" });
+
+    const screen = render(() => (
+      <CustomerPlatformProvider adapter={{ platform: "web", apiBaseUrl: "http://localhost:4000" }}>
+        <MemoryRouter
+          history={history}
+          root={(props) => (
+            <LocaleProvider initialLocale="es">
+              <TreatmentsProvider initialTreatments={catalogTreatments}>
+                <ProductsProvider initialProducts={catalogProducts}>
+                  <BonusesProvider initialBonuses={catalogBonuses}>
+                    <BeautyPartiesProvider initialBeautyParties={catalogParties}>
+                      <CartProvider
+                        initialItems={[
+                          {
+                            id: "TRT-OLD",
+                            kind: "treatment",
+                            title: { es: "Tratamiento Anterior", en: "Old Treatment" },
+                            price: 25,
+                            quantity: 1,
+                          },
+                        ]}
+                      >
+                        {props.children}
+                      </CartProvider>
+                    </BeautyPartiesProvider>
+                  </BonusesProvider>
+                </ProductsProvider>
+              </TreatmentsProvider>
+            </LocaleProvider>
+          )}
+        >
+          <Route
+            path="/es/cesta"
+            component={() => <DesktopCheckoutPage initialConfig={ENABLED_CONFIG} />}
+          />
+        </MemoryRouter>
+      </CustomerPlatformProvider>
+    ));
+
+    await expect.element(screen.getByText("Higiene Facial")).toBeVisible();
+    await expect.element(screen.getByText("Gel Limpiador")).toBeVisible();
+    await expect.element(screen.getByText("Bono Hilo Cejas")).toBeVisible();
+    await expect.element(screen.getByText("Pack Basic Party")).toBeVisible();
+    await expect.element(screen.getByText("Tratamiento Anterior")).not.toBeInTheDocument();
+    expect(history.get()).toBe("/es/cesta");
+  });
+
+  it("stacks repeated ?addCart IDs after async catalog loading and preserves existing cart for unknown IDs", async () => {
+    window.localStorage.removeItem("inandout.cart.v1");
+
+    const delayedTreatments = () =>
+      new Promise<PublicTreatment[]>((resolve) => {
+        setTimeout(() => {
+          resolve([
+            {
+              id: "TRT-101",
+              type: "Facial",
+              title: "Higiene Facial",
+              price: 50,
+              position: 1,
+              photo: "",
+              description: "Higiene facial completa.",
+              canBookOnline: true,
+              averageDuration: 60,
+            },
+          ]);
+        }, 25);
+      });
+
+    const history = createMemoryHistory();
+    history.set({ value: "/es/cesta?addCart=TRT-101|TRT-101" });
+
+    const screen = render(() => (
+      <CustomerPlatformProvider adapter={{ platform: "web", apiBaseUrl: "http://localhost:4000" }}>
+        <MemoryRouter
+          history={history}
+          root={(props) => (
+            <LocaleProvider initialLocale="es">
+              <TreatmentsProvider fetchTreatments={delayedTreatments}>
+                <CartProvider>{props.children}</CartProvider>
+              </TreatmentsProvider>
+            </LocaleProvider>
+          )}
+        >
+          <Route
+            path="/es/cesta"
+            component={() => <DesktopCheckoutPage initialConfig={ENABLED_CONFIG} />}
+          />
+        </MemoryRouter>
+      </CustomerPlatformProvider>
+    ));
+
+    await expect.element(screen.getByText("Higiene Facial")).toBeVisible();
+    await expect.element(screen.getByText("100 €").first()).toBeVisible();
+    expect(history.get()).toBe("/es/cesta");
+  });
+
+  it("preserves existing cart when ?addCart IDs are unknown and strips stale query param", async () => {
+    window.localStorage.removeItem("inandout.cart.v1");
+    const unknownHistory = createMemoryHistory();
+    unknownHistory.set({ value: "/es/cesta?addCart=MISSING-404" });
+    const unknownScreen = render(() => (
+      <CustomerPlatformProvider adapter={{ platform: "web", apiBaseUrl: "http://localhost:4000" }}>
+        <MemoryRouter
+          history={unknownHistory}
+          root={(props) => (
+            <LocaleProvider initialLocale="es">
+              <TreatmentsProvider initialTreatments={[]}>
+                <CartProvider initialItems={[TREATMENT_CART_ITEM]}>{props.children}</CartProvider>
+              </TreatmentsProvider>
+            </LocaleProvider>
+          )}
+        >
+          <Route
+            path="/es/cesta"
+            component={() => <DesktopCheckoutPage initialConfig={ENABLED_CONFIG} />}
+          />
+        </MemoryRouter>
+      </CustomerPlatformProvider>
+    ));
+
+    await expect.element(unknownScreen.getByText("Higiene Facial")).toBeVisible();
+    expect(unknownHistory.get()).toBe("/es/cesta");
   });
 });

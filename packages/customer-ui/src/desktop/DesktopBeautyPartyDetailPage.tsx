@@ -13,6 +13,7 @@ import {
   getLocalizedBeautyPartyTitle,
   resolveBeautyPartyImage,
 } from "./beautyPartyHelpers";
+import { beautyPartyToCartItem } from "./cartHelpers";
 import { useCart } from "./cartStore";
 import { COPY, useLocale } from "./i18n";
 import { SeoHead } from "./seo";
@@ -106,23 +107,7 @@ function DesktopBeautyPartyDetailPageContent(props: DesktopBeautyPartyDetailPage
   const handleAddToCart = () => {
     const current = party();
     if (!current) return;
-    const countEs = extractBeautyPartyInclusions(
-      getLocalizedBeautyPartyDescription(current, "es"),
-    ).length;
-    const countEn = extractBeautyPartyInclusions(
-      getLocalizedBeautyPartyDescription(current, "en"),
-    ).length;
-    addItem({
-      id: current.id,
-      kind: "beautyParty",
-      title: { es: current.title, en: getLocalizedBeautyPartyTitle(current, "en") },
-      subtitle: {
-        es: `Beauty Party · ${countEs} ${countEs === 1 ? COPY.partiesPage.includedSingle.es : COPY.partiesPage.includedPlural.es}`,
-        en: `Beauty Party · ${countEn} ${countEn === 1 ? COPY.partiesPage.includedSingle.en : COPY.partiesPage.includedPlural.en}`,
-      },
-      price: current.price,
-      image: imgSrc(),
-    });
+    addItem(beautyPartyToCartItem(current, platform().apiBaseUrl, imgSrc()));
   };
 
   const jsonLd = createMemo(() => {

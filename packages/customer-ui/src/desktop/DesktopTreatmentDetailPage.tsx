@@ -1,6 +1,7 @@
 import type { PublicTreatment } from "@in-and-out/domain";
 import { RouterContext, useParams } from "@solidjs/router";
 import { createMemo, For, Show, Suspense, useContext } from "solid-js";
+import { treatmentToCartItem } from "./cartHelpers";
 import { useCart } from "./cartStore";
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
@@ -109,17 +110,7 @@ function DesktopTreatmentDetailPageContent(props: DesktopTreatmentDetailPageProp
   const handleAddToCart = () => {
     const current = treatment();
     if (!current) return;
-    addItem({
-      id: current.id,
-      kind: "treatment",
-      title: { es: current.title, en: getLocalizedTreatmentTitle(current, "en") },
-      subtitle: {
-        es: `${current.type} · ${current.averageDuration} ${COPY.categories.durationMin.es}`,
-        en: `${getLocalizedTreatmentType(current, "en")} · ${current.averageDuration} ${COPY.categories.durationMin.en}`,
-      },
-      price: effectivePrice(),
-      image: resolveTreatmentImage(current),
-    });
+    addItem(treatmentToCartItem(current));
   };
 
   const jsonLd = createMemo(() => {

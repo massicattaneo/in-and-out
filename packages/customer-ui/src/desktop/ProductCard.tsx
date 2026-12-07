@@ -3,6 +3,7 @@ import { createEffect, createSignal, Show } from "solid-js";
 import { useCustomerPlatform } from "../CustomerHomePage";
 import { useAuth } from "./authStore";
 import { useCart } from "./cartStore";
+import { productToCartItem } from "./cartHelpers";
 import { COPY, useLocale } from "./i18n";
 import {
   getLocalizedProductBrand,
@@ -61,21 +62,9 @@ export function ProductCard(props: ProductCardProps) {
 
   const handleAddToCart = () => {
     if (!showPrice()) return;
-    const prd = props.product;
-    addItem({
-      id: prd.id,
-      kind: "product",
-      title: { es: prd.title, en: getLocalizedProductTitle(prd, "en") },
-      subtitle: {
-        es: [prd.brand, prd.quantity].filter(Boolean).join(" · "),
-        en: [getLocalizedProductBrand(prd, "en"), getLocalizedProductQuantity(prd, "en")]
-          .filter(Boolean)
-          .join(" · "),
-      },
-      price: effectivePrice(),
-      originalPrice: hasPromo() ? prd.price : undefined,
-      image: imgSrc(),
-    });
+    addItem(
+      productToCartItem(props.product, platform().apiBaseUrl, auth.authenticated(), imgSrc()),
+    );
   };
 
   return (

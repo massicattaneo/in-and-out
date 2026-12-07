@@ -2,6 +2,7 @@ import type { PublicTreatment } from "@in-and-out/domain";
 import { RouterContext } from "@solidjs/router";
 import { Show, useContext } from "solid-js";
 import { useCart } from "./cartStore";
+import { treatmentToCartItem } from "./cartHelpers";
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
 import {
@@ -43,20 +44,7 @@ export function TreatmentCard(props: TreatmentCardProps) {
   const inCart = () => items().some((item) => item.id === props.treatment.id);
 
   const handleAddToCart = () => {
-    const tr = props.treatment;
-    const enTitle = getLocalizedTreatmentTitle(tr, "en");
-    const enType = getLocalizedTreatmentType(tr, "en");
-    addItem({
-      id: tr.id,
-      kind: "treatment",
-      title: { es: tr.title, en: enTitle },
-      subtitle: {
-        es: `${tr.type} · ${tr.averageDuration} ${COPY.categories.durationMin.es}`,
-        en: `${enType} · ${tr.averageDuration} ${COPY.categories.durationMin.en}`,
-      },
-      price: effectivePrice(),
-      image: resolveTreatmentImage(tr),
-    });
+    addItem(treatmentToCartItem(props.treatment));
   };
 
   return (
