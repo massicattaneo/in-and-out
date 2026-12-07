@@ -159,6 +159,20 @@ export const COPY = {
       en: "Enter a valid email address to receive your confirmation.",
     },
     signedInAs: { es: "Sesión iniciada como", en: "Signed in as" },
+    loginSuggestEyebrow: { es: "Acceso rápido", en: "Quick sign in" },
+    loginSuggestTitle: {
+      es: "¿Ya tienes cuenta en In&Out Belleza?",
+      en: "Already have an In&Out Belleza account?",
+    },
+    loginSuggestDesc: {
+      es: "Inicia sesión para rellenar tus datos al instante y guardar tu pedido y tarjetas regalo en Mi cuenta.",
+      en: "Sign in to auto-fill your details and save your order and gift cards in My Account.",
+    },
+    loginSuggestCta: { es: "Iniciar sesión", en: "Sign in" },
+    loginModalSubtitle: {
+      es: "Accede con tu cuenta para autocompletar tus datos y guardar este pedido en tu historial.",
+      en: "Sign in to auto-fill your details and save this order to your account history.",
+    },
     authRequiredTitle: {
       es: "Inicia sesión para completar este pedido",
       en: "Sign in required for this order",

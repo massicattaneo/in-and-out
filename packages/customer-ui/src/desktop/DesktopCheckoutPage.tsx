@@ -20,6 +20,7 @@ import {
 import { isServer } from "solid-js/web";
 import { useCustomerPlatform } from "../CustomerHomePage";
 import { useAuth } from "./authStore";
+import { AuthModal } from "./AuthModal";
 import { useCart, type CartItem } from "./cartStore";
 import { COPY, useLocale } from "./i18n";
 import { TermsAndConditionsContent } from "./DesktopTermsPage";
@@ -33,7 +34,6 @@ import {
   getGiftBasePath,
   getGiftCardHref,
   getLocalizedBonusTitle,
-  getLoginBasePath,
   getTreatmentsBasePath,
 } from "./treatmentHelpers";
 import { useLocaleSwitch } from "./useLocaleSwitch";
@@ -167,6 +167,7 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
   const [expYear, setExpYear] = createSignal("");
   const [acceptTerms, setAcceptTerms] = createSignal(false);
   const [termsModalOpen, setTermsModalOpen] = createSignal(false);
+  const [authModalOpen, setAuthModalOpen] = createSignal(false);
   const [submitting, setSubmitting] = createSignal(false);
   const [validationError, setValidationError] = createSignal<string | null>(null);
   const [checkoutNonce, setCheckoutNonce] = createSignal(createCheckoutNonce());
@@ -237,7 +238,7 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
 
   const quotePayload = createMemo(() => buildQuoteRequestFromCart(items()));
 
-  const [quoteResource] = createResource(
+  const [quoteResource, { refetch: refetchQuote }] = createResource(
     () => {
       if (props.initialQuote) return null;
       const payload = quotePayload();
@@ -496,7 +497,6 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
     return t(COPY.checkout.errors[key]);
   });
 
-  const loginHref = () => `${getLoginBasePath(locale())}?redirect=${encodeURIComponent(getCheckoutBasePath(locale()))}`;
   const isReturningSuccess = () => returnParams().status === "ok" && Boolean(returnParams().orderId);
 
   return (
@@ -735,12 +735,49 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
                 </h2>
                 <p class="mt-0.5 text-xs text-amber-900">{t(COPY.checkout.authRequiredDesc)}</p>
               </div>
-              <a
-                href={loginHref()}
-                class="inline-flex shrink-0 items-center rounded-xl bg-[#111111] px-4 py-2 text-xs font-semibold text-white hover:bg-black"
+              <button
+                type="button"
+                onClick={() => setAuthModalOpen(true)}
+                class="inline-flex shrink-0 cursor-pointer items-center rounded-xl bg-[#111111] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-black"
               >
                 {t(COPY.checkout.authRequiredCta)} →
-              </a>
+              </button>
+            </div>
+          </Show>
+
+          {/* Optional Login Suggestion Banner for Guests */}
+          <Show when={!auth.loading() && !auth.authenticated() && !requiresAuthBlock()}>
+            <div class="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#56ab29]/30 bg-[#f5f9f2] px-5 py-4">
+              <div class="flex items-start gap-3">
+                <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#d3edc4] text-[#36671b]">
+                  <svg
+                    class="h-4 w-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                  >
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                </span>
+                <div>
+                  <h2 class="text-sm font-bold text-[#111111]">
+                    {t(COPY.checkout.loginSuggestTitle)}
+                  </h2>
+                  <p class="mt-0.5 text-xs text-[#4b5a42]">
+                    {t(COPY.checkout.loginSuggestDesc)}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAuthModalOpen(true)}
+                class="inline-flex shrink-0 cursor-pointer items-center rounded-xl bg-[#56ab29] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#36671b]"
+              >
+                {t(COPY.checkout.loginSuggestCta)} →
+              </button>
             </div>
           </Show>
 
@@ -1363,6 +1400,20 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
           </div>
         </div>
       </Show>
+
+      {/* In-Page Auth Modal */}
+      <AuthModal
+        open={authModalOpen()}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthenticated={() => {
+          setAuthModalOpen(false);
+          void refetchQuote();
+        }}
+        redirectTarget={getCheckoutBasePath(locale())}
+        eyebrow={t(COPY.checkout.loginSuggestEyebrow)}
+        title={t(COPY.checkout.loginSuggestTitle)}
+        subtitle={t(COPY.checkout.loginModalSubtitle)}
+      />
     </div>
   );
 }

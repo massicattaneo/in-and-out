@@ -110,6 +110,7 @@ describe("DesktopCheckoutPage", () => {
       </CustomerPlatformProvider>
     ));
 
+    await expect.element(screen.getByText("¿Ya tienes cuenta en In&Out Belleza?")).toBeVisible();
     await expect.element(screen.getByText("2. Dirección de envío")).toBeVisible();
     await expect.element(screen.getByText("46 €", { exact: true })).toBeVisible();
 
@@ -213,6 +214,7 @@ describe("DesktopCheckoutPage", () => {
       </CustomerPlatformProvider>
     ));
 
+    await expect.element(screen.getByText("Already have an In&Out Belleza account?")).toBeVisible();
     await expect.element(screen.getByText("1. Contact details")).toBeVisible();
     await expect.element(screen.getByText("2. Shipping address")).not.toBeInTheDocument();
 
