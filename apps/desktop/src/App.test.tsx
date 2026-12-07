@@ -205,6 +205,34 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
 }
 
 describe("DesktopApp", () => {
+  it("lands on empty Inicio home at / with Inicio and Clientes header navigation", async () => {
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[0]!,
+    });
+
+    const screen = render(() => <DesktopApp desktopClient={desktopClient} initialUrl="/" />);
+
+    await expect.element(screen.getByRole("region", { name: "Inicio" })).toBeVisible();
+    const nav = screen.getByRole("navigation", { name: "Navegación principal" });
+    const inicioLink = nav.getByRole("link", { name: "Inicio" });
+    const clientesLink = nav.getByRole("link", { name: "Clientes" });
+    await expect.element(inicioLink).toHaveAttribute("href", "/");
+    await expect.element(clientesLink).toHaveAttribute("href", "/clientes");
+
+    await clientesLink.click();
+    await expect
+      .element(
+        screen.getByRole("heading", {
+          name: "CLIENTES CON CITAS HOY en BUENAVENTURA, SALITRE, PUERTANUEVA:",
+        }),
+      )
+      .toBeVisible();
+
+    await inicioLink.click();
+    await expect.element(screen.getByRole("region", { name: "Inicio" })).toBeVisible();
+  });
+
   it("renders Clientes split view, navigates to /clientes/:id basic info on click, and returns to today's bookings", async () => {
     const desktopClient = createMockDesktopClient({
       authenticated: true,
@@ -256,15 +284,13 @@ describe("DesktopApp", () => {
       .toBeVisible();
   });
 
-  it("completes the 2-step OTP-only login flow and opens Clientes page", async () => {
+  it("completes the 2-step OTP-only login flow and lands on Inicio with Clientes navigation", async () => {
     const desktopClient = createMockDesktopClient({
       authenticated: false,
       user: null,
     });
 
-    const screen = render(() => (
-      <DesktopApp desktopClient={desktopClient} initialUrl="/clientes" />
-    ));
+    const screen = render(() => <DesktopApp desktopClient={desktopClient} initialUrl="/" />);
 
     await expect.element(screen.getByRole("banner")).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Logout" })).not.toBeInTheDocument();
@@ -282,6 +308,10 @@ describe("DesktopApp", () => {
     }
     await screen.getByRole("button", { name: "ENTRA" }).click();
 
+    await expect.element(screen.getByRole("region", { name: "Inicio" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Logout" })).toBeVisible();
+    await screen.getByRole("link", { name: "Clientes" }).click();
+
     await expect
       .element(
         screen.getByRole("heading", {
@@ -289,6 +319,5 @@ describe("DesktopApp", () => {
         }),
       )
       .toBeVisible();
-    await expect.element(screen.getByRole("button", { name: "Logout" })).toBeVisible();
   });
 });

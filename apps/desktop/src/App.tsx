@@ -14,6 +14,7 @@ import {
 } from "@solidjs/router";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { ClientesPage } from "./pages/ClientesPage";
+import { InicioPage } from "./pages/InicioPage";
 
 const DESKTOP_TOKEN_KEY = "inout_desktop_bearer_token";
 const OTP_DIGITS = [0, 1, 2, 3, 4, 5] as const;
@@ -244,19 +245,41 @@ export function DesktopApp(props: DesktopAppProps = {}) {
     <div class="flex h-screen flex-col overflow-hidden bg-[#eeeeee] text-[#111111]">
       <header class="flex h-14 shrink-0 items-center justify-between border-b border-white/10 bg-[#111111] px-4 text-white">
         <Show when={authState()?.authenticated} fallback={<InOutLogo tone="light" size="sm" />}>
-          <A href="/clientes" aria-label="Inicio clientes" class="inline-flex items-center">
+          <A href="/" aria-label="Inicio" class="inline-flex items-center">
             <InOutLogo tone="light" size="sm" />
           </A>
         </Show>
 
         <Show when={authState()?.authenticated}>
-          <button
-            type="button"
-            onClick={() => void handleSignOut()}
-            class="cursor-pointer rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-medium text-stone-200 transition hover:border-white/25 hover:bg-white/[0.12] hover:text-white"
-          >
-            Logout
-          </button>
+          <div class="flex items-center gap-3">
+            <nav aria-label="Navegación principal" class="flex items-center gap-1">
+              <A
+                href="/"
+                end
+                activeClass="bg-white/15 text-white"
+                inactiveClass="text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
+                class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
+              >
+                Inicio
+              </A>
+              <A
+                href="/clientes"
+                activeClass="bg-white/15 text-white"
+                inactiveClass="text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
+                class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
+              >
+                Clientes
+              </A>
+            </nav>
+
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              class="cursor-pointer rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-medium text-stone-200 transition hover:border-white/25 hover:bg-white/[0.12] hover:text-white"
+            >
+              Logout
+            </button>
+          </div>
         </Show>
       </header>
 
@@ -492,17 +515,18 @@ export function DesktopApp(props: DesktopAppProps = {}) {
 
   const renderRoutes = () => (
     <>
+      <Route path="/" component={InicioPage} />
       <Route path="/clientes" component={ClientesShell}>
         <Route path="/" component={() => null} />
         <Route path="/:id" component={() => null} />
       </Route>
-      <Route path="*" component={() => <Navigate href="/clientes" />} />
+      <Route path="*" component={() => <Navigate href="/" />} />
     </>
   );
 
   const renderMemoryRouter = () => {
     const history = createMemoryHistory();
-    history.set({ value: props.initialUrl ?? "/clientes" });
+    history.set({ value: props.initialUrl ?? "/" });
     return (
       <MemoryRouter history={history} root={renderShell}>
         {renderRoutes()}
