@@ -1,11 +1,15 @@
 import type { Db } from "mongodb";
 import { describe, expect, it, vi } from "vitest";
 import {
+  AccountDeletionBlockedError,
+  assertCustomerEligibleForDeletion,
+  deleteCustomerAccount,
   fetchCustomerAccountOverview,
   findLegacyUserByEmail,
   resolveAuthenticatedCustomer,
   updateCustomerProfile,
 } from "./customerAccount.js";
+import type { AuthMailer, SendEmailPayload } from "../auth/mailer.js";
 
 function createAccountFakeDb() {
   const userUpdates: Array<{ filter: unknown; update: unknown }> = [];
@@ -244,5 +248,207 @@ describe("customerAccount repository", () => {
     expect(userUpdates.length).toBeGreaterThanOrEqual(1);
     expect(legacyUpdates).toHaveLength(1);
     expect(newsletterSyncUpdates).toHaveLength(1);
+  });
+
+  it("blocks GDPR deletion for future appointments or non-customer roles and erases/anonymizes all PII otherwise", async () => {
+    const now = 1_750_000_000_000;
+    const sentEmails: SendEmailPayload[] = [];
+    const mailer: AuthMailer = {
+      isConfigured: true,
+      sendEmail: async (payload) => {
+        sentEmails.push(payload);
+      },
+    };
+
+    const createDeletionFakeDb = (bookingDocs: Array<Record<string, unknown>>) => {
+      const state = {
+        sessions: [{ userId: "ba-user-1" }],
+        accounts: [{ userId: "ba-user-1" }],
+        verifications: [{ value: "ba-user-1" }],
+        baUsers: [{ id: "ba-user-1", email: "lucia@example.com" }],
+        legacyUsers: [
+          {
+            _id: "641f447ae6e56816dae57001",
+            email: "Lucia@Example.com",
+            _email: "Lucia@Example.com",
+            name: "Lucia",
+            surname: "Gomez",
+            tel: "611223344",
+            hash: "secret-hash",
+            notes: "VIP client",
+            ip: "1.2.3.4",
+            privacy: true,
+            active: true,
+            notifications: { bookReminder: "email", promotions: "email" },
+          },
+        ],
+        bookings: bookingDocs.map((d) => ({ ...d })),
+        newsletterSubscribers: [{ email: "lucia@example.com", status: "subscribed" }],
+      };
+
+      const db = {
+        collection(name: string) {
+          if (name === "bookings") {
+            return {
+              find: (filter: Record<string, unknown>) => ({
+                limit: () => ({
+                  toArray: async () => {
+                    const gt = (filter.start as { $gt?: number } | undefined)?.$gt ?? 0;
+                    return state.bookings.filter((b) => (b.start as number) > gt);
+                  },
+                }),
+              }),
+              updateMany: async (
+                filter: Record<string, unknown>,
+                update: { $set?: Record<string, unknown> },
+              ) => {
+                const lte = (filter.start as { $lte?: number } | undefined)?.$lte ?? Infinity;
+                let modifiedCount = 0;
+                for (const b of state.bookings) {
+                  if ((b.start as number) <= lte) {
+                    Object.assign(b, update.$set ?? {});
+                    modifiedCount += 1;
+                  }
+                }
+                return { modifiedCount };
+              },
+            };
+          }
+          if (name === "session") {
+            return {
+              deleteMany: async () => {
+                const count = state.sessions.length;
+                state.sessions = [];
+                return { deletedCount: count };
+              },
+            };
+          }
+          if (name === "account") {
+            return {
+              deleteMany: async () => {
+                const count = state.accounts.length;
+                state.accounts = [];
+                return { deletedCount: count };
+              },
+            };
+          }
+          if (name === "verification") {
+            return {
+              deleteMany: async () => {
+                const count = state.verifications.length;
+                state.verifications = [];
+                return { deletedCount: count };
+              },
+            };
+          }
+          if (name === "user") {
+            return {
+              deleteMany: async () => {
+                const count = state.baUsers.length;
+                state.baUsers = [];
+                return { deletedCount: count };
+              },
+            };
+          }
+          if (name === "users") {
+            return {
+              updateMany: async (
+                _filter: Record<string, unknown>,
+                update: { $set?: Record<string, unknown> },
+              ) => {
+                for (const doc of state.legacyUsers) {
+                  Object.assign(doc, update.$set ?? {});
+                }
+                return { modifiedCount: state.legacyUsers.length };
+              },
+            };
+          }
+          if (name === "newsletter_subscribers") {
+            return {
+              deleteMany: async (filter: { email?: string }) => {
+                const before = state.newsletterSubscribers.length;
+                state.newsletterSubscribers = state.newsletterSubscribers.filter(
+                  (sub) => sub.email !== filter.email,
+                );
+                return { deletedCount: before - state.newsletterSubscribers.length };
+              },
+            };
+          }
+          throw new Error(`Unexpected collection: ${name}`);
+        },
+      } as unknown as Db;
+
+      return { db, state };
+    };
+
+    const customer = {
+      id: "ba-user-1",
+      email: "lucia@example.com",
+      name: "Lucia",
+      surname: "Gomez",
+      phone: "611223344",
+      emailVerified: true,
+      role: "customer" as const,
+      legacyUserId: "641f447ae6e56816dae57001",
+      preferredLocale: "es" as const,
+      notifications: { bookReminder: "email" as const, promotions: "email" as const },
+    };
+
+    // Blocks staff/admin accounts from self-deletion
+    const { db: staffDb } = createDeletionFakeDb([]);
+    await expect(
+      assertCustomerEligibleForDeletion(staffDb, { ...customer, role: "worker" }, now),
+    ).rejects.toThrow(AccountDeletionBlockedError);
+
+    // Blocks deletion when future appointment exists
+    const { db: futureDb, state: futureState } = createDeletionFakeDb([
+      { _id: "b-future", email: "Lucia@Example.com", start: now + 60_000, end: now + 120_000 },
+    ]);
+    const blockedRes = await deleteCustomerAccount(futureDb, customer, { mailer, nowMs: now });
+    expect(blockedRes.isErr()).toBe(true);
+    expect(blockedRes._unsafeUnwrapErr().code).toBe("CONFLICT");
+    expect(futureState.baUsers).toHaveLength(1);
+    expect(futureState.legacyUsers[0]?.email).toBe("Lucia@Example.com");
+
+    // Allows deletion when only past appointments exist, erasing auth/newsletter and anonymizing PII
+    const { db: okDb, state: okState } = createDeletionFakeDb([
+      { _id: "b-past", email: "Lucia@Example.com", start: now - 120_000, end: now - 60_000 },
+    ]);
+    const deletedRes = await deleteCustomerAccount(okDb, customer, { mailer, nowMs: now });
+    expect(deletedRes.isOk()).toBe(true);
+    expect(deletedRes._unsafeUnwrap()).toEqual({ deleted: true });
+    expect(okState.sessions).toHaveLength(0);
+    expect(okState.accounts).toHaveLength(0);
+    expect(okState.verifications).toHaveLength(0);
+    expect(okState.baUsers).toHaveLength(0);
+    expect(okState.newsletterSubscribers).toHaveLength(0);
+    expect(okState.bookings[0]?.email).toBe("");
+    expect(okState.legacyUsers[0]).toMatchObject({
+      deleted: true,
+      active: false,
+      privacy: false,
+      email: "",
+      _email: "",
+      name: "Cuenta eliminada",
+      surname: "",
+      tel: "",
+      hash: "",
+      notes: "",
+    });
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0]?.to).toBe("lucia@example.com");
+
+    // Unverified Better Auth account cannot touch legacy users, newsletter, or trigger email
+    const { db: unverifiedDb, state: unverifiedState } = createDeletionFakeDb([]);
+    const unverifiedRes = await deleteCustomerAccount(
+      unverifiedDb,
+      { ...customer, emailVerified: false, legacyUserId: null },
+      { mailer, nowMs: now },
+    );
+    expect(unverifiedRes.isOk()).toBe(true);
+    expect(unverifiedState.baUsers).toHaveLength(0);
+    expect(unverifiedState.legacyUsers[0]?.email).toBe("Lucia@Example.com");
+    expect(unverifiedState.newsletterSubscribers).toHaveLength(1);
+    expect(sentEmails).toHaveLength(1);
   });
 });

@@ -5,9 +5,13 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { bearer, emailOTP } from "better-auth/plugins";
 import type { Db } from "mongodb";
 import {
+  AccountDeletionBlockedError,
+  assertCustomerEligibleForDeletion,
   buildLegacyEnrichment,
   findLegacyUserByEmail,
   normalizeEmail,
+  purgeCustomerDataAfterDeletion,
+  resolveAuthenticatedCustomer,
 } from "../repositories/customerAccount.js";
 import {
   buildOtpEmailMessage,
@@ -100,6 +104,38 @@ export function createAuth(options: CreateAuthOptions) {
           required: false,
           defaultValue: "es",
           input: true,
+        },
+      },
+      deleteUser: {
+        enabled: true,
+        beforeDelete: async (user) => {
+          const customer = await resolveAuthenticatedCustomer(options.db, user);
+          try {
+            await assertCustomerEligibleForDeletion(options.db, customer);
+          } catch (error) {
+            if (error instanceof AccountDeletionBlockedError) {
+              throw new APIError(error.code === "FORBIDDEN" ? "FORBIDDEN" : "CONFLICT", {
+                message: error.reasonCode,
+              });
+            }
+            throw error;
+          }
+        },
+        afterDelete: async (user) => {
+          const rawLocale = (user as { preferredLocale?: unknown }).preferredLocale;
+          const rawLegacyId = (user as { legacyUserId?: unknown }).legacyUserId;
+          await purgeCustomerDataAfterDeletion(
+            options.db,
+            {
+              id: user.id,
+              email: normalizeEmail(user.email),
+              legacyUserId: typeof rawLegacyId === "string" && rawLegacyId ? rawLegacyId : null,
+              emailVerified: Boolean(user.emailVerified),
+              preferredLocale: rawLocale === "en" ? "en" : "es",
+              name: user.name ?? "",
+            },
+            { mailer },
+          );
         },
       },
     },

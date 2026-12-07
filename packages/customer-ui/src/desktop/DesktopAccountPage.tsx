@@ -4,6 +4,8 @@ import type {
   CancelBookingResponse,
   CustomerAccountOverview,
   CustomerBookingSummary,
+  DeleteCustomerAccountInput,
+  DeleteCustomerAccountResponse,
 } from "@in-and-out/domain";
 import { Button } from "@in-and-out/ui";
 import { RouterContext } from "@solidjs/router";
@@ -30,6 +32,7 @@ import {
   getBookingBasePath,
   getGiftBasePath,
   getGiftCardHref,
+  getLocaleBasePath,
   getLoginBasePath,
 } from "./treatmentHelpers";
 import { useLocaleSwitch } from "./useLocaleSwitch";
@@ -40,6 +43,7 @@ export interface DesktopAccountPageProps {
   initialOverview?: CustomerAccountOverview;
   fetchOverview?: () => Promise<CustomerAccountOverview>;
   cancelBooking?: (input: CancelBookingInput) => Promise<CancelBookingResponse>;
+  deleteAccount?: (input: DeleteCustomerAccountInput) => Promise<DeleteCustomerAccountResponse>;
 }
 
 const EMPTY_OVERVIEW: CustomerAccountOverview = {
@@ -164,6 +168,7 @@ function BookingListPanel(props: BookingListPanelProps) {
 
 interface DesktopAccountPortalProps extends DesktopAccountPageProps {
   user: Accessor<AuthSessionUser>;
+  onAccountDeleted: () => void;
 }
 
 const VALID_ACCOUNT_TABS: ReadonlySet<AccountTabId> = new Set([
@@ -229,11 +234,20 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
   const [cancelError, setCancelError] = createSignal<string | null>(null);
   const [cancelSuccess, setCancelSuccess] = createSignal(false);
 
+  const [deleteModalOpen, setDeleteModalOpen] = createSignal(false);
+  const [deleteAcknowledged, setDeleteAcknowledged] = createSignal(false);
+  const [deletingAccount, setDeletingAccount] = createSignal(false);
+  const [deleteError, setDeleteError] = createSignal<string | null>(null);
+
   onMount(() => {
     if (isServer) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && bookingToCancel() && !cancellingBooking()) {
-        closeCancelModal();
+      if (event.key === "Escape") {
+        if (bookingToCancel() && !cancellingBooking()) {
+          closeCancelModal();
+        } else if (deleteModalOpen() && !deletingAccount()) {
+          closeDeleteModal();
+        }
       }
     };
     document.addEventListener("keydown", handleKeyDown);
@@ -481,6 +495,58 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
     }
   };
 
+  const openDeleteModal = () => {
+    setDeleteAcknowledged(false);
+    setDeleteError(null);
+    setDeleteModalOpen(true);
+  };
+
+  const closeDeleteModal = () => {
+    if (deletingAccount()) return;
+    setDeleteModalOpen(false);
+    setDeleteAcknowledged(false);
+    setDeleteError(null);
+  };
+
+  const confirmDeleteAccount = async (event: SubmitEvent) => {
+    event.preventDefault();
+    if (deletingAccount() || !deleteAcknowledged()) return;
+
+    if (upcomingBookings().length > 0) {
+      setDeleteError(t(COPY.account.deleteBlockedUpcomingDesc));
+      return;
+    }
+
+    const deleteMutate =
+      props.deleteAccount ?? platform().apiClient?.account?.deleteAccount?.mutate;
+    if (!deleteMutate) {
+      setDeleteError(t(COPY.account.deleteGenericError));
+      return;
+    }
+
+    setDeletingAccount(true);
+    setDeleteError(null);
+
+    try {
+      await deleteMutate({ confirm: true });
+      setDeleteModalOpen(false);
+      props.onAccountDeleted();
+      await auth.signOut().catch(() => {});
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      if (msg.toLowerCase().includes("future")) {
+        setDeleteError(t(COPY.account.deleteBlockedUpcomingDesc));
+        if (props.initialOverview === undefined) {
+          void refetchOverview();
+        }
+      } else {
+        setDeleteError(msg || t(COPY.account.deleteGenericError));
+      }
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
+
   return (
     <div class="space-y-6">
       {/* Account Header Banner */}
@@ -701,142 +767,266 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
 
       {/* Profile Tab */}
       <Show when={activeTab() === "profile"}>
-        <form
-          onSubmit={handleSaveProfile}
-          class="rounded-3xl border border-stone-200 bg-white p-6 shadow-xs md:p-8"
-        >
-          <h2 class="text-lg font-semibold text-[#111111]">{t(COPY.account.profileTitle)}</h2>
+        <div class="space-y-6">
+          <form
+            onSubmit={handleSaveProfile}
+            class="rounded-3xl border border-stone-200 bg-white p-6 shadow-xs md:p-8"
+          >
+            <h2 class="text-lg font-semibold text-[#111111]">{t(COPY.account.profileTitle)}</h2>
 
-          <Show when={profileError()}>
-            {(err) => (
-              <div class="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
-                {err()}
+            <Show when={profileError()}>
+              {(err) => (
+                <div class="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+                  {err()}
+                </div>
+              )}
+            </Show>
+            <Show when={profileSaved()}>
+              <div class="mt-4 rounded-xl border border-[#d3edc4] bg-[#f5f9f2] px-4 py-2.5 text-xs text-[#36671b]">
+                {t(COPY.account.profileSavedNotice)}
               </div>
-            )}
-          </Show>
-          <Show when={profileSaved()}>
-            <div class="mt-4 rounded-xl border border-[#d3edc4] bg-[#f5f9f2] px-4 py-2.5 text-xs text-[#36671b]">
-              {t(COPY.account.profileSavedNotice)}
-            </div>
-          </Show>
+            </Show>
 
-          <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                for="profile-name"
-                class="block text-xs font-semibold tracking-wide text-[#555555] uppercase"
-              >
-                {t(COPY.auth.nameLabel)}
-              </label>
-              <input
-                id="profile-name"
-                type="text"
-                required
-                value={profileName()}
-                onInput={(e) => setProfileName(e.currentTarget.value)}
-                class="mt-1.5 w-full rounded-xl border border-stone-300 px-4 py-2.5 text-sm text-[#111111] focus:border-[#56ab29] focus:outline-none"
-              />
+            <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  for="profile-name"
+                  class="block text-xs font-semibold tracking-wide text-[#555555] uppercase"
+                >
+                  {t(COPY.auth.nameLabel)}
+                </label>
+                <input
+                  id="profile-name"
+                  type="text"
+                  required
+                  value={profileName()}
+                  onInput={(e) => setProfileName(e.currentTarget.value)}
+                  class="mt-1.5 w-full rounded-xl border border-stone-300 px-4 py-2.5 text-sm text-[#111111] focus:border-[#56ab29] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label
+                  for="profile-surname"
+                  class="block text-xs font-semibold tracking-wide text-[#555555] uppercase"
+                >
+                  {t(COPY.auth.surnameLabel)}
+                </label>
+                <input
+                  id="profile-surname"
+                  type="text"
+                  value={profileSurname()}
+                  onInput={(e) => setProfileSurname(e.currentTarget.value)}
+                  class="mt-1.5 w-full rounded-xl border border-stone-300 px-4 py-2.5 text-sm text-[#111111] focus:border-[#56ab29] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label
+                  for="profile-phone"
+                  class="block text-xs font-semibold tracking-wide text-[#555555] uppercase"
+                >
+                  {t(COPY.auth.phoneLabel)}
+                </label>
+                <input
+                  id="profile-phone"
+                  type="tel"
+                  value={profilePhone()}
+                  onInput={(e) => setProfilePhone(e.currentTarget.value)}
+                  class="mt-1.5 w-full rounded-xl border border-stone-300 px-4 py-2.5 text-sm text-[#111111] focus:border-[#56ab29] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label
+                  for="profile-locale"
+                  class="block text-xs font-semibold tracking-wide text-[#555555] uppercase"
+                >
+                  {t(COPY.account.preferredLocaleLabel)}
+                </label>
+                <select
+                  id="profile-locale"
+                  value={profileLocale()}
+                  onChange={(e) => setProfileLocale(e.currentTarget.value === "en" ? "en" : "es")}
+                  class="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm text-[#111111] focus:border-[#56ab29] focus:outline-none"
+                >
+                  <option value="es">Español</option>
+                  <option value="en">English</option>
+                </select>
+              </div>
+              <div>
+                <label
+                  for="profile-reminder"
+                  class="block text-xs font-semibold tracking-wide text-[#555555] uppercase"
+                >
+                  {t(COPY.account.bookReminderLabel)}
+                </label>
+                <select
+                  id="profile-reminder"
+                  value={bookReminder()}
+                  onChange={(e) =>
+                    setBookReminder(e.currentTarget.value === "push" ? "push" : "email")
+                  }
+                  class="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm text-[#111111] focus:border-[#56ab29] focus:outline-none"
+                >
+                  <option value="email">{t(COPY.account.channelEmail)}</option>
+                  <option value="push">{t(COPY.account.channelPush)}</option>
+                </select>
+              </div>
+              <div>
+                <label
+                  for="profile-promotions"
+                  class="block text-xs font-semibold tracking-wide text-[#555555] uppercase"
+                >
+                  {t(COPY.account.promotionsLabel)}
+                </label>
+                <select
+                  id="profile-promotions"
+                  value={promotionsPref()}
+                  onChange={(e) => {
+                    const val = e.currentTarget.value;
+                    setPromotionsPref(val === "push" || val === "none" ? val : "email");
+                  }}
+                  class="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm text-[#111111] focus:border-[#56ab29] focus:outline-none"
+                >
+                  <option value="email">{t(COPY.account.channelEmail)}</option>
+                  <option value="push">{t(COPY.account.channelPush)}</option>
+                  <option value="none">{t(COPY.account.channelNone)}</option>
+                </select>
+              </div>
             </div>
-            <div>
-              <label
-                for="profile-surname"
-                class="block text-xs font-semibold tracking-wide text-[#555555] uppercase"
-              >
-                {t(COPY.auth.surnameLabel)}
-              </label>
-              <input
-                id="profile-surname"
-                type="text"
-                value={profileSurname()}
-                onInput={(e) => setProfileSurname(e.currentTarget.value)}
-                class="mt-1.5 w-full rounded-xl border border-stone-300 px-4 py-2.5 text-sm text-[#111111] focus:border-[#56ab29] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label
-                for="profile-phone"
-                class="block text-xs font-semibold tracking-wide text-[#555555] uppercase"
-              >
-                {t(COPY.auth.phoneLabel)}
-              </label>
-              <input
-                id="profile-phone"
-                type="tel"
-                value={profilePhone()}
-                onInput={(e) => setProfilePhone(e.currentTarget.value)}
-                class="mt-1.5 w-full rounded-xl border border-stone-300 px-4 py-2.5 text-sm text-[#111111] focus:border-[#56ab29] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label
-                for="profile-locale"
-                class="block text-xs font-semibold tracking-wide text-[#555555] uppercase"
-              >
-                {t(COPY.account.preferredLocaleLabel)}
-              </label>
-              <select
-                id="profile-locale"
-                value={profileLocale()}
-                onChange={(e) => setProfileLocale(e.currentTarget.value === "en" ? "en" : "es")}
-                class="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm text-[#111111] focus:border-[#56ab29] focus:outline-none"
-              >
-                <option value="es">Español</option>
-                <option value="en">English</option>
-              </select>
-            </div>
-            <div>
-              <label
-                for="profile-reminder"
-                class="block text-xs font-semibold tracking-wide text-[#555555] uppercase"
-              >
-                {t(COPY.account.bookReminderLabel)}
-              </label>
-              <select
-                id="profile-reminder"
-                value={bookReminder()}
-                onChange={(e) =>
-                  setBookReminder(e.currentTarget.value === "push" ? "push" : "email")
-                }
-                class="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm text-[#111111] focus:border-[#56ab29] focus:outline-none"
-              >
-                <option value="email">{t(COPY.account.channelEmail)}</option>
-                <option value="push">{t(COPY.account.channelPush)}</option>
-              </select>
-            </div>
-            <div>
-              <label
-                for="profile-promotions"
-                class="block text-xs font-semibold tracking-wide text-[#555555] uppercase"
-              >
-                {t(COPY.account.promotionsLabel)}
-              </label>
-              <select
-                id="profile-promotions"
-                value={promotionsPref()}
-                onChange={(e) => {
-                  const val = e.currentTarget.value;
-                  setPromotionsPref(val === "push" || val === "none" ? val : "email");
-                }}
-                class="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm text-[#111111] focus:border-[#56ab29] focus:outline-none"
-              >
-                <option value="email">{t(COPY.account.channelEmail)}</option>
-                <option value="push">{t(COPY.account.channelPush)}</option>
-                <option value="none">{t(COPY.account.channelNone)}</option>
-              </select>
-            </div>
-          </div>
 
-          <div class="mt-6 flex justify-end">
-            <Button
-              variant="brand"
-              type="submit"
-              disabled={savingProfile()}
-              class="px-6 py-2.5 font-semibold"
-            >
-              {t(COPY.account.saveProfileButton)}
-            </Button>
-          </div>
-        </form>
+            <div class="mt-6 flex justify-end">
+              <Button
+                variant="brand"
+                type="submit"
+                disabled={savingProfile()}
+                class="px-6 py-2.5 font-semibold"
+              >
+                {t(COPY.account.saveProfileButton)}
+              </Button>
+            </div>
+          </form>
+
+          {/* GDPR Account Deletion Card */}
+          <Show when={user().role === "customer"}>
+            <div class="rounded-3xl border border-rose-200 bg-rose-50/40 p-6 shadow-xs md:p-8">
+              <h2 class="text-lg font-semibold text-rose-900">
+                {t(COPY.account.deleteSectionTitle)}
+              </h2>
+              <p class="mt-2 max-w-3xl text-sm leading-relaxed text-[#555555]">
+                {t(COPY.account.deleteSectionDesc)}
+              </p>
+
+              <Show when={upcomingBookings().length > 0}>
+                <div class="mt-4 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p class="font-semibold">{t(COPY.account.deleteBlockedUpcomingTitle)}</p>
+                    <p class="mt-1 opacity-90">{t(COPY.account.deleteBlockedUpcomingDesc)}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("bookings")}
+                    class="shrink-0 cursor-pointer rounded-xl border border-amber-300 bg-white px-4 py-2 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100"
+                  >
+                    {t(COPY.account.deleteViewBookingsCta)}
+                  </button>
+                </div>
+              </Show>
+
+              <div class="mt-5 flex justify-end">
+                <button
+                  type="button"
+                  disabled={upcomingBookings().length > 0}
+                  onClick={openDeleteModal}
+                  class="inline-flex cursor-pointer items-center justify-center rounded-xl border border-rose-300 bg-white px-5 py-2.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {t(COPY.account.deleteOpenButton)}
+                </button>
+              </div>
+            </div>
+          </Show>
+        </div>
+      </Show>
+
+      {/* Delete Account Confirmation Modal */}
+      <Show when={deleteModalOpen()}>
+        <div
+          class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-account-modal-title"
+        >
+          <button
+            type="button"
+            aria-label={t(COPY.account.deleteKeepButton)}
+            onClick={closeDeleteModal}
+            class="animate-backdrop-in fixed inset-0 cursor-pointer bg-black/60 backdrop-blur-xs"
+          />
+
+          <form
+            onSubmit={confirmDeleteAccount}
+            class="animate-fade-up relative z-10 w-full max-w-md overflow-hidden rounded-3xl border border-black/10 bg-white shadow-2xl"
+          >
+            <div class="bg-[#111111] px-6 py-5 text-[#eeeeee]">
+              <h3
+                id="delete-account-modal-title"
+                class="font-serif text-xl leading-tight font-normal text-white"
+              >
+                {t(COPY.account.deleteModalTitle)}
+              </h3>
+              <p class="mt-1.5 text-xs leading-relaxed text-[#eeeeee]/75">
+                {t(COPY.account.deleteModalSubtitle)}
+              </p>
+            </div>
+
+            <div class="space-y-4 p-6">
+              <p class="text-sm leading-relaxed text-[#444444]">
+                {t(COPY.account.deleteModalBody)}
+              </p>
+
+              <label class="flex cursor-pointer items-start gap-3 rounded-2xl border border-stone-200 bg-stone-50 p-3.5 text-xs leading-relaxed text-[#222222]">
+                <input
+                  type="checkbox"
+                  checked={deleteAcknowledged()}
+                  disabled={deletingAccount()}
+                  onChange={(e) => setDeleteAcknowledged(e.currentTarget.checked)}
+                  class="mt-0.5 h-4 w-4 shrink-0 rounded border-stone-300 accent-rose-600"
+                />
+                <span>{t(COPY.account.deleteConfirmCheckbox)}</span>
+              </label>
+
+              <Show when={deleteError()}>
+                {(err) => (
+                  <div
+                    role="alert"
+                    class="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
+                  >
+                    {err()}
+                  </div>
+                )}
+              </Show>
+
+              <div class="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row sm:justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={deletingAccount()}
+                  onClick={closeDeleteModal}
+                  class="px-4 py-2 text-xs font-semibold sm:text-sm"
+                >
+                  {t(COPY.account.deleteKeepButton)}
+                </Button>
+                <button
+                  type="submit"
+                  disabled={!deleteAcknowledged() || deletingAccount()}
+                  class="inline-flex cursor-pointer items-center justify-center rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-55 sm:text-sm"
+                >
+                  {deletingAccount()
+                    ? t(COPY.account.deleteDeletingButton)
+                    : t(COPY.account.deleteConfirmButton)}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
       </Show>
 
       {/* Cancel Booking Confirmation Modal */}
@@ -942,6 +1132,7 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
 export function DesktopAccountPage(props: DesktopAccountPageProps) {
   const { locale, t } = useLocale();
   const auth = useAuth();
+  const [accountDeleted, setAccountDeleted] = createSignal(false);
 
   const loginRedirectHref = () =>
     `${getLoginBasePath(locale())}?redirect=${encodeURIComponent(getAccountBasePath(locale()))}`;
@@ -958,45 +1149,72 @@ export function DesktopAccountPage(props: DesktopAccountPageProps) {
       <section class="bg-[#eeeeee] py-10 md:py-14">
         <div class="mx-auto max-w-[1200px] px-6 xl:px-8">
           <Suspense fallback={<AccountLoadingSkeleton />}>
-            <Show when={!auth.loading()} fallback={<AccountLoadingSkeleton />}>
-              <Show
-                when={auth.authenticated() && auth.user()}
-                fallback={
-                  <div class="mx-auto max-w-lg rounded-3xl border border-stone-200 bg-white p-8 text-center shadow-lg">
-                    <div class="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#d3edc4] text-[#36671b]">
-                      <svg
-                        class="h-6 w-6"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.8"
-                        aria-hidden="true"
-                      >
-                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                        <circle cx="12" cy="7" r="4" />
-                      </svg>
-                    </div>
-                    <h1 class="mt-4 text-2xl font-semibold text-[#111111]">
-                      {t(COPY.account.signInRequiredTitle)}
-                    </h1>
-                    <p class="mt-2 text-sm text-[#7d7d7d]">{t(COPY.account.signInRequiredDesc)}</p>
-                    <a
-                      href={loginRedirectHref()}
-                      class="mt-6 inline-flex items-center justify-center rounded-xl bg-[#56ab29] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#36671b]"
-                    >
-                      {t(COPY.account.signInRequiredCta)}
-                    </a>
+            <Show
+              when={!accountDeleted()}
+              fallback={
+                <div class="mx-auto max-w-lg rounded-3xl border border-stone-200 bg-white p-8 text-center shadow-lg">
+                  <div class="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#d3edc4] text-[#36671b]">
+                    ✓
                   </div>
-                }
-              >
-                {(user) => (
-                  <DesktopAccountPortal
-                    user={user}
-                    initialOverview={props.initialOverview}
-                    fetchOverview={props.fetchOverview}
-                    cancelBooking={props.cancelBooking}
-                  />
-                )}
+                  <h1 class="mt-4 text-2xl font-semibold text-[#111111]">
+                    {t(COPY.account.deletedDoneTitle)}
+                  </h1>
+                  <p class="mt-2 text-sm leading-relaxed text-[#555555]">
+                    {t(COPY.account.deletedDoneDesc)}
+                  </p>
+                  <a
+                    href={getLocaleBasePath(locale())}
+                    class="mt-6 inline-flex items-center justify-center rounded-xl bg-[#56ab29] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#36671b]"
+                  >
+                    {t(COPY.account.deletedDoneHomeCta)}
+                  </a>
+                </div>
+              }
+            >
+              <Show when={!auth.loading()} fallback={<AccountLoadingSkeleton />}>
+                <Show
+                  when={auth.authenticated() && auth.user()}
+                  fallback={
+                    <div class="mx-auto max-w-lg rounded-3xl border border-stone-200 bg-white p-8 text-center shadow-lg">
+                      <div class="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#d3edc4] text-[#36671b]">
+                        <svg
+                          class="h-6 w-6"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.8"
+                          aria-hidden="true"
+                        >
+                          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                          <circle cx="12" cy="7" r="4" />
+                        </svg>
+                      </div>
+                      <h1 class="mt-4 text-2xl font-semibold text-[#111111]">
+                        {t(COPY.account.signInRequiredTitle)}
+                      </h1>
+                      <p class="mt-2 text-sm text-[#7d7d7d]">
+                        {t(COPY.account.signInRequiredDesc)}
+                      </p>
+                      <a
+                        href={loginRedirectHref()}
+                        class="mt-6 inline-flex items-center justify-center rounded-xl bg-[#56ab29] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#36671b]"
+                      >
+                        {t(COPY.account.signInRequiredCta)}
+                      </a>
+                    </div>
+                  }
+                >
+                  {(user) => (
+                    <DesktopAccountPortal
+                      user={user}
+                      initialOverview={props.initialOverview}
+                      fetchOverview={props.fetchOverview}
+                      cancelBooking={props.cancelBooking}
+                      deleteAccount={props.deleteAccount}
+                      onAccountDeleted={() => setAccountDeleted(true)}
+                    />
+                  )}
+                </Show>
               </Show>
             </Show>
           </Suspense>

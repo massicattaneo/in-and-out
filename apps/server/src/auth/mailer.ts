@@ -653,3 +653,36 @@ export function buildNewsletterWelcomeEmailMessage(params: {
     },
   };
 }
+
+/** Builds a localized GDPR confirmation email sent after a customer deletes their account. */
+export function buildAccountDeletedEmailMessage(params: {
+  email: string;
+  name?: string | null;
+  locale: "es" | "en";
+}): SendEmailPayload {
+  const isEn = params.locale === "en";
+  const greetingName = params.name?.trim() || (isEn ? "there" : "");
+  const subject = isEn ? "Account deleted · In&Out Belleza" : "Cuenta eliminada · In&Out Belleza";
+
+  const text = isEn
+    ? `Hi${greetingName ? ` ${greetingName}` : ""},\n\nWe confirm that your In&Out Belleza account, saved personal profile details, and newsletter preferences have been deleted/anonymized in accordance with GDPR.\n\nIf you decide to visit us again in the future, you are welcome to create a new account at any time.`
+    : `Hola${greetingName ? ` ${greetingName}` : ""},\n\nTe confirmamos que tu cuenta de In&Out Belleza, tus datos personales de perfil y tu suscripción a la newsletter han sido eliminados o anonimizados conforme al RGPD.\n\nSi en el futuro deseas volver a reservar con nosotros, podrás crear una nueva cuenta cuando quieras.`;
+
+  const html = wrapEmailLayout(
+    isEn ? "Account deleted · GDPR confirmation" : "Cuenta eliminada · Confirmación RGPD",
+    isEn
+      ? `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;">Hi${greetingName ? ` <strong>${escapeHtml(greetingName)}</strong>` : ""},</p>
+         <p style="margin:0 0 14px;font-size:14px;color:#555555;line-height:1.6;">We confirm that your <strong>In&amp;Out Belleza Málaga</strong> account, saved personal profile data, active sessions, and newsletter subscription have been permanently deleted or anonymized.</p>
+         <p style="margin:0;font-size:13px;color:#7d7d7d;line-height:1.5;">You are always welcome to create a new account whenever you wish to visit us again.</p>`
+      : `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;">Hola${greetingName ? ` <strong>${escapeHtml(greetingName)}</strong>` : ""},</p>
+         <p style="margin:0 0 14px;font-size:14px;color:#555555;line-height:1.6;">Te confirmamos que tu cuenta en <strong>In&amp;Out Belleza Málaga</strong>, tus datos personales de perfil, sesiones activas y suscripción a la newsletter han sido eliminados o anonimizados de forma permanente.</p>
+         <p style="margin:0;font-size:13px;color:#7d7d7d;line-height:1.5;">Siempre que desees volver a visitarnos podrás crear una nueva cuenta en cualquier momento.</p>`,
+  );
+
+  return {
+    to: params.email,
+    subject,
+    text,
+    html,
+  };
+}

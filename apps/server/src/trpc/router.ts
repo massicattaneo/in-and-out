@@ -4,6 +4,7 @@ import {
   cancelBookingInputSchema,
   checkoutQuoteInputSchema,
   createBookingInputSchema,
+  deleteCustomerAccountInputSchema,
   dismissFeedbackInputSchema,
   newsPageInputSchema,
   newsletterRequestUnsubscribeInputSchema,
@@ -48,6 +49,7 @@ import {
 import { PAYCOMET_JET_IFRAME_BASE_URL } from "../payments/sabadell.js";
 import { createNewsletterTokenService } from "../newsletter/tokens.js";
 import {
+  deleteCustomerAccount,
   fetchCustomerAccountOverview,
   resolveAuthenticatedCustomer,
   updateCustomerProfile,
@@ -157,6 +159,20 @@ export const appRouter = router({
             })
             .run()
             .map(({ profile }) => profile),
+        );
+      }),
+    deleteAccount: protectedProcedure
+      .input(deleteCustomerAccountInputSchema)
+      .mutation(({ ctx }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "deleted",
+              execute: ({ mongodb, customer }) =>
+                deleteCustomerAccount(mongodb, customer, { mailer: ctx.mailer }),
+            })
+            .run()
+            .map(({ deleted }) => deleted),
         );
       }),
   }),

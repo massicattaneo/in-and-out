@@ -1358,6 +1358,56 @@ export const COPY = {
     upcomingReminderToday: { es: "hoy", en: "today" },
     upcomingReminderTomorrow: { es: "mañana", en: "tomorrow" },
     upcomingReminderAction: { es: "Ver cita", en: "View" },
+    deleteSectionTitle: { es: "Eliminar cuenta (RGPD)", en: "Delete account (GDPR)" },
+    deleteSectionDesc: {
+      es: "Puedes eliminar tu cuenta de clienta de forma permanente. Borraremos tus credenciales, sesiones activas, suscripción a la newsletter y anonimizaremos tus datos personales de perfil. Los justificantes contables requeridos por ley se conservarán anonimizados.",
+      en: "You can permanently delete your client account. We will erase your credentials, active sessions, and newsletter subscription, and anonymize your personal profile details. Legally required billing records are retained anonymously.",
+    },
+    deleteBlockedUpcomingTitle: {
+      es: "Tienes citas pendientes",
+      en: "You have upcoming appointments",
+    },
+    deleteBlockedUpcomingDesc: {
+      es: "No puedes eliminar tu cuenta mientras tengas citas futuras programadas. Cancélalas primero o contacta con tu centro.",
+      en: "You cannot delete your account while you have upcoming appointments scheduled. Please cancel them first or contact your studio.",
+    },
+    deleteViewBookingsCta: {
+      es: "Ver mis citas pendientes",
+      en: "View upcoming appointments",
+    },
+    deleteOpenButton: { es: "Eliminar mi cuenta", en: "Delete my account" },
+    deleteModalTitle: {
+      es: "¿Eliminar cuenta definitivamente?",
+      en: "Permanently delete your account?",
+    },
+    deleteModalSubtitle: {
+      es: "Esta acción es irreversible y cerrará tu sesión inmediatamente.",
+      en: "This action cannot be undone and will sign you out immediately.",
+    },
+    deleteModalBody: {
+      es: "Se eliminará tu acceso, sesiones activas y suscripción a la newsletter, y se anonimizarán tus datos personales asociados.",
+      en: "Your login access, active sessions, and newsletter subscription will be erased, and associated personal profile details will be anonymized.",
+    },
+    deleteConfirmCheckbox: {
+      es: "Entiendo que esta acción es permanente y eliminará mis datos personales.",
+      en: "I understand this action is permanent and will erase my personal data.",
+    },
+    deleteKeepButton: { es: "Cancelar", en: "Cancel" },
+    deleteConfirmButton: { es: "Eliminar definitivamente", en: "Delete permanently" },
+    deleteDeletingButton: { es: "Eliminando...", en: "Deleting..." },
+    deleteGenericError: {
+      es: "No se pudo eliminar la cuenta. Inténtalo de nuevo o contacta con tu centro.",
+      en: "Could not delete your account. Please try again or contact your studio.",
+    },
+    deletedDoneTitle: {
+      es: "Cuenta eliminada correctamente",
+      en: "Account permanently deleted",
+    },
+    deletedDoneDesc: {
+      es: "Hemos eliminado tu cuenta, revocado tus sesiones y anonimizado tus datos personales conforme al RGPD. Te hemos enviado un correo de confirmación.",
+      en: "Your account has been removed, active sessions revoked, and personal data anonymized in accordance with GDPR. A confirmation email has been sent.",
+    },
+    deletedDoneHomeCta: { es: "Volver al inicio", en: "Back to home" },
   },
   booking: {
     seoTitle: {

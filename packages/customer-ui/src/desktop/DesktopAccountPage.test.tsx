@@ -571,4 +571,135 @@ describe("DesktopAccountPage", () => {
     expect(document.cookie).toContain(`${PREFERRED_LOCALE_COOKIE_NAME}=es`);
     expect(history.get()).toBe("/es/mi-cuenta");
   });
+
+  it("blocks GDPR account deletion when upcoming appointments exist and deletes after confirmation when none remain", async () => {
+    const futureBooking = {
+      ...SAMPLE_OVERVIEW.bookings[0]!,
+      id: "bkg-future-del",
+      start: Date.now() + 86_400_000,
+      end: Date.now() + 88_200_000,
+    };
+    const pastBooking = {
+      ...SAMPLE_OVERVIEW.bookings[1]!,
+      id: "bkg-past-del",
+      start: Date.now() - 86_400_000,
+      end: Date.now() - 84_600_000,
+    };
+
+    const signOutFn = vi.fn(async () => ({ data: { success: true }, error: null }));
+    const deleteAccountMutate = vi.fn(async () => ({ deleted: true as const }));
+    const apiClient = {
+      account: {
+        deleteAccount: { mutate: deleteAccountMutate },
+      },
+    } as unknown as ApiClient;
+
+    // Case 1: Upcoming booking blocks account deletion and links back to upcoming bookings tab
+    const blockedHistory = createMemoryHistory();
+    blockedHistory.set({ value: "/es/mi-cuenta" });
+
+    const blockedScreen = render(() => (
+      <CustomerPlatformProvider
+        adapter={{ platform: "web", apiClient, authClient: { signOut: signOutFn } as never }}
+      >
+        <MemoryRouter
+          history={blockedHistory}
+          root={(routeProps) => (
+            <DesktopShell
+              initialLocale="es"
+              initialAuth={{
+                authenticated: true,
+                user: SAMPLE_USER,
+                providers: { google: false, apple: false },
+              }}
+              initialCenters={[]}
+              initialTreatments={[]}
+              initialMostRequested={[]}
+              initialBonuses={[]}
+            >
+              {routeProps.children}
+            </DesktopShell>
+          )}
+        >
+          <Route
+            path="/es/mi-cuenta"
+            component={() => (
+              <DesktopAccountPage
+                initialOverview={{ ...SAMPLE_OVERVIEW, bookings: [futureBooking, pastBooking] }}
+              />
+            )}
+          />
+        </MemoryRouter>
+      </CustomerPlatformProvider>
+    ));
+
+    await blockedScreen.getByRole("tab", { name: /Perfil/i }).click();
+    await expect.element(blockedScreen.getByText(/Tienes citas pendientes/i)).toBeVisible();
+    await expect
+      .element(blockedScreen.getByRole("button", { name: /Eliminar mi cuenta/i }))
+      .toBeDisabled();
+
+    await blockedScreen.getByRole("button", { name: /Ver mis citas pendientes/i }).click();
+    await expect
+      .element(blockedScreen.getByRole("tab", { name: /^Citas\s*1$/i }))
+      .toHaveAttribute("aria-selected", "true");
+    blockedScreen.unmount();
+
+    // Case 2: Only past bookings exist -> opens confirmation modal, requires acknowledgment, deletes account
+    const okHistory = createMemoryHistory();
+    okHistory.set({ value: "/es/mi-cuenta" });
+
+    const okScreen = render(() => (
+      <CustomerPlatformProvider
+        adapter={{ platform: "web", apiClient, authClient: { signOut: signOutFn } as never }}
+      >
+        <MemoryRouter
+          history={okHistory}
+          root={(routeProps) => (
+            <DesktopShell
+              initialLocale="es"
+              initialAuth={{
+                authenticated: true,
+                user: SAMPLE_USER,
+                providers: { google: false, apple: false },
+              }}
+              initialCenters={[]}
+              initialTreatments={[]}
+              initialMostRequested={[]}
+              initialBonuses={[]}
+            >
+              {routeProps.children}
+            </DesktopShell>
+          )}
+        >
+          <Route
+            path="/es/mi-cuenta"
+            component={() => (
+              <DesktopAccountPage
+                initialOverview={{ ...SAMPLE_OVERVIEW, bookings: [pastBooking] }}
+              />
+            )}
+          />
+        </MemoryRouter>
+      </CustomerPlatformProvider>
+    ));
+
+    await okScreen.getByRole("tab", { name: /Perfil/i }).click();
+    await okScreen.getByRole("button", { name: /Eliminar mi cuenta/i }).click();
+
+    const confirmBtn = okScreen.getByRole("button", { name: /Eliminar definitivamente/i });
+    await expect.element(confirmBtn).toBeDisabled();
+
+    await okScreen
+      .getByRole("checkbox", { name: /Entiendo que esta acción es permanente/i })
+      .click();
+    await expect.element(confirmBtn).toBeEnabled();
+    await confirmBtn.click();
+
+    await expect
+      .element(okScreen.getByRole("heading", { level: 1, name: /Cuenta eliminada correctamente/i }))
+      .toBeVisible();
+    expect(deleteAccountMutate).toHaveBeenCalledWith({ confirm: true });
+    expect(signOutFn).toHaveBeenCalledTimes(1);
+  });
 });

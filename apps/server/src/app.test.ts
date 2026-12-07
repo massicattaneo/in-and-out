@@ -172,12 +172,16 @@ function createFakeDb(): Db {
           }),
           find: () => ({
             toArray: async () => [],
+            limit: () => ({
+              toArray: async () => [],
+            }),
             sort: () => ({
               limit: () => ({
                 toArray: async () => [],
               }),
             }),
           }),
+          updateMany: async () => ({ modifiedCount: 0 }),
         };
       }
       if (name === "settings") {
@@ -236,6 +240,12 @@ function createFakeDb(): Db {
             role: "customer",
           }),
           updateOne: async () => ({ modifiedCount: 1 }),
+          deleteMany: async () => ({ deletedCount: 1 }),
+        };
+      }
+      if (name === "session" || name === "account" || name === "verification") {
+        return {
+          deleteMany: async () => ({ deletedCount: 1 }),
         };
       }
       if (name === "users") {
@@ -249,6 +259,12 @@ function createFakeDb(): Db {
         return {
           findOne: async (filter: { email?: string }) =>
             filter.email ? (newsletterSubscribers.get(filter.email) ?? null) : null,
+          deleteMany: async (filter: { email?: string }) => {
+            if (filter.email && newsletterSubscribers.delete(filter.email)) {
+              return { deletedCount: 1 };
+            }
+            return { deletedCount: 0 };
+          },
           updateOne: async (
             filter: { email: string },
             update: { $set?: Record<string, unknown>; $setOnInsert?: Record<string, unknown> },
@@ -950,5 +966,42 @@ describe("server app", () => {
     expect(getRedirect.headers.get("location")).toBe(
       `https://inandoutbelleza.es/en/newsletter?action=unsubscribe&token=${encodeURIComponent(unsubToken)}`,
     );
+  });
+
+  it("supports trpc account.deleteAccount when authenticated customer has no upcoming bookings", async () => {
+    const db = createFakeDb();
+    const sentEmails: SendEmailPayload[] = [];
+    const mailer: AuthMailer = {
+      isConfigured: true,
+      sendEmail: async (payload) => {
+        sentEmails.push(payload);
+      },
+    };
+    const caller = createTestCaller(db, {
+      mailer,
+      session: {
+        session: {
+          id: "sess-del",
+          userId: "ba-1",
+          token: "tok-del",
+          expiresAt: new Date(Date.now() + 3600_000),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        user: {
+          id: "ba-1",
+          email: "lucia@example.com",
+          name: "Lucia",
+          emailVerified: true,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      } as unknown as TrpcContext["session"],
+    });
+
+    const deleted = await caller.account.deleteAccount({ confirm: true });
+    expect(deleted).toEqual({ deleted: true });
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0]?.to).toBe("lucia@example.com");
   });
 });

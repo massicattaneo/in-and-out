@@ -1,14 +1,20 @@
 import {
+  apiError,
+  deleteCustomerAccountResponseSchema,
   legacyUserDocSchema,
+  type ApiError,
   type AuthSessionUser,
   type CustomerAccountOverview,
   type CustomerBonusSummary,
   type CustomerBookingSummary,
   type CustomerOrderSummary,
+  type DeleteCustomerAccountResponse,
   type LegacyUserDoc,
   type UpdateCustomerProfileInput,
 } from "@in-and-out/domain";
 import { ObjectId, type Db, type Document } from "mongodb";
+import { ResultAsync } from "neverthrow";
+import { buildAccountDeletedEmailMessage, type AuthMailer } from "../auth/mailer.js";
 import { syncNewsletterSubscriberFromProfile } from "./newsletter.js";
 
 export function normalizeEmail(email: string): string {
@@ -414,4 +420,222 @@ export async function fetchCustomerAccountOverview(
       .map(mapOrderDoc)
       .filter((item): item is CustomerOrderSummary => item !== null),
   };
+}
+
+export class AccountDeletionBlockedError extends Error {
+  constructor(
+    public readonly code: "CONFLICT" | "FORBIDDEN",
+    public readonly reasonCode: "FUTURE_BOOKINGS_EXIST" | "STAFF_ACCOUNT_FORBIDDEN",
+    message: string,
+  ) {
+    super(message);
+    this.name = "AccountDeletionBlockedError";
+  }
+}
+
+function buildCaseInsensitiveBookingClientMatch(customer: {
+  email: string;
+  emailVerified: boolean;
+  legacyUserId: string | null;
+}): Record<string, unknown> | null {
+  if (!customer.emailVerified) return null;
+  const normalized = normalizeEmail(customer.email);
+  const clauses: Record<string, unknown>[] = [];
+  if (normalized) {
+    const caseInsensitive = new RegExp(`^${escapeRegex(normalized)}$`, "i");
+    clauses.push({ email: normalized }, { email: caseInsensitive });
+  }
+  if (customer.legacyUserId) {
+    clauses.push({ clientId: customer.legacyUserId });
+  }
+  if (clauses.length === 0) return null;
+  return clauses.length === 1 ? clauses[0]! : { $or: clauses };
+}
+
+/** Ensures a customer can self-delete (customer role only, with zero upcoming bookings). */
+export async function assertCustomerEligibleForDeletion(
+  db: Db,
+  customer: Pick<AuthSessionUser, "role" | "email" | "emailVerified" | "legacyUserId">,
+  nowMs = Date.now(),
+): Promise<void> {
+  if (customer.role !== "customer") {
+    throw new AccountDeletionBlockedError(
+      "FORBIDDEN",
+      "STAFF_ACCOUNT_FORBIDDEN",
+      "Staff and admin accounts cannot be self-deleted",
+    );
+  }
+
+  const bookingMatch = buildCaseInsensitiveBookingClientMatch(customer);
+  if (!bookingMatch) return;
+
+  const futureBookings = await db
+    .collection("bookings")
+    .find({
+      ...bookingMatch,
+      start: { $gt: nowMs },
+    })
+    .limit(1)
+    .toArray();
+
+  if (futureBookings.length > 0) {
+    throw new AccountDeletionBlockedError(
+      "CONFLICT",
+      "FUTURE_BOOKINGS_EXIST",
+      "Cannot delete account while future appointments exist",
+    );
+  }
+}
+
+/** Anonymizes legacy studio customer PII and removes newsletter subscriptions after Better Auth account deletion. */
+export async function purgeCustomerDataAfterDeletion(
+  db: Db,
+  target: {
+    id: string;
+    email: string;
+    legacyUserId: string | null;
+    emailVerified: boolean;
+    preferredLocale: "es" | "en" | null;
+    name: string;
+  },
+  options: { mailer?: AuthMailer; nowMs?: number } = {},
+): Promise<void> {
+  const nowMs = options.nowMs ?? Date.now();
+  const normalizedEmail = normalizeEmail(target.email);
+
+  if (target.emailVerified) {
+    const legacyClauses: Record<string, unknown>[] = [];
+    if (target.legacyUserId) {
+      if (ObjectId.isValid(target.legacyUserId)) {
+        legacyClauses.push(
+          { _id: new ObjectId(target.legacyUserId) },
+          { _id: target.legacyUserId as unknown as ObjectId },
+        );
+      } else {
+        legacyClauses.push({ _id: target.legacyUserId as unknown as ObjectId });
+      }
+    }
+    if (normalizedEmail) {
+      const caseInsensitive = new RegExp(`^${escapeRegex(normalizedEmail)}$`, "i");
+      legacyClauses.push(
+        { email: normalizedEmail },
+        { email: caseInsensitive },
+        { _email: normalizedEmail },
+      );
+    }
+
+    if (legacyClauses.length > 0) {
+      await db.collection("users").updateMany(
+        {
+          deleted: { $ne: true },
+          $or: legacyClauses,
+        },
+        {
+          $set: {
+            deleted: true,
+            deletedAt: nowMs,
+            active: false,
+            privacy: false,
+            email: "",
+            _email: "",
+            name: "Cuenta eliminada",
+            surname: "",
+            tel: "",
+            hash: "",
+            activationCode: "",
+            notes: "",
+            ip: "",
+            fb_id: "",
+            fb_cardId: "",
+            notifications: {
+              bookReminder: "email",
+              promotions: "none",
+              news: "none",
+            },
+            lastActionOnline: nowMs,
+          },
+        },
+      );
+    }
+
+    const pastBookingMatch = buildCaseInsensitiveBookingClientMatch(target);
+    if (pastBookingMatch) {
+      await db
+        .collection("bookings")
+        .updateMany(
+          {
+            ...pastBookingMatch,
+            start: { $lte: nowMs },
+          },
+          { $set: { email: "" } },
+        )
+        .catch(() => {});
+    }
+
+    if (normalizedEmail) {
+      await db
+        .collection("newsletter_subscribers")
+        .deleteMany({ email: normalizedEmail })
+        .catch(() => {});
+    }
+
+    if (options.mailer && normalizedEmail) {
+      await options.mailer
+        .sendEmail(
+          buildAccountDeletedEmailMessage({
+            email: normalizedEmail,
+            name: target.name,
+            locale: target.preferredLocale === "en" ? "en" : "es",
+          }),
+        )
+        .catch(() => {});
+    }
+  }
+}
+
+/** Deletes a customer's Better Auth credentials/sessions and GDPR-anonymizes linked legacy PII. */
+export function deleteCustomerAccount(
+  db: Db,
+  customer: AuthSessionUser,
+  options: { mailer?: AuthMailer; nowMs?: number } = {},
+): ResultAsync<DeleteCustomerAccountResponse, ApiError> {
+  const nowMs = options.nowMs ?? Date.now();
+
+  return ResultAsync.fromPromise(
+    (async () => {
+      await assertCustomerEligibleForDeletion(db, customer, nowMs);
+
+      const userIdValues: Array<string | ObjectId> = ObjectId.isValid(customer.id)
+        ? [customer.id, new ObjectId(customer.id)]
+        : [customer.id];
+
+      await db.collection("session").deleteMany({ userId: { $in: userIdValues } });
+      await db.collection("account").deleteMany({ userId: { $in: userIdValues } });
+      await db
+        .collection("verification")
+        .deleteMany({ value: { $in: userIdValues } })
+        .catch(() => {});
+      await db.collection("user").deleteMany(buildMongoIdFilter(customer.id));
+
+      await purgeCustomerDataAfterDeletion(db, customer, { mailer: options.mailer, nowMs });
+
+      return deleteCustomerAccountResponseSchema.parse({ deleted: true });
+    })(),
+    (error) => {
+      if (error instanceof AccountDeletionBlockedError) {
+        return apiError({
+          code: error.code,
+          message: error.message,
+          service: "account",
+          originalError: error,
+        });
+      }
+      return apiError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Failed to delete customer account",
+        service: "account",
+        originalError: error,
+      });
+    },
+  );
 }

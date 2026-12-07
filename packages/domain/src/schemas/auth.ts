@@ -89,3 +89,13 @@ export const updateCustomerProfileInputSchema = z.object({
   notifications: legacyUserNotificationsSchema.optional(),
 });
 export type UpdateCustomerProfileInput = z.infer<typeof updateCustomerProfileInputSchema>;
+
+export const deleteCustomerAccountInputSchema = z.object({
+  confirm: z.literal(true),
+});
+export type DeleteCustomerAccountInput = z.infer<typeof deleteCustomerAccountInputSchema>;
+
+export const deleteCustomerAccountResponseSchema = z.object({
+  deleted: z.literal(true),
+});
+export type DeleteCustomerAccountResponse = z.infer<typeof deleteCustomerAccountResponseSchema>;
