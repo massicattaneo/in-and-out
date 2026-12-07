@@ -13,6 +13,7 @@ import {
   type RouteSectionProps,
 } from "@solidjs/router";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { CajaPage } from "./pages/CajaPage";
 import { ClientesPage } from "./pages/ClientesPage";
 import { InicioPage } from "./pages/InicioPage";
 
@@ -270,6 +271,16 @@ export function DesktopApp(props: DesktopAppProps = {}) {
               >
                 Clientes
               </A>
+              <Show when={authState()?.user?.kind !== "worker"}>
+                <A
+                  href="/caja"
+                  activeClass="bg-white/15 text-white"
+                  inactiveClass="text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
+                  class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
+                >
+                  Caja
+                </A>
+              </Show>
             </nav>
 
             <button
@@ -512,6 +523,11 @@ export function DesktopApp(props: DesktopAppProps = {}) {
   );
 
   const ClientesShell = () => <ClientesPage desktopClient={desktopClient()} />;
+  const CajaShell = () => (
+    <Show when={authState()?.user?.kind !== "worker"} fallback={<Navigate href="/" />}>
+      <CajaPage desktopClient={desktopClient()} />
+    </Show>
+  );
 
   const renderRoutes = () => (
     <>
@@ -520,6 +536,7 @@ export function DesktopApp(props: DesktopAppProps = {}) {
         <Route path="/" component={() => null} />
         <Route path="/:id" component={() => null} />
       </Route>
+      <Route path="/caja" component={CajaShell} />
       <Route path="*" component={() => <Navigate href="/" />} />
     </>
   );

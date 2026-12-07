@@ -42,6 +42,49 @@ function createDesktopCaller(
 function createDesktopFakeDb(): Db {
   const otpChallenges = new Map<string, Record<string, unknown>>();
   const desktopSessions = new Map<string, Record<string, unknown>>();
+  const cashDocs: Array<Record<string, unknown>> = [
+    {
+      _id: "cash-prev-salitre",
+      amount: 1000,
+      clientId: "",
+      date: Date.UTC(2026, 11, 1, 10, 0),
+      description: "Saldo previo",
+      type: "efectivo",
+      user: "salitre",
+      cart: [],
+    },
+    {
+      _id: "cash-prev-buena",
+      amount: 300,
+      clientId: "",
+      date: Date.UTC(2026, 11, 1, 10, 0),
+      description: "Saldo previo buena",
+      type: "efectivo",
+      user: "buenaventura",
+      cart: [],
+    },
+    {
+      _id: "cash-day-billed",
+      amount: 55,
+      clientId: "cli-2",
+      date: Date.UTC(2026, 11, 7, 11, 0),
+      description: "Limpieza facial",
+      type: "tarjeta",
+      user: "salitre",
+      billNumber: "14000123",
+      cart: ["TRT-101"],
+    },
+    {
+      _id: "cash-day-online",
+      amount: 80,
+      clientId: "cli-1",
+      date: Date.UTC(2026, 11, 7, 12, 0),
+      description: "Compra online",
+      type: "sabadell",
+      user: "online",
+      cart: ["PRD-1"],
+    },
+  ];
   const activeClients: Array<Record<string, unknown> & { _id: string; name: string }> = [
     {
       _id: "cli-2",
@@ -312,6 +355,92 @@ function createDesktopFakeDb(): Db {
                 },
               ],
             }),
+          }),
+        };
+      }
+      if (name === "settings") {
+        return {
+          findOne: async () => ({
+            _id: "settings-1",
+            freeChargeLimit: 50,
+            sendingCharge: 6,
+            bookingOnlineEnabled: true,
+            cashAdjustments: {
+              salitre: 3500,
+              buenaventura: 200,
+            },
+            minDaysHolidayRequest: 7,
+          }),
+        };
+      }
+      if (name === "cash") {
+        const matchesIdFilter = (
+          doc: Record<string, unknown>,
+          filter: { $or?: Array<{ _id?: unknown }>; _id?: unknown },
+        ) => {
+          const ids = filter.$or
+            ? filter.$or.map((entry) => String(entry._id))
+            : filter._id
+              ? [String(filter._id)]
+              : [];
+          return ids.includes(String(doc._id));
+        };
+        const matchesCashQuery = (
+          doc: Record<string, unknown>,
+          filter: Record<string, unknown>,
+        ): boolean => {
+          for (const [key, val] of Object.entries(filter)) {
+            if (key === "user" && val && typeof val === "object" && "$in" in val) {
+              const allowed = (val as { $in: string[] }).$in;
+              if (!allowed.includes(String(doc.user))) return false;
+            } else if (key === "date" && val && typeof val === "object") {
+              const range = val as { $gte?: number; $lte?: number };
+              const docDate = Number(doc.date);
+              if (range.$gte !== undefined && docDate < range.$gte) return false;
+              if (range.$lte !== undefined && docDate > range.$lte) return false;
+            } else if (doc[key] !== val) {
+              return false;
+            }
+          }
+          return true;
+        };
+        return {
+          findOne: async (filter: { $or?: Array<{ _id?: unknown }>; _id?: unknown }) =>
+            cashDocs.find((c) => matchesIdFilter(c, filter)) ?? null,
+          insertOne: async (doc: Record<string, unknown>) => {
+            cashDocs.push({ ...doc, _id: String(doc._id) });
+            return { insertedId: doc._id };
+          },
+          updateOne: async (
+            filter: { $or?: Array<{ _id?: unknown }>; _id?: unknown },
+            update: { $set?: Record<string, unknown> },
+          ) => {
+            const index = cashDocs.findIndex((c) => matchesIdFilter(c, filter));
+            if (index === -1) return { matchedCount: 0, modifiedCount: 0 };
+            cashDocs[index] = { ...cashDocs[index]!, ...(update.$set ?? {}) };
+            return { matchedCount: 1, modifiedCount: 1 };
+          },
+          deleteOne: async (filter: { $or?: Array<{ _id?: unknown }>; _id?: unknown }) => {
+            const index = cashDocs.findIndex((c) => matchesIdFilter(c, filter));
+            if (index === -1) return { deletedCount: 0 };
+            cashDocs.splice(index, 1);
+            return { deletedCount: 1 };
+          },
+          find: (filter: Record<string, unknown>) => {
+            const matched = cashDocs.filter((c) => matchesCashQuery(c, filter));
+            return {
+              sort: () => ({
+                toArray: async () => [...matched].sort((a, b) => Number(b.date) - Number(a.date)),
+              }),
+            };
+          },
+          aggregate: (pipeline: Array<{ $match?: Record<string, unknown> }>) => ({
+            toArray: async () => {
+              const match = pipeline.find((stage) => stage.$match)?.$match ?? {};
+              const matched = cashDocs.filter((c) => matchesCashQuery(c, match));
+              const total = matched.reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
+              return matched.length > 0 ? [{ _id: null, total }] : [];
+            },
           }),
         };
       }
@@ -710,5 +839,188 @@ describe("desktopRouter", () => {
       result: { data: Array<{ id: string }> };
     };
     expect(body.result.data.map((c) => c.id)).toEqual(["salitre", "buenaventura"]);
+  });
+
+  it("enforces center/admin access on cash routes and computes drawer summaries, CRUD, and deposits", async () => {
+    const db = createDesktopFakeDb();
+    const tokenService = createDesktopSessionTokenService("cash-test-secret");
+
+    const anonCaller = createDesktopCaller(db, { desktopSessionTokens: tokenService });
+    await expect(anonCaller.cash.day({ date: "2026-12-07" })).rejects.toThrow(
+      "Desktop authentication required",
+    );
+
+    // Worker account is blocked from cash routes
+    const workerSigned = tokenService.signSession({
+      userId: "641f447ae6e56816dae57001",
+      adminLevel: 1,
+    });
+    await db.collection("desktop_sessions").insertOne({
+      sid: workerSigned.payload.sid,
+      userId: workerSigned.payload.userId,
+      kind: workerSigned.payload.kind,
+      subject: workerSigned.payload.subject,
+      adminLevel: workerSigned.payload.adminLevel,
+      createdAtMs: workerSigned.payload.iat,
+      expiresAtMs: workerSigned.payload.exp,
+      revokedAtMs: null,
+    });
+    const workerCaller = createDesktopCaller(db, {
+      desktopSession: workerSigned.payload,
+      desktopSessionTokens: tokenService,
+    });
+    await expect(workerCaller.cash.day({ date: "2026-12-07" })).rejects.toThrow(
+      "Insufficient desktop permissions",
+    );
+
+    // Center account (salitre) only sees salitre and cannot touch buenaventura or billed/online entries
+    const salitreSigned = tokenService.signSession({ userId: "salitre", adminLevel: 0 });
+    await db.collection("desktop_sessions").insertOne({
+      sid: salitreSigned.payload.sid,
+      userId: salitreSigned.payload.userId,
+      kind: salitreSigned.payload.kind,
+      subject: salitreSigned.payload.subject,
+      adminLevel: salitreSigned.payload.adminLevel,
+      createdAtMs: salitreSigned.payload.iat,
+      expiresAtMs: salitreSigned.payload.exp,
+      revokedAtMs: null,
+    });
+    const salitreCaller = createDesktopCaller(db, {
+      desktopSession: salitreSigned.payload,
+      desktopSessionTokens: tokenService,
+    });
+
+    const initialDay = await salitreCaller.cash.day({ date: "2026-12-07" });
+    expect(initialDay.isMultipleCenter).toBe(false);
+    expect(initialDay.editableCenters.map((c) => c.id)).toEqual(["salitre"]);
+    expect(initialDay.summaries).toHaveLength(1);
+    // Salitre prior cash = 1000 + adjustment 3500 = 4500 -> capped at 4000
+    expect(initialDay.summaries[0]).toMatchObject({
+      centerId: "salitre",
+      card: 55,
+      cash: 0,
+      actualCashBeforeToday: 4000,
+      totalDrawerCash: 4000,
+    });
+    expect(initialDay.entries[0]?.canModify).toBe(false); // billed entry
+
+    // Cannot create cash in another center
+    await expect(
+      salitreCaller.cash.create({
+        amount: 20,
+        clientId: "",
+        date: madridLocalToUtcMs("2026-12-07", 14),
+        description: "Test",
+        type: "efectivo",
+        user: "buenaventura",
+      }),
+    ).rejects.toThrow("No tienes permisos");
+
+    // Cannot edit/delete billed entry
+    await expect(
+      salitreCaller.cash.update({
+        id: "cash-day-billed",
+        amount: 60,
+        date: madridLocalToUtcMs("2026-12-07", 11),
+        description: "Edit billed",
+        type: "tarjeta",
+        user: "salitre",
+      }),
+    ).rejects.toThrow("No se puede modificar un movimiento facturado u online");
+    await expect(salitreCaller.cash.delete({ id: "cash-day-billed" })).rejects.toThrow(
+      "No se puede eliminar un movimiento facturado u online",
+    );
+
+    // Create cash inflow, expense, and deposit in salitre
+    const createdCash = await salitreCaller.cash.create({
+      amount: 40,
+      clientId: "cli-2",
+      date: madridLocalToUtcMs("2026-12-07", 15),
+      description: "Manicura",
+      type: "efectivo",
+      user: "salitre",
+    });
+    expect(createdCash.clientName).toBe("Lucía gómez");
+    expect(createdCash.canModify).toBe(true);
+
+    const createdExpense = await salitreCaller.cash.create({
+      amount: -15,
+      clientId: "",
+      date: madridLocalToUtcMs("2026-12-07", 16),
+      description: "Compra material",
+      type: "efectivo",
+      user: "salitre",
+    });
+
+    const createdDeposit = await salitreCaller.cash.createDeposit({
+      amount: 200,
+      date: madridLocalToUtcMs("2026-12-07", 17),
+      user: "salitre",
+    });
+    expect(createdDeposit.amount).toBe(-200);
+    expect(createdDeposit.description).toBe("Deposito en Banco");
+
+    // Update the cash inflow
+    const updatedCash = await salitreCaller.cash.update({
+      id: createdCash.id,
+      amount: 50,
+      date: madridLocalToUtcMs("2026-12-07", 15.5),
+      description: "Manicura semi",
+      type: "efectivo",
+      user: "salitre",
+    });
+    expect(updatedCash.amount).toBe(50);
+    expect(updatedCash.clientId).toBe("cli-2");
+
+    // Delete the expense
+    await expect(salitreCaller.cash.delete({ id: createdExpense.id })).resolves.toEqual({
+      deleted: true,
+      id: createdExpense.id,
+    });
+
+    // Admin sees all centers + online and combined totalEntradas
+    const adminSigned = tokenService.signSession({ userId: "maxi", adminLevel: 2 });
+    await db.collection("desktop_sessions").insertOne({
+      sid: adminSigned.payload.sid,
+      userId: adminSigned.payload.userId,
+      kind: adminSigned.payload.kind,
+      subject: adminSigned.payload.subject,
+      adminLevel: adminSigned.payload.adminLevel,
+      createdAtMs: adminSigned.payload.iat,
+      expiresAtMs: adminSigned.payload.exp,
+      revokedAtMs: null,
+    });
+    const adminCaller = createDesktopCaller(db, {
+      desktopSession: adminSigned.payload,
+      desktopSessionTokens: tokenService,
+    });
+
+    const adminDay = await adminCaller.cash.day({ date: "2026-12-07" });
+    expect(adminDay.isMultipleCenter).toBe(true);
+    expect(adminDay.summaries.map((s) => s.centerId)).toEqual([
+      "salitre",
+      "buenaventura",
+      "online",
+    ]);
+    expect(adminDay.summaries[0]).toMatchObject({
+      centerId: "salitre",
+      card: 55,
+      debit: 0,
+      deposit: 200,
+      cash: 50,
+      actualCashBeforeToday: 3950,
+      totalDrawerCash: 4000,
+    });
+    expect(adminDay.summaries[1]).toMatchObject({
+      centerId: "buenaventura",
+      actualCashBeforeToday: 500,
+      totalDrawerCash: 500,
+    });
+    expect(adminDay.summaries[2]).toMatchObject({
+      centerId: "online",
+      isOnline: true,
+      sabadell: 80,
+    });
+    expect(adminDay.totalEntradas).toBe(185); // 55 card + 50 cash + 80 sabadell
   });
 });

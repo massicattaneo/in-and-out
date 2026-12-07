@@ -1,5 +1,10 @@
 import {
   apiError,
+  desktopCashCreateInputSchema,
+  desktopCashDayInputSchema,
+  desktopCashDeleteInputSchema,
+  desktopCashDepositInputSchema,
+  desktopCashUpdateInputSchema,
   desktopClientDetailInputSchema,
   desktopClientUpdateInputSchema,
   desktopClientsPageInputSchema,
@@ -25,6 +30,13 @@ import {
   verifyDesktopOtp,
 } from "../repositories/desktopAuth.js";
 import {
+  createDesktopCashDeposit,
+  createDesktopCashEntry,
+  deleteDesktopCashEntry,
+  fetchDesktopCashDay,
+  updateDesktopCashEntry,
+} from "../repositories/desktopCash.js";
+import {
   fetchDesktopClientById,
   fetchDesktopClientsPage,
   fetchDesktopTodayBookings,
@@ -32,7 +44,7 @@ import {
 } from "../repositories/desktopClients.js";
 import { buildDesktopWorkers, fetchActiveWorkers } from "../repositories/workers.js";
 import { fromMongoPromise } from "./helpers.js";
-import { desktopStaffProcedure, publicProcedure, router } from "./trpc.js";
+import { desktopCenterProcedure, desktopStaffProcedure, publicProcedure, router } from "./trpc.js";
 
 /**
  * Separate tRPC router dedicated to the beauty center desktop application (`apps/desktop`).
@@ -281,6 +293,79 @@ export const desktopRouter = router({
           .map(({ todayBookings }) => todayBookings),
       );
     }),
+  }),
+  cash: router({
+    day: desktopCenterProcedure.input(desktopCashDayInputSchema).query(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "cashDay",
+            execute: ({ mongodb, desktopUser }) =>
+              fromMongoPromise(
+                fetchDesktopCashDay(mongodb, desktopUser, input.date),
+                "Failed to load cash movements",
+              ),
+          })
+          .run()
+          .map(({ cashDay }) => cashDay),
+      );
+    }),
+    create: desktopCenterProcedure
+      .input(desktopCashCreateInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "createCash",
+              execute: ({ mongodb, desktopUser }) =>
+                createDesktopCashEntry(mongodb, desktopUser, input),
+            })
+            .run()
+            .map(({ createCash }) => createCash),
+        );
+      }),
+    createDeposit: desktopCenterProcedure
+      .input(desktopCashDepositInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "createDeposit",
+              execute: ({ mongodb, desktopUser }) =>
+                createDesktopCashDeposit(mongodb, desktopUser, input),
+            })
+            .run()
+            .map(({ createDeposit }) => createDeposit),
+        );
+      }),
+    update: desktopCenterProcedure
+      .input(desktopCashUpdateInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "updateCash",
+              execute: ({ mongodb, desktopUser }) =>
+                updateDesktopCashEntry(mongodb, desktopUser, input),
+            })
+            .run()
+            .map(({ updateCash }) => updateCash),
+        );
+      }),
+    delete: desktopCenterProcedure
+      .input(desktopCashDeleteInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "deleteCash",
+              execute: ({ mongodb, desktopUser }) =>
+                deleteDesktopCashEntry(mongodb, desktopUser, input.id),
+            })
+            .run()
+            .map(({ deleteCash }) => deleteCash),
+        );
+      }),
   }),
 });
 

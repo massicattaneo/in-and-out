@@ -1,6 +1,11 @@
 import type { DesktopApiClient } from "@in-and-out/api-client";
 import type {
   DesktopAuthMeResponse,
+  DesktopCashCreateInput,
+  DesktopCashDayResponse,
+  DesktopCashDepositInput,
+  DesktopCashEntry,
+  DesktopCashUpdateInput,
   DesktopClientDetail,
   DesktopClientSummary,
   DesktopClientUpdateInput,
@@ -223,6 +228,146 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
         query: vi.fn(async () => MOCK_TODAY),
       },
     },
+    cash: (() => {
+      let cashEntries: DesktopCashEntry[] = [
+        {
+          id: "cash-1",
+          amount: 45,
+          clientId: "cli-2",
+          clientName: "Lucía Gómez",
+          date: Date.UTC(2026, 11, 3, 10, 30),
+          timeLabel: "11:30",
+          description: "Manicura semi",
+          type: "efectivo",
+          user: "salitre",
+          billNumber: null,
+          cart: [],
+          canModify: true,
+        },
+        {
+          id: "cash-2",
+          amount: 70,
+          clientId: "cli-1",
+          clientName: "Aaron",
+          date: Date.UTC(2026, 11, 3, 12, 0),
+          timeLabel: "13:00",
+          description: "Factura cerrada",
+          type: "tarjeta",
+          user: "salitre",
+          billNumber: "14000001",
+          cart: ["TRT-101"],
+          canModify: false,
+        },
+      ];
+
+      const buildCashDayResponse = (date: string): DesktopCashDayResponse => {
+        const cash = cashEntries
+          .filter((e) => e.amount > 0 && e.type === "efectivo")
+          .reduce((s, e) => s + e.amount, 0);
+        const card = cashEntries
+          .filter((e) => e.amount > 0 && e.type === "tarjeta")
+          .reduce((s, e) => s + e.amount, 0);
+        const debit = cashEntries
+          .filter((e) => e.amount < 0 && e.description !== "Deposito en Banco")
+          .reduce((s, e) => s - e.amount, 0);
+        const deposit = cashEntries
+          .filter((e) => e.amount < 0 && e.description === "Deposito en Banco")
+          .reduce((s, e) => s - e.amount, 0);
+        const actualCashBeforeToday = 4000 - cash;
+        const totalDrawerCash = cash + actualCashBeforeToday;
+        return {
+          date,
+          entries: [...cashEntries].sort((a, b) => b.date - a.date),
+          summaries: [
+            {
+              centerId: "salitre",
+              label: "Salitre",
+              color: "#cdfaff",
+              isOnline: false,
+              card,
+              debit,
+              deposit,
+              cash,
+              actualCashBeforeToday,
+              totalDrawerCash,
+              sabadell: 0,
+            },
+          ],
+          totalEntradas: card + cash,
+          editableCenters: [{ id: "salitre", label: "Salitre", color: "#cdfaff" }],
+          isMultipleCenter: false,
+        };
+      };
+
+      return {
+        day: {
+          query: vi.fn(async ({ date }: { date: string }) => buildCashDayResponse(date)),
+        },
+        create: {
+          mutate: vi.fn(async (input: DesktopCashCreateInput) => {
+            const client = input.clientId ? detailsStore[input.clientId] : undefined;
+            const created: DesktopCashEntry = {
+              id: `cash-${cashEntries.length + 10}`,
+              amount: input.amount,
+              clientId: input.clientId ?? "",
+              clientName: client ? [client.name, client.surname].filter(Boolean).join(" ") : "",
+              date: input.date,
+              timeLabel: "14:00",
+              description: input.description,
+              type: input.type,
+              user: input.user,
+              billNumber: null,
+              cart: [],
+              canModify: true,
+            };
+            cashEntries.push(created);
+            return created;
+          }),
+        },
+        createDeposit: {
+          mutate: vi.fn(async (input: DesktopCashDepositInput) => {
+            const created: DesktopCashEntry = {
+              id: `cash-dep-${cashEntries.length + 10}`,
+              amount: -Math.abs(input.amount),
+              clientId: "",
+              clientName: "",
+              date: input.date,
+              timeLabel: "18:00",
+              description: "Deposito en Banco",
+              type: "efectivo",
+              user: input.user,
+              billNumber: null,
+              cart: [],
+              canModify: true,
+            };
+            cashEntries.push(created);
+            return created;
+          }),
+        },
+        update: {
+          mutate: vi.fn(async (input: DesktopCashUpdateInput) => {
+            const idx = cashEntries.findIndex((e) => e.id === input.id);
+            if (idx === -1) throw new Error("Not found");
+            const updated: DesktopCashEntry = {
+              ...cashEntries[idx]!,
+              amount: input.amount,
+              date: input.date,
+              description: input.description,
+              type: input.type,
+              user: input.user,
+            };
+            cashEntries[idx] = updated;
+            return updated;
+          }),
+        },
+        delete: {
+          mutate: vi.fn(async ({ id }: { id: string }) => {
+            cashEntries = cashEntries.filter((e) => e.id !== id);
+            return { deleted: true as const, id };
+          }),
+        },
+      };
+    })(),
   } as unknown as DesktopApiClient;
 }
 
@@ -239,8 +384,10 @@ describe("DesktopApp", () => {
     const nav = screen.getByRole("navigation", { name: "Navegación principal" });
     const inicioLink = nav.getByRole("link", { name: "Inicio" });
     const clientesLink = nav.getByRole("link", { name: "Clientes" });
+    const cajaLink = nav.getByRole("link", { name: "Caja" });
     await expect.element(inicioLink).toHaveAttribute("href", "/");
     await expect.element(clientesLink).toHaveAttribute("href", "/clientes");
+    await expect.element(cajaLink).toHaveAttribute("href", "/caja");
 
     await clientesLink.click();
     await expect
@@ -398,5 +545,92 @@ describe("DesktopApp", () => {
         }),
       )
       .toBeVisible();
+  });
+
+  it("renders Caja with URL-persisted date, calendar selection, summary, and cash/deposit CRUD modals", async () => {
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[0]!,
+    });
+
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/caja?date=2026-12-03" />
+    ));
+
+    // Loads initial URL date
+    await expect.element(screen.getByText("3 de diciembre de 2026")).toBeVisible();
+    expect(desktopClient.cash.day.query).toHaveBeenCalledWith({ date: "2026-12-03" });
+    await expect.element(screen.getByText("Manicura semi")).toBeVisible();
+    await expect.element(screen.getByText("Factura cerrada")).toBeVisible();
+    await expect.element(screen.getByText("ENTRADAS: 115,00 €")).toBeVisible();
+
+    // Billed entry cannot be edited or deleted
+    await expect
+      .element(screen.getByRole("button", { name: "Editar movimiento Factura cerrada" }))
+      .toBeDisabled();
+    await expect
+      .element(screen.getByRole("button", { name: "Eliminar movimiento Factura cerrada" }))
+      .toBeDisabled();
+
+    // Clicking a date in MiniCalendar updates URL date & queries new date
+    await screen.getByRole("button", { name: "2026-12-04" }).click();
+    await expect.element(screen.getByText("4 de diciembre de 2026")).toBeVisible();
+    expect(desktopClient.cash.day.query).toHaveBeenCalledWith({ date: "2026-12-04" });
+    await expect
+      .element(screen.getByRole("button", { name: "2026-12-04" }))
+      .toHaveAttribute("aria-pressed", "true");
+
+    // Clicking a client in the left rail opens Nueva caja modal linked to that client
+    await screen
+      .getByRole("region", { name: "Lista de clientes" })
+      .getByRole("button", { name: /lucía gómez/i })
+      .click();
+    const createDialog = screen.getByRole("dialog", { name: "Nueva caja" });
+    await expect.element(createDialog).toBeVisible();
+    await expect.element(createDialog.getByLabelText("Cliente")).toHaveValue("Lucía Gómez");
+    await createDialog.getByLabelText("Valor (€) *").fill("30");
+    await createDialog.getByLabelText("Descripción *").fill("Pedicura");
+    await createDialog.getByLabelText("Efectivo").click();
+    await createDialog.getByRole("button", { name: "Guardar" }).click();
+    await expect.element(createDialog).not.toBeInTheDocument();
+    await expect.element(screen.getByText("Pedicura")).toBeVisible();
+
+    // Clicking + DEPOSITO opens Nuevo depósito modal and creates deposit
+    await screen.getByRole("button", { name: /DEPOSITO/ }).click();
+    const depositDialog = screen.getByRole("dialog", { name: "Nuevo depósito" });
+    await expect.element(depositDialog).toBeVisible();
+    await depositDialog.getByLabelText("Valor (positivo) *").fill("250");
+    await depositDialog.getByRole("button", { name: "Guardar depósito" }).click();
+    await expect.element(depositDialog).not.toBeInTheDocument();
+    await expect.element(screen.getByText("Deposito en Banco")).toBeVisible();
+
+    // Editing an entry updates it
+    await screen.getByRole("button", { name: "Editar movimiento Pedicura" }).click();
+    const editDialog = screen.getByRole("dialog", { name: "Modifica caja" });
+    await expect.element(editDialog).toBeVisible();
+    await editDialog.getByLabelText("Descripción *").fill("Pedicura spa");
+    await editDialog.getByRole("button", { name: "Guardar" }).click();
+    await expect.element(editDialog).not.toBeInTheDocument();
+    await expect.element(screen.getByText("Pedicura spa")).toBeVisible();
+
+    // Deleting an entry opens confirmation dialog and deletes on confirm
+    await screen.getByRole("button", { name: "Eliminar movimiento Pedicura spa" }).click();
+    const deleteDialog = screen.getByRole("dialog", { name: "¿Estás seguro?" });
+    await expect.element(deleteDialog).toBeVisible();
+    await deleteDialog.getByRole("button", { name: "Eliminar" }).click();
+    await expect.element(deleteDialog).not.toBeInTheDocument();
+    await expect.element(screen.getByText("Pedicura spa")).not.toBeInTheDocument();
+  });
+
+  it("hides Caja navigation for worker accounts", async () => {
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[2]!, // worker-1
+    });
+
+    const screen = render(() => <DesktopApp desktopClient={desktopClient} initialUrl="/" />);
+    const nav = screen.getByRole("navigation", { name: "Navegación principal" });
+    await expect.element(nav.getByRole("link", { name: "Clientes" })).toBeVisible();
+    await expect.element(nav.getByRole("link", { name: "Caja" })).not.toBeInTheDocument();
   });
 });
