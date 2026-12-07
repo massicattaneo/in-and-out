@@ -24,5 +24,20 @@ describe("registerLocaleRedirects", () => {
     });
     expect(esRes.status).toBe(302);
     expect(esRes.headers.get("location")).toBe("/es");
+
+    const commentsAliases: Array<[string, string]> = [
+      ["/comentarios", "/es/comentarios"],
+      ["/es/comentarios/", "/es/comentarios"],
+      ["/opiniones", "/es/comentarios"],
+      ["/comments", "/en/comments"],
+      ["/en/comments/", "/en/comments"],
+      ["/reviews", "/en/comments"],
+      ["/en/reviews", "/en/comments"],
+    ];
+    for (const [from, to] of commentsAliases) {
+      const res = await hono.request(`http://localhost:3000${from}`);
+      expect(res.status).toBe(301);
+      expect(res.headers.get("location")).toBe(to);
+    }
   });
 });

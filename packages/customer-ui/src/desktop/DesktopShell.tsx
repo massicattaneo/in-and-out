@@ -9,7 +9,9 @@ import type {
   PublicTreatment,
 } from "@in-and-out/domain";
 import { RouterContext } from "@solidjs/router";
-import { createEffect, Show, useContext, type ParentProps } from "solid-js";
+import { createEffect, createSignal, onMount, Show, useContext, type ParentProps } from "solid-js";
+import { isServer } from "solid-js/web";
+import { AppointmentFeedbackModal } from "./AppointmentFeedbackModal";
 import { AuthProvider, useAuth } from "./authStore";
 import { BeautyPartiesProvider } from "./beautyPartiesStore";
 import { BonusesProvider } from "./bonusesStore";
@@ -25,7 +27,7 @@ import { ProductsProvider } from "./productsStore";
 import { SeoProvider, type SeoCollector } from "./seo";
 import { getAccountBasePath } from "./treatmentHelpers";
 import { TreatmentsProvider } from "./treatmentsStore";
-import { WelcomePrivacyModal } from "./WelcomePrivacyModal";
+import { hasAcceptedWelcomePrivacy, WelcomePrivacyModal } from "./WelcomePrivacyModal";
 
 export interface DesktopShellProps extends ParentProps {
   initialLocale?: Locale;
@@ -55,6 +57,7 @@ export interface DesktopShellProps extends ParentProps {
   onAccountClick?: () => void;
   onCheckoutClick?: () => void;
   showWelcomeModal?: boolean;
+  showFeedbackModal?: boolean;
 }
 
 function RouterLocaleSync() {
@@ -189,6 +192,15 @@ function UpcomingBookingBanner() {
 
 /** Root desktop web layout combining locale context, SEO metadata context, cart state, centers store, treatments store, sticky header, main viewport, footer, mobile bottom bar, and slide-over bag. */
 export function DesktopShell(props: DesktopShellProps) {
+  const [welcomeOpen, setWelcomeOpen] = createSignal(false);
+
+  onMount(() => {
+    if (isServer || typeof window === "undefined") return;
+    if (props.showWelcomeModal !== false && !hasAcceptedWelcomePrivacy()) {
+      setWelcomeOpen(true);
+    }
+  });
+
   return (
     <SeoProvider collector={props.seoCollector}>
       <LocaleProvider initialLocale={props.initialLocale}>
@@ -246,7 +258,14 @@ export function DesktopShell(props: DesktopShellProps) {
                             onAccountClick={props.onAccountClick}
                           />
                           <CartDrawer onCheckoutClick={props.onCheckoutClick} />
-                          <WelcomePrivacyModal enabled={props.showWelcomeModal} />
+                          <WelcomePrivacyModal
+                            enabled={props.showWelcomeModal}
+                            onAccept={() => setWelcomeOpen(false)}
+                          />
+                          <AppointmentFeedbackModal
+                            enabled={props.showFeedbackModal}
+                            blockedByWelcome={welcomeOpen()}
+                          />
                         </div>
                       </CartProvider>
                     </HomeHighlightsProvider>

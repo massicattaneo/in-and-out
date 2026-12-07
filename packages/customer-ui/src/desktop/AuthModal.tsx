@@ -18,6 +18,9 @@ export interface AuthModalProps {
   initialMode?: AuthTabMode;
   redirectTarget?: string;
   summary?: AuthModalSummary | null;
+  eyebrow?: string;
+  title?: string;
+  subtitle?: string;
 }
 
 /** Branded authentication modal reusing the editorial DesktopAuthPage look and flows inside booking. */
@@ -41,7 +44,7 @@ export function AuthModal(props: AuthModalProps) {
         class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
         role="dialog"
         aria-modal="true"
-        aria-label={t(COPY.booking.modalTitle)}
+        aria-label={props.title ?? t(COPY.booking.modalTitle)}
       >
         <button
           type="button"
@@ -66,13 +69,13 @@ export function AuthModal(props: AuthModalProps) {
               <div>
                 <InOutLogo tone="light" size="sm" />
                 <p class="mt-4 text-[11px] font-semibold tracking-[0.2em] text-[#d3ff00] uppercase">
-                  {t(COPY.booking.modalEyebrow)}
+                  {props.eyebrow ?? t(COPY.booking.modalEyebrow)}
                 </p>
                 <h2 class="mt-1.5 text-xl font-semibold tracking-tight text-white sm:text-2xl">
-                  {t(COPY.booking.modalTitle)}
+                  {props.title ?? t(COPY.booking.modalTitle)}
                 </h2>
                 <p class="mt-1 text-xs leading-relaxed text-stone-300 sm:text-sm">
-                  {t(COPY.booking.modalSubtitle)}
+                  {props.subtitle ?? t(COPY.booking.modalSubtitle)}
                 </p>
               </div>
 

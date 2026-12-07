@@ -15,6 +15,7 @@ import {
   getAccountBasePath,
   getBonusesBasePath,
   getBookingHref,
+  getCommentsBasePath,
   getGiftBasePath,
   getLocaleBasePath,
   getLoginBasePath,
@@ -100,9 +101,17 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
               <span class="text-stone-400">→</span>
             </a>
             <a
+              href={getCommentsBasePath(locale())}
+              onClick={() => setMoreOpen(false)}
+              class="flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
+            >
+              <span>{t(COPY.nav.comments)}</span>
+              <span class="text-[#d3ff00]">★</span>
+            </a>
+            <a
               href={`${getLocaleBasePath(locale())}#centers`}
               onClick={() => setMoreOpen(false)}
-              class="col-span-2 flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
+              class="flex items-center justify-between rounded-xl bg-white/8 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
             >
               <span class="flex items-center gap-1.5">
                 <span class="h-1.5 w-1.5 rounded-full bg-[#56ab29]" />

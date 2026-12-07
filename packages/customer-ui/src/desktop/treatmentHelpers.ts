@@ -224,7 +224,11 @@ export function detectLocaleFromPath(pathname: string): Locale {
     pathname === "/terms" ||
     pathname.startsWith("/terms/") ||
     pathname === "/terms-and-conditions" ||
-    pathname.startsWith("/terms-and-conditions/")
+    pathname.startsWith("/terms-and-conditions/") ||
+    pathname === "/comments" ||
+    pathname.startsWith("/comments/") ||
+    pathname === "/reviews" ||
+    pathname.startsWith("/reviews/")
   ) {
     return "en";
   }
@@ -254,6 +258,14 @@ export function getTermsBasePath(locale: Locale): string {
 /** Returns the localized news listing path (`/es/novedades` or `/en/news`). */
 export function getNewsBasePath(locale: Locale): string {
   return locale === "en" ? "/en/news" : "/es/novedades";
+}
+
+/** Custom window event dispatched after a new customer review is submitted. */
+export const REVIEW_SUBMITTED_EVENT = "inout:review-submitted";
+
+/** Returns the localized client comments/reviews path (`/es/comentarios` or `/en/comments`). */
+export function getCommentsBasePath(locale: Locale): string {
+  return locale === "en" ? "/en/comments" : "/es/comentarios";
 }
 
 /** Returns the localized gift card creator path (`/es/regala-belleza` or `/en/gift-beauty`). */
@@ -640,6 +652,15 @@ export function buildAlternateLocalePath(
     return newsSlug
       ? `${getNewsBasePath(targetLocale)}/${newsSlug}${search}${hash}`
       : `${getNewsBasePath(targetLocale)}${search}${hash}`;
+  }
+
+  if (
+    section === "comentarios" ||
+    section === "opiniones" ||
+    section === "comments" ||
+    section === "reviews"
+  ) {
+    return `${getCommentsBasePath(targetLocale)}${search}${hash}`;
   }
 
   if (section === "trabaja-con-nosotros" || section === "work-with-us" || section === "careers") {

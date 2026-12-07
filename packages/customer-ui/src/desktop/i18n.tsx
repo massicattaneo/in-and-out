@@ -65,6 +65,7 @@ export const COPY = {
     gift: { es: "Regala", en: "Gift cards" },
     bonuses: { es: "Bonos", en: "Packs" },
     careers: { es: "Trabaja con nosotros", en: "Work with us" },
+    comments: { es: "Comentarios", en: "Comments" },
     centers: { es: "Centros", en: "Centers" },
     more: { es: "Más", en: "More" },
     searchPlaceholder: {
@@ -122,8 +123,8 @@ export const COPY = {
   },
   hero: {
     pill: {
-      es: "3 Centros en Málaga · 4.9 ★ (+1.400 reseñas)",
-      en: "3 Centers in Málaga · 4.9 ★ (1,400+ reviews)",
+      es: "3 Centros en Málaga · 4.9 ★ (+1.400 reseñas en Google)",
+      en: "3 Centers in Málaga · 4.9 ★ (1,400+ reviews on Google)",
     },
     headlineLine1: {
       es: "BELLEZA DE PRECISIÓN.",
@@ -205,6 +206,111 @@ export const COPY = {
       en: "This news article does not exist or is no longer available.",
     },
     loadingDetail: { es: "Cargando novedad...", en: "Loading article..." },
+  },
+  commentsPage: {
+    seoTitle: {
+      es: "Comentarios y Opiniones | In&Out Belleza Málaga",
+      en: "Client Comments & Reviews | In&Out Belleza Málaga",
+    },
+    seoDesc: {
+      es: "Opiniones reales de nuestras clientas sobre nuestros tratamientos y centros de belleza en Málaga.",
+      en: "Real reviews and comments from our clients across our Málaga beauty studios.",
+    },
+    eyebrow: { es: "Experiencias reales", en: "Real client experiences" },
+    title: { es: "Comentarios de clientas", en: "Client comments" },
+    subtitle: {
+      es: "Valoraciones verificadas de quienes visitan nuestros 3 centros en Málaga. Cada comentario se muestra en el idioma original en el que fue escrito.",
+      en: "Verified feedback from clients visiting our 3 Málaga studios. Each comment is displayed in the original language it was written in.",
+    },
+    breadcrumb: { es: "Comentarios", en: "Comments" },
+    averageLabel: { es: "Valoración media", en: "Average rating" },
+    reviewsCountLabel: { es: "comentarios", en: "comments" },
+    ratingSummaryPrefix: { es: "Basado en", en: "Based on" },
+    ratingSummarySuffix: { es: "valoraciones con estrellas", en: "star ratings" },
+    originalLangBadgeEs: { es: "ES", en: "ES" },
+    originalLangBadgeEn: { es: "EN", en: "EN" },
+    noStarsLabel: { es: "Opinión", en: "Review" },
+    loadingInitial: { es: "Cargando comentarios...", en: "Loading comments..." },
+    loadingMore: { es: "Cargando más comentarios...", en: "Loading more comments..." },
+    loadMore: { es: "Cargar más comentarios", en: "Load more comments" },
+    endOfList: {
+      es: "Has leído todos los comentarios publicados.",
+      en: "You've reached the end of all published comments.",
+    },
+    emptyTitle: { es: "Todavía no hay comentarios", en: "No comments yet" },
+    emptyDesc: {
+      es: "Sé la primera persona en compartir tu experiencia tras tu próxima cita.",
+      en: "Be the first to share your experience after your next appointment.",
+    },
+    error: {
+      es: "No pudimos cargar los comentarios en este momento.",
+      en: "We couldn't load comments right now.",
+    },
+    retry: { es: "Reintentar", en: "Retry" },
+    bookCta: { es: "Reservar cita", en: "Book appointment" },
+    leaveCommentCta: { es: "Dejar un comentario", en: "Leave a comment" },
+    modalEyebrow: { es: "Comparte tu experiencia", en: "Share your experience" },
+    modalTitle: { es: "Deja tu comentario", en: "Leave your comment" },
+    modalSubtitle: {
+      es: "Cuéntanos cómo fue tu visita en cualquiera de nuestros centros de Málaga.",
+      en: "Tell us about your visit to any of our Málaga studios.",
+    },
+    authModalEyebrow: { es: "Opiniones verificadas", en: "Verified reviews" },
+    authModalTitle: {
+      es: "Accede para publicar tu comentario",
+      en: "Sign in to post your comment",
+    },
+    authModalSubtitle: {
+      es: "Inicia sesión o crea tu cuenta en segundos para publicar tu opinión con tu nombre.",
+      en: "Sign in or create an account in seconds to publish your review under your name.",
+    },
+  },
+  feedbackModal: {
+    eyebrow: { es: "Tu opinión importa", en: "Your feedback matters" },
+    title: { es: "¿Qué tal tu última cita?", en: "How was your last visit?" },
+    subtitle: {
+      es: "Cuéntanos brevemente tu experiencia. Tu comentario ayuda a otras clientas y a nuestro equipo.",
+      en: "Share a quick note about your visit. Your comment helps other clients and our team.",
+    },
+    closeLabel: { es: "Cerrar valoración", en: "Close review dialog" },
+    ratingLabel: { es: "Tu valoración", en: "Your rating" },
+    ratingHint: { es: "Elige de 1 a 5 estrellas", en: "Choose 1 to 5 stars" },
+    ratingLabels: {
+      1: { es: "Mejorable", en: "Needs improvement" },
+      2: { es: "Regular", en: "Fair" },
+      3: { es: "Bien", en: "Good" },
+      4: { es: "Muy bien", en: "Very good" },
+      5: { es: "¡Excelente!", en: "Excellent!" },
+    },
+    commentLabel: { es: "Tu comentario", en: "Your comment" },
+    commentPlaceholder: {
+      es: "¿Cómo te atendieron? ¿Qué tal el resultado del tratamiento?",
+      en: "How was the service and your treatment result?",
+    },
+    publishAsPrefix: { es: "Se publicará con tu nombre:", en: "Published as:" },
+    ratingRequired: {
+      es: "Por favor, selecciona una puntuación de 1 a 5 estrellas.",
+      en: "Please select a rating from 1 to 5 stars.",
+    },
+    commentTooShort: {
+      es: "Por favor, escribe un comentario de al menos 3 caracteres.",
+      en: "Please write a comment of at least 3 characters.",
+    },
+    submitError: {
+      es: "No pudimos guardar tu valoración. Inténtalo de nuevo.",
+      en: "We couldn't save your review. Please try again.",
+    },
+    skipCta: { es: "Ahora no", en: "Not now" },
+    cancelCta: { es: "Cancelar", en: "Cancel" },
+    submitCta: { es: "Enviar comentario", en: "Submit review" },
+    submittingCta: { es: "Enviando...", en: "Sending..." },
+    successTitle: { es: "¡Gracias por tu valoración!", en: "Thank you for your feedback!" },
+    successBody: {
+      es: "Tu comentario ya está publicado en nuestra página de opiniones.",
+      en: "Your review is now live on our client comments page.",
+    },
+    viewCommentsCta: { es: "Ver comentarios", en: "View comments" },
+    doneCta: { es: "Cerrar", en: "Close" },
   },
   categories: {
     eyebrow: { es: "Carta de servicios", en: "Treatment menu" },

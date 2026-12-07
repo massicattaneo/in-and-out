@@ -8,6 +8,7 @@ import { getProductsBasePath } from "./productHelpers";
 import {
   getBonusesBasePath,
   getCareersBasePath,
+  getCommentsBasePath,
   getGiftBasePath,
   getLocaleBasePath,
   getPrivacyBasePath,
@@ -38,10 +39,13 @@ export function DesktopFooter() {
             <p class="mt-4 max-w-sm text-sm leading-relaxed text-stone-400">
               {t(COPY.footer.tagline)}
             </p>
-            <div class="mt-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs text-stone-200">
+            <a
+              href={getCommentsBasePath(locale())}
+              class="mt-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs text-stone-200 transition-colors hover:border-[#d3ff00]/50 hover:text-white"
+            >
               <span class="text-[#d3ff00]">★★★★★</span>
               <span>4.9 · Málaga</span>
-            </div>
+            </a>
           </div>
 
           <div class="lg:col-span-2">
@@ -92,6 +96,14 @@ export function DesktopFooter() {
                   class="transition-colors hover:text-[#56ab29]"
                 >
                   Beauty Parties
+                </a>
+              </li>
+              <li>
+                <a
+                  href={getCommentsBasePath(locale())}
+                  class="transition-colors hover:text-[#56ab29]"
+                >
+                  {t(COPY.nav.comments)}
                 </a>
               </li>
               <li>

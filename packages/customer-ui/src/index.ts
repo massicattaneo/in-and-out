@@ -63,6 +63,13 @@ export {
 } from "./desktop/DesktopBookingPage";
 export { DesktopBonusesPage, type DesktopBonusesPageProps } from "./desktop/DesktopBonusesPage";
 export { DesktopCareersPage, type DesktopCareersPageProps } from "./desktop/DesktopCareersPage";
+export { DesktopCommentsPage, type DesktopCommentsPageProps } from "./desktop/DesktopCommentsPage";
+export {
+  AppointmentFeedbackModal,
+  FEEDBACK_DISMISSED_STORAGE_KEY,
+  type AppointmentFeedbackModalProps,
+} from "./desktop/AppointmentFeedbackModal";
+export { ReviewComposerModal, type ReviewComposerModalProps } from "./desktop/ReviewComposerModal";
 export { DesktopPrivacyPage } from "./desktop/DesktopPrivacyPage";
 export { DesktopTermsPage } from "./desktop/DesktopTermsPage";
 export {
@@ -121,6 +128,7 @@ export {
   getBookingBasePath,
   getBookingHref,
   getCareersBasePath,
+  getCommentsBasePath,
   getGiftBasePath,
   getGiftCardBasePath,
   getGiftCardHref,
@@ -130,6 +138,7 @@ export {
   getPrivacyBasePath,
   getTermsBasePath,
   getTreatmentsBasePath,
+  REVIEW_SUBMITTED_EVENT,
   sanitizeInternalRedirect,
   type GiftPdfPreviewParams,
 } from "./desktop/treatmentHelpers";

@@ -1,4 +1,5 @@
 import { beforeEach } from "vitest";
+import { FEEDBACK_DISMISSED_STORAGE_KEY } from "./desktop/AppointmentFeedbackModal";
 import { PREFERRED_LOCALE_COOKIE_NAME, PREFERRED_LOCALE_STORAGE_KEY } from "./desktop/i18n";
 import { WELCOME_PRIVACY_STORAGE_KEY } from "./desktop/WelcomePrivacyModal";
 
@@ -11,6 +12,7 @@ beforeEach(() => {
       JSON.stringify({ accepted: true, locale: "es" }),
     );
     window.localStorage.removeItem(PREFERRED_LOCALE_STORAGE_KEY);
+    window.localStorage.removeItem(FEEDBACK_DISMISSED_STORAGE_KEY);
   }
   if (typeof document !== "undefined") {
     document.cookie = `${PREFERRED_LOCALE_COOKIE_NAME}=; path=/; max-age=0`;

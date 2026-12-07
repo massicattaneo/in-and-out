@@ -23,6 +23,7 @@ import { SeoHead } from "./seo";
 import {
   formatEuroPrice,
   getBookingHref,
+  getCommentsBasePath,
   getGiftBasePath,
   getLocaleBasePath,
   getLocalizedTreatmentTitle,
@@ -252,13 +253,16 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
                 </picture>
               </div>
 
-              <div class="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-black/40 px-4 py-2 text-xs font-semibold text-stone-100 backdrop-blur-md">
+              <a
+                href={getCommentsBasePath(locale())}
+                class="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-black/40 px-4 py-2 text-xs font-semibold text-stone-100 backdrop-blur-md transition-colors hover:border-[#d3ff00]/50 hover:text-white"
+              >
                 <span class="relative flex h-2 w-2">
                   <span class="animate-pulse-ring absolute inline-flex h-full w-full rounded-full bg-[#56ab29]" />
                   <span class="relative inline-flex h-2 w-2 rounded-full bg-[#56ab29]" />
                 </span>
                 <span>{t(COPY.hero.pill)}</span>
-              </div>
+              </a>
             </div>
 
             <h1 class="font-display mt-7 text-5xl leading-[0.94] font-bold tracking-tight text-white uppercase sm:text-6xl xl:text-7xl">

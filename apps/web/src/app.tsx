@@ -47,6 +47,11 @@ const DesktopCareersPage = lazy(() =>
     default: m.DesktopCareersPage,
   })),
 );
+const DesktopCommentsPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopCommentsPage").then((m) => ({
+    default: m.DesktopCommentsPage,
+  })),
+);
 const DesktopGiftCardPage = lazy(() =>
   import("@in-and-out/customer-ui/desktop/DesktopGiftCardPage").then((m) => ({
     default: m.DesktopGiftCardPage,
@@ -182,6 +187,7 @@ export function App(props: AppProps = {}) {
         <Route path="/es/beauty-parties/:partySlug" component={DesktopBeautyPartyDetailPage} />
         <Route path="/es/novedades" component={DesktopNewsPage} />
         <Route path="/es/novedades/:newsSlug" component={DesktopNewsDetailPage} />
+        <Route path="/es/comentarios" component={DesktopCommentsPage} />
         <Route path="/es/trabaja-con-nosotros" component={DesktopCareersPage} />
         <Route path="/es/privacidad" component={DesktopPrivacyPage} />
         <Route path="/es/terminos-y-condiciones" component={DesktopTermsPage} />
@@ -208,6 +214,7 @@ export function App(props: AppProps = {}) {
         <Route path="/en/beauty-parties/:partySlug" component={DesktopBeautyPartyDetailPage} />
         <Route path="/en/news" component={DesktopNewsPage} />
         <Route path="/en/news/:newsSlug" component={DesktopNewsDetailPage} />
+        <Route path="/en/comments" component={DesktopCommentsPage} />
         <Route path="/en/work-with-us" component={DesktopCareersPage} />
         <Route path="/en/privacy" component={DesktopPrivacyPage} />
         <Route path="/en/terms" component={DesktopTermsPage} />

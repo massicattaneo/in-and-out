@@ -311,6 +311,46 @@ export function registerLocaleRedirects(hono: Hono) {
     const search = new URL(c.req.url).search;
     return c.redirect(`/en/terms${search}`, 301);
   });
+
+  hono.get("/comentarios", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/comentarios${search}`, 301);
+  });
+
+  hono.get("/comentarios/", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/comentarios${search}`, 301);
+  });
+
+  hono.get("/es/comentarios/", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/comentarios${search}`, 301);
+  });
+
+  hono.get("/opiniones", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/comentarios${search}`, 301);
+  });
+
+  hono.get("/comments", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/comments${search}`, 301);
+  });
+
+  hono.get("/en/comments/", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/comments${search}`, 301);
+  });
+
+  hono.get("/reviews", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/comments${search}`, 301);
+  });
+
+  hono.get("/en/reviews", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/comments${search}`, 301);
+  });
 }
 
 export interface CreateWebHonoAppOptions {

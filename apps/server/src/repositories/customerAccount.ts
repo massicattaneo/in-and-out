@@ -18,7 +18,7 @@ function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function buildMongoIdFilter(id: string): Record<string, unknown> {
+export function buildMongoIdFilter(id: string): Record<string, unknown> {
   const trimmed = id.trim();
   if (ObjectId.isValid(trimmed)) {
     return {
@@ -250,7 +250,7 @@ export async function updateCustomerProfile(
   };
 }
 
-function buildBookingClientMatch(customer: AuthSessionUser): Record<string, unknown> | null {
+export function buildBookingClientMatch(customer: AuthSessionUser): Record<string, unknown> | null {
   if (!customer.emailVerified) return null;
   const clauses: Record<string, unknown>[] = [{ email: customer.email }];
   if (customer.legacyUserId) {
@@ -284,7 +284,7 @@ function resolveBookingDurationMinutes(doc: Document): number {
   return 0;
 }
 
-function mapBookingDoc(doc: Document): CustomerBookingSummary | null {
+export function mapBookingDoc(doc: Document): CustomerBookingSummary | null {
   const id = doc._id ? String(doc._id) : "";
   if (!id) return null;
 
