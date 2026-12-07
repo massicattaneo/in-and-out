@@ -582,6 +582,13 @@ describe("server app", () => {
             sustainedMax: 10,
             sustainedWindowMs: 60_000,
           },
+          checkout: {
+            id: "rate-checkout",
+            burstMax: 8,
+            burstWindowMs: 10_000,
+            sustainedMax: 25,
+            sustainedWindowMs: 60_000,
+          },
           pdf: {
             id: "rate-pdf",
             burstMax: 2,

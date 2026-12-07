@@ -195,6 +195,7 @@ describe("WAF security engine", () => {
     }
 
     expect(resolveWafBucket("/api/auth/sign-in")).toBe("auth");
+    expect(resolveWafBucket("/api/sabadell/checkout")).toBe("checkout");
     expect(resolveWafBucket("/api/gift-pdf/preview")).toBe("pdf");
     expect(resolveWafBucket("/trpc/treatments.list")).toBe("trpc");
     expect(resolveWafBucket("/assets/images/manzana.png")).toBe("static");

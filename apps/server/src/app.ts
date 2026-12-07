@@ -6,9 +6,11 @@ import { cors } from "hono/cors";
 import type { Db } from "mongodb";
 import type { AuthInstance } from "./auth/auth.js";
 import type { AuthMailer } from "./auth/mailer.js";
+import type { SabadellClient } from "./payments/sabadell.js";
 import { registerCareersApplyRoute } from "./routes/careersApply.js";
 import { registerGiftPdfRoute } from "./routes/giftPdf.js";
 import { registerMediaProxyRoutes } from "./routes/mediaProxy.js";
+import { registerSabadellCheckoutRoutes } from "./routes/sabadellCheckout.js";
 import { registerWafMiddleware } from "./security/wafMiddleware.js";
 import { appRouter } from "./trpc/router.js";
 
@@ -17,6 +19,7 @@ export interface CreateAppOptions {
   authProviders?: AuthProviders;
   db?: Db;
   mailer?: AuthMailer;
+  sabadell?: SabadellClient;
   careersEmail?: string;
   corsOrigins?: string[];
   webOrigin?: string;
@@ -59,6 +62,15 @@ export function createApp(options: CreateAppOptions = {}) {
   });
   registerGiftPdfRoute(app, { db: options.db, webOrigin, logger });
   registerMediaProxyRoutes(app);
+  registerSabadellCheckoutRoutes(app, {
+    db: options.db,
+    auth: options.auth,
+    mailer: options.mailer,
+    sabadell: options.sabadell,
+    webOrigin,
+    corsOrigins,
+    logger,
+  });
 
   if (options.auth) {
     const auth = options.auth;
@@ -82,6 +94,7 @@ export function createApp(options: CreateAppOptions = {}) {
           authProviders,
           db: options.db ?? null,
           mailer: options.mailer,
+          sabadell: options.sabadell,
           logger,
           requestId: randomUUID(),
         };

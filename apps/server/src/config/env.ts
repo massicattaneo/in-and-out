@@ -28,6 +28,14 @@ export interface ServerEnv {
   smtpPass?: string;
   smtpFrom: string;
   careersEmail: string;
+  webmasterEmail: string;
+  sabadellApiKey?: string;
+  sabadellTerminal?: number;
+  sabadellJetId?: string;
+  sabadellMerchantCode?: string;
+  sabadellPassword?: string;
+  sabadellTestMode: boolean;
+  sabadellForceNonSecure: boolean;
   wafEnabled: boolean;
   wafAllowlistIps: string[];
   wafBlocklistIps: string[];
@@ -89,6 +97,19 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     smtpPass: optionalEnv(env.SMTP_PASS),
     smtpFrom: optionalEnv(env.SMTP_FROM) ?? "In&Out Belleza <no-reply@inandoutbelleza.es>",
     careersEmail: optionalEnv(env.CAREERS_EMAIL) ?? "info@inandoutbelleza.es",
+    webmasterEmail: optionalEnv(env.WEBMASTER_EMAIL) ?? "info@inandoutbelleza.es",
+    sabadellApiKey: optionalEnv(env.SABADELL_API_KEY),
+    sabadellTerminal: (() => {
+      const raw = optionalEnv(env.SABADELL_TERMINAL);
+      if (!raw) return undefined;
+      const parsed = Number(raw);
+      return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+    })(),
+    sabadellJetId: optionalEnv(env.SABADELL_JET_ID),
+    sabadellMerchantCode: optionalEnv(env.SABADELL_MERCHANT_CODE),
+    sabadellPassword: optionalEnv(env.SABADELL_PASSWORD),
+    sabadellTestMode: env.SABADELL_TEST_MODE === "true" || env.NODE_ENV !== "production",
+    sabadellForceNonSecure: env.SABADELL_FORCE_NON_SECURE === "true",
     wafEnabled: env.WAF_ENABLED !== "false",
     wafAllowlistIps: parseCsvList(env.WAF_ALLOWLIST_IPS),
     wafBlocklistIps: parseCsvList(env.WAF_BLOCKLIST_IPS),

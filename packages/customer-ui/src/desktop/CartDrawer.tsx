@@ -1,5 +1,6 @@
 import { Button } from "@in-and-out/ui";
-import { For, onCleanup, onMount, Show } from "solid-js";
+import { RouterContext } from "@solidjs/router";
+import { For, onCleanup, onMount, Show, useContext } from "solid-js";
 import { isServer } from "solid-js/web";
 import { useCustomerPlatform } from "../CustomerHomePage";
 import { useCart } from "./cartStore";
@@ -8,7 +9,9 @@ import { getProductsBasePath } from "./productHelpers";
 import {
   buildGiftPdfPreviewUrl,
   formatEuroPrice,
+  getCheckoutBasePath,
   getLocalizedBonusTitle,
+  navigateInternalUrl,
 } from "./treatmentHelpers";
 
 export interface CartDrawerProps {
@@ -31,6 +34,7 @@ export function CartDrawer(props: CartDrawerProps) {
   } = useCart();
   const { locale, t } = useLocale();
   const platform = useCustomerPlatform();
+  const router = useContext(RouterContext);
 
   onMount(() => {
     if (isServer) return;
@@ -292,8 +296,12 @@ export function CartDrawer(props: CartDrawerProps) {
                   variant="brand"
                   class="w-full"
                   onClick={() => {
-                    props.onCheckoutClick?.();
                     closeDrawer();
+                    if (props.onCheckoutClick) {
+                      props.onCheckoutClick();
+                    } else {
+                      navigateInternalUrl(router, getCheckoutBasePath(locale()));
+                    }
                   }}
                 >
                   {t(COPY.cart.checkout)}

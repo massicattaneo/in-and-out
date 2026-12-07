@@ -5,6 +5,7 @@ import { createAuth, type AuthInstance, resolveAuthProviders } from "./auth/auth
 import { createAuthMailer } from "./auth/mailer.js";
 import { loadServerEnv, type ServerEnv } from "./config/env.js";
 import { connectMongo } from "./db/mongo.js";
+import { createSabadellClient } from "./payments/sabadell.js";
 
 export interface BootstrapServerOptions {
   portOverride?: number;
@@ -65,11 +66,23 @@ export async function createConfiguredServer(
     mailer,
   });
 
+  const sabadell = createSabadellClient({
+    apiKey: env.sabadellApiKey,
+    terminal: env.sabadellTerminal,
+    jetId: env.sabadellJetId,
+    merchantCode: env.sabadellMerchantCode,
+    password: env.sabadellPassword,
+    testMode: env.sabadellTestMode,
+    forceNonSecure: env.sabadellForceNonSecure,
+    tokenSecret: env.authSecret,
+  });
+
   const app = createApp({
     auth,
     authProviders: resolveAuthProviders({ google, apple }),
     db,
     mailer,
+    sabadell,
     careersEmail: env.careersEmail,
     corsOrigins: env.corsOrigins,
     webOrigin: env.webOrigin,

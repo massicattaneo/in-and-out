@@ -121,6 +121,203 @@ export const COPY = {
       beautyParty: { es: "Beauty Party", en: "Beauty Party" },
     },
   },
+  checkout: {
+    seoTitle: {
+      es: "Finalizar compra · Banco Sabadell | In&Out Belleza",
+      en: "Checkout · Banco Sabadell | In&Out Belleza",
+    },
+    seoDesc: {
+      es: "Pago seguro online con tarjeta a través de Banco Sabadell (TPV PAYCOMET 3D Secure).",
+      en: "Secure online card checkout powered by Banco Sabadell (PAYCOMET 3D Secure).",
+    },
+    eyebrow: {
+      es: "Pago seguro · Banco Sabadell",
+      en: "Secure checkout · Banco Sabadell",
+    },
+    title: { es: "Finalizar compra", en: "Checkout" },
+    subtitle: {
+      es: "Completa tus datos en un paso y paga con total seguridad mediante la pasarela de Banco Sabadell.",
+      en: "Complete your details in one simple step and pay securely via Banco Sabadell.",
+    },
+    backToShop: { es: "Seguir comprando", en: "Continue shopping" },
+    emptyTitle: { es: "Tu cesta está vacía", en: "Your bag is empty" },
+    emptyDesc: {
+      es: "Añade tratamientos, productos cosméticos, bonos o tarjetas regalo antes de pasar por caja.",
+      en: "Add treatments, skincare products, packs, or digital gift cards before checking out.",
+    },
+    exploreTreatments: { es: "Ver tratamientos", en: "Browse treatments" },
+    exploreGifts: { es: "Regalar belleza", en: "Gift beauty" },
+    contactStepTitle: { es: "1. Tus datos de contacto", en: "1. Contact details" },
+    contactStepDesc: {
+      es: "Te enviaremos el resumen del pedido y tus tarjetas regalo en PDF a este correo.",
+      en: "We will email your order confirmation and any digital gift card PDFs here.",
+    },
+    emailLabel: { es: "Correo electrónico", en: "Email address" },
+    emailPlaceholder: { es: "tu@email.com", en: "you@email.com" },
+    emailInvalidHint: {
+      es: "Introduce un correo electrónico válido para recibir tu confirmación.",
+      en: "Enter a valid email address to receive your confirmation.",
+    },
+    signedInAs: { es: "Sesión iniciada como", en: "Signed in as" },
+    authRequiredTitle: {
+      es: "Inicia sesión para completar este pedido",
+      en: "Sign in required for this order",
+    },
+    authRequiredDesc: {
+      es: "Tu cesta incluye cosmética profesional exclusiva que requiere una cuenta verificada.",
+      en: "Your bag includes restricted clinical skincare that requires a verified customer account.",
+    },
+    authRequiredCta: { es: "Iniciar sesión y volver", en: "Sign in & return" },
+    shippingStepTitle: { es: "2. Dirección de envío", en: "2. Shipping address" },
+    shippingStepDesc: {
+      es: "Envíos disponibles en España peninsular · Entrega máxima en 5 días laborables.",
+      en: "Shipping across mainland Spain · Delivery within 5 business days.",
+    },
+    freeShippingUnlocked: {
+      es: "¡Enhorabuena! Tienes envío gratuito aplicado.",
+      en: "Great news! Free shipping is applied to your order.",
+    },
+    freeShippingRemainingPrefix: {
+      es: "Añade",
+      en: "Add",
+    },
+    freeShippingRemainingSuffix: {
+      es: "en productos para conseguir envío gratis.",
+      en: "more in products to unlock free shipping.",
+    },
+    isGiftLabel: { es: "¿Es para regalo?", en: "Is this a gift?" },
+    isGiftNo: { es: "No", en: "No" },
+    isGiftYes: { es: "Sí, incluir nota de regalo", en: "Yes, mark as gift" },
+    shipNameLabel: { es: "Nombre y apellidos", en: "Full name" },
+    shipNamePlaceholder: { es: "Lucía Fernández", en: "Lucia Fernandez" },
+    shipPhoneLabel: { es: "Teléfono de contacto", en: "Phone number" },
+    shipPhonePlaceholder: { es: "600 123 456", en: "600 123 456" },
+    shipAddressLabel: { es: "Dirección completa", en: "Street address" },
+    shipAddressPlaceholder: { es: "Calle Salitre, 11, 2ºB", en: "11 Calle Salitre, Apt 2B" },
+    shipCityLabel: { es: "Población / Ciudad", en: "City" },
+    shipCityPlaceholder: { es: "Málaga", en: "Málaga" },
+    shipCapLabel: { es: "Código postal (España)", en: "Postal code (Spain)" },
+    shipCapPlaceholder: { es: "29002", en: "29002" },
+    shipCapInvalidHint: {
+      es: "Introduce un código postal español válido de 5 dígitos (ej. 29002).",
+      en: "Enter a valid 5-digit Spanish postal code (e.g. 29002).",
+    },
+    paymentStepTitle: {
+      es: "Pago seguro con Banco Sabadell",
+      en: "Secure payment · Banco Sabadell",
+    },
+    paymentStepDesc: {
+      es: "Introduce los datos de tu tarjeta. La operación se procesa directamente en el TPV cifrado de Banco Sabadell / PAYCOMET.",
+      en: "Enter your card details. Payment is processed directly on Banco Sabadell / PAYCOMET encrypted gateway.",
+    },
+    cardHolderLabel: { es: "Titular de la tarjeta", en: "Cardholder name" },
+    cardHolderPlaceholder: { es: "Como aparece en la tarjeta", en: "Name as shown on card" },
+    cardNumberLabel: { es: "Número de tarjeta", en: "Card number" },
+    cardNumberPlaceholder: { es: "Número de tarjeta", en: "Card number" },
+    cardExpiryLabel: { es: "Caducidad (MM / AA)", en: "Expiry (MM / YY)" },
+    cardCvvLabel: { es: "CVV2", en: "CVV2" },
+    termsLabelBefore: { es: "He leído y acepto los", en: "I have read and accept the" },
+    termsLinkLabel: {
+      es: "Términos y condiciones de venta",
+      en: "Terms and Conditions of sale",
+    },
+    payButtonPrefix: { es: "Pagar", en: "Pay" },
+    payButtonSuffix: { es: "con Sabadell", en: "with Sabadell" },
+    payingLabel: {
+      es: "Conectando con Banco Sabadell...",
+      en: "Connecting to Banco Sabadell...",
+    },
+    gatewayUnavailableTitle: {
+      es: "Pasarela Sabadell no configurada en este entorno",
+      en: "Sabadell gateway is not configured in this environment",
+    },
+    gatewayUnavailableDesc: {
+      es: "Configura las credenciales de Banco Sabadell / PAYCOMET en el servidor para activar el cobro con tarjeta.",
+      en: "Configure Banco Sabadell / PAYCOMET credentials on the server to enable card payments.",
+    },
+    trustSsl: { es: "Cifrado PCI-DSS & 3D Secure v2", en: "PCI-DSS & 3D Secure v2 encrypted" },
+    trustInstantPdf: {
+      es: "Confirmación inmediata y tarjetas regalo en PDF por email",
+      en: "Instant email confirmation & PDF gift cards",
+    },
+    trustValidity: {
+      es: "Tratamientos y tarjetas regalo válidos 1 año en los 3 centros",
+      en: "Treatments and gift cards valid 1 year across all 3 studios",
+    },
+    summaryTitle: { es: "Resumen del pedido", en: "Order summary" },
+    shippingLineLabel: { es: "Gastos de envío", en: "Shipping" },
+    shippingFreeLabel: { es: "Gratis", en: "Free" },
+    shippingIncludedNote: {
+      es: "Envío gratis desde",
+      en: "Free shipping from",
+    },
+    verifyingPaymentTitle: {
+      es: "Verificando tu pago con Banco Sabadell...",
+      en: "Verifying your payment with Banco Sabadell...",
+    },
+    verifyingPaymentDesc: {
+      es: "Solo tardará un instante mientras confirmamos la operación.",
+      en: "This takes just a moment while we confirm your transaction.",
+    },
+    successBadge: { es: "Pago confirmado", en: "Payment confirmed" },
+    successTitle: {
+      es: "¡Gracias por tu compra!",
+      en: "Thank you for your purchase!",
+    },
+    successDesc: {
+      es: "Hemos confirmado tu pago con Banco Sabadell y enviado el resumen de tu pedido a",
+      en: "Your Banco Sabadell payment is confirmed and we have emailed your order receipt to",
+    },
+    orderReferenceLabel: { es: "Referencia del pedido", en: "Order reference" },
+    totalPaidLabel: { es: "Total pagado", en: "Total paid" },
+    giftCardsReadyTitle: { es: "Tus tarjetas regalo listas", en: "Your gift cards are ready" },
+    openGiftCard: { es: "Ver tarjeta digital", en: "Open digital gift card" },
+    downloadGiftPdf: { es: "Descargar PDF", en: "Download PDF" },
+    goToAccount: { es: "Ver en Mi cuenta", en: "View in My Account" },
+    retryConfirmButton: { es: "Comprobar estado de pago", en: "Recheck payment status" },
+    errors: {
+      generic: {
+        es: "No se pudo completar el pago. Por favor, revisa los datos e inténtalo de nuevo.",
+        en: "We couldn't complete the payment. Please review your details and try again.",
+      },
+      payment_declined: {
+        es: "La operación fue rechazada o cancelada en la pasarela de Banco Sabadell. Tu cesta sigue guardada para que puedas reintentarlo.",
+        en: "The transaction was declined or cancelled at Banco Sabadell. Your bag is preserved so you can try again.",
+      },
+      card_rejected: {
+        es: "Los datos de la tarjeta no han podido validarse. Comprueba el número, la fecha y el CVV2.",
+        en: "Your card details could not be validated. Please check the number, expiry date, and CVV2.",
+      },
+      card_token_missing: {
+        es: "No se pudo tokenizar la tarjeta de forma segura. Comprueba los campos de la tarjeta e inténtalo de nuevo.",
+        en: "We could not securely tokenize your card. Please verify the card fields and try again.",
+      },
+      price_changed: {
+        es: "Los precios o promociones de tu cesta se han actualizado. Revisa el nuevo total antes de pagar.",
+        en: "Prices or active promotions in your bag were updated. Please review the new total before paying.",
+      },
+      auth_required: {
+        es: "Inicia sesión con tu cuenta verificada para comprar productos de cosmética exclusiva.",
+        en: "Please sign in with a verified account to purchase restricted skincare products.",
+      },
+      invalid_shipping: {
+        es: "Revisa los datos de dirección de envío en España antes de continuar.",
+        en: "Please check your Spanish shipping address details before continuing.",
+      },
+      duplicate_submission: {
+        es: "Este pago ya se está procesando o fue enviado hace unos instantes.",
+        en: "This payment attempt is already being processed or was just submitted.",
+      },
+      gateway_unavailable: {
+        es: "La pasarela de pago de Banco Sabadell no está disponible en este momento.",
+        en: "The Banco Sabadell payment gateway is currently unavailable.",
+      },
+      confirm_failed: {
+        es: "Aún estamos esperando la confirmación final de Banco Sabadell. Pulsa «Comprobar estado de pago» en unos segundos o revisa tu correo.",
+        en: "We are still waiting for final confirmation from Banco Sabadell. Click 'Recheck payment status' in a few seconds or check your email.",
+      },
+    },
+  },
   hero: {
     pill: {
       es: "3 Centros en Málaga · 4.9 ★ (+1.400 reseñas en Google)",

@@ -375,3 +375,144 @@ export function buildCareersApplicationEmails(params: {
     },
   };
 }
+
+function formatEurFromCents(cents: number): string {
+  const eur = cents / 100;
+  return Number.isInteger(eur) ? `${eur} €` : `${eur.toFixed(2)} €`;
+}
+
+/** Builds a bilingual order confirmation email with itemized summary, gift links, and PDF attachments. */
+export function buildOrderConfirmationEmailMessage(params: {
+  orderId: string;
+  email: string;
+  locale: "es" | "en";
+  totalCents: number;
+  webOrigin: string;
+  items: Array<{ title: string; quantity: number; lineTotalCents?: number }>;
+  gifts: Array<{ id: string; name: string; amountEur: number }>;
+  sendTo?: {
+    name?: string;
+    address?: string;
+    city?: string;
+    cap?: string;
+    tel?: string;
+    isGift?: number;
+  };
+  attachments?: EmailAttachment[];
+}): SendEmailPayload {
+  const isEn = params.locale === "en";
+  const shortId = params.orderId.slice(-8).toUpperCase();
+  const normalizedOrigin = params.webOrigin.replace(/\/+$/, "");
+
+  const itemsText = params.items.map((item) => `- ${item.quantity}x ${item.title}`).join("\n");
+  const giftsText = params.gifts
+    .map((gift) => {
+      const cardPath = isEn ? `/en/my-gift-card/${gift.id}` : `/es/mi-tarjeta-regalo/${gift.id}`;
+      return `- ${isEn ? "Gift Card for" : "Tarjeta Regalo para"} ${gift.name} (${gift.amountEur.toFixed(2)} €): ${normalizedOrigin}${cardPath}`;
+    })
+    .join("\n");
+
+  const totalLabel = formatEurFromCents(params.totalCents);
+  const textLines = [
+    isEn
+      ? `Thank you for your purchase at In&Out Belleza! Order #${shortId}`
+      : `¡Gracias por tu compra en In&Out Belleza! Pedido #${shortId}`,
+    "",
+    itemsText,
+    giftsText,
+    "",
+    `${isEn ? "Total paid" : "Total pagado"}: ${totalLabel}`,
+  ].filter(Boolean);
+
+  const itemRowsHtml = params.items
+    .map(
+      (item) => `
+      <tr>
+        <td style="padding:8px 0;border-bottom:1px solid #ecece8;font-size:13px;color:#111111;">
+          <strong>${item.quantity}×</strong> ${escapeHtml(item.title)}
+        </td>
+        <td style="padding:8px 0;border-bottom:1px solid #ecece8;font-size:13px;font-weight:600;color:#111111;text-align:right;white-space:nowrap;">
+          ${item.lineTotalCents !== undefined ? escapeHtml(formatEurFromCents(item.lineTotalCents)) : ""}
+        </td>
+      </tr>`,
+    )
+    .join("");
+
+  const giftRowsHtml = params.gifts
+    .map((gift) => {
+      const cardUrl = `${normalizedOrigin}${isEn ? "/en/my-gift-card/" : "/es/mi-tarjeta-regalo/"}${encodeURIComponent(gift.id)}`;
+      return `
+      <tr>
+        <td style="padding:8px 0;border-bottom:1px solid #ecece8;font-size:13px;color:#111111;">
+          <strong>${isEn ? "Gift Card" : "Tarjeta Regalo"}:</strong> ${escapeHtml(gift.name)}<br />
+          <a href="${escapeHtml(cardUrl)}" style="font-size:12px;color:#36671b;text-decoration:underline;">
+            ${isEn ? "Open digital gift card" : "Abrir tarjeta regalo digital"} →
+          </a>
+        </td>
+        <td style="padding:8px 0;border-bottom:1px solid #ecece8;font-size:13px;font-weight:600;color:#111111;text-align:right;white-space:nowrap;">
+          ${escapeHtml(`${gift.amountEur.toFixed(2)} €`)}
+        </td>
+      </tr>`;
+    })
+    .join("");
+
+  const shippingHtml =
+    params.sendTo?.address && params.sendTo?.city
+      ? `<div style="margin-top:18px;padding:14px;border-radius:12px;background:#f7f7f6;border:1px solid #e5e5e5;font-size:13px;line-height:1.5;">
+          <div style="font-weight:700;margin-bottom:4px;">${isEn ? "Shipping address" : "Dirección de envío"}</div>
+          <div>${escapeHtml(params.sendTo.name ?? "")}</div>
+          <div>${escapeHtml(params.sendTo.address)}</div>
+          <div>${escapeHtml(`${params.sendTo.cap ?? ""} ${params.sendTo.city}`.trim())}</div>
+          ${params.sendTo.tel ? `<div>Tel: ${escapeHtml(params.sendTo.tel)}</div>` : ""}
+        </div>`
+      : "";
+
+  const html = wrapEmailLayout(
+    isEn ? `Order confirmed · #${shortId}` : `Pedido confirmado · #${shortId}`,
+    `
+      <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">
+        ${
+          isEn
+            ? `Thank you for your purchase! Your payment via Banco Sabadell for order <strong>#${escapeHtml(shortId)}</strong> has been confirmed.`
+            : `¡Gracias por tu compra! Tu pago con Banco Sabadell para el pedido <strong>#${escapeHtml(shortId)}</strong> ha sido confirmado.`
+        }
+      </p>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:14px;">
+        ${itemRowsHtml}
+        ${giftRowsHtml}
+        <tr>
+          <td style="padding:12px 0 0;font-size:14px;font-weight:700;color:#111111;">
+            ${isEn ? "Total paid" : "Total pagado"}
+          </td>
+          <td style="padding:12px 0 0;font-size:16px;font-weight:700;color:#36671b;text-align:right;">
+            ${escapeHtml(totalLabel)}
+          </td>
+        </tr>
+      </table>
+      ${shippingHtml}
+      ${
+        params.gifts.length > 0
+          ? `<p style="margin:18px 0 0;font-size:13px;color:#36671b;line-height:1.5;">
+              ${
+                isEn
+                  ? "Your personalized Gift Card PDF(s) are attached to this email."
+                  : "Adjuntamos en este correo el PDF personalizado de tu(s) tarjeta(s) regalo."
+              }
+            </p>`
+          : ""
+      }
+    `,
+  );
+
+  return {
+    to: params.email,
+    subject: isEn
+      ? `Order confirmed #${shortId} · In&Out Belleza`
+      : `Pedido confirmado #${shortId} · In&Out Belleza`,
+    text: textLines.join("\n"),
+    html,
+    ...(params.attachments && params.attachments.length > 0
+      ? { attachments: params.attachments }
+      : {}),
+  };
+}

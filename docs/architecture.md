@@ -101,6 +101,8 @@ The following decisions are intentionally left open to be resolved step by step:
    - **Remaining TBD:** Signing/auto-updater, legacy hardware audit (from `../in-and-out-belleza`), push server SDK, and custom Rust keyring/deep-link vs. `tauri-plugin-better-auth`.
 6. **Monorepo Build, Hosting & Quality Tooling (Decided)**
    - **Selected:** Native `pnpm` workspaces + `catalog:` (no Turborepo), `packages/{domain,api-client,ui,customer-ui,tsconfig}`, ESLint flat config (`eslint-plugin-solid`) + Prettier (`prettier-plugin-tailwindcss`), Vitest `projects`, and standalone EvenNode deployment outputs for `apps/server` and `apps/web` (`process.env.PORT`, Node 24/26). See [monorepo.md](./monorepo.md).
+7. **Online Checkout & Payment Gateway (Implemented)**
+   - **Selected:** Banco Sabadell / PAYCOMET JET-IFRAME + REST API (`/v1/cards`, `/v1/payments`, `/v1/payments/{order}/info`) with authoritative server-side pricing, HMAC-signed return tokens, SHA-512 IPN verification, and dedicated WAF rate limiting. See [sabadell-checkout.md](./sabadell-checkout.md).
 
 ---
 

@@ -47,6 +47,11 @@ const DesktopCareersPage = lazy(() =>
     default: m.DesktopCareersPage,
   })),
 );
+const DesktopCheckoutPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopCheckoutPage").then((m) => ({
+    default: m.DesktopCheckoutPage,
+  })),
+);
 const DesktopCommentsPage = lazy(() =>
   import("@in-and-out/customer-ui/desktop/DesktopCommentsPage").then((m) => ({
     default: m.DesktopCommentsPage,
@@ -169,6 +174,7 @@ export function App(props: AppProps = {}) {
         <Route path="/es/acceso" component={DesktopAuthPage} />
         <Route path="/es/reservar" component={DesktopBookingPage} />
         <Route path="/es/mi-cuenta" component={DesktopAccountPage} />
+        <Route path="/es/cesta" component={DesktopCheckoutPage} />
         <Route path="/es/regala-belleza" component={DesktopGiftPage} />
         <Route path="/es/mi-tarjeta-regalo/:id" component={DesktopGiftCardPage} />
         <Route path="/es/tratamientos" component={DesktopTreatmentsPage} />
@@ -196,6 +202,7 @@ export function App(props: AppProps = {}) {
         <Route path="/en/login" component={DesktopAuthPage} />
         <Route path="/en/book" component={DesktopBookingPage} />
         <Route path="/en/account" component={DesktopAccountPage} />
+        <Route path="/en/checkout" component={DesktopCheckoutPage} />
         <Route path="/en/gift-beauty" component={DesktopGiftPage} />
         <Route path="/en/my-gift-card/:id" component={DesktopGiftCardPage} />
         <Route path="/en/treatments" component={DesktopTreatmentsPage} />

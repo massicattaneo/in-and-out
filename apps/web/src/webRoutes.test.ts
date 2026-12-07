@@ -33,6 +33,11 @@ describe("registerLocaleRedirects", () => {
       ["/en/comments/", "/en/comments"],
       ["/reviews", "/en/comments"],
       ["/en/reviews", "/en/comments"],
+      ["/cesta", "/es/cesta"],
+      ["/es/cesta/", "/es/cesta"],
+      ["/checkout", "/en/checkout"],
+      ["/es/checkout", "/es/cesta"],
+      ["/bag", "/en/checkout"],
     ];
     for (const [from, to] of commentsAliases) {
       const res = await hono.request(`http://localhost:3000${from}`);

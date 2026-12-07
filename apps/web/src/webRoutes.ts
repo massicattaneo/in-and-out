@@ -227,6 +227,56 @@ export function registerLocaleRedirects(hono: Hono) {
     return c.redirect(`/en/account${search}`, 301);
   });
 
+  hono.get("/cesta", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/cesta${search}`, 301);
+  });
+
+  hono.get("/cesta/", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/cesta${search}`, 301);
+  });
+
+  hono.get("/es/cesta/", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/cesta${search}`, 301);
+  });
+
+  hono.get("/checkout", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/checkout${search}`, 301);
+  });
+
+  hono.get("/es/checkout", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/cesta${search}`, 301);
+  });
+
+  hono.get("/en/checkout/", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/checkout${search}`, 301);
+  });
+
+  hono.get("/bag", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/checkout${search}`, 301);
+  });
+
+  hono.get("/en/bag", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/checkout${search}`, 301);
+  });
+
+  hono.get("/cart", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/checkout${search}`, 301);
+  });
+
+  hono.get("/en/cart", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/checkout${search}`, 301);
+  });
+
   hono.get("/beauty-parties", (c) => {
     const search = new URL(c.req.url).search;
     return c.redirect(`/es/beauty-parties${search}`, 301);

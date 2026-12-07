@@ -1,4 +1,4 @@
-export type WafBucket = "auth" | "pdf" | "trpc" | "api" | "web" | "static";
+export type WafBucket = "auth" | "checkout" | "pdf" | "trpc" | "api" | "web" | "static";
 
 export interface RateLimitRule {
   id: string;
@@ -56,6 +56,13 @@ export const DEFAULT_WAF_RULES: Record<WafBucket, RateLimitRule> = {
     burstMax: 5,
     burstWindowMs: 10_000,
     sustainedMax: 15,
+    sustainedWindowMs: 60_000,
+  },
+  checkout: {
+    id: "rate-checkout",
+    burstMax: 8,
+    burstWindowMs: 10_000,
+    sustainedMax: 25,
     sustainedWindowMs: 60_000,
   },
   pdf: {
@@ -348,6 +355,7 @@ export function inspectWafRequest(
 /** Resolves which rate-limit bucket applies to an incoming request path. */
 export function resolveWafBucket(path: string): WafBucket {
   if (path.startsWith("/api/auth")) return "auth";
+  if (path.startsWith("/api/sabadell")) return "checkout";
   if (path.startsWith("/api/gift-pdf") || path.startsWith("/api/careers/apply")) return "pdf";
   if (path.startsWith("/trpc")) return "trpc";
   if (path.startsWith("/api/")) return "api";

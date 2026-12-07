@@ -228,7 +228,13 @@ export function detectLocaleFromPath(pathname: string): Locale {
     pathname === "/comments" ||
     pathname.startsWith("/comments/") ||
     pathname === "/reviews" ||
-    pathname.startsWith("/reviews/")
+    pathname.startsWith("/reviews/") ||
+    pathname === "/checkout" ||
+    pathname.startsWith("/checkout/") ||
+    pathname === "/bag" ||
+    pathname.startsWith("/bag/") ||
+    pathname === "/cart" ||
+    pathname.startsWith("/cart/")
   ) {
     return "en";
   }
@@ -291,6 +297,11 @@ export function getGiftCardHref(giftId: string, locale: Locale): string {
 /** Returns the localized login/auth path (`/es/acceso` or `/en/login`). */
 export function getLoginBasePath(locale: Locale): string {
   return locale === "en" ? "/en/login" : "/es/acceso";
+}
+
+/** Returns the localized Sabadell checkout path (`/es/cesta` or `/en/checkout`). */
+export function getCheckoutBasePath(locale: Locale): string {
+  return locale === "en" ? "/en/checkout" : "/es/cesta";
 }
 
 /** Returns the localized online booking path (`/es/reservar` or `/en/book`). */
@@ -641,6 +652,15 @@ export function buildAlternateLocalePath(
 
   if (section === "mi-cuenta" || section === "account") {
     return `${getAccountBasePath(targetLocale)}${search}${hash}`;
+  }
+
+  if (
+    section === "cesta" ||
+    section === "checkout" ||
+    section === "bag" ||
+    section === "cart"
+  ) {
+    return `${getCheckoutBasePath(targetLocale)}${search}${hash}`;
   }
 
   if (section === "reservar" || section === "book" || section === "cita" || section === "booking") {
