@@ -27,3 +27,6 @@ playwright/.cache/
 # OS / Editor
 .DS_Store
 *.log
+
+# Performance reports
+perf-reports/

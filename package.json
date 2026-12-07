@@ -12,6 +12,8 @@
     "dev": "pnpm -r --parallel dev",
     "build": "pnpm -r build",
     "start": "pnpm --filter @in-and-out/web start:unified",
+    "perf:audit": "node scripts/perf-audit.mjs",
+    "perf:ramp": "node scripts/perf-audit.mjs --ramp",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "format": "prettier --write .",
