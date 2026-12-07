@@ -333,6 +333,20 @@ describe("server app", () => {
     await expect(res.json()).resolves.toEqual({ ok: true, service: "in-and-out-server" });
   });
 
+  it("serves API-scoped /robots.txt allowing media proxy paths and disallowing API routes", async () => {
+    const app = createApp();
+    const res = await app.request("/robots.txt");
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/plain");
+    expect(res.headers.get("cache-control")).toBe("public, max-age=3600");
+    const text = await res.text();
+    expect(text).toContain("Allow: /google/drive/");
+    expect(text).toContain("Allow: /uploads/");
+    expect(text).toContain("Allow: /wp-uploads/");
+    expect(text).toContain("Disallow: /");
+  });
+
   it("throws INTERNAL_SERVER_ERROR on centers.list when db is unavailable", async () => {
     const caller = createTestCaller();
 

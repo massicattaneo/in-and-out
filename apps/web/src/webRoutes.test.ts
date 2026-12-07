@@ -82,6 +82,14 @@ describe("createWebHonoApp sitemap serving", () => {
       expect(res.headers.get("content-type")).toContain("application/xml");
       expect(res.headers.get("cache-control")).toBe("public, max-age=3600");
       await expect(res.text()).resolves.toContain("<urlset></urlset>");
+
+      const robotsRes = await hono.request("http://localhost:3000/robots.txt");
+      expect(robotsRes.status).toBe(200);
+      expect(robotsRes.headers.get("content-type")).toContain("text/plain");
+      expect(robotsRes.headers.get("cache-control")).toBe("public, max-age=3600");
+      const robotsText = await robotsRes.text();
+      expect(robotsText).toContain("User-agent: *");
+      expect(robotsText).toContain("Sitemap: https://www.inandoutbelleza.es/sitemap.xml");
     } finally {
       await fs.rm(tmpRoot, { recursive: true, force: true });
     }
@@ -106,6 +114,11 @@ describe("createWebHonoApp dev SSR lazy routes", () => {
     });
 
     try {
+      const robotsDevRes = await hono.request("http://localhost:3000/robots.txt");
+      expect(robotsDevRes.status).toBe(200);
+      expect(robotsDevRes.headers.get("content-type")).toContain("text/plain");
+      expect(robotsDevRes.headers.get("cache-control")).toBe("no-cache");
+
       const res = await hono.request("http://localhost:3000/es/privacidad");
       expect(res.status).toBe(200);
       const html = await res.text();

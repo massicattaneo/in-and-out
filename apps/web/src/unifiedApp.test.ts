@@ -31,7 +31,13 @@ describe("createUnifiedApp", () => {
       await expect(res.json()).resolves.toEqual({ target: "api", path: apiPath });
     }
 
-    for (const webPath of ["/es", "/en/privacy", "/favicon.ico", "/assets/index.js"]) {
+    for (const webPath of [
+      "/es",
+      "/en/privacy",
+      "/favicon.ico",
+      "/assets/index.js",
+      "/robots.txt",
+    ]) {
       const res = await unified.request(`http://localhost:3000${webPath}`);
       expect(res.status).toBe(200);
       await expect(res.json()).resolves.toEqual({ target: "web", path: webPath });

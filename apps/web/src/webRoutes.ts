@@ -7,6 +7,7 @@ import { compress } from "hono/compress";
 import { parsePreferredLocaleCookie } from "@in-and-out/domain/locale";
 import type { ViteDevServer } from "vite";
 import { registerWebWafMiddleware } from "./security/webWaf.js";
+import { renderRobotsTxt } from "./robots.js";
 import { renderSitemapXml, resolveSiteOrigin, STATIC_SITEMAP_ROUTES } from "./sitemap.js";
 
 export type SsrRenderOptions = {
@@ -426,6 +427,14 @@ export async function createWebHonoApp(
   }
 
   registerLocaleRedirects(hono);
+
+  hono.get("/robots.txt", (c) => {
+    const body = renderRobotsTxt(resolveSiteOrigin());
+    return c.body(body, 200, {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": options.isProduction ? "public, max-age=3600" : "no-cache",
+    });
+  });
 
   if (options.isProduction) {
     const clientRoot = path.resolve(options.appRoot, "dist/client");

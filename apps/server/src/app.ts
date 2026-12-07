@@ -54,6 +54,21 @@ export function createApp(options: CreateAppOptions = {}) {
     return c.json({ ok: true, service: "in-and-out-server" });
   });
 
+  app.get("/robots.txt", (c) => {
+    const body = [
+      "User-agent: *",
+      "Allow: /google/drive/",
+      "Allow: /uploads/",
+      "Allow: /wp-uploads/",
+      "Disallow: /",
+      "",
+    ].join("\n");
+    return c.text(body, 200, {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "public, max-age=3600",
+    });
+  });
+
   registerCareersApplyRoute(app, {
     db: options.db,
     mailer: options.mailer,
