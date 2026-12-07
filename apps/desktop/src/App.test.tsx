@@ -3,6 +3,7 @@ import type {
   DesktopAuthMeResponse,
   DesktopClientDetail,
   DesktopClientSummary,
+  DesktopClientUpdateInput,
   DesktopTodayBookingsResponse,
   DesktopUser,
 } from "@in-and-out/domain";
@@ -123,6 +124,10 @@ const MOCK_TODAY: DesktopTodayBookingsResponse = {
 
 function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiClient {
   let currentMe = initialMe;
+  const detailsStore: Record<string, DesktopClientDetail> = {
+    "cli-1": { ...MOCK_DETAILS["cli-1"]! },
+    "cli-2": { ...MOCK_DETAILS["cli-2"]! },
+  };
   const requestOtp = vi.fn(async ({ userId }: { userId: string }) => ({
     sent: true as const,
     userId,
@@ -190,9 +195,26 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
       },
       byId: {
         query: vi.fn(async ({ id }: { id: string }) => {
-          const detail = MOCK_DETAILS[id];
+          const detail = detailsStore[id];
           if (!detail) throw new Error("Cliente no encontrado");
           return detail;
+        }),
+      },
+      update: {
+        mutate: vi.fn(async (input: DesktopClientUpdateInput) => {
+          const existing = detailsStore[input.id];
+          if (!existing) throw new Error("Cliente no encontrado");
+          const updated: DesktopClientDetail = {
+            ...existing,
+            name: input.name.trim(),
+            surname: (input.surname ?? "").trim(),
+            tel: (input.tel ?? "").trim(),
+            email: (input.email ?? "").trim().toLowerCase(),
+            notes: (input.notes ?? "").trim(),
+            wantsNewsletter: input.wantsNewsletter,
+          };
+          detailsStore[input.id] = updated;
+          return updated;
         }),
       },
     },
@@ -282,6 +304,63 @@ describe("DesktopApp", () => {
     await expect
       .element(screen.getByRole("heading", { name: "Acceso de Centros (OTP)" }))
       .toBeVisible();
+  });
+
+  it("opens the edit client modal in /clientes/:id, validates input, and updates client details", async () => {
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[0]!,
+    });
+
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/clientes/cli-2" />
+    ));
+
+    await expect
+      .element(screen.getByRole("region", { name: "Información básica del cliente" }))
+      .toBeVisible();
+
+    await screen.getByRole("button", { name: "Editar" }).click();
+
+    const dialog = screen.getByRole("dialog", { name: "Editar cliente" });
+    await expect.element(dialog).toBeVisible();
+
+    // Validation prevents empty name submission
+    const nameInput = dialog.getByLabelText("Nombre *");
+    await nameInput.fill("   ");
+    await dialog.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect.element(dialog.getByRole("alert")).toHaveTextContent("El nombre es obligatorio.");
+    expect(desktopClient.clients.update.mutate).not.toHaveBeenCalled();
+
+    // Fill updated values and submit
+    await nameInput.fill("Lucía Elena");
+    await dialog.getByLabelText("Apellidos").fill("Gómez Ruiz");
+    await dialog.getByLabelText("Teléfono").fill("611222333");
+    await dialog.getByLabelText("Email").fill("lucia.nueva@example.com");
+    await dialog.getByLabelText("Notas").fill("Prefiere cabinas tranquilas");
+    await dialog.getByLabelText("Suscrito a newsletter y promociones").click();
+
+    await dialog.getByRole("button", { name: "Guardar cambios" }).click();
+
+    expect(desktopClient.clients.update.mutate).toHaveBeenCalledWith({
+      id: "cli-2",
+      name: "Lucía Elena",
+      surname: "Gómez Ruiz",
+      tel: "611222333",
+      email: "lucia.nueva@example.com",
+      notes: "Prefiere cabinas tranquilas",
+      wantsNewsletter: false,
+    });
+
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect.element(screen.getByText("lucia.nueva@example.com")).toBeVisible();
+    await expect.element(screen.getByText("Prefiere cabinas tranquilas")).toBeVisible();
+    await expect.element(screen.getByText("611 222 333").first()).toBeVisible();
+    await expect.element(screen.getByText("Newsletter: No")).toBeVisible();
+
+    // Left rail and today's bookings reflect the updated name & phone
+    await screen.getByRole("button", { name: /Citas de hoy/ }).click();
+    await expect.element(screen.getByText("Tel: 611222333")).toBeVisible();
   });
 
   it("completes the 2-step OTP-only login flow and lands on Inicio with Clientes navigation", async () => {

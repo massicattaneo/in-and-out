@@ -1,6 +1,7 @@
 import type { DesktopApiClient } from "@in-and-out/api-client";
 import type { DesktopClientDetail } from "@in-and-out/domain";
 import { createEffect, createSignal, Show } from "solid-js";
+import { EditClientModal } from "./EditClientModal";
 
 function formatPhone(raw: string): string {
   return raw.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
@@ -22,12 +23,14 @@ export interface ClientDetailPanelProps {
   clientId: string;
   desktopClient: DesktopApiClient;
   onBack: () => void;
+  onClientUpdated?: (updated: DesktopClientDetail) => void;
 }
 
 export function ClientDetailPanel(props: ClientDetailPanelProps) {
   const [client, setClient] = createSignal<DesktopClientDetail | null>(null);
   const [loading, setLoading] = createSignal(true);
   const [error, setError] = createSignal<string | null>(null);
+  const [editOpen, setEditOpen] = createSignal(false);
 
   let requestSeq = 0;
 
@@ -51,6 +54,7 @@ export function ClientDetailPanel(props: ClientDetailPanelProps) {
   };
 
   createEffect(() => {
+    setEditOpen(false);
     void loadClient(props.clientId);
   });
 
@@ -66,11 +70,30 @@ export function ClientDetailPanel(props: ClientDetailPanelProps) {
           <span>Citas de hoy</span>
         </button>
 
-        <Show when={client()?.inactive}>
-          <span class="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase">
-            Cliente eliminado
-          </span>
-        </Show>
+        <div class="flex items-center gap-2">
+          <Show when={client()?.inactive}>
+            <span class="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase">
+              Cliente eliminado
+            </span>
+          </Show>
+          <Show when={client()}>
+            <button
+              type="button"
+              onClick={() => setEditOpen(true)}
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 transition hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                class="h-3.5 w-3.5 text-stone-500"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z" />
+              </svg>
+              <span>Editar</span>
+            </button>
+          </Show>
+        </div>
       </div>
 
       <div class="min-h-0 flex-1 overflow-y-auto">
@@ -202,6 +225,18 @@ export function ClientDetailPanel(props: ClientDetailPanelProps) {
           </Show>
         </Show>
       </div>
+
+      <EditClientModal
+        open={editOpen()}
+        client={client()}
+        desktopClient={props.desktopClient}
+        onClose={() => setEditOpen(false)}
+        onUpdated={(updated) => {
+          setClient(updated);
+          setEditOpen(false);
+          props.onClientUpdated?.(updated);
+        }}
+      />
     </div>
   );
 }

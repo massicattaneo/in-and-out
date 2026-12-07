@@ -1,5 +1,9 @@
 import type { DesktopApiClient } from "@in-and-out/api-client";
-import type { DesktopClientSummary, DesktopTodayBookingsResponse } from "@in-and-out/domain";
+import type {
+  DesktopClientDetail,
+  DesktopClientSummary,
+  DesktopTodayBookingsResponse,
+} from "@in-and-out/domain";
 import { useNavigate, useParams } from "@solidjs/router";
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { ClientDetailPanel } from "./ClientDetailPanel";
@@ -131,6 +135,35 @@ export function ClientesPage(props: ClientesPageProps) {
 
   const openClientDetail = (id: string) => {
     navigate(`/clientes/${encodeURIComponent(id)}`);
+  };
+
+  const handleClientUpdated = (updated: DesktopClientDetail) => {
+    setClients((prev) =>
+      prev.map((item) =>
+        item.id === updated.id
+          ? {
+              ...item,
+              name: updated.name,
+              surname: updated.surname,
+              tel: updated.tel,
+              email: updated.email,
+            }
+          : item,
+      ),
+    );
+    setTodayData((prev) => ({
+      ...prev,
+      bookings: prev.bookings.map((booking) =>
+        booking.clientId === updated.id
+          ? {
+              ...booking,
+              clientName: updated.name,
+              clientSurname: updated.surname,
+              clientTel: updated.tel,
+            }
+          : booking,
+      ),
+    }));
   };
 
   const centerTitles = createMemo(() =>
@@ -401,6 +434,7 @@ export function ClientesPage(props: ClientesPageProps) {
               clientId={id()}
               desktopClient={props.desktopClient}
               onBack={() => navigate("/clientes")}
+              onClientUpdated={handleClientUpdated}
             />
           )}
         </Show>

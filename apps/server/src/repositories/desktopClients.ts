@@ -7,6 +7,7 @@ import {
   type CalendarDoc,
   type DesktopClientDetail,
   type DesktopClientSummary,
+  type DesktopClientUpdateInput,
   type DesktopClientsPage,
   type DesktopTodayBooking,
   type DesktopTodayBookingsResponse,
@@ -143,6 +144,12 @@ function asOptionalTimestamp(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
 }
 
+function buildDesktopClientIdFilter(trimmedId: string) {
+  return ObjectId.isValid(trimmedId)
+    ? { $or: [{ _id: new ObjectId(trimmedId) }, { _id: trimmedId as unknown as ObjectId }] }
+    : { _id: trimmedId as unknown as ObjectId };
+}
+
 /** Fetches a single client's basic profile details for `/clientes/:id`. */
 export async function fetchDesktopClientById(
   db: Db,
@@ -151,9 +158,7 @@ export async function fetchDesktopClientById(
   const trimmed = clientId.trim();
   if (!trimmed) return null;
 
-  const filter = ObjectId.isValid(trimmed)
-    ? { $or: [{ _id: new ObjectId(trimmed) }, { _id: trimmed as unknown as ObjectId }] }
-    : { _id: trimmed as unknown as ObjectId };
+  const filter = buildDesktopClientIdFilter(trimmed);
 
   const [rawClient, rawCenters] = await Promise.all([
     db.collection("users").findOne(filter),
@@ -199,6 +204,48 @@ export async function fetchDesktopClientById(
     lastVisitedCenterLabel: typeof matchedCenter?.label === "string" ? matchedCenter.label : null,
     lastActionOnline: asOptionalTimestamp(doc.lastActionOnline),
   });
+}
+
+/** Updates a single client's basic profile details from `/clientes/:id` and returns the updated record. */
+export async function updateDesktopClient(
+  db: Db,
+  input: DesktopClientUpdateInput,
+): Promise<DesktopClientDetail | null> {
+  const trimmed = input.id.trim();
+  if (!trimmed) return null;
+
+  const filter = buildDesktopClientIdFilter(trimmed);
+  const existing = await db.collection("users").findOne(filter);
+  if (!existing) return null;
+
+  const doc = existing as Record<string, unknown>;
+  const existingNotifications =
+    doc.notifications !== null && typeof doc.notifications === "object"
+      ? (doc.notifications as Record<string, unknown>)
+      : {};
+  const nextPromotions = input.wantsNewsletter
+    ? existingNotifications.promotions === "push"
+      ? "push"
+      : "email"
+    : "none";
+  const nextNotifications = {
+    bookReminder: existingNotifications.bookReminder === "push" ? "push" : "email",
+    ...existingNotifications,
+    promotions: nextPromotions,
+  };
+
+  await db.collection("users").updateOne(filter, {
+    $set: {
+      name: input.name.trim(),
+      surname: input.surname.trim(),
+      tel: input.tel.trim(),
+      email: input.email.trim().toLowerCase(),
+      notes: input.notes.trim(),
+      notifications: nextNotifications,
+    },
+  });
+
+  return fetchDesktopClientById(db, trimmed);
 }
 
 interface RawWorkerRow {

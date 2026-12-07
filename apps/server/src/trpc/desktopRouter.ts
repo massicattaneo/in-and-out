@@ -1,6 +1,7 @@
 import {
   apiError,
   desktopClientDetailInputSchema,
+  desktopClientUpdateInputSchema,
   desktopClientsPageInputSchema,
   desktopRequestOtpInputSchema,
   desktopVerifyOtpInputSchema,
@@ -27,6 +28,7 @@ import {
   fetchDesktopClientById,
   fetchDesktopClientsPage,
   fetchDesktopTodayBookings,
+  updateDesktopClient,
 } from "../repositories/desktopClients.js";
 import { buildDesktopWorkers, fetchActiveWorkers } from "../repositories/workers.js";
 import { fromMongoPromise } from "./helpers.js";
@@ -233,6 +235,33 @@ export const desktopRouter = router({
           .map(({ clientDetail }) => clientDetail),
       );
     }),
+    update: desktopStaffProcedure
+      .input(desktopClientUpdateInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "updateClient",
+              execute: ({ mongodb }) =>
+                fromMongoPromise(
+                  updateDesktopClient(mongodb, input),
+                  "Failed to update client details",
+                ).andThen((client) =>
+                  client
+                    ? okAsync(client)
+                    : errAsync(
+                        apiError({
+                          code: "NOT_FOUND",
+                          message: "Cliente no encontrado",
+                          service: "desktop-clients",
+                        }),
+                      ),
+                ),
+            })
+            .run()
+            .map(({ updateClient }) => updateClient),
+        );
+      }),
   }),
   bookings: router({
     today: desktopStaffProcedure.query(({ ctx }) => {

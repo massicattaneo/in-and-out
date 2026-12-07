@@ -29,6 +29,25 @@ export const desktopClientDetailInputSchema = z.object({
 });
 export type DesktopClientDetailInput = z.infer<typeof desktopClientDetailInputSchema>;
 
+export const desktopClientUpdateInputSchema = z.object({
+  id: z.string().trim().min(1),
+  name: z.string().trim().min(1).max(120),
+  surname: z.string().trim().max(120).default(""),
+  tel: z.string().trim().max(40).default(""),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(160)
+    .refine((value) => value === "" || z.string().email().safeParse(value).success, {
+      message: "Email inválido",
+    })
+    .default(""),
+  notes: z.string().trim().max(4000).default(""),
+  wantsNewsletter: z.boolean(),
+});
+export type DesktopClientUpdateInput = z.infer<typeof desktopClientUpdateInputSchema>;
+
 export const desktopClientDetailSchema = z.object({
   id: z.string().min(1),
   name: z.string(),

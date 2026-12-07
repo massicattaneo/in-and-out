@@ -42,6 +42,32 @@ function createDesktopCaller(
 function createDesktopFakeDb(): Db {
   const otpChallenges = new Map<string, Record<string, unknown>>();
   const desktopSessions = new Map<string, Record<string, unknown>>();
+  const activeClients: Array<Record<string, unknown> & { _id: string; name: string }> = [
+    {
+      _id: "cli-2",
+      name: "Lucía",
+      surname: "gómez",
+      tel: "600111222",
+      email: "lucia@example.com",
+      user: "salitre",
+      notes: "Prefiere cita por la tarde",
+      notifications: { bookReminder: "email", promotions: "email" },
+      created: Date.UTC(2025, 4, 10),
+      lastVisited: Date.UTC(2026, 2, 1),
+      lastVisitedCenterIndex: 0,
+      lastActionOnline: Date.UTC(2026, 3, 2),
+    },
+    {
+      _id: "cli-1",
+      name: "Aaron",
+      surname: "",
+      tel: "625380633",
+      email: "aaron@example.com",
+      user: "online",
+      notifications: { bookReminder: "email", promotions: "none" },
+      created: Date.UTC(2025, 1, 5),
+    },
+  ];
   return {
     collection(name: string) {
       if (name === "centers") {
@@ -129,32 +155,6 @@ function createDesktopFakeDb(): Db {
         };
       }
       if (name === "users") {
-        const activeClients = [
-          {
-            _id: "cli-2",
-            name: "Lucía",
-            surname: "gómez",
-            tel: "600111222",
-            email: "lucia@example.com",
-            user: "salitre",
-            notes: "Prefiere cita por la tarde",
-            notifications: { bookReminder: "email", promotions: "email" },
-            created: Date.UTC(2025, 4, 10),
-            lastVisited: Date.UTC(2026, 2, 1),
-            lastVisitedCenterIndex: 0,
-            lastActionOnline: Date.UTC(2026, 3, 2),
-          },
-          {
-            _id: "cli-1",
-            name: "Aaron",
-            surname: "",
-            tel: "625380633",
-            email: "aaron@example.com",
-            user: "online",
-            notifications: { bookReminder: "email", promotions: "none" },
-            created: Date.UTC(2025, 1, 5),
-          },
-        ];
         const matchesFilter = (
           doc: Record<string, unknown>,
           filter: Record<string, unknown>,
@@ -180,6 +180,23 @@ function createDesktopFakeDb(): Db {
                 ? [String(filter._id)]
                 : [];
             return activeClients.find((c) => ids.includes(c._id)) ?? null;
+          },
+          updateOne: async (
+            filter: { $or?: Array<{ _id?: unknown }>; _id?: unknown },
+            update: { $set?: Record<string, unknown> },
+          ) => {
+            const ids = filter.$or
+              ? filter.$or.map((entry) => String(entry._id))
+              : filter._id
+                ? [String(filter._id)]
+                : [];
+            const index = activeClients.findIndex((c) => ids.includes(c._id));
+            if (index === -1) return { matchedCount: 0, modifiedCount: 0 };
+            activeClients[index] = {
+              ...activeClients[index]!,
+              ...(update.$set ?? {}),
+            };
+            return { matchedCount: 1, modifiedCount: 1 };
           },
           countDocuments: async (filter: Record<string, unknown>) =>
             activeClients.filter((c) => matchesFilter(c, filter)).length,
@@ -425,6 +442,17 @@ describe("desktopRouter", () => {
     });
     await expect(anonCaller.centers.list()).rejects.toThrow("Desktop authentication required");
     await expect(anonCaller.workers.list()).rejects.toThrow("Desktop authentication required");
+    await expect(
+      anonCaller.clients.update({
+        id: "cli-2",
+        name: "Lucía",
+        surname: "Gómez",
+        tel: "600111222",
+        email: "lucia@example.com",
+        notes: "",
+        wantsNewsletter: false,
+      }),
+    ).rejects.toThrow("Desktop authentication required");
 
     // Request OTP in dev mode -> routes to webmasterEmail
     const requested = await anonCaller.auth.requestOtp({ userId: "salitre" });
@@ -534,6 +562,65 @@ describe("desktopRouter", () => {
       "Cliente no encontrado",
     );
 
+    const updatedClient = await staffCaller.clients.update({
+      id: "cli-2",
+      name: "Lucía María",
+      surname: "Gómez Pérez",
+      tel: "600999888",
+      email: "LUCIA.NUEVO@EXAMPLE.COM",
+      notes: "Prefiere cita por la mañana",
+      wantsNewsletter: false,
+    });
+    expect(updatedClient).toMatchObject({
+      id: "cli-2",
+      name: "Lucía María",
+      surname: "Gómez Pérez",
+      tel: "600999888",
+      email: "lucia.nuevo@example.com",
+      notes: "Prefiere cita por la mañana",
+      wantsNewsletter: false,
+      lastVisitedCenterLabel: "Salitre",
+    });
+
+    const reloadedClient = await staffCaller.clients.byId({ id: "cli-2" });
+    expect(reloadedClient).toEqual(updatedClient);
+
+    await expect(
+      staffCaller.clients.update({
+        id: "nonexistent",
+        name: "Test",
+        surname: "",
+        tel: "",
+        email: "",
+        notes: "",
+        wantsNewsletter: false,
+      }),
+    ).rejects.toThrow("Cliente no encontrado");
+
+    await expect(
+      staffCaller.clients.update({
+        id: "cli-2",
+        name: "   ",
+        surname: "",
+        tel: "",
+        email: "",
+        notes: "",
+        wantsNewsletter: true,
+      }),
+    ).rejects.toThrow();
+
+    await expect(
+      staffCaller.clients.update({
+        id: "cli-2",
+        name: "Lucía",
+        surname: "",
+        tel: "",
+        email: "not-an-email",
+        notes: "",
+        wantsNewsletter: true,
+      }),
+    ).rejects.toThrow();
+
     const todayStr = getMadridDateParts(Date.now()).dateStr;
     const salitreToday = await fetchDesktopTodayBookings(db, {
       nowMs: madridLocalToUtcMs(todayStr, 9),
@@ -548,9 +635,9 @@ describe("desktopRouter", () => {
         centerId: "salitre",
         centerColor: "#cdfaff",
         clientId: "cli-2",
-        clientName: "Lucía",
-        clientSurname: "gómez",
-        clientTel: "600111222",
+        clientName: "Lucía María",
+        clientSurname: "Gómez Pérez",
+        clientTel: "600999888",
         description: "Lpg Corporal",
         timeLabel: "22:00",
         endTimeLabel: "23:00",
