@@ -23,6 +23,8 @@ import {
   formatHighlightExcerpt,
   getLocalizedNewsDescription,
   getLocalizedNewsTitle,
+  getLocalizedPromotionDescription,
+  getLocalizedPromotionTitle,
   getNewsHref,
   resolveHighlightImage,
 } from "./highlightHelpers";
@@ -194,12 +196,22 @@ export function DesktopHeader(props: DesktopHeaderProps) {
       ? [
           ...liveHighlights.promotions
             .filter((promo) => {
-              const excerpt = formatHighlightExcerpt(promo.description, promo.title).toLowerCase();
-              return promo.title.toLowerCase().includes(query) || excerpt.includes(query);
+              const title = getLocalizedPromotionTitle(promo, currentLocale);
+              const excerpt = formatHighlightExcerpt(
+                getLocalizedPromotionDescription(promo, currentLocale),
+                title,
+              ).toLowerCase();
+              const esExcerpt = formatHighlightExcerpt(promo.description, promo.title).toLowerCase();
+              return (
+                title.toLowerCase().includes(query) ||
+                promo.title.toLowerCase().includes(query) ||
+                excerpt.includes(query) ||
+                esExcerpt.includes(query)
+              );
             })
             .map((promo) => ({
               id: promo.id,
-              title: promo.title,
+              title: getLocalizedPromotionTitle(promo, currentLocale),
               meta: promo.discountPercent
                 ? `${t(COPY.promos.promoBadge)} · -${promo.discountPercent}%`
                 : t(COPY.promos.promoMonthlyBadge),

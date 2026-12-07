@@ -4,6 +4,7 @@ import { createMemo, For, Show, Suspense, useContext } from "solid-js";
 import { treatmentToCartItem } from "./cartHelpers";
 import { useCart } from "./cartStore";
 import { useCenters } from "./centersStore";
+import { getLocalizedItemPromotionTitle } from "./highlightHelpers";
 import { COPY, useLocale } from "./i18n";
 import { SeoHead } from "./seo";
 import { TreatmentCard } from "./TreatmentCard";
@@ -283,7 +284,8 @@ function DesktopTreatmentDetailPageContent(props: DesktopTreatmentDetailPageProp
                             }
                           >
                             <span class="rounded-full bg-[#d3ff00] px-3 py-1 text-xs font-bold text-[#111111] uppercase">
-                              {current().promotionTitle ?? t(COPY.categories.inPromo)}
+                              {getLocalizedItemPromotionTitle(current(), locale()) ??
+                                t(COPY.categories.inPromo)}
                             </span>
                           </Show>
                         </div>

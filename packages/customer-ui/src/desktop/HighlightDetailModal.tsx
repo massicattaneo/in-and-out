@@ -6,6 +6,8 @@ import {
   formatHighlightDate,
   getLocalizedNewsDescription,
   getLocalizedNewsTitle,
+  getLocalizedPromotionDescription,
+  getLocalizedPromotionTitle,
   resolveHighlightImage,
   type HomeHighlightCardItem,
 } from "./highlightHelpers";
@@ -40,15 +42,20 @@ export function HighlightDetailModal(props: HighlightDetailModalProps) {
         const card = () => activeCard();
         const title = () =>
           card().kind === "promotion"
-            ? (card() as Extract<HomeHighlightCardItem, { kind: "promotion" }>).promotion.title
+            ? getLocalizedPromotionTitle(
+                (card() as Extract<HomeHighlightCardItem, { kind: "promotion" }>).promotion,
+                locale(),
+              )
             : getLocalizedNewsTitle(
                 (card() as Extract<HomeHighlightCardItem, { kind: "news" }>).news,
                 locale(),
               );
         const rawDesc = () =>
           card().kind === "promotion"
-            ? (card() as Extract<HomeHighlightCardItem, { kind: "promotion" }>).promotion
-                .description
+            ? getLocalizedPromotionDescription(
+                (card() as Extract<HomeHighlightCardItem, { kind: "promotion" }>).promotion,
+                locale(),
+              )
             : getLocalizedNewsDescription(
                 (card() as Extract<HomeHighlightCardItem, { kind: "news" }>).news,
                 locale(),
@@ -229,7 +236,10 @@ export function HighlightDetailModal(props: HighlightDetailModalProps) {
                           addItem({
                             id: currentPromo.targetId ?? currentPromo.id,
                             kind: currentPromo.targetKind ?? "treatment",
-                            title: { es: currentPromo.title, en: currentPromo.title },
+                            title: {
+                              es: currentPromo.title,
+                              en: getLocalizedPromotionTitle(currentPromo, "en"),
+                            },
                             subtitle: {
                               es: currentPromo.discountPercent
                                 ? `${COPY.promos.promoBadge.es} · -${currentPromo.discountPercent}%`

@@ -100,7 +100,7 @@ function toPublicNews(item: NewsDoc): PublicNews {
   });
 }
 
-/** Projects active promotions and latest news into public DTOs (1 promo + 2 news, or 3 news if no promos). */
+/** Projects active promotions and latest news into public DTOs (active promotions only when present, or 3 news if no promos). */
 export function buildHomeHighlights(
   promotions: readonly PromotionDoc[],
   news: readonly NewsDoc[],
@@ -114,7 +114,7 @@ export function buildHomeHighlights(
   const productsById = new Map<string, ProductDoc>((context.products ?? []).map((p) => [p.id, p]));
 
   const visiblePromos = promotions.slice(0, 3);
-  const neededNewsCount = visiblePromos.length === 0 ? 3 : Math.max(0, 3 - visiblePromos.length);
+  const neededNewsCount = visiblePromos.length === 0 ? 3 : 0;
 
   const publicPromotions: PublicPromotion[] = visiblePromos.map((promo) => {
     const { discountPercent, singleRule } = findSingleDiscountTarget(promo);
@@ -173,6 +173,7 @@ export function buildHomeHighlights(
       photo,
       from: promo.from,
       to: promo.to,
+      ...(promo.translations ? { translations: promo.translations } : {}),
       ...(discountPercent !== undefined ? { discountPercent } : {}),
       ...(price !== undefined && originalPrice !== undefined && price < originalPrice
         ? { price, originalPrice }
@@ -251,7 +252,7 @@ export async function listHomeHighlights(
   const nowMs = options.nowMs ?? Date.now();
   const activePromotions = await fetchActivePromotions(db, nowMs);
   const visiblePromos = activePromotions.slice(0, 3);
-  const neededNewsCount = visiblePromos.length === 0 ? 3 : Math.max(0, 3 - visiblePromos.length);
+  const neededNewsCount = visiblePromos.length === 0 ? 3 : 0;
 
   const [latestNews, targets] = await Promise.all([
     neededNewsCount > 0 ? fetchLatestNews(db, neededNewsCount) : Promise.resolve([]),

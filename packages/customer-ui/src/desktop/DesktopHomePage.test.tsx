@@ -164,7 +164,7 @@ describe("DesktopHomePage + DesktopShell", () => {
     await expect.element(screen.getByText("Proceed to checkout")).toBeVisible();
   });
 
-  it("renders 1 active promotion and 2 latest news from DB highlights and opens news detail modal", async () => {
+  it("renders only the active promotion while keeping the view-all news link", async () => {
     const history = createMemoryHistory();
     history.set({ value: "/es" });
 
@@ -228,25 +228,21 @@ describe("DesktopHomePage + DesktopShell", () => {
       .toBeVisible();
     await expect
       .element(screen.getByRole("heading", { level: 3, name: "Laminado de cejas Elan" }))
-      .toBeVisible();
+      .not.toBeInTheDocument();
     await expect
       .element(
         screen.getByRole("heading", { level: 3, name: "Extensiones de pestañas pelo a pelo" }),
       )
-      .toBeVisible();
+      .not.toBeInTheDocument();
 
+    await expect
+      .element(screen.getByRole("link", { name: /Ver todas las novedades/i }))
+      .toHaveAttribute("href", "/es/novedades");
     await expect.element(screen.getByText("Promo · -20%")).toBeVisible();
     await expect.element(screen.getByText("72 €")).toBeVisible();
-
-    await screen.getByRole("button", { name: "Leer más" }).first().click();
-    const newsDialog = screen.getByRole("dialog", { name: "Laminado de cejas Elan" });
-    await expect.element(newsDialog).toBeVisible();
-    await expect
-      .element(newsDialog.getByText("Descubre unas cejas definidas y naturales."))
-      .toBeVisible();
   });
 
-  it("renders 3 latest news when no promotions are active", async () => {
+  it("renders 3 latest news when no promotions are active and opens news detail modal", async () => {
     const history = createMemoryHistory();
     history.set({ value: "/es" });
 
@@ -256,7 +252,8 @@ describe("DesktopHomePage + DesktopShell", () => {
         {
           id: "NOV-49",
           title: "Laminado de cejas Elan",
-          description: "<p>Cejas perfectas.</p>",
+          description:
+            "<h1>Laminado de cejas Elan</h1><p>Descubre unas cejas definidas y naturales.</p>",
           photo: "",
           date: 1717065452022,
         },
@@ -305,6 +302,13 @@ describe("DesktopHomePage + DesktopShell", () => {
       .toBeVisible();
     await expect
       .element(screen.getByRole("heading", { level: 3, name: "DiarioSur habla de nosotras" }))
+      .toBeVisible();
+
+    await screen.getByRole("button", { name: "Leer más" }).first().click();
+    const newsDialog = screen.getByRole("dialog", { name: "Laminado de cejas Elan" });
+    await expect.element(newsDialog).toBeVisible();
+    await expect
+      .element(newsDialog.getByText("Descubre unas cejas definidas y naturales."))
       .toBeVisible();
   });
 
@@ -486,5 +490,58 @@ describe("DesktopHomePage + DesktopShell", () => {
 
     await expect.element(screen.getByText(/Cerrado hoy · Festivo local/i)).toBeVisible();
     await expect.element(screen.getByText("Cerrado").first()).toBeVisible();
+  });
+
+  it("renders English promotion title and description on /en when translations.en is present", async () => {
+    const history = createMemoryHistory();
+    history.set({ value: "/en" });
+
+    const sampleHighlights: HomeHighlights = {
+      promotions: [
+        {
+          id: "PROM-139",
+          title: "3D Collagen Shock de Natura Bissè",
+          description: "<p>Promoción especial por solo 60 €.</p>",
+          photo: "",
+          from: 1796079600000,
+          to: 1798757999999,
+          translations: {
+            en: {
+              title: "3D Collagen Shock by Natura Bissé",
+              description: "<p>Special promotion for just €60.</p>",
+            },
+          },
+          discountPercent: 14,
+          price: 60,
+          originalPrice: 70,
+          targetKind: "treatment",
+          targetId: "TRT-102",
+        },
+      ],
+      news: [],
+    };
+    const loadTranslatedPromo = async () => sampleHighlights;
+
+    const screen = render(() => (
+      <MemoryRouter
+        history={history}
+        root={(routeProps) => (
+          <DesktopShell
+            fetchCenters={loadSampleCenters}
+            fetchTreatments={loadSampleTreatments}
+            fetchHighlights={loadTranslatedPromo}
+          >
+            {routeProps.children}
+          </DesktopShell>
+        )}
+      >
+        <Route path="/en" component={DesktopHomePage} />
+      </MemoryRouter>
+    ));
+
+    await expect
+      .element(screen.getByRole("heading", { level: 3, name: "3D Collagen Shock by Natura Bissé" }))
+      .toBeVisible();
+    await expect.element(screen.getByText("Special promotion for just €60.")).toBeVisible();
   });
 });

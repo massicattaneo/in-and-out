@@ -545,6 +545,12 @@ export const COPY = {
       en: "Discover our most requested treatments and browse every category in detail.",
     },
     homeBreadcrumb: { es: "Inicio", en: "Home" },
+    promoTreatmentsEyebrow: { es: "Promoción activa", en: "Active promotion" },
+    promoTreatmentsTitle: { es: "En promoción este mes", en: "On promotion this month" },
+    promoTreatmentsSubtitle: {
+      es: "Tratamientos seleccionados con tarifa especial por tiempo limitado.",
+      en: "Selected treatments at a special limited-time studio rate.",
+    },
     mostRequestedEyebrow: { es: "Favoritos en cabina", en: "Client favorites" },
     mostRequestedTitle: { es: "Los 5 más solicitados", en: "Top 5 most requested" },
     mostRequestedSubtitle: {

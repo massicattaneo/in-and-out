@@ -8,6 +8,7 @@ import {
   type ProductDoc,
   type ProductPriceVisibilityConfig,
   type PromotionDoc,
+  type PromotionTranslations,
   type PublicProduct,
 } from "@in-and-out/domain";
 import type { Db } from "mongodb";
@@ -55,7 +56,10 @@ export function buildPublicProducts(
   options: BuildPublicProductsOptions = { authenticated: false },
 ): PublicProduct[] {
   const visibilityConfig = options.visibilityConfig ?? PRODUCT_PRICE_VISIBILITY_CONFIG;
-  const bestMultiplierByProduct = new Map<string, { multiplier: number; title: string }>();
+  const bestMultiplierByProduct = new Map<
+    string,
+    { multiplier: number; title: string; translations?: PromotionTranslations }
+  >();
 
   for (const promo of promotions) {
     for (const rule of promo.discounts) {
@@ -66,6 +70,7 @@ export function buildPublicProducts(
         bestMultiplierByProduct.set(rule.id, {
           multiplier: rule.multiplier,
           title: promo.title,
+          translations: promo.translations,
         });
       }
     }
@@ -90,6 +95,7 @@ export function buildPublicProducts(
       ...(showPrice ? { price: product.price } : {}),
       ...(showPrice && promoPrice !== undefined ? { promoPrice } : {}),
       ...(showPrice && promo ? { promotionTitle: promo.title } : {}),
+      ...(showPrice && promo?.translations ? { promotionTranslations: promo.translations } : {}),
       priceRequiresAuth,
       description: product.description,
       photo: product.photo.trim(),

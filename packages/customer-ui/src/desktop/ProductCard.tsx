@@ -4,6 +4,7 @@ import { useCustomerPlatform } from "../CustomerHomePage";
 import { useAuth } from "./authStore";
 import { useCart } from "./cartStore";
 import { productToCartItem } from "./cartHelpers";
+import { getLocalizedItemPromotionTitle } from "./highlightHelpers";
 import { COPY, useLocale } from "./i18n";
 import {
   getLocalizedProductBrand,
@@ -94,7 +95,8 @@ export function ProductCard(props: ProductCardProps) {
             </Show>
             <Show when={hasPromo()}>
               <span class="rounded-full bg-[#d3ff00] px-2.5 py-0.5 text-[11px] font-bold text-[#111111] uppercase">
-                {props.product.promotionTitle ?? t(COPY.productsPage.inPromo)}
+                {getLocalizedItemPromotionTitle(props.product, locale()) ??
+                  t(COPY.productsPage.inPromo)}
               </span>
             </Show>
             <Show when={props.product.priceRequiresAuth && !auth.authenticated()}>

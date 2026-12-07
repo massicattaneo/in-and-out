@@ -8,6 +8,8 @@ import {
   formatHighlightExcerpt,
   getLocalizedNewsDescription,
   getLocalizedNewsTitle,
+  getLocalizedPromotionDescription,
+  getLocalizedPromotionTitle,
   resolveHighlightImage,
   type HomeHighlightCardItem,
 } from "./highlightHelpers";
@@ -23,6 +25,7 @@ export interface DesktopHighlightsSectionProps {
 function HighlightCard(props: {
   card: HomeHighlightCardItem;
   index: number;
+  totalCards: number;
   onOpenDetail: (card: HomeHighlightCardItem) => void;
 }) {
   const { locale, t } = useLocale();
@@ -41,11 +44,11 @@ function HighlightCard(props: {
 
   const title = () =>
     props.card.kind === "promotion"
-      ? props.card.promotion.title
+      ? getLocalizedPromotionTitle(props.card.promotion, locale())
       : getLocalizedNewsTitle(props.card.news, locale());
   const rawDescription = () =>
     props.card.kind === "promotion"
-      ? props.card.promotion.description
+      ? getLocalizedPromotionDescription(props.card.promotion, locale())
       : getLocalizedNewsDescription(props.card.news, locale());
   const excerpt = () => formatHighlightExcerpt(rawDescription(), title());
 
@@ -73,7 +76,10 @@ function HighlightCard(props: {
     addItem({
       id: promo.targetId ?? promo.id,
       kind: promo.targetKind ?? "treatment",
-      title: { es: promo.title, en: promo.title },
+      title: {
+        es: promo.title,
+        en: getLocalizedPromotionTitle(promo, "en"),
+      },
       subtitle: {
         es: promo.discountPercent
           ? `${COPY.promos.promoBadge.es} · -${promo.discountPercent}%`
@@ -87,11 +93,15 @@ function HighlightCard(props: {
     });
   };
 
+  const cardSpanClass = () => {
+    if (props.totalCards === 1) return "min-h-104 lg:col-span-12";
+    if (props.totalCards === 2) return "min-h-104 lg:col-span-6";
+    return props.card.featured ? "min-h-104 lg:col-span-6" : "min-h-88 lg:col-span-3";
+  };
+
   return (
     <article
-      class={`group relative flex flex-col justify-end overflow-hidden rounded-3xl bg-[#111111] text-white shadow-sm ${
-        props.card.featured ? "min-h-104 lg:col-span-6" : "min-h-88 lg:col-span-3"
-      }`}
+      class={`group relative flex flex-col justify-end overflow-hidden rounded-3xl bg-[#111111] text-white shadow-sm ${cardSpanClass()}`}
     >
       <img
         src={imgSrc()}
@@ -270,6 +280,7 @@ function DesktopHighlightsContent(props: { onOpenDetail: (item: HomeHighlightCar
             <HighlightCard
               card={card}
               index={index()}
+              totalCards={cards().length}
               onOpenDetail={(item) => props.onOpenDetail(item)}
             />
           )}

@@ -137,7 +137,7 @@ const SAMPLE_NEWS = [
 ];
 
 describe("highlights repository", () => {
-  it("returns 1 active promotion and 2 latest news when 1 promotion is active", async () => {
+  it("returns only active promotions when promotions are active", async () => {
     const nowMs = 1790000000000;
     const db = createFakeDb({
       promotions: [
@@ -203,8 +203,7 @@ describe("highlights repository", () => {
       targetId: "TRT-128",
     });
 
-    expect(result.news).toHaveLength(2);
-    expect(result.news.map((n) => n.id)).toEqual(["NOV-49", "NOV-48"]);
+    expect(result.news).toHaveLength(0);
   });
 
   it("returns 3 latest news when no promotions are active", async () => {
@@ -261,7 +260,7 @@ describe("highlights repository", () => {
     expect(result.promotions[0]?.discountPercent).toBe(15);
     expect(result.promotions[0]?.price).toBeUndefined();
     expect(result.promotions[0]?.targetId).toBeUndefined();
-    expect(result.news).toHaveLength(2);
+    expect(result.news).toHaveLength(0);
   });
 
   it("paginates non-deleted news items with offset, limit, total, and nextOffset", async () => {
@@ -329,6 +328,38 @@ describe("highlights repository", () => {
     expect(detail?.slugs).toEqual({
       es: "laminado-de-cejas-elan",
       en: "elan-brow-lamination",
+    });
+  });
+
+  it("preserves English translations on active promotions", () => {
+    const result = buildHomeHighlights(
+      [
+        {
+          _id: "6b170c75950cd6002771b2d3",
+          id: "PROM-139",
+          created: 1796672565583,
+          title: "3D Collagen Shock de Natura Bissè",
+          from: 1796079600000,
+          to: 1798757999999,
+          hashtags: "",
+          photo: "/uploads/promocione-diciembre-de-2026-nuevo.png",
+          discounts: [{ quantity: 1, id: "TRT-102", multiplier: 0.8571111111, operator: "and" }],
+          description: "<p>Promoción especial por solo 60 €.</p>",
+          translations: {
+            en: {
+              title: "3D Collagen Shock by Natura Bissé",
+              description: "<p>Special promotion for just €60.</p>",
+            },
+          },
+        },
+      ],
+      SAMPLE_NEWS as never,
+    );
+
+    expect(result.promotions).toHaveLength(1);
+    expect(result.promotions[0]?.translations?.en).toEqual({
+      title: "3D Collagen Shock by Natura Bissé",
+      description: "<p>Special promotion for just €60.</p>",
     });
   });
 });

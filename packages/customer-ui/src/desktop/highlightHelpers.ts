@@ -153,6 +153,42 @@ export function formatHighlightDate(timestampMs: number, locale: Locale): string
   return formatter.format(new Date(timestampMs));
 }
 
+/** Returns the promotion title in the active locale, falling back to Spanish when English is missing. */
+export function getLocalizedPromotionTitle(
+  item: Pick<PublicPromotion, "title" | "translations">,
+  locale: Locale,
+): string {
+  if (locale === "en" && item.translations?.en.title) {
+    return item.translations.en.title;
+  }
+  return item.title;
+}
+
+/** Returns the promotion HTML/text description in the active locale, falling back to Spanish when English is missing. */
+export function getLocalizedPromotionDescription(
+  item: Pick<PublicPromotion, "description" | "translations">,
+  locale: Locale,
+): string {
+  if (locale === "en" && item.translations?.en.description !== undefined) {
+    return item.translations.en.description;
+  }
+  return item.description;
+}
+
+/** Returns a localized promotion badge label for treatments or products when an active promotion title is available. */
+export function getLocalizedItemPromotionTitle(
+  item: {
+    promotionTitle?: string;
+    promotionTranslations?: PublicPromotion["translations"];
+  },
+  locale: Locale,
+): string | undefined {
+  if (locale === "en" && item.promotionTranslations?.en.title) {
+    return item.promotionTranslations.en.title;
+  }
+  return item.promotionTitle;
+}
+
 /** Returns the news article title in the active locale, falling back to Spanish when English is missing. */
 export function getLocalizedNewsTitle(
   item: Pick<PublicNews, "title" | "translations">,
@@ -207,29 +243,22 @@ export type HomeHighlightCardItem =
       news: PublicNews;
     };
 
-/** Builds up to 3 ordered home cards: active monthly promotion(s) plus 2 news, or 3 news when no promotions are active. */
+/** Builds up to 3 ordered home cards: active monthly promotion(s) only when present, or 3 news when no promotions are active. */
 export function buildHomeHighlightCards(highlights: HomeHighlights): HomeHighlightCardItem[] {
   const promos = highlights.promotions.slice(0, 3);
-  const newsLimit = promos.length === 0 ? 3 : Math.max(0, 3 - promos.length);
-  const newsItems = highlights.news.slice(0, newsLimit);
-
-  const cards: HomeHighlightCardItem[] = [];
-  for (const promotion of promos) {
-    cards.push({
-      kind: "promotion",
-      featured: cards.length === 0,
-      fallbackImage: getHighlightFallbackImage("promotion", cards.length),
+  if (promos.length > 0) {
+    return promos.map((promotion, index) => ({
+      kind: "promotion" as const,
+      featured: index === 0,
+      fallbackImage: getHighlightFallbackImage("promotion", index),
       promotion,
-    });
+    }));
   }
-  for (let i = 0; i < newsItems.length; i += 1) {
-    const news = newsItems[i]!;
-    cards.push({
-      kind: "news",
-      featured: cards.length === 0,
-      fallbackImage: getHighlightFallbackImage("news", i),
-      news,
-    });
-  }
-  return cards;
+
+  return highlights.news.slice(0, 3).map((news, index) => ({
+    kind: "news" as const,
+    featured: index === 0,
+    fallbackImage: getHighlightFallbackImage("news", index),
+    news,
+  }));
 }

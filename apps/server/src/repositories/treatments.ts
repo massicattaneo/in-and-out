@@ -3,6 +3,7 @@ import {
   publicTreatmentSchema,
   treatmentDocSchema,
   type PromotionDoc,
+  type PromotionTranslations,
   type PublicTreatment,
   type TreatmentDoc,
 } from "@in-and-out/domain";
@@ -44,7 +45,10 @@ export function buildPublicTreatments(
   treatments: readonly TreatmentDoc[],
   promotions: readonly PromotionDoc[] = [],
 ): PublicTreatment[] {
-  const bestMultiplierByTreatment = new Map<string, { multiplier: number; title: string }>();
+  const bestMultiplierByTreatment = new Map<
+    string,
+    { multiplier: number; title: string; translations?: PromotionTranslations }
+  >();
 
   for (const promo of promotions) {
     for (const rule of promo.discounts) {
@@ -55,6 +59,7 @@ export function buildPublicTreatments(
         bestMultiplierByTreatment.set(rule.id, {
           multiplier: rule.multiplier,
           title: promo.title,
+          translations: promo.translations,
         });
       }
     }
@@ -70,6 +75,7 @@ export function buildPublicTreatments(
       ...treatment,
       promoPrice,
       promotionTitle: promo?.title,
+      ...(promo?.translations ? { promotionTranslations: promo.translations } : {}),
     });
   });
 }

@@ -44,6 +44,18 @@ export const treatmentDocSchema = z.object({
 });
 export type TreatmentDoc = z.infer<typeof treatmentDocSchema>;
 
+/** Localized promotion fields stored for additional languages (e.g. English). */
+export const promotionTranslationSchema = z.object({
+  title: z.string().min(1),
+  description: z.string(),
+});
+export type PromotionTranslation = z.infer<typeof promotionTranslationSchema>;
+
+export const promotionTranslationsSchema = z.object({
+  en: promotionTranslationSchema,
+});
+export type PromotionTranslations = z.infer<typeof promotionTranslationsSchema>;
+
 /** Public-facing treatment DTO exposed to customer applications (omits internal operational fields). */
 export const publicTreatmentSchema = z.object({
   id: treatmentCodeSchema,
@@ -52,6 +64,7 @@ export const publicTreatmentSchema = z.object({
   price: z.number(),
   promoPrice: z.number().optional(),
   promotionTitle: z.string().optional(),
+  promotionTranslations: promotionTranslationsSchema.optional(),
   position: z.number(),
   photo: z.string(),
   description: z.string(),
@@ -110,6 +123,7 @@ export const publicProductSchema = z.object({
   price: z.number().optional(),
   promoPrice: z.number().optional(),
   promotionTitle: z.string().optional(),
+  promotionTranslations: promotionTranslationsSchema.optional(),
   priceRequiresAuth: z.boolean(),
   description: z.string(),
   photo: z.string(),
@@ -138,6 +152,7 @@ export const promotionDocSchema = z.object({
   photo: z.string(),
   discounts: z.array(promotionDiscountRuleSchema),
   description: z.string(),
+  translations: promotionTranslationsSchema.optional(),
   deleted: z.boolean().optional(),
 });
 export type PromotionDoc = z.infer<typeof promotionDocSchema>;
@@ -150,6 +165,7 @@ export const publicPromotionSchema = z.object({
   photo: z.string(),
   from: z.number(),
   to: z.number(),
+  translations: promotionTranslationsSchema.optional(),
   discountPercent: z.number().optional(),
   price: z.number().optional(),
   originalPrice: z.number().optional(),

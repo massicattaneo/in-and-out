@@ -129,33 +129,50 @@ describe("DesktopTreatmentsPage + DesktopTreatmentCategoryPage", () => {
     await expect
       .element(screen.getByRole("heading", { level: 1, name: /Carta de tratamientos/i }))
       .toBeVisible();
+    const promoSection = screen.getByRole("region", { name: /En promoción este mes/i });
+    const topFiveSection = screen.getByRole("region", { name: /Los 5 más solicitados/i });
+    await expect.element(promoSection).toBeVisible();
+    await expect.element(topFiveSection).toBeVisible();
+    await expect.element(promoSection.getByText(/Especial Biologique · -15%/i)).toBeVisible();
     await expect
-      .element(screen.getByRole("heading", { level: 2, name: /Los 5 más solicitados/i }))
+      .element(promoSection.getByRole("heading", { level: 3, name: "Ácido de frutas Biologique" }))
       .toBeVisible();
+    await expect.element(promoSection.getByText("68 €")).toBeVisible();
+    await expect.element(promoSection.getByText("80 €")).toBeVisible();
+
+    const promoEl = await promoSection.element();
+    const topFiveEl = await topFiveSection.element();
+    expect(
+      Boolean(promoEl.compareDocumentPosition(topFiveEl) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
 
     // Top 5 cards are displayed; TRT-3 (Higiene Facial Profunda) is not in TOP_FIVE
     await expect
-      .element(screen.getByRole("heading", { level: 3, name: "Indiba Facial Deep Care" }))
+      .element(topFiveSection.getByRole("heading", { level: 3, name: "Indiba Facial Deep Care" }))
       .toBeVisible();
     await expect
-      .element(screen.getByRole("heading", { level: 3, name: "Vitamin C Glow Facial" }))
+      .element(topFiveSection.getByRole("heading", { level: 3, name: "Vitamin C Glow Facial" }))
       .toBeVisible();
     await expect
-      .element(screen.getByRole("heading", { level: 3, name: "Higiene Facial Profunda" }))
+      .element(topFiveSection.getByRole("heading", { level: 3, name: "Higiene Facial Profunda" }))
       .not.toBeInTheDocument();
 
     // Legacy HTML markup is stripped from descriptions
     await expect
-      .element(screen.getByText("Experimenta la frescura y luminosidad en tu piel."))
+      .element(topFiveSection.getByText("Experimenta la frescura y luminosidad en tu piel."))
       .toBeVisible();
 
     // Both "Reservar" and "Añadir" actions are visible; add a top-5 treatment to the cart
-    await expect.element(screen.getByRole("button", { name: "Reservar" }).first()).toBeVisible();
-    await screen.getByRole("button", { name: "Añadir" }).first().click();
+    await expect
+      .element(topFiveSection.getByRole("button", { name: "Reservar" }).first())
+      .toBeVisible();
+    await topFiveSection.getByRole("button", { name: "Añadir" }).first().click();
     await expect.element(screen.getByRole("dialog", { name: "Tu cesta" })).toBeVisible();
-    await expect.element(screen.getByRole("dialog", { name: "Tu cesta" }).getByText("70 €").first()).toBeVisible();
+    await expect
+      .element(screen.getByRole("dialog", { name: "Tu cesta" }).getByText("70 €").first())
+      .toBeVisible();
     await screen.getByRole("button", { name: "Close", exact: true }).click();
-    await expect.element(screen.getByRole("button", { name: "En tu cesta" })).toBeVisible();
+    await expect.element(topFiveSection.getByRole("button", { name: "En tu cesta" })).toBeVisible();
 
     // Navigate to the "Faciales" category subpage
     await screen.getByRole("link", { name: /Faciales\s+2 tratamientos/i }).click();
@@ -174,7 +191,9 @@ describe("DesktopTreatmentsPage + DesktopTreatmentCategoryPage", () => {
     // Add a category treatment to the cart and verify combined subtotal (70 + 55 = 125 €)
     await screen.getByRole("button", { name: "Añadir" }).first().click();
     await expect.element(screen.getByRole("dialog", { name: "Tu cesta" })).toBeVisible();
-    await expect.element(screen.getByRole("dialog", { name: "Tu cesta" }).getByText("125 €")).toBeVisible();
+    await expect
+      .element(screen.getByRole("dialog", { name: "Tu cesta" }).getByText("125 €"))
+      .toBeVisible();
     await screen.getByRole("button", { name: "Close", exact: true }).click();
 
     // Click on a treatment to open its SEO detail page
@@ -193,9 +212,9 @@ describe("DesktopTreatmentsPage + DesktopTreatmentCategoryPage", () => {
     expect(
       document.head.querySelector('meta[name="description"]')?.getAttribute("content"),
     ).toContain("Aporte antioxidante intensivo.");
-    expect(
-      document.head.querySelector('link[rel="canonical"]')?.getAttribute("href"),
-    ).toContain("/es/tratamientos/faciales/vitamin-c-glow-facial");
+    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute("href")).toContain(
+      "/es/tratamientos/faciales/vitamin-c-glow-facial",
+    );
     expect(
       document.head.querySelector('link[rel="alternate"][hreflang="en"]')?.getAttribute("href"),
     ).toContain("/en/treatments/facials/vitamin-c-glow-facial-en");
@@ -213,8 +232,43 @@ describe("DesktopTreatmentsPage + DesktopTreatmentCategoryPage", () => {
     await expect
       .element(screen.getByRole("heading", { level: 2, name: /Related treatments/i }))
       .toBeVisible();
-    expect(
-      document.head.querySelector('link[rel="canonical"]')?.getAttribute("href"),
-    ).toContain("/en/treatments/facials/vitamin-c-glow-facial-en");
+    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute("href")).toContain(
+      "/en/treatments/facials/vitamin-c-glow-facial-en",
+    );
+  });
+
+  it("omits the promotional spotlight section when no treatment is on promo", async () => {
+    const history = createMemoryHistory();
+    history.set({ value: "/es/tratamientos" });
+
+    const nonPromoTreatments = SAMPLE_TREATMENTS.map((treatment) => ({
+      ...treatment,
+      promoPrice: undefined,
+      promotionTitle: undefined,
+    }));
+
+    const screen = render(() => (
+      <MemoryRouter
+        history={history}
+        root={(routeProps) => (
+          <DesktopShell
+            initialCenters={[]}
+            initialTreatments={nonPromoTreatments}
+            initialMostRequested={nonPromoTreatments.slice(0, 5)}
+          >
+            {routeProps.children}
+          </DesktopShell>
+        )}
+      >
+        <Route path="/es/tratamientos" component={DesktopTreatmentsPage} />
+      </MemoryRouter>
+    ));
+
+    await expect
+      .element(screen.getByRole("region", { name: /Los 5 más solicitados/i }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("region", { name: /En promoción este mes/i }))
+      .not.toBeInTheDocument();
   });
 });

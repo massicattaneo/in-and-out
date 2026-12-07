@@ -5,6 +5,7 @@ import { useCustomerPlatform } from "../CustomerHomePage";
 import { useAuth } from "./authStore";
 import { productToCartItem } from "./cartHelpers";
 import { useCart } from "./cartStore";
+import { getLocalizedItemPromotionTitle } from "./highlightHelpers";
 import { COPY, useLocale } from "./i18n";
 import { ProductCard } from "./ProductCard";
 import {
@@ -328,7 +329,8 @@ function DesktopProductDetailPageContent(props: DesktopProductDetailPageProps) {
                           </a>
                           <Show when={hasPromo()}>
                             <span class="rounded-full bg-[#d3ff00] px-3 py-1 text-xs font-bold text-[#111111] uppercase">
-                              {current().promotionTitle ?? t(COPY.productsPage.inPromo)}
+                              {getLocalizedItemPromotionTitle(current(), locale()) ??
+                                t(COPY.productsPage.inPromo)}
                             </span>
                           </Show>
                         </div>
