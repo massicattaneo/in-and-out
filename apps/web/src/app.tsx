@@ -13,10 +13,12 @@ import {
   DesktopHomePage,
   DesktopNewsDetailPage,
   DesktopNewsPage,
+  DesktopPrivacyPage,
   DesktopProductCategoryPage,
   DesktopProductDetailPage,
   DesktopProductsPage,
   DesktopShell,
+  DesktopTermsPage,
   DesktopTreatmentCategoryPage,
   DesktopTreatmentDetailPage,
   DesktopTreatmentsPage,
@@ -97,6 +99,8 @@ export function App(props: AppProps = {}) {
         <Route path="/es/novedades" component={DesktopNewsPage} />
         <Route path="/es/novedades/:newsSlug" component={DesktopNewsDetailPage} />
         <Route path="/es/trabaja-con-nosotros" component={DesktopCareersPage} />
+        <Route path="/es/privacidad" component={DesktopPrivacyPage} />
+        <Route path="/es/terminos-y-condiciones" component={DesktopTermsPage} />
         <Route path="/en" component={DesktopHomePage} />
         <Route path="/en/packs" component={DesktopBonusesPage} />
         <Route path="/en/login" component={DesktopAuthPage} />
@@ -121,6 +125,8 @@ export function App(props: AppProps = {}) {
         <Route path="/en/news" component={DesktopNewsPage} />
         <Route path="/en/news/:newsSlug" component={DesktopNewsDetailPage} />
         <Route path="/en/work-with-us" component={DesktopCareersPage} />
+        <Route path="/en/privacy" component={DesktopPrivacyPage} />
+        <Route path="/en/terms" component={DesktopTermsPage} />
         <Route path="*" component={() => <Navigate href="/es" />} />
       </Router>
     </CustomerPlatformProvider>

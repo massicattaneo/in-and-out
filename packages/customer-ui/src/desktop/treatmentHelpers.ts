@@ -216,7 +216,15 @@ export function detectLocaleFromPath(pathname: string): Locale {
     pathname === "/work-with-us" ||
     pathname.startsWith("/work-with-us/") ||
     pathname === "/careers" ||
-    pathname.startsWith("/careers/")
+    pathname.startsWith("/careers/") ||
+    pathname === "/privacy" ||
+    pathname.startsWith("/privacy/") ||
+    pathname === "/privacy-policy" ||
+    pathname.startsWith("/privacy-policy/") ||
+    pathname === "/terms" ||
+    pathname.startsWith("/terms/") ||
+    pathname === "/terms-and-conditions" ||
+    pathname.startsWith("/terms-and-conditions/")
   ) {
     return "en";
   }
@@ -231,6 +239,16 @@ export function getLocaleBasePath(locale: Locale): string {
 /** Returns the localized careers ("Trabaja con nosotros") path. */
 export function getCareersBasePath(locale: Locale): string {
   return locale === "en" ? "/en/work-with-us" : "/es/trabaja-con-nosotros";
+}
+
+/** Returns the localized privacy policy path (`/es/privacidad` or `/en/privacy`). */
+export function getPrivacyBasePath(locale: Locale): string {
+  return locale === "en" ? "/en/privacy" : "/es/privacidad";
+}
+
+/** Returns the localized terms & conditions path (`/es/terminos-y-condiciones` or `/en/terms`). */
+export function getTermsBasePath(locale: Locale): string {
+  return locale === "en" ? "/en/terms" : "/es/terminos-y-condiciones";
 }
 
 /** Returns the localized news listing path (`/es/novedades` or `/en/news`). */
@@ -626,6 +644,25 @@ export function buildAlternateLocalePath(
 
   if (section === "trabaja-con-nosotros" || section === "work-with-us" || section === "careers") {
     return `${getCareersBasePath(targetLocale)}${search}${hash}`;
+  }
+
+  if (
+    section === "privacidad" ||
+    section === "privacy" ||
+    section === "politica-de-privacidad" ||
+    section === "privacy-policy"
+  ) {
+    return `${getPrivacyBasePath(targetLocale)}${search}${hash}`;
+  }
+
+  if (
+    section === "terminos-y-condiciones" ||
+    section === "terminos" ||
+    section === "condiciones" ||
+    section === "terms" ||
+    section === "terms-and-conditions"
+  ) {
+    return `${getTermsBasePath(targetLocale)}${search}${hash}`;
   }
 
   if (section === "tratamientos" || section === "treatments") {

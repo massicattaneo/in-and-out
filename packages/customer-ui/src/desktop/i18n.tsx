@@ -1269,6 +1269,318 @@ export const COPY = {
     fileAttachedLabel: { es: "Archivo enviado", en: "Submitted file" },
     sendAnother: { es: "Enviar otra candidatura", en: "Submit another application" },
   },
+  privacy: {
+    seoTitle: {
+      es: "Política de privacidad y cookies · In&Out Belleza",
+      en: "Privacy & Cookie Policy · In&Out Belleza",
+    },
+    seoDescription: {
+      es: "Cláusula informativa sobre el tratamiento de datos personales y política de cookies de HIDIME BELLEZA S.L. (In&Out Belleza).",
+      en: "Personal data processing information notice and cookie policy of HIDIME BELLEZA S.L. (In&Out Belleza).",
+    },
+    eyebrow: { es: "Información legal · RGPD", en: "Legal information · GDPR" },
+    title: { es: "Política de privacidad", en: "Privacy policy" },
+    subtitle: {
+      es: "Cláusula informativa sobre protección de datos personales y política de cookies de HIDIME BELLEZA S.L. en Málaga.",
+      en: "Data protection notice and cookie policy for HIDIME BELLEZA S.L. in Málaga.",
+    },
+    backHome: { es: "Volver al inicio", en: "Back to home" },
+    dataNotice: {
+      title: {
+        es: "Cláusula Informativa (Tratamiento de datos)",
+        en: "Data Processing Information Notice",
+      },
+      p1BeforeCompany: {
+        es: "Le informamos que sus datos personales serán tratados por ",
+        en: "Please be advised that your personal data will be processed by ",
+      },
+      p1AfterCompany: {
+        es: ", con el fin de gestionar su solicitud y el mantenimiento de las relaciones profesionales y comerciales con usted.",
+        en: " in order to handle your request and maintain professional and commercial relations with you.",
+      },
+      p2Intro: {
+        es: "Sus datos no serán cedidos a terceros. Este tratamiento de datos es necesario para atender su solicitud. ",
+        en: "Your data will not be disclosed to third parties. This data processing is necessary to handle your request. ",
+      },
+      p2Retention: {
+        es: "Sus datos serán conservados hasta que Usted se dé de baja del servicio y/o pasado un tiempo prudencial desde que atendamos su solicitud",
+        en: "Your data will be kept until you unsubscribe from the service and/or for a reasonable period after we have handled your request",
+      },
+      p3BeforeEmail: {
+        es: "Ud. puede ejercer sus derechos de acceso, rectificación, cancelación, oposición, portabilidad y limitación del tratamiento de sus datos dirigiéndose a HIDIME BELLEZA, C/ Salitre 11, Bajo, 29002 Málaga (Málaga) o a ",
+        en: "You may exercise your rights of access, rectification, erasure, objection, portability, and restriction of processing by contacting HIDIME BELLEZA, C/ Salitre 11, Bajo, 29002 Málaga (Spain), or via email at ",
+      },
+      p3AfterEmail: {
+        es: ", acompañando copia de su DNI acreditando debidamente su identidad. En cualquier situación, Ud. tiene derecho a presentar una reclamación ante la Agencia Española de Protección de Datos (AEPD).",
+        en: ", enclosing a copy of your official ID document to properly verify your identity. In any situation, you have the right to lodge a complaint with the Spanish Data Protection Agency (AEPD).",
+      },
+    },
+    cookiesIntro: {
+      title: { es: "Política de cookies", en: "Cookie policy" },
+      heading: { es: "¿Qué son las cookies?", en: "What are cookies?" },
+      bodyBeforeLink: {
+        es: "Una cookie es un fichero que se descarga en su ordenador al acceder a determinadas páginas web. Las cookies permiten a una página web, entre otras cosas, almacenar y recuperar información sobre las preferencias de navegación de un usuario o de su equipo. HIDIME BELLEZA, S.L utiliza cookies en su portal web ",
+        en: "A cookie is a file downloaded onto your device when accessing certain web pages. Cookies allow a website, among other things, to store and retrieve information about the browsing preferences of a user or their device. HIDIME BELLEZA, S.L uses cookies on its website ",
+      },
+      bodyAfterLink: {
+        es: " para almacenar las preferencias del usuario con el fin de mejorar la calidad de nuestros servicios, asegurar el funcionamiento técnico tanto del portal como de las transacciones realizadas, y desarrollar nuevas y mejores prestaciones. Si se desactivan o rechazan las cookies, puede ocurrir que algunas de las funciones y/o servicios no funcionen adecuadamente.",
+        en: " to store user preferences in order to improve the quality of our services, ensure the technical operation of both the website and completed transactions, and develop new and better features. If cookies are disabled or rejected, some functions and/or services may not operate properly.",
+      },
+    },
+    cookiesUsed: {
+      title: { es: "¿Qué cookies utilizamos?", en: "Which cookies do we use?" },
+      intro: {
+        es: "Utilizamos las siguientes cookies en nuestro portal:",
+        en: "We use the following cookies on our website:",
+      },
+      domainLabel: { es: "Dominio", en: "Domain" },
+      nameLabel: { es: "Nombre", en: "Name" },
+      purposeLabel: { es: "Finalidad", en: "Purpose" },
+      expirationLabel: { es: "Caducidad", en: "Expiration" },
+      gaPurpose: {
+        es: "Google Analytics recopila cookies propias, los datos relacionados con el dispositivo y el navegador, la dirección IP y datos sobre las actividades en el sitio web o la aplicación para medir y elaborar informes de estadísticas sobre las interacciones de los usuarios.",
+        en: "Google Analytics collects first-party cookies, device and browser information, IP address, and data on website or application activity to measure and compile statistical reports on user interactions.",
+      },
+      stripePurpose: {
+        es: "Stripe es un servicio de terceros que este sitio web utiliza para tus compras con tarjetas de crédito/débito.",
+        en: "Stripe is a third-party service that this website uses to process credit and debit card payments.",
+      },
+      neverExpires: { es: "Nunca", en: "Never" },
+    },
+    disableCookies: {
+      title: {
+        es: "¿Cómo deshabilitar las cookies en los principales navegadores?",
+        en: "How to disable cookies in major browsers?",
+      },
+      intro: {
+        es: "Normalmente es posible dejar de aceptar las cookies del navegador, o dejar de aceptar las cookies de un servicio en particular. Todos los navegadores modernos permiten cambiar la configuración de cookies. Estos ajustes normalmente se encuentran en las opciones o preferencias del menú de su navegador. Aunque puede variar ligeramente de una versión de navegador a otra, la configuración de la política de cookies para los navegadores más utilizados es la siguiente:",
+        en: "You can usually stop accepting browser cookies or stop accepting cookies from a particular service. All modern browsers allow you to change cookie settings, typically found in your browser's Options or Preferences menu. Although exact paths may vary slightly between browser versions, cookie policy settings for the most widely used browsers are as follows:",
+      },
+      chromePath: {
+        es: "Configuración -> Mostrar opciones avanzadas -> Privacidad -> Configuración de contenido.",
+        en: "Settings -> Show advanced settings -> Privacy -> Content settings.",
+      },
+      edgeLabel: { es: "Internet Explorer / Edge", en: "Internet Explorer / Edge" },
+      edgePath: {
+        es: "Herramientas -> Opciones de Internet -> Privacidad -> Configuración.",
+        en: "Tools -> Internet Options -> Privacy -> Settings.",
+      },
+      firefoxPath: {
+        es: "Herramientas -> Opciones -> Privacidad -> Historial -> Configuración Personalizada.",
+        en: "Tools -> Options -> Privacy -> History -> Custom Settings.",
+      },
+      safariPath: {
+        es: "Preferencias -> Seguridad. Para más información, puede consultar el soporte o la ayuda de su navegador.",
+        en: "Preferences -> Security. For more information, please check your browser's support or help section.",
+      },
+    },
+  },
+  terms: {
+    seoTitle: {
+      es: "Términos y condiciones · In&Out Belleza",
+      en: "Terms & Conditions · In&Out Belleza",
+    },
+    seoDescription: {
+      es: "Condiciones generales de uso, venta, caducidad y devoluciones de HIDIME BELLEZA S.L. (In&Out Belleza).",
+      en: "General terms of use, online sales, validity, and returns policy of HIDIME BELLEZA S.L. (In&Out Belleza).",
+    },
+    eyebrow: { es: "Condiciones generales · Málaga", en: "General conditions · Málaga" },
+    title: { es: "Términos y condiciones", en: "Terms & conditions" },
+    subtitle: {
+      es: "Condiciones Generales de Uso, Venta y Devoluciones aplicables a www.inandoutbelleza.es y a los centros HIDIME BELLEZA S.L.",
+      en: "General Terms of Use, Sale, and Returns applicable to www.inandoutbelleza.es and HIDIME BELLEZA S.L. studios.",
+    },
+    backHome: { es: "Volver al inicio", en: "Back to home" },
+    s1Title: { es: "I. Objeto", en: "I. Purpose" },
+    s1Body: {
+      es: "El presente documento tiene por objeto establecer las Condiciones Generales de Uso y las Condiciones Generales de Venta y devoluciones de la página web de venta online https://www.inandoutbelleza.es.",
+      en: "This document sets out the General Terms of Use and the General Terms of Sale and Returns for the online store website https://www.inandoutbelleza.es.",
+    },
+    s2Title: { es: "II. Identidad de las partes", en: "II. Identity of the parties" },
+    s2P1: {
+      es: "Las condiciones generales de venta descritas a continuación (en adelante, Condiciones generales de venta) rigen exclusivamente las relaciones contractuales entre todo cliente de la página web https://www.inandoutbelleza.es (denominado en lo sucesivo CLIENTE) y el vendedor, que es HIDIME BELLEZA S.L. (en adelante In&Out Belleza), con domicilio social sito en Calle Salitre nº 11, Bajo, C.P. 29002 (Málaga), con CIF: B93140986, inscrita en el Registro Mercantil de Málaga al tomo 4.910, folio 169, hoja MA—110.181, inscripción 1ª.",
+      en: "The general conditions of sale set out below (hereinafter General Terms of Sale) exclusively govern the contractual relationship between any customer of the website https://www.inandoutbelleza.es (hereinafter the CUSTOMER) and the seller, HIDIME BELLEZA S.L. (hereinafter In&Out Belleza), with registered office at Calle Salitre nº 11, Bajo, 29002 Málaga (Spain), Tax ID (CIF): B93140986, registered in the Mercantile Registry of Málaga, Volume 4.910, Folio 169, Sheet MA—110.181, 1st entry.",
+    },
+    s2P2BeforePrivacy: {
+      es: "El acceso y/o uso de la web inandoutbelleza.es atribuye la condición de usuario, que acepta, desde dicho acceso y/o uso, las condiciones de nuestra ",
+      en: "Accessing and/or using the website inandoutbelleza.es grants you the status of user, who accepts, upon such access and/or use, the terms of our ",
+    },
+    s2P2PrivacyLink: { es: "Política de Privacidad", en: "Privacy Policy" },
+    s2P2AfterPrivacy: {
+      es: ". Las citadas Condiciones serán de aplicación independientemente de las Condiciones de nuestra Política de contratación, cancelación y devolución que en su caso se establezcan y resulten de obligado cumplimiento.",
+      en: ". These Terms apply independently of any contracting, cancellation, and return policy conditions that may be established and become legally binding.",
+    },
+    s3Title: {
+      es: "III. Adquisición de productos y servicios",
+      en: "III. Purchase of products and services",
+    },
+    s3P1: {
+      es: "Cualquier adquisición de los productos y servicios ofertados en esta web tendrá la consideración de contratación efectiva a todos los efectos, comprometiéndose HIDIME BELLEZA S.L. a prestar los servicios y a entregar los productos contratados en el centro elegido, en su caso, por el cliente.",
+      en: "Any purchase of products or services offered on this website shall be considered a binding contract for all legal purposes, with HIDIME BELLEZA S.L. committing to provide the services and deliver the purchased products at the studio chosen by the customer.",
+    },
+    s3P2: {
+      es: "Realizada la adquisición de los productos y servicios, el cliente podrá hacer uso de los mismos y recibir lo adquirido en nuestro centro, comprometiéndose HIDIME BELLEZA S.L. a iniciar los servicios contratados en un plazo máximo de tres semanas desde que el cliente acuda al centro para concertar una cita para recibir los servicios o realizarse los tratamientos contratados.",
+      en: "Once the products and services have been purchased, the customer may redeem and receive them at our studio, with HIDIME BELLEZA S.L. committing to begin the contracted services within a maximum period of three weeks from the date the customer visits or contacts the studio to schedule an appointment.",
+    },
+    s4Title: { es: "IV. Realización de su pedido", en: "IV. Placing your order" },
+    s4P1: {
+      es: "Es requisito necesario que en el registro nos facilite: un teléfono de contacto móvil o fijo, una dirección de correo electrónico, un nombre y apellido, así como la dirección de envío completa.",
+      en: "During registration, it is mandatory to provide a mobile or landline contact phone number, an email address, first and last name, as well as the full shipping address.",
+    },
+    s4P2: {
+      es: "Los medios de contacto que utilizaremos para mandarle las notificaciones sobre su pedido serán principalmente el correo electrónico, aunque en ocasiones también podemos utilizar el teléfono.",
+      en: "The contact methods we will use to send order notifications will primarily be email, although on occasion we may also contact you by phone.",
+    },
+    s4P3: {
+      es: "Las condiciones de uso y compra de esta página web solo son válidas para compras realizadas en España, dentro de la Península Ibérica.",
+      en: "The terms of use and purchase on this website apply only to orders placed in Spain within the Iberian Peninsula.",
+    },
+    s4P4: {
+      es: "Una vez finalizado el pedido y cuando se haya formalizado y confirmado el pago de este, recibirá en el correo electrónico que previamente ha facilitado en su cuenta de usuario nuestra aceptación emitiendo una confirmación de pedido. Esta confirmación valdrá como justificante que deberá presentar en nuestro centro a la hora de hacer uso de los productos o servicios contratados.",
+      en: "Once the order is completed and payment has been processed and confirmed, you will receive an order confirmation email at the address registered in your user account. This confirmation serves as your proof of purchase to present at our studio when redeeming your products or services.",
+    },
+    s5Title: { es: "V. Política de precios", en: "V. Pricing policy" },
+    s5P1: {
+      es: "Los precios que puedan figurar en cada momento en esta web, así como los que en su caso HIDIME BELLEZA S.L. publicite por cualquier medio, podrán variar en el tiempo y según la plataforma de venta, teniendo plena libertad para fijar los precios finales de venta al público que consideren oportunos en ejercicio de su autonomía empresarial. Nos reservamos el derecho de modificar nuestros precios en cualquier momento.",
+      en: "Prices displayed on this website at any given time, as well as those advertised by HIDIME BELLEZA S.L. through any channel, may vary over time and by sales platform, with full discretion to set retail prices as part of its business autonomy. We reserve the right to modify our prices at any time.",
+    },
+    s5P2: {
+      es: "No obstante, nos comprometemos a aplicar las tarifas en vigor indicadas en la página web en el momento de la realización de su pedido.",
+      en: "However, we undertake to honor the rates displayed on the website at the exact moment your order is placed.",
+    },
+    s5P3: {
+      es: "Los gastos de envío, cuando correspondan, son a cargo del usuario, tal como se indica en el pedido y factura.",
+      en: "Shipping costs, where applicable, are borne by the user as detailed on the order and invoice.",
+    },
+    s5P4: {
+      es: "El precio de los productos incluye el I.V.A. correspondiente que será a cargo del cliente y será el que se indique en su pedido y/o factura.",
+      en: "Product prices include applicable VAT (I.V.A.), borne by the customer and specified on the order and/or invoice.",
+    },
+    s6Title: { es: "VI. Caducidad", en: "VI. Expiration" },
+    s6P1: {
+      es: "Todas las compras realizadas en la web y en los centros de HIDIME BELLEZA S.L. tienen una caducidad de 1 año desde la fecha de compra. Pasado este tiempo, el cliente perderá el derecho a disfrutar de los servicios adquiridos.",
+      en: "All purchases made online and at HIDIME BELLEZA S.L. studios are valid for 1 year from the date of purchase. After this period, the customer forfeits the right to redeem the purchased services.",
+    },
+    s7Title: { es: "VII. Política de devoluciones", en: "VII. Return policy" },
+    s7P1: {
+      es: "La adquisición de cualquier producto o servicio por parte del cliente no da en ningún caso derecho a la devolución del precio ya abonado por el cliente en el caso de renuncia, desistimiento o caducidad del producto o servicio contratado.",
+      en: "Purchasing any product or service does not entitle the customer to a refund of amounts already paid in cases of voluntary withdrawal after use or expiration of the purchased product or service.",
+    },
+    s7P2: {
+      es: "HIDIME BELLEZA S.L. se hará responsable ante las posibles reclamaciones reservándose el derecho a decidir sobre la devolución en cada caso concreto.",
+      en: "HIDIME BELLEZA S.L. will review any claims and reserves the right to decide on refunds on a case-by-case basis.",
+    },
+    s7P3: {
+      es: "Si ha recibido un pedido y no está conforme con alguno de los artículos, puede solicitar la devolución siempre y cuando cumpla las condiciones detalladas a continuación.",
+      en: "If you have received an order and are not satisfied with any of the items, you may request a return provided the conditions set out below are met.",
+    },
+    s7ConditionsHeading: {
+      es: "Condiciones para la aceptación de devolución de productos adquiridos desde nuestra página web",
+      en: "Conditions for accepting returns of products purchased on our website",
+    },
+    s7ConditionsIntro: {
+      es: "HIDIME BELLEZA S.L. se reserva el derecho de exigir una indemnización para compensar los posibles daños sufridos por las mercancías, así como para recuperar los gastos directos ocasionados por la devolución. HIDIME BELLEZA S.L. solamente aceptará la devolución de la mercancía si:",
+      en: "HIDIME BELLEZA S.L. reserves the right to claim compensation for any damage sustained by the goods as well as to recover direct return costs. HIDIME BELLEZA S.L. will only accept returned merchandise if:",
+    },
+    s7Rule1: {
+      es: "En el plazo marcado al efecto por la Ley (14 días naturales), el cliente podrá ejercitar su derecho de resolución. HIDIME BELLEZA S.L. aceptará el ejercicio del mencionado derecho única y exclusivamente cuando la mercancía estuviese en el mismo estado en que le fue entregada y lista para la venta, con su correspondiente embalaje original y en perfecto estado.",
+      en: "Within the statutory period (14 calendar days), the customer may exercise their right of cancellation. HIDIME BELLEZA S.L. will accept such returns solely when the merchandise is in the same condition as delivered and ready for resale, with its original packaging intact.",
+    },
+    s7Rule2: {
+      es: "Si la mercancía estuviese defectuosa, según lo dispuesto en la Ley de Productos Defectuosos, HIDIME BELLEZA S.L. procederá a sustituir inmediatamente el producto por otro idéntico.",
+      en: "If the goods are defective under applicable Defective Products legislation, HIDIME BELLEZA S.L. will immediately replace the item with an identical one.",
+    },
+    s7Rule3: {
+      es: "HIDIME BELLEZA S.L. procederá igualmente a devolver el importe de la mercancía cuando, por causas no imputables (ya sean directas o indirectas) a ella, se viese imposibilitada de servirlo.",
+      en: "HIDIME BELLEZA S.L. will also refund the item value if, for reasons not attributable to it (directly or indirectly), it is unable to fulfill the order.",
+    },
+    s7Rule4: {
+      es: "HIDIME BELLEZA S.L. aceptará la devolución de la mercancía cuando por causas imputables a ella, el producto enviado no se correspondiese con el solicitado por el cliente.",
+      en: "HIDIME BELLEZA S.L. will accept returns when, for reasons attributable to it, the delivered product does not match the item ordered by the customer.",
+    },
+    s7Rule5: {
+      es: "Si desea un cambio o artículo alternativo, tendrá que realizar un nuevo pedido.",
+      en: "If you wish to exchange an item or order an alternative product, you will need to place a new order.",
+    },
+    s7JurisdictionNote: {
+      es: "En caso de controversia o conflicto que pueda derivarse de la interpretación o cumplimiento de las presentes Condiciones Particulares de Compra, las mismas serán resueltas ante los Tribunales y Juzgados de Málaga.",
+      en: "Any dispute arising from the interpretation or performance of these Specific Conditions of Purchase shall be submitted to the Courts and Tribunals of Málaga.",
+    },
+    s7StepsHeading: { es: "Pasos a seguir:", en: "Steps to follow:" },
+    s7Step1BeforeEmail: {
+      es: "Solicitar su devolución vía email a ",
+      en: "Request your return via email at ",
+    },
+    s7Step1AfterEmail: {
+      es: " en el plazo de 14 días naturales desde la fecha en que se recibió el pedido por parte de la empresa de mensajería. Por favor, haga saber en dicho email el número de pedido y el motivo por el cual devuelve el artículo.",
+      en: " within 14 calendar days from the date the order was delivered by the courier. Please include your order number and the reason for returning the item.",
+    },
+    s7Step2: {
+      es: "Una vez recibida su petición de devolución, nos pondremos en contacto con usted para indicarle los pasos a seguir en dicha devolución.",
+      en: "Once we receive your return request, we will contact you to explain the next steps.",
+    },
+    s7Step3: {
+      es: "A continuación, y siempre en un plazo de 5 días laborables a partir de su petición, nuestra empresa de mensajería recogerá el artículo en el horario que nos indique. Los gastos de transporte serán abonados por el cliente. Si lo prefiere, puede enviarlo con otra empresa de mensajería o logística, a portes pagados por el cliente.",
+      en: "Within 5 business days of your request, our courier will collect the item at your preferred time slot. Return shipping costs are paid by the customer. Alternatively, you may ship it back prepaid via another courier.",
+    },
+    s7Step4: {
+      es: "Prepare entonces el paquete a recoger dentro de su envoltorio original y asegúrese de que las etiquetas no hayan sido arrancadas y el artículo no haya sido usado o manipulado. La devolución debe cumplir estas condiciones para ser aceptada.",
+      en: "Pack the item inside its original wrapping, ensuring tags have not been removed and the item has not been used or tampered with. Returns must meet these conditions to be accepted.",
+    },
+    s7Step5: {
+      es: "Una vez recibido el artículo en nuestras oficinas e inspeccionado minuciosamente, le mandaremos un email informándole de la aceptación de la devolución.",
+      en: "Once the item arrives at our offices and passes inspection, we will send you an email confirming acceptance of the return.",
+    },
+    s7Step6: {
+      es: "A partir de esta fecha, en un plazo máximo de 30 días naturales se reembolsará el importe de la compra excepto los gastos de transporte, tanto del envío como de la vuelta, que solo serán devueltos en caso de que HIDIME BELLEZA sea responsable de la causa de devolución del producto. El tiempo medio de reembolso después de la recepción en nuestras oficinas de la mercancía es de tres días laborables. El reembolso se efectuará a través del medio de pago que utilizó en la compra, excepto en el caso de haber pagado contrareembolso, en cuyo caso se realizará la devolución vía transferencia bancaria y no se abonarán los gastos ocasionados por el contrareembolso.",
+      en: "Within a maximum of 30 calendar days from that confirmation, the purchase amount will be refunded excluding outbound and return shipping fees, which are only refunded if HIDIME BELLEZA S.L. is responsible for the return cause. Average refund processing time after receipt at our offices is three business days, using the original payment method (or bank transfer for cash-on-delivery orders, excluding COD fees).",
+    },
+    s7Step7: {
+      es: "En caso de no cumplir alguna de estas condiciones, nos pondremos en contacto con usted para ofrecerle la opción de devolverle los artículos que no hayan sido aceptados. Todos los gastos que genere esta devolución, incluido el transporte de estos artículos, correrán por su cuenta. Si no acepta esta condición, HIDIME BELLEZA podrá retener los artículos y el importe de los mismos.",
+      en: "If any condition is not met, we will contact you to offer to ship back the non-accepted items at your expense (including return shipping). If refused, HIDIME BELLEZA may retain the items and their corresponding amount.",
+    },
+    s7Withdrawal1: {
+      es: "El cliente dispone de un plazo de 14 días naturales para ejercer el derecho de desistimiento desde la adquisición del producto o servicio. El ejercicio de este derecho no supone ningún gasto para el consumidor, quien además tiene derecho al reembolso de los gastos realizados, siempre y cuando no haya hecho ya uso de ninguno de los servicios asociados al paquete contratado.",
+      en: "Customers have 14 calendar days from purchase of a product or service to exercise their right of withdrawal at no cost, with full refund eligibility provided none of the services included in the purchased package have yet been used.",
+    },
+    s7Withdrawal2: {
+      es: "En caso de que el cliente desee cancelar el contrato una vez haya hecho uso del producto o servicio (es decir, una vez haya disfrutado de las primeras sesiones de los servicios contratados y en caso de que esta cancelación sea aplicable), HIDIME BELLEZA S.L. tendrá derecho a descontar del precio abonado las sesiones ya disfrutadas al precio de sesión individual, perdiendo el cliente cualquier beneficio de la oferta en las sesiones ya disfrutadas.",
+      en: "If a customer wishes to cancel after partially using a service package (having already completed initial sessions, where cancellation applies), HIDIME BELLEZA S.L. is entitled to deduct the completed sessions at their standard single-session rate, forfeiting package discounts on the sessions already enjoyed.",
+    },
+    s7Withdrawal3: {
+      es: "En caso de que la cancelación se produzca por parte de HIDIME BELLEZA S.L., sin causa que lo justifique, una vez se haya iniciado el servicio y se hayan disfrutado de las primeras sesiones, se reintegrará al cliente el importe íntegro contratado.",
+      en: "If cancellation is initiated by HIDIME BELLEZA S.L. without justified cause after services have begun and initial sessions have been completed, the full contracted amount will be refunded to the customer.",
+    },
+    s8Title: { es: "VIII. Modificaciones", en: "VIII. Modifications" },
+    s8P1: {
+      es: "HIDIME BELLEZA S.L. se reserva el derecho de efectuar sin previo aviso las modificaciones que considere oportunas en su web, pudiendo cambiar, suprimir o añadir tanto los contenidos y servicios que se presten a través de la misma como la forma en la que estos aparezcan presentados o localizados en su web.",
+      en: "HIDIME BELLEZA S.L. reserves the right to make any changes it deems appropriate to its website without prior notice, including modifying, removing, or adding content, services, and the manner in which they are presented or located.",
+    },
+    s9Title: {
+      es: "IX. Modificación de las presentes condiciones y duración",
+      en: "IX. Amendment and duration of these terms",
+    },
+    s9P1: {
+      es: "HIDIME BELLEZA S.L. podrá modificar en cualquier momento las condiciones aquí determinadas, siendo debidamente publicadas como aquí aparecen. La vigencia de las citadas condiciones irá en función de su exposición y estarán vigentes hasta que sean modificadas por otras debidamente publicadas, recomendando al usuario que las revise periódicamente para estar al día de estos cambios y mejoras de las condiciones.",
+      en: "HIDIME BELLEZA S.L. may amend these terms at any time by publishing updated terms on this page. Their validity lasts for as long as published until superseded by newly published terms; users are advised to review this page periodically.",
+    },
+    s10Title: {
+      es: "X. Legislación aplicable y jurisdicción",
+      en: "X. Applicable law and jurisdiction",
+    },
+    s10P1: {
+      es: "La relación entre HIDIME BELLEZA S.L. y el cliente se regirá por la normativa española vigente y cualquier controversia se someterá, a elección del cliente, a los Juzgados y Tribunales correspondientes al foro judicial del domicilio del usuario o a los Juzgados y Tribunales de Málaga.",
+      en: "The relationship between HIDIME BELLEZA S.L. and the customer is governed by applicable Spanish law, and any dispute shall be submitted, at the customer's choice, to the Courts and Tribunals of the user's domicile or the Courts and Tribunals of Málaga.",
+    },
+    s11Title: {
+      es: "XI. Aviso legal sobre las transacciones",
+      en: "XI. Legal notice on electronic transactions",
+    },
+    s11P1: {
+      es: "En virtud del cumplimiento de la normativa EMVCo, MasterCard, VISA y la Directiva Europea PSDII, durante la operación de pago electrónico se comunicará información referida a la conexión empleada en la sesión al banco emisor de la tarjeta para proceder a la validación de la operación de pago realizada por el usuario.",
+      en: "In compliance with EMVCo, MasterCard, VISA regulations and the European PSD2 Directive (PSDII), during electronic payment transactions connection metadata from the session will be shared with the card-issuing bank to validate the payment operation.",
+    },
+  },
 } as const;
 
 interface LocaleContextValue {

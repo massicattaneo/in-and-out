@@ -10,6 +10,8 @@ import {
   getCareersBasePath,
   getGiftBasePath,
   getLocaleBasePath,
+  getPrivacyBasePath,
+  getTermsBasePath,
   getTreatmentsBasePath,
 } from "./treatmentHelpers";
 
@@ -172,10 +174,10 @@ export function DesktopFooter() {
         <div class="mt-14 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-8 text-xs text-stone-400 md:flex-row md:items-center">
           <p>HIDIME BELLEZA S.L · 29002 Málaga · CIF B93140986</p>
           <div class="flex flex-wrap items-center gap-6">
-            <a href="#top" class="transition-colors hover:text-white">
+            <a href={getPrivacyBasePath(locale())} class="transition-colors hover:text-white">
               {t(COPY.footer.privacy)}
             </a>
-            <a href="#top" class="transition-colors hover:text-white">
+            <a href={getTermsBasePath(locale())} class="transition-colors hover:text-white">
               {t(COPY.footer.terms)}
             </a>
           </div>

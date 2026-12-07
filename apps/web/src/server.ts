@@ -246,6 +246,66 @@ function registerLocaleRedirects(hono: Hono) {
     const search = new URL(c.req.url).search;
     return c.redirect(`/en/work-with-us${search}`, 301);
   });
+
+  hono.get("/privacidad", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/privacidad${search}`, 301);
+  });
+
+  hono.get("/politica-de-privacidad", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/privacidad${search}`, 301);
+  });
+
+  hono.get("/es/politica-de-privacidad", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/privacidad${search}`, 301);
+  });
+
+  hono.get("/privacy", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/privacy${search}`, 301);
+  });
+
+  hono.get("/privacy-policy", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/privacy${search}`, 301);
+  });
+
+  hono.get("/en/privacy-policy", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/privacy${search}`, 301);
+  });
+
+  hono.get("/terminos-y-condiciones", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/terminos-y-condiciones${search}`, 301);
+  });
+
+  hono.get("/terminos", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/terminos-y-condiciones${search}`, 301);
+  });
+
+  hono.get("/es/terminos", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/terminos-y-condiciones${search}`, 301);
+  });
+
+  hono.get("/terms", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/terms${search}`, 301);
+  });
+
+  hono.get("/terms-and-conditions", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/terms${search}`, 301);
+  });
+
+  hono.get("/en/terms-and-conditions", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/terms${search}`, 301);
+  });
 }
 
 async function createWebServer() {
@@ -266,6 +326,7 @@ async function createWebServer() {
     const { render } = (await import(serverEntryUrl)) as { render: RenderFn };
 
     hono.use("/assets/*", serveStatic({ root: "./dist/client" }));
+    hono.use("/favicon.ico", serveStatic({ root: "./dist/client" }));
 
     hono.get("*", async (c) => {
       if (isNonPagePath(c.req.path)) return c.notFound();

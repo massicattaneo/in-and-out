@@ -63,6 +63,8 @@ export {
 } from "./desktop/DesktopBookingPage";
 export { DesktopBonusesPage, type DesktopBonusesPageProps } from "./desktop/DesktopBonusesPage";
 export { DesktopCareersPage, type DesktopCareersPageProps } from "./desktop/DesktopCareersPage";
+export { DesktopPrivacyPage } from "./desktop/DesktopPrivacyPage";
+export { DesktopTermsPage } from "./desktop/DesktopTermsPage";
 export {
   DesktopCentersSection,
   type DesktopCentersSectionProps,
@@ -125,6 +127,8 @@ export {
   getLocaleBasePath,
   getLoginBasePath,
   getNewsBasePath,
+  getPrivacyBasePath,
+  getTermsBasePath,
   getTreatmentsBasePath,
   sanitizeInternalRedirect,
   type GiftPdfPreviewParams,
