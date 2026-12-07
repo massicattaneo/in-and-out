@@ -85,6 +85,8 @@ export async function createConfiguredServer(
     sabadell,
     authSecret: env.authSecret,
     careersEmail: env.careersEmail,
+    webmasterEmail: env.webmasterEmail,
+    isProduction: process.env.NODE_ENV === "production",
     corsOrigins: env.corsOrigins,
     webOrigin: env.webOrigin,
     apiOrigin: env.authBaseUrl,

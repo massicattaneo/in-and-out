@@ -5,6 +5,10 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { Db } from "mongodb";
 import type { AuthInstance } from "./auth/auth.js";
+import {
+  createDesktopSessionTokenService,
+  type DesktopSessionTokenService,
+} from "./auth/desktopSessionToken.js";
 import type { AuthMailer } from "./auth/mailer.js";
 import type { SabadellClient } from "./payments/sabadell.js";
 import { createNewsletterTokenService, type NewsletterTokenService } from "./newsletter/tokens.js";
@@ -19,7 +23,9 @@ import { registerNewsletterRoutes } from "./routes/newsletter.js";
 import { registerOrderPdfRoutes } from "./routes/orderPdf.js";
 import { registerSabadellCheckoutRoutes } from "./routes/sabadellCheckout.js";
 import { registerWafMiddleware } from "./security/wafMiddleware.js";
+import { desktopRouter } from "./trpc/desktopRouter.js";
 import { appRouter } from "./trpc/router.js";
+import type { TrpcContext } from "./trpc/trpc.js";
 
 export interface CreateAppOptions {
   auth?: AuthInstance;
@@ -30,7 +36,10 @@ export interface CreateAppOptions {
   authSecret?: string;
   newsletterTokens?: NewsletterTokenService;
   orderReceiptTokens?: OrderReceiptTokenService;
+  desktopSessionTokens?: DesktopSessionTokenService;
   careersEmail?: string;
+  webmasterEmail?: string;
+  isProduction?: boolean;
   corsOrigins?: string[];
   webOrigin?: string;
   apiOrigin?: string;
@@ -39,13 +48,21 @@ export interface CreateAppOptions {
 
 export function createApp(options: CreateAppOptions = {}) {
   const app = new Hono();
-  const corsOrigins = options.corsOrigins ?? ["http://localhost:3000", "http://localhost:5173"];
+  const corsOrigins = options.corsOrigins ?? [
+    "http://localhost:3000",
+    "http://localhost:5173",
+    "http://localhost:5174",
+    "http://localhost:5175",
+  ];
   const webOrigin = options.webOrigin ?? corsOrigins[0] ?? "http://localhost:3000";
   const authProviders = options.authProviders ?? { google: false, apple: false };
   const newsletterTokens =
     options.newsletterTokens ?? createNewsletterTokenService(options.authSecret);
   const orderReceiptTokens =
     options.orderReceiptTokens ?? createOrderReceiptTokenService(options.authSecret);
+  const desktopSessionTokens =
+    options.desktopSessionTokens ?? createDesktopSessionTokenService(options.authSecret);
+  const isProduction = options.isProduction ?? process.env.NODE_ENV === "production";
   const logger = getPinoLogger({ prettier: true });
 
   app.use(
@@ -125,30 +142,60 @@ export function createApp(options: CreateAppOptions = {}) {
     });
   }
 
+  const extractBearerToken = (headers: Headers): string | null => {
+    const authHeader = headers.get("authorization");
+    if (!authHeader) return null;
+    const match = authHeader.match(/^Bearer\s+(.+)$/i);
+    return match?.[1]?.trim() || null;
+  };
+
+  const createContext = async (
+    req: Request,
+    mode: "customer" | "desktop",
+  ): Promise<TrpcContext> => {
+    const session =
+      mode === "customer" && options.auth
+        ? await options.auth.api.getSession({ headers: req.headers })
+        : null;
+    const bearer = mode === "desktop" ? extractBearerToken(req.headers) : null;
+    const desktopSession = bearer ? desktopSessionTokens.verifyToken(bearer) : null;
+
+    return {
+      headers: req.headers,
+      session,
+      desktopSession,
+      authProviders,
+      db: options.db ?? null,
+      mailer: options.mailer,
+      sabadell: options.sabadell,
+      newsletterTokens,
+      orderReceiptTokens,
+      desktopSessionTokens,
+      authSecret: options.authSecret,
+      webmasterEmail: options.webmasterEmail,
+      isProduction,
+      webOrigin,
+      apiOrigin: options.apiOrigin,
+      logger,
+      requestId: randomUUID(),
+    };
+  };
+
   app.all("/trpc/*", (c) => {
     return fetchRequestHandler({
       endpoint: "/trpc",
       req: c.req.raw,
       router: appRouter,
-      createContext: async () => {
-        const session = options.auth
-          ? await options.auth.api.getSession({ headers: c.req.raw.headers })
-          : null;
-        return {
-          headers: c.req.raw.headers,
-          session,
-          authProviders,
-          db: options.db ?? null,
-          mailer: options.mailer,
-          sabadell: options.sabadell,
-          newsletterTokens,
-          orderReceiptTokens,
-          webOrigin,
-          apiOrigin: options.apiOrigin,
-          logger,
-          requestId: randomUUID(),
-        };
-      },
+      createContext: () => createContext(c.req.raw, "customer"),
+    });
+  });
+
+  app.all("/trpc-desktop/*", (c) => {
+    return fetchRequestHandler({
+      endpoint: "/trpc-desktop",
+      req: c.req.raw,
+      router: desktopRouter,
+      createContext: () => createContext(c.req.raw, "desktop"),
     });
   });
 

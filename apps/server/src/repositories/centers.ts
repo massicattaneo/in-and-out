@@ -2,9 +2,11 @@ import {
   calendarDocSchema,
   centerDocSchema,
   closureDocSchema,
+  desktopCenterSchema,
   publicCenterSchema,
   type CenterDayHours,
   type CenterDoc,
+  type DesktopCenter,
   type PublicCenter,
   type PublicCenterClosure,
 } from "@in-and-out/domain";
@@ -141,23 +143,42 @@ export async function fetchStudioClosures(
   return records;
 }
 
+function projectCenterWithSchedule(
+  center: CenterDoc,
+  hoursByCenter: ReadonlyMap<number, CenterDayHours[]>,
+  closures: readonly StudioClosureRecord[],
+) {
+  const matchingClosures: PublicCenterClosure[] = closures
+    .filter((c) => c.centerIndex === undefined || c.centerIndex === center.index)
+    .map(({ from, to, type, description }) => ({ from, to, type, description }));
+
+  return {
+    ...center,
+    weeklyHours: hoursByCenter.get(center.index) ?? [],
+    ...(matchingClosures.length > 0 ? { closures: matchingClosures } : {}),
+  };
+}
+
 /** Projects center documents, derived weekly hours, and studio closures into public DTOs. */
 export function buildPublicCenters(
   centers: readonly CenterDoc[],
   hoursByCenter: ReadonlyMap<number, CenterDayHours[]>,
   closures: readonly StudioClosureRecord[] = [],
 ): PublicCenter[] {
-  return centers.map((center) => {
-    const matchingClosures: PublicCenterClosure[] = closures
-      .filter((c) => c.centerIndex === undefined || c.centerIndex === center.index)
-      .map(({ from, to, type, description }) => ({ from, to, type, description }));
+  return centers.map((center) =>
+    publicCenterSchema.parse(projectCenterWithSchedule(center, hoursByCenter, closures)),
+  );
+}
 
-    return publicCenterSchema.parse({
-      ...center,
-      weeklyHours: hoursByCenter.get(center.index) ?? [],
-      ...(matchingClosures.length > 0 ? { closures: matchingClosures } : {}),
-    });
-  });
+/** Projects center documents, derived weekly hours, and studio closures into desktop staff DTOs. */
+export function buildDesktopCenters(
+  centers: readonly CenterDoc[],
+  hoursByCenter: ReadonlyMap<number, CenterDayHours[]>,
+  closures: readonly StudioClosureRecord[] = [],
+): DesktopCenter[] {
+  return centers.map((center) =>
+    desktopCenterSchema.parse(projectCenterWithSchedule(center, hoursByCenter, closures)),
+  );
 }
 
 /** Fetches active physical beauty centers from MongoDB with derived weekly opening hours and closures. */

@@ -1,5 +1,6 @@
 import {
   apiError,
+  CENTER_STAFF_ROLES,
   getTrpcLoggerMiddleware,
   unwrapOrThrowTRPC,
   type AuthProviders,
@@ -10,21 +11,31 @@ import { errAsync, okAsync, ResultAsync } from "neverthrow";
 import type { Db } from "mongodb";
 import pino from "pino";
 import type { AuthInstance } from "../auth/auth.js";
+import type {
+  DesktopSessionPayload,
+  DesktopSessionTokenService,
+} from "../auth/desktopSessionToken.js";
 import type { AuthMailer } from "../auth/mailer.js";
 import type { NewsletterTokenService } from "../newsletter/tokens.js";
 import type { OrderReceiptTokenService } from "../pdf/orderReceiptToken.js";
 import type { SabadellClient } from "../payments/sabadell.js";
 import { resolveAuthenticatedCustomer } from "../repositories/customerAccount.js";
+import { findDesktopAdminUserById } from "../repositories/desktopAuth.js";
 
 export interface TrpcContext {
   headers: Headers;
   session: Awaited<ReturnType<AuthInstance["api"]["getSession"]>> | null;
+  desktopSession?: DesktopSessionPayload | null;
   authProviders?: AuthProviders;
   db: Db | null;
   mailer?: AuthMailer;
   sabadell?: SabadellClient;
   newsletterTokens?: NewsletterTokenService;
   orderReceiptTokens?: OrderReceiptTokenService;
+  desktopSessionTokens?: DesktopSessionTokenService;
+  authSecret?: string;
+  webmasterEmail?: string;
+  isProduction?: boolean;
   webOrigin?: string;
   apiOrigin?: string;
   requestId: string;
@@ -124,3 +135,59 @@ export function roleProcedure(allowedRoles: readonly UserRole[]) {
     });
   });
 }
+
+/** Restricts access to authenticated beauty center staff (`worker` or `admin`). */
+export const staffProcedure = roleProcedure(CENTER_STAFF_ROLES);
+
+/** Restricts access to beauty center administrators (`admin`). */
+export const adminProcedure = roleProcedure(["admin"]);
+
+/** Restricts access to authenticated desktop OTP sessions (`desktopRouter`). */
+export const desktopStaffProcedure = publicProcedure.use(async ({ ctx, next }) => {
+  const preStep = ctx.orchestrator.step({
+    name: "desktopUser",
+    options: { retries: 0 },
+    execute: ({ mongodb }) => {
+      const desktopSession = ctx.desktopSession;
+      if (!desktopSession) {
+        return errAsync(
+          apiError({
+            code: "UNAUTHORIZED",
+            message: "Desktop authentication required",
+            service: "desktop-auth",
+          }),
+        );
+      }
+
+      return ResultAsync.fromPromise(
+        findDesktopAdminUserById(mongodb, desktopSession.userId, ctx.webmasterEmail),
+        (error) =>
+          apiError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: "Failed to resolve desktop user",
+            service: "mongodb",
+            originalError: error,
+          }),
+      ).andThen((desktopUser) =>
+        desktopUser
+          ? okAsync(desktopUser)
+          : errAsync(
+              apiError({
+                code: "UNAUTHORIZED",
+                message: "Desktop account is no longer active",
+                service: "desktop-auth",
+              }),
+            ),
+      );
+    },
+  });
+
+  const orchestrator = await unwrapOrThrowTRPC(preStep.preRun());
+  return next({
+    ctx: {
+      ...ctx,
+      desktopSession: ctx.desktopSession!,
+      orchestrator,
+    },
+  });
+});

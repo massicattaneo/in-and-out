@@ -15,8 +15,6 @@ import {
   submitReviewInputSchema,
   unwrapOrThrowTRPC,
   updateCustomerProfileInputSchema,
-  type ApiError,
-  type AuthMeResponse,
   type AuthSessionUser,
 } from "@in-and-out/domain";
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
@@ -83,51 +81,11 @@ import {
   fetchActiveTreatments,
   fetchTopRequestedTreatmentIds,
 } from "../repositories/treatments.js";
+import { createAuthRouter, fromMongoPromise } from "./helpers.js";
 import { protectedProcedure, publicProcedure, router } from "./trpc.js";
 
-function fromMongoPromise<T>(promise: Promise<T>, message: string): ResultAsync<T, ApiError> {
-  return ResultAsync.fromPromise(promise, (error) =>
-    apiError({
-      code: "INTERNAL_SERVER_ERROR",
-      message,
-      service: "mongodb",
-      originalError: error,
-    }),
-  );
-}
-
 export const appRouter = router({
-  auth: router({
-    me: publicProcedure.query(async ({ ctx }): Promise<AuthMeResponse> => {
-      const providers = ctx.authProviders ?? { google: false, apple: false };
-      const sessionUser = ctx.session?.user;
-      if (!sessionUser) {
-        return {
-          authenticated: false,
-          user: null,
-          providers,
-        };
-      }
-
-      return unwrapOrThrowTRPC(
-        ctx.orchestrator
-          .step({
-            name: "customer",
-            execute: ({ mongodb }) =>
-              fromMongoPromise(
-                resolveAuthenticatedCustomer(mongodb, sessionUser),
-                "Failed to resolve authenticated customer",
-              ),
-          })
-          .run()
-          .map(({ customer }) => ({
-            authenticated: true,
-            user: customer,
-            providers,
-          })),
-      );
-    }),
-  }),
+  auth: createAuthRouter(),
   account: router({
     overview: protectedProcedure.query(({ ctx }) => {
       return unwrapOrThrowTRPC(

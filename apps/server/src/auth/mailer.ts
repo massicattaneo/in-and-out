@@ -168,6 +168,37 @@ export function buildOtpEmailMessage(params: {
   };
 }
 
+/** Builds the desktop staff OTP email matching the legacy `adminLoginTemplate` flow. */
+export function buildDesktopAdminOtpEmailMessage(params: {
+  to: string;
+  adminUserName: string;
+  otp: string;
+}): SendEmailPayload {
+  const safeOtp = escapeHtml(params.otp);
+  const safeName = escapeHtml(params.adminUserName);
+  const text = `Hola,\n\n"${params.adminUserName}" ha pedido acceso a IN&OUT.\nCódigo de acceso: ${params.otp}`;
+  const html = wrapEmailLayout(
+    "Acceso a In&Out · Desktop",
+    `
+      <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Hola,</p>
+      <p style="margin:0 0 16px;font-size:15px;line-height:1.6;">
+        "<strong>${safeName}</strong>" ha pedido acceso a <strong>IN&amp;OUT</strong>.
+      </p>
+      <p style="margin:0 0 12px;font-size:14px;color:#555555;">Código de acceso:</p>
+      <div style="margin:20px 0;padding:18px;border-radius:14px;background:#f5f9f2;border:1px solid #d3edc4;text-align:center;">
+        <span style="font-size:30px;font-weight:700;letter-spacing:0.28em;color:#36671b;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">${safeOtp}</span>
+      </div>
+    `,
+  );
+
+  return {
+    to: params.to,
+    subject: `Acceso a In&Out · ${params.adminUserName}`,
+    text,
+    html,
+  };
+}
+
 /** Builds a bilingual (ES/EN) password reset link email payload. */
 export function buildResetPasswordEmailMessage(params: {
   email: string;

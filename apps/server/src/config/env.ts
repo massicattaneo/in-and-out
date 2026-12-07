@@ -72,7 +72,10 @@ function optionalEnv(value: string | undefined): string | undefined {
 export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
   const port = Number(env.PORT ?? "4000");
   const smtpPort = Number(env.SMTP_PORT ?? "587");
-  const corsOrigins = (env.CORS_ORIGINS ?? "http://localhost:3000,http://localhost:5173")
+  const corsOrigins = (
+    env.CORS_ORIGINS ??
+    "http://localhost:3000,http://localhost:5173,http://localhost:5174,http://localhost:5175"
+  )
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean);
@@ -97,7 +100,7 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     smtpPass: optionalEnv(env.SMTP_PASS),
     smtpFrom: optionalEnv(env.SMTP_FROM) ?? "In&Out Belleza <no-reply@inandoutbelleza.es>",
     careersEmail: optionalEnv(env.CAREERS_EMAIL) ?? "info@inandoutbelleza.es",
-    webmasterEmail: optionalEnv(env.WEBMASTER_EMAIL) ?? "info@inandoutbelleza.es",
+    webmasterEmail: optionalEnv(env.WEBMASTER_EMAIL) ?? "massi.cattaneo.it@gmail.com",
     sabadellApiKey: optionalEnv(env.SABADELL_API_KEY),
     sabadellTerminal: (() => {
       const raw = optionalEnv(env.SABADELL_TERMINAL);

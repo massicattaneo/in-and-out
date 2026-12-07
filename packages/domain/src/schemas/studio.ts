@@ -60,6 +60,13 @@ export const publicCenterSchema = z.object({
 });
 export type PublicCenter = z.infer<typeof publicCenterSchema>;
 
+/** Desktop-facing beauty center DTO exposed to center staff and admins. */
+export const desktopCenterSchema = publicCenterSchema.extend({
+  billRef: z.string(),
+  bbvaRef: z.string().nullable(),
+});
+export type DesktopCenter = z.infer<typeof desktopCenterSchema>;
+
 export const workerTreatmentCapabilitySchema = z.object({
   id: z.string().min(1),
   duration: z.number(),
@@ -83,6 +90,21 @@ export const workerDocSchema = z.object({
   treatments: z.array(workerTreatmentCapabilitySchema),
 });
 export type WorkerDoc = z.infer<typeof workerDocSchema>;
+
+/** Desktop-facing worker summary exposed to center staff and admins. */
+export const desktopWorkerSchema = z.object({
+  id: z.string().min(1),
+  index: z.number(),
+  label: z.string().min(1),
+  fullName: z.string(),
+  email: z.string().optional(),
+  photo: z.string(),
+  breakTimeDuration: z.number(),
+  autoAcceptHours: z.boolean().optional(),
+  totalHolidays: z.number().optional(),
+  treatmentsCount: z.number().int().nonnegative(),
+});
+export type DesktopWorker = z.infer<typeof desktopWorkerSchema>;
 
 export const equipmentInstallationSchema = z.object({
   centerId: z.string().min(1),
