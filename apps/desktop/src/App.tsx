@@ -3,6 +3,15 @@ import "./processColors.css";
 import { createDesktopApiClient, type DesktopApiClient } from "@in-and-out/api-client";
 import type { DesktopAuthMeResponse, DesktopUser } from "@in-and-out/domain";
 import { InOutLogo } from "@in-and-out/ui";
+import {
+  A,
+  createMemoryHistory,
+  MemoryRouter,
+  Navigate,
+  Route,
+  Router,
+  type RouteSectionProps,
+} from "@solidjs/router";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { ClientesPage } from "./pages/ClientesPage";
 
@@ -33,6 +42,7 @@ function writeStoredToken(token: string | null) {
 export interface DesktopAppProps {
   apiBaseUrl?: string;
   desktopClient?: DesktopApiClient;
+  initialUrl?: string;
 }
 
 export function DesktopApp(props: DesktopAppProps = {}) {
@@ -230,10 +240,14 @@ export function DesktopApp(props: DesktopAppProps = {}) {
     }
   };
 
-  return (
+  const renderShell = (routeProps: RouteSectionProps) => (
     <div class="flex h-screen flex-col overflow-hidden bg-[#eeeeee] text-[#111111]">
       <header class="flex h-14 shrink-0 items-center justify-between border-b border-white/10 bg-[#111111] px-4 text-white">
-        <InOutLogo tone="light" size="sm" />
+        <Show when={authState()?.authenticated} fallback={<InOutLogo tone="light" size="sm" />}>
+          <A href="/clientes" aria-label="Inicio clientes" class="inline-flex items-center">
+            <InOutLogo tone="light" size="sm" />
+          </A>
+        </Show>
 
         <Show when={authState()?.authenticated}>
           <button
@@ -467,10 +481,41 @@ export function DesktopApp(props: DesktopAppProps = {}) {
               </div>
             }
           >
-            <ClientesPage desktopClient={desktopClient()} />
+            {routeProps.children}
           </Show>
         </Show>
       </main>
     </div>
+  );
+
+  const ClientesShell = () => <ClientesPage desktopClient={desktopClient()} />;
+
+  const renderRoutes = () => (
+    <>
+      <Route path="/clientes" component={ClientesShell}>
+        <Route path="/" component={() => null} />
+        <Route path="/:id" component={() => null} />
+      </Route>
+      <Route path="*" component={() => <Navigate href="/clientes" />} />
+    </>
+  );
+
+  const renderMemoryRouter = () => {
+    const history = createMemoryHistory();
+    history.set({ value: props.initialUrl ?? "/clientes" });
+    return (
+      <MemoryRouter history={history} root={renderShell}>
+        {renderRoutes()}
+      </MemoryRouter>
+    );
+  };
+
+  return (
+    <Show
+      when={props.initialUrl !== undefined}
+      fallback={<Router root={renderShell}>{renderRoutes()}</Router>}
+    >
+      {renderMemoryRouter()}
+    </Show>
   );
 }

@@ -24,6 +24,28 @@ export const desktopClientsPageSchema = z.object({
 });
 export type DesktopClientsPage = z.infer<typeof desktopClientsPageSchema>;
 
+export const desktopClientDetailInputSchema = z.object({
+  id: z.string().trim().min(1),
+});
+export type DesktopClientDetailInput = z.infer<typeof desktopClientDetailInputSchema>;
+
+export const desktopClientDetailSchema = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  surname: z.string(),
+  tel: z.string(),
+  email: z.string(),
+  user: z.string(),
+  notes: z.string(),
+  wantsNewsletter: z.boolean(),
+  inactive: z.boolean(),
+  created: z.number().nullable(),
+  lastVisited: z.number().nullable(),
+  lastVisitedCenterLabel: z.string().nullable(),
+  lastActionOnline: z.number().nullable(),
+});
+export type DesktopClientDetail = z.infer<typeof desktopClientDetailSchema>;
+
 export const desktopTodayCenterBadgeSchema = z.object({
   id: z.string().min(1),
   index: z.number(),

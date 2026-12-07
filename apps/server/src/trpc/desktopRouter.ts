@@ -1,10 +1,13 @@
 import {
+  apiError,
+  desktopClientDetailInputSchema,
   desktopClientsPageInputSchema,
   desktopRequestOtpInputSchema,
   desktopVerifyOtpInputSchema,
   unwrapOrThrowTRPC,
   type DesktopAuthMeResponse,
 } from "@in-and-out/domain";
+import { errAsync, okAsync } from "neverthrow";
 import { createDesktopSessionTokenService } from "../auth/desktopSessionToken.js";
 import {
   buildDesktopCenters,
@@ -21,6 +24,7 @@ import {
   verifyDesktopOtp,
 } from "../repositories/desktopAuth.js";
 import {
+  fetchDesktopClientById,
   fetchDesktopClientsPage,
   fetchDesktopTodayBookings,
 } from "../repositories/desktopClients.js";
@@ -204,6 +208,31 @@ export const desktopRouter = router({
             .map(({ clientsPage }) => clientsPage),
         );
       }),
+    byId: desktopStaffProcedure.input(desktopClientDetailInputSchema).query(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "clientDetail",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                fetchDesktopClientById(mongodb, input.id),
+                "Failed to load client details",
+              ).andThen((client) =>
+                client
+                  ? okAsync(client)
+                  : errAsync(
+                      apiError({
+                        code: "NOT_FOUND",
+                        message: "Cliente no encontrado",
+                        service: "desktop-clients",
+                      }),
+                    ),
+              ),
+          })
+          .run()
+          .map(({ clientDetail }) => clientDetail),
+      );
+    }),
   }),
   bookings: router({
     today: desktopStaffProcedure.query(({ ctx }) => {

@@ -45,43 +45,45 @@ function createDesktopFakeDb(): Db {
   return {
     collection(name: string) {
       if (name === "centers") {
+        const centerDocs = [
+          {
+            _id: "640f8baea6ec0f3ec1f7132d",
+            id: "salitre",
+            index: 0,
+            label: "Salitre",
+            color: "#cdfaff",
+            address: "C. Salitre, 11",
+            phone: "951 131 460",
+            mobile: "633 909 103",
+            closed: false,
+            physical: true,
+            billRef: "14",
+            bbvaRef: "14",
+            rooms: ["Cera", "Cabina 1"],
+            google: { latitude: "36.7", longitude: "-4.4", placeId: "p0", embedSrc: "e0" },
+          },
+          {
+            _id: "640f8baea6ec0f3ec1f7132e",
+            id: "buenaventura",
+            index: 1,
+            label: "Buenaventura",
+            color: "#ffe1f0",
+            address: "C. Buenaventura, 5",
+            phone: "951 000 001",
+            mobile: "633 000 001",
+            closed: false,
+            physical: true,
+            billRef: "15",
+            bbvaRef: null,
+            rooms: ["Manicura"],
+            google: { latitude: "36.7", longitude: "-4.4", placeId: "p1", embedSrc: "e1" },
+          },
+        ];
         return {
           find: () => ({
+            toArray: async () => centerDocs,
             sort: () => ({
-              toArray: async () => [
-                {
-                  _id: "640f8baea6ec0f3ec1f7132d",
-                  id: "salitre",
-                  index: 0,
-                  label: "Salitre",
-                  color: "#cdfaff",
-                  address: "C. Salitre, 11",
-                  phone: "951 131 460",
-                  mobile: "633 909 103",
-                  closed: false,
-                  physical: true,
-                  billRef: "14",
-                  bbvaRef: "14",
-                  rooms: ["Cera", "Cabina 1"],
-                  google: { latitude: "36.7", longitude: "-4.4", placeId: "p0", embedSrc: "e0" },
-                },
-                {
-                  _id: "640f8baea6ec0f3ec1f7132e",
-                  id: "buenaventura",
-                  index: 1,
-                  label: "Buenaventura",
-                  color: "#ffe1f0",
-                  address: "C. Buenaventura, 5",
-                  phone: "951 000 001",
-                  mobile: "633 000 001",
-                  closed: false,
-                  physical: true,
-                  billRef: "15",
-                  bbvaRef: null,
-                  rooms: ["Manicura"],
-                  google: { latitude: "36.7", longitude: "-4.4", placeId: "p1", embedSrc: "e1" },
-                },
-              ],
+              toArray: async () => centerDocs,
             }),
           }),
         };
@@ -135,6 +137,12 @@ function createDesktopFakeDb(): Db {
             tel: "600111222",
             email: "lucia@example.com",
             user: "salitre",
+            notes: "Prefiere cita por la tarde",
+            notifications: { bookReminder: "email", promotions: "email" },
+            created: Date.UTC(2025, 4, 10),
+            lastVisited: Date.UTC(2026, 2, 1),
+            lastVisitedCenterIndex: 0,
+            lastActionOnline: Date.UTC(2026, 3, 2),
           },
           {
             _id: "cli-1",
@@ -143,6 +151,8 @@ function createDesktopFakeDb(): Db {
             tel: "625380633",
             email: "aaron@example.com",
             user: "online",
+            notifications: { bookReminder: "email", promotions: "none" },
+            created: Date.UTC(2025, 1, 5),
           },
         ];
         const matchesFilter = (
@@ -163,6 +173,14 @@ function createDesktopFakeDb(): Db {
           });
         };
         return {
+          findOne: async (filter: { $or?: Array<{ _id?: unknown }>; _id?: unknown }) => {
+            const ids = filter.$or
+              ? filter.$or.map((entry) => String(entry._id))
+              : filter._id
+                ? [String(filter._id)]
+                : [];
+            return activeClients.find((c) => ids.includes(c._id)) ?? null;
+          },
           countDocuments: async (filter: Record<string, unknown>) =>
             activeClients.filter((c) => matchesFilter(c, filter)).length,
           find: (filter: Record<string, unknown>) => {
@@ -498,6 +516,23 @@ describe("desktopRouter", () => {
     expect(searched.total).toBe(1);
     expect(searched.items[0]?.id).toBe("cli-2");
     expect(searched.nextOffset).toBeNull();
+
+    const detail = await staffCaller.clients.byId({ id: "cli-2" });
+    expect(detail).toMatchObject({
+      id: "cli-2",
+      name: "Lucía",
+      surname: "gómez",
+      tel: "600111222",
+      email: "lucia@example.com",
+      user: "salitre",
+      notes: "Prefiere cita por la tarde",
+      wantsNewsletter: true,
+      inactive: false,
+      lastVisitedCenterLabel: "Salitre",
+    });
+    await expect(staffCaller.clients.byId({ id: "nonexistent" })).rejects.toThrow(
+      "Cliente no encontrado",
+    );
 
     const todayStr = getMadridDateParts(Date.now()).dateStr;
     const salitreToday = await fetchDesktopTodayBookings(db, {

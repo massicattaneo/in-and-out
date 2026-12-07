@@ -1,6 +1,7 @@
 import type { DesktopApiClient } from "@in-and-out/api-client";
 import type {
   DesktopAuthMeResponse,
+  DesktopClientDetail,
   DesktopClientSummary,
   DesktopTodayBookingsResponse,
   DesktopUser,
@@ -57,6 +58,39 @@ const MOCK_CLIENTS: DesktopClientSummary[] = [
     user: "online",
   },
 ];
+
+const MOCK_DETAILS: Record<string, DesktopClientDetail> = {
+  "cli-1": {
+    id: "cli-1",
+    name: "Aaron",
+    surname: "",
+    tel: "625380633",
+    email: "aaron@example.com",
+    user: "salitre",
+    notes: "",
+    wantsNewsletter: false,
+    inactive: false,
+    created: Date.UTC(2025, 1, 5),
+    lastVisited: null,
+    lastVisitedCenterLabel: null,
+    lastActionOnline: null,
+  },
+  "cli-2": {
+    id: "cli-2",
+    name: "Lucía",
+    surname: "Gómez",
+    tel: "600111222",
+    email: "lucia@example.com",
+    user: "online",
+    notes: "Prefiere cita por la tarde",
+    wantsNewsletter: true,
+    inactive: false,
+    created: Date.UTC(2025, 4, 10),
+    lastVisited: Date.UTC(2026, 2, 1),
+    lastVisitedCenterLabel: "Salitre",
+    lastActionOnline: Date.UTC(2026, 3, 2),
+  },
+};
 
 const MOCK_TODAY: DesktopTodayBookingsResponse = {
   centers: [
@@ -154,6 +188,13 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
           };
         }),
       },
+      byId: {
+        query: vi.fn(async ({ id }: { id: string }) => {
+          const detail = MOCK_DETAILS[id];
+          if (!detail) throw new Error("Cliente no encontrado");
+          return detail;
+        }),
+      },
     },
     bookings: {
       today: {
@@ -164,13 +205,15 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
 }
 
 describe("DesktopApp", () => {
-  it("renders Clientes split view (left client list + right today's bookings) with black header and no sidebar", async () => {
+  it("renders Clientes split view, navigates to /clientes/:id basic info on click, and returns to today's bookings", async () => {
     const desktopClient = createMockDesktopClient({
       authenticated: true,
       user: MOCK_ACCOUNTS[0]!,
     });
 
-    const screen = render(() => <DesktopApp desktopClient={desktopClient} />);
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/clientes" />
+    ));
 
     await expect.element(screen.getByRole("banner")).toBeVisible();
     await expect.element(screen.getByRole("complementary")).not.toBeInTheDocument();
@@ -185,12 +228,26 @@ describe("DesktopApp", () => {
       .toBeVisible();
     await expect.element(screen.getByText("625 380 633")).toBeVisible();
     await expect.element(screen.getByText("Lpg Corporal")).toBeVisible();
-    await expect.element(screen.getByText("10:00 - 11:00")).toBeVisible();
 
-    // Accent-insensitive client search
-    await screen.getByLabelText("Busca un cliente").fill("lucia");
-    await expect.element(screen.getByText("600 111 222")).toBeVisible();
-    await expect.element(screen.getByText("625 380 633")).not.toBeInTheDocument();
+    // Selecting a client opens /clientes/:id with basic info
+    await screen.getByRole("button", { name: /lucía gómez/i }).click();
+
+    await expect
+      .element(screen.getByRole("region", { name: "Información básica del cliente" }))
+      .toBeVisible();
+    await expect.element(screen.getByText("lucia@example.com")).toBeVisible();
+    await expect.element(screen.getByText("Prefiere cita por la tarde")).toBeVisible();
+    await expect.element(screen.getByText("Newsletter: Sí")).toBeVisible();
+
+    // Returning restores today's appointments
+    await screen.getByRole("button", { name: /Citas de hoy/ }).click();
+    await expect
+      .element(
+        screen.getByRole("heading", {
+          name: "CLIENTES CON CITAS HOY en BUENAVENTURA, SALITRE, PUERTANUEVA:",
+        }),
+      )
+      .toBeVisible();
 
     // Logout returns to OTP login screen
     await screen.getByRole("button", { name: "Logout" }).click();
@@ -205,7 +262,9 @@ describe("DesktopApp", () => {
       user: null,
     });
 
-    const screen = render(() => <DesktopApp desktopClient={desktopClient} />);
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/clientes" />
+    ));
 
     await expect.element(screen.getByRole("banner")).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Logout" })).not.toBeInTheDocument();

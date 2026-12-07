@@ -1,9 +1,11 @@
 import {
   calendarDocSchema,
+  desktopClientDetailSchema,
   desktopClientSummarySchema,
   desktopClientsPageSchema,
   desktopTodayBookingsResponseSchema,
   type CalendarDoc,
+  type DesktopClientDetail,
   type DesktopClientSummary,
   type DesktopClientsPage,
   type DesktopTodayBooking,
@@ -134,6 +136,68 @@ export async function fetchDesktopClientsPage(
     items,
     total,
     nextOffset,
+  });
+}
+
+function asOptionalTimestamp(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** Fetches a single client's basic profile details for `/clientes/:id`. */
+export async function fetchDesktopClientById(
+  db: Db,
+  clientId: string,
+): Promise<DesktopClientDetail | null> {
+  const trimmed = clientId.trim();
+  if (!trimmed) return null;
+
+  const filter = ObjectId.isValid(trimmed)
+    ? { $or: [{ _id: new ObjectId(trimmed) }, { _id: trimmed as unknown as ObjectId }] }
+    : { _id: trimmed as unknown as ObjectId };
+
+  const [rawClient, rawCenters] = await Promise.all([
+    db.collection("users").findOne(filter),
+    db.collection("centers").find({}).toArray(),
+  ]);
+
+  if (!rawClient) return null;
+  const doc = rawClient as Record<string, unknown>;
+  const id = asIdString(doc._id);
+  if (!id) return null;
+
+  const notifications =
+    doc.notifications !== null && typeof doc.notifications === "object"
+      ? (doc.notifications as Record<string, unknown>)
+      : null;
+  const wantsNewsletter = notifications?.promotions !== "none";
+  const inactive = doc.deleted === true || doc.isSmartInactive === true;
+
+  const userSource = typeof doc.user === "string" ? doc.user : "";
+  const lastVisitedCenterIndex =
+    typeof doc.lastVisitedCenterIndex === "number" ? doc.lastVisitedCenterIndex : undefined;
+
+  const matchedCenter = rawCenters.find((center) => {
+    const row = center as Record<string, unknown>;
+    if (lastVisitedCenterIndex !== undefined) {
+      return row.index === lastVisitedCenterIndex;
+    }
+    return row.id === userSource;
+  }) as Record<string, unknown> | undefined;
+
+  return desktopClientDetailSchema.parse({
+    id,
+    name: typeof doc.name === "string" ? doc.name : "",
+    surname: typeof doc.surname === "string" ? doc.surname : "",
+    tel: typeof doc.tel === "string" ? doc.tel : "",
+    email: typeof doc.email === "string" ? doc.email : "",
+    user: userSource,
+    notes: typeof doc.notes === "string" ? doc.notes : "",
+    wantsNewsletter,
+    inactive,
+    created: asOptionalTimestamp(doc.created),
+    lastVisited: asOptionalTimestamp(doc.lastVisited),
+    lastVisitedCenterLabel: typeof matchedCenter?.label === "string" ? matchedCenter.label : null,
+    lastActionOnline: asOptionalTimestamp(doc.lastActionOnline),
   });
 }
 
