@@ -2,8 +2,12 @@ import { createApiClient, type ApiClient } from "@in-and-out/api-client";
 import { CustomerPlatformProvider } from "@in-and-out/customer-ui/CustomerHomePage";
 import { DesktopHomePage } from "@in-and-out/customer-ui/desktop/DesktopHomePage";
 import { DesktopShell } from "@in-and-out/customer-ui/desktop/DesktopShell";
+import { readPreferredLocale, type Locale } from "@in-and-out/customer-ui/desktop/i18n";
 import type { SeoCollector } from "@in-and-out/customer-ui/desktop/seo";
-import { detectLocaleFromPath } from "@in-and-out/customer-ui/desktop/treatmentHelpers";
+import {
+  detectLocaleFromPath,
+  getLocaleBasePath,
+} from "@in-and-out/customer-ui/desktop/treatmentHelpers";
 import { Navigate, Route, Router } from "@solidjs/router";
 import { lazy } from "solid-js";
 import { isServer } from "solid-js/web";
@@ -108,6 +112,7 @@ export interface AppProps {
   apiBaseUrl?: string;
   apiClient?: ApiClient;
   url?: string;
+  preferredLocale?: Locale;
   seoCollector?: SeoCollector;
 }
 
@@ -134,6 +139,9 @@ export function App(props: AppProps = {}) {
       ? `${window.location.pathname}${window.location.search}`
       : "/es");
 
+  const fallbackLocalePath = () =>
+    getLocaleBasePath(props.preferredLocale ?? readPreferredLocale() ?? "es");
+
   return (
     <CustomerPlatformProvider
       adapter={{ platform: "web", apiBaseUrl: resolvedApiBaseUrl, apiClient }}
@@ -150,7 +158,7 @@ export function App(props: AppProps = {}) {
           </DesktopShell>
         )}
       >
-        <Route path="/" component={() => <Navigate href="/es" />} />
+        <Route path="/" component={() => <Navigate href={fallbackLocalePath()} />} />
         <Route path="/es" component={DesktopHomePage} />
         <Route path="/es/bonos" component={DesktopBonusesPage} />
         <Route path="/es/acceso" component={DesktopAuthPage} />
@@ -203,7 +211,7 @@ export function App(props: AppProps = {}) {
         <Route path="/en/work-with-us" component={DesktopCareersPage} />
         <Route path="/en/privacy" component={DesktopPrivacyPage} />
         <Route path="/en/terms" component={DesktopTermsPage} />
-        <Route path="*" component={() => <Navigate href="/es" />} />
+        <Route path="*" component={() => <Navigate href={fallbackLocalePath()} />} />
       </Router>
     </CustomerPlatformProvider>
   );

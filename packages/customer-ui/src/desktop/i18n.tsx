@@ -1,4 +1,9 @@
 import {
+  PREFERRED_LOCALE_COOKIE_NAME,
+  parsePreferredLocaleCookie,
+  type AppLocale,
+} from "@in-and-out/domain/locale";
+import {
   createContext,
   createEffect,
   createSignal,
@@ -8,7 +13,41 @@ import {
 } from "solid-js";
 import { isServer } from "solid-js/web";
 
-export type Locale = "es" | "en";
+export type Locale = AppLocale;
+
+export const PREFERRED_LOCALE_STORAGE_KEY = "inandout.preferred_locale";
+export { PREFERRED_LOCALE_COOKIE_NAME, parsePreferredLocaleCookie };
+
+/** Reads the user's saved locale preference from localStorage or the `inout_locale` cookie. */
+export function readPreferredLocale(): Locale | null {
+  if (isServer || typeof window === "undefined") return null;
+  try {
+    const stored = window.localStorage.getItem(PREFERRED_LOCALE_STORAGE_KEY);
+    if (stored === "es" || stored === "en") {
+      return stored;
+    }
+  } catch {
+    // Ignore storage errors in restricted browsing modes.
+  }
+  if (typeof document !== "undefined") {
+    return parsePreferredLocaleCookie(document.cookie);
+  }
+  return null;
+}
+
+/** Persists the user's chosen locale to both localStorage and the SSR-readable `inout_locale` cookie. */
+export function persistPreferredLocale(locale: Locale): void {
+  if (isServer || typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(PREFERRED_LOCALE_STORAGE_KEY, locale);
+  } catch {
+    // Ignore storage quota or restricted browsing mode errors.
+  }
+  if (typeof document !== "undefined") {
+    const secure = window.location?.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${PREFERRED_LOCALE_COOKIE_NAME}=${locale}; path=/; max-age=31536000; SameSite=Lax${secure}`;
+  }
+}
 
 export interface LocalizedText {
   es: string;
@@ -1373,6 +1412,56 @@ export const COPY = {
         es: "Preferencias -> Seguridad. Para más información, puede consultar el soporte o la ayuda de su navegador.",
         en: "Preferences -> Security. For more information, please check your browser's support or help section.",
       },
+    },
+  },
+  welcomeModal: {
+    dialogLabel: {
+      es: "Bienvenida, idioma y política de privacidad",
+      en: "Welcome, language selection, and privacy policy",
+    },
+    eyebrow: {
+      es: "Bienvenidos · 3 Centros en Málaga",
+      en: "Welcome · 3 Studios in Málaga",
+    },
+    title: {
+      es: "¡Bienvenidos a In&Out Belleza!",
+      en: "Welcome to In&Out Belleza!",
+    },
+    subtitle: {
+      es: "Tu espacio de belleza de precisión, rituales faciales y bienestar en Málaga. Elige tu idioma y revisa nuestra política de privacidad antes de entrar.",
+      en: "Your destination for precision beauty, signature facials, and wellness in Málaga. Choose your language and review our privacy policy to continue.",
+    },
+    languageStepTitle: {
+      es: "1. Elige tu idioma",
+      en: "1. Choose your language",
+    },
+    spanishLabel: {
+      es: "Español",
+      en: "Español",
+    },
+    spanishHint: {
+      es: "Idioma principal",
+      en: "Primary language",
+    },
+    englishLabel: {
+      es: "English",
+      en: "English",
+    },
+    englishHint: {
+      es: "Segunda opción",
+      en: "Second option",
+    },
+    privacyStepTitle: {
+      es: "2. Política de privacidad y cookies",
+      en: "2. Privacy & cookie policy",
+    },
+    acceptHint: {
+      es: "Al pulsar «Aceptar y continuar», confirmas que has leído y aceptas nuestra Política de privacidad y uso de cookies.",
+      en: "By clicking “Accept & continue”, you confirm that you have read and accept our Privacy & Cookie Policy.",
+    },
+    acceptCta: {
+      es: "Aceptar y continuar",
+      en: "Accept & continue",
     },
   },
   terms: {

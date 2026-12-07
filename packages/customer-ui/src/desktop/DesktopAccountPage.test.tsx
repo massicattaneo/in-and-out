@@ -6,6 +6,7 @@ import { render } from "vitest-browser-solid";
 import { CustomerPlatformProvider } from "../CustomerHomePage";
 import { DesktopAccountPage } from "./DesktopAccountPage";
 import { DesktopShell } from "./DesktopShell";
+import { PREFERRED_LOCALE_COOKIE_NAME, PREFERRED_LOCALE_STORAGE_KEY } from "./i18n";
 
 const SAMPLE_USER: AuthSessionUser = {
   id: "ba-1",
@@ -500,5 +501,74 @@ describe("DesktopAccountPage", () => {
     await expect.element(screen.getByText(/Loading your bookings/i)).not.toBeInTheDocument();
 
     resolvePendingOverview?.(SAMPLE_OVERVIEW);
+  });
+
+  it("syncs Profile preferred language with localStorage and cookie in both directions", async () => {
+    window.localStorage.setItem(PREFERRED_LOCALE_STORAGE_KEY, "en");
+
+    const updateProfileMutate = vi.fn(
+      async (input: { name: string; preferredLocale?: "es" | "en" }) => ({
+        ...SAMPLE_USER,
+        name: input.name,
+        preferredLocale: input.preferredLocale ?? "es",
+      }),
+    );
+    const apiClient = {
+      account: {
+        updateProfile: { mutate: updateProfileMutate },
+      },
+    } as unknown as ApiClient;
+
+    const history = createMemoryHistory();
+    history.set({ value: "/en/account" });
+
+    const screen = render(() => (
+      <CustomerPlatformProvider adapter={{ platform: "web", apiClient }}>
+        <MemoryRouter
+          history={history}
+          root={(routeProps) => (
+            <DesktopShell
+              initialLocale="en"
+              initialAuth={{
+                authenticated: true,
+                user: SAMPLE_USER,
+                providers: { google: false, apple: false },
+              }}
+              initialCenters={[]}
+              initialTreatments={[]}
+              initialMostRequested={[]}
+              initialBonuses={[]}
+            >
+              {routeProps.children}
+            </DesktopShell>
+          )}
+        >
+          <Route
+            path="/es/mi-cuenta"
+            component={() => <DesktopAccountPage initialOverview={SAMPLE_OVERVIEW} />}
+          />
+          <Route
+            path="/en/account"
+            component={() => <DesktopAccountPage initialOverview={SAMPLE_OVERVIEW} />}
+          />
+        </MemoryRouter>
+      </CustomerPlatformProvider>
+    ));
+
+    await screen.getByRole("tab", { name: /Profile/i }).click();
+    const localeSelect = screen.getByLabelText(/Preferred language/i);
+    await expect.element(localeSelect).toHaveValue("en");
+
+    // Change preferred language in Profile to Spanish and save
+    await localeSelect.selectOptions("es");
+    await screen.getByRole("button", { name: /Save changes/i }).click();
+
+    await expect.element(screen.getByRole("tab", { name: /Perfil/i })).toBeVisible();
+    expect(updateProfileMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ preferredLocale: "es" }),
+    );
+    expect(window.localStorage.getItem(PREFERRED_LOCALE_STORAGE_KEY)).toBe("es");
+    expect(document.cookie).toContain(`${PREFERRED_LOCALE_COOKIE_NAME}=es`);
+    expect(history.get()).toBe("/es/mi-cuenta");
   });
 });

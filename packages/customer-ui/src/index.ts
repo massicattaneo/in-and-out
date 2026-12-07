@@ -153,7 +153,18 @@ export {
   type HomeHighlightsContextValue,
   type HomeHighlightsProviderProps,
 } from "./desktop/homeHighlightsStore";
-export { COPY, LocaleProvider, useLocale, type Locale, type LocalizedText } from "./desktop/i18n";
+export {
+  COPY,
+  LocaleProvider,
+  PREFERRED_LOCALE_COOKIE_NAME,
+  PREFERRED_LOCALE_STORAGE_KEY,
+  parsePreferredLocaleCookie,
+  persistPreferredLocale,
+  readPreferredLocale,
+  useLocale,
+  type Locale,
+  type LocalizedText,
+} from "./desktop/i18n";
 export { MobileBottomBar, type MobileBottomBarProps } from "./desktop/MobileBottomBar";
 export {
   TreatmentsProvider,
@@ -161,3 +172,10 @@ export {
   type TreatmentsContextValue,
   type TreatmentsProviderProps,
 } from "./desktop/treatmentsStore";
+export {
+  WELCOME_PRIVACY_STORAGE_KEY,
+  WelcomePrivacyModal,
+  hasAcceptedWelcomePrivacy,
+  persistWelcomePrivacyAcceptance,
+  type WelcomePrivacyModalProps,
+} from "./desktop/WelcomePrivacyModal";

@@ -1,16 +1,5 @@
 import { InOutLogo } from "@in-and-out/ui";
-import { RouterContext } from "@solidjs/router";
-import {
-  batch,
-  createMemo,
-  createSignal,
-  For,
-  onCleanup,
-  onMount,
-  Show,
-  Suspense,
-  useContext,
-} from "solid-js";
+import { createMemo, createSignal, For, onCleanup, onMount, Show, Suspense } from "solid-js";
 import { isServer } from "solid-js/web";
 import { useCustomerPlatform } from "../CustomerHomePage";
 import { useAuth } from "./authStore";
@@ -38,7 +27,7 @@ import {
   resolveHighlightImage,
 } from "./highlightHelpers";
 import { useHomeHighlights } from "./homeHighlightsStore";
-import { COPY, useLocale, type Locale } from "./i18n";
+import { COPY, useLocale } from "./i18n";
 import { PROMO_ITEMS, SHOP_PRODUCTS } from "./mockCatalog";
 import {
   getLocalizedProductBrand,
@@ -51,7 +40,6 @@ import {
 } from "./productHelpers";
 import { useProducts } from "./productsStore";
 import {
-  buildAlternateLocalePath,
   getAccountBasePath,
   getBonusesBasePath,
   getBookingHref,
@@ -70,6 +58,7 @@ import {
   resolveTreatmentImage,
 } from "./treatmentHelpers";
 import { useTreatments } from "./treatmentsStore";
+import { useLocaleSwitch } from "./useLocaleSwitch";
 
 export interface DesktopHeaderProps {
   onBookClick?: () => void;
@@ -95,7 +84,7 @@ const QUICK_TAGS = [
 
 /** Sticky desktop header with centered single-line navigation and full-width expanding search bar. */
 export function DesktopHeader(props: DesktopHeaderProps) {
-  const { locale, setLocale, t } = useLocale();
+  const { locale, t } = useLocale();
   const auth = useAuth();
   const { totalCount, openDrawer, addItem } = useCart();
 
@@ -118,28 +107,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
   const { beautyParties } = useBeautyParties();
   const { highlights } = useHomeHighlights();
   const platform = useCustomerPlatform();
-  const router = useContext(RouterContext);
-
-  const switchLocale = (next: Locale) => {
-    batch(() => {
-      setLocale(next);
-      if (router) {
-        const currentFull = `${router.location.pathname}${router.location.search}${router.location.hash}`;
-        const nextPath = buildAlternateLocalePath(
-          router.location.pathname,
-          router.location.search,
-          router.location.hash,
-          next,
-          treatments(),
-          products(),
-          beautyParties(),
-        );
-        if (nextPath !== currentFull) {
-          router.navigatorFactory()(nextPath);
-        }
-      }
-    });
-  };
+  const switchLocale = useLocaleSwitch();
 
   const [centersOpen, setCentersOpen] = createSignal(false);
   const [searchOpen, setSearchOpen] = createSignal(false);

@@ -30,3 +30,5 @@ playwright/.cache/
 
 # Performance reports
 perf-reports/
+
+.vitest-attachments

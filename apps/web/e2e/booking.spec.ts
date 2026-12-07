@@ -8,6 +8,13 @@ test("navigates to booking page, loads real availability, opens login modal, and
     pageErrors.push(error.message);
   });
 
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      "inandout.welcome_privacy_v1",
+      JSON.stringify({ accepted: true, locale: "es" }),
+    );
+  });
+
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/es");
 

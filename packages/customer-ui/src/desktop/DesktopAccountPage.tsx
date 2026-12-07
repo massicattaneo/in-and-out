@@ -22,7 +22,7 @@ import {
 import { isServer } from "solid-js/web";
 import { useCustomerPlatform } from "../CustomerHomePage";
 import { useAuth } from "./authStore";
-import { COPY, useLocale } from "./i18n";
+import { COPY, readPreferredLocale, useLocale } from "./i18n";
 import { SeoHead } from "./seo";
 import {
   formatEuroPrice,
@@ -32,6 +32,7 @@ import {
   getGiftCardHref,
   getLoginBasePath,
 } from "./treatmentHelpers";
+import { useLocaleSwitch } from "./useLocaleSwitch";
 
 export type AccountTabId = "bookings" | "pastBookings" | "orders" | "profile";
 
@@ -197,7 +198,8 @@ function AccountLoadingSkeleton() {
 
 /** Authenticated account portal rendered inside <Suspense> after auth resolves so overviewResource participates in SSR. */
 function DesktopAccountPortal(props: DesktopAccountPortalProps) {
-  const { locale, setLocale, t } = useLocale();
+  const { locale, t } = useLocale();
+  const switchLocale = useLocaleSwitch();
   const auth = useAuth();
   const platform = useCustomerPlatform();
   const router = useContext(RouterContext);
@@ -238,6 +240,13 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
     onCleanup(() => document.removeEventListener("keydown", handleKeyDown));
   });
 
+  createEffect(() => {
+    const activeLocale = locale();
+    const stored = readPreferredLocale();
+    const userPref = user().preferredLocale;
+    setProfileLocale(stored ?? userPref ?? activeLocale);
+  });
+
   let syncedUserKey = "";
   createEffect(() => {
     const currentUser = user();
@@ -256,7 +265,6 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
     setProfileName(currentUser.name);
     setProfileSurname(currentUser.surname ?? "");
     setProfilePhone(currentUser.phone ?? "");
-    setProfileLocale(currentUser.preferredLocale ?? locale());
     setBookReminder(currentUser.notifications?.bookReminder ?? "email");
     setPromotionsPref(currentUser.notifications?.promotions ?? "email");
   });
@@ -443,20 +451,21 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
       return;
     }
 
+    const nextLocale = profileLocale();
     setSavingProfile(true);
     try {
       const updated = await client.account.updateProfile.mutate({
         name: cleanName,
         surname: profileSurname().trim(),
         phone: profilePhone().trim(),
-        preferredLocale: profileLocale(),
+        preferredLocale: nextLocale,
         notifications: {
           bookReminder: bookReminder(),
           promotions: promotionsPref(),
         },
       });
+      switchLocale(nextLocale);
       auth.setAuthenticatedUser(updated);
-      setLocale(profileLocale());
       setProfileSaved(true);
     } catch {
       setProfileError(t(COPY.auth.errors.generic));

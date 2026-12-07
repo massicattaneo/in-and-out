@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./careers": "./src/schemas/careers.ts",
+    "./locale": "./src/locale.ts",
     "./pricing": "./src/pricing/index.ts"
   },
   "scripts": {

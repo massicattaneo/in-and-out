@@ -25,6 +25,7 @@ import { ProductsProvider } from "./productsStore";
 import { SeoProvider, type SeoCollector } from "./seo";
 import { getAccountBasePath } from "./treatmentHelpers";
 import { TreatmentsProvider } from "./treatmentsStore";
+import { WelcomePrivacyModal } from "./WelcomePrivacyModal";
 
 export interface DesktopShellProps extends ParentProps {
   initialLocale?: Locale;
@@ -53,6 +54,7 @@ export interface DesktopShellProps extends ParentProps {
   onBookClick?: () => void;
   onAccountClick?: () => void;
   onCheckoutClick?: () => void;
+  showWelcomeModal?: boolean;
 }
 
 function RouterLocaleSync() {
@@ -244,6 +246,7 @@ export function DesktopShell(props: DesktopShellProps) {
                             onAccountClick={props.onAccountClick}
                           />
                           <CartDrawer onCheckoutClick={props.onCheckoutClick} />
+                          <WelcomePrivacyModal enabled={props.showWelcomeModal} />
                         </div>
                       </CartProvider>
                     </HomeHighlightsProvider>

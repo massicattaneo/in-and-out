@@ -8,6 +8,13 @@ test("handles login tabs, registration, authenticated SSR hydration, and account
     pageErrors.push(error.message);
   });
 
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      "inandout.welcome_privacy_v1",
+      JSON.stringify({ accepted: true, locale: "es" }),
+    );
+  });
+
   await page.goto("/es/acceso");
 
   await expect(page.getByRole("tab", { name: "Código Email" })).toHaveAttribute(

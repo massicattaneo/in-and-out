@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { compress } from "hono/compress";
+import { parsePreferredLocaleCookie } from "@in-and-out/domain/locale";
 import type { ViteDevServer } from "vite";
 import { registerWebWafMiddleware } from "./security/webWaf.js";
 
@@ -46,7 +47,9 @@ export function injectSsrHtml(
 export function registerLocaleRedirects(hono: Hono) {
   hono.get("/", (c) => {
     const search = new URL(c.req.url).search;
-    return c.redirect(`/es${search}`, 302);
+    const preferredLocale = parsePreferredLocaleCookie(c.req.header("cookie")) ?? "es";
+    c.header("Vary", "Cookie");
+    return c.redirect(`/${preferredLocale}${search}`, 302);
   });
 
   hono.get("/tratamientos", (c) => {

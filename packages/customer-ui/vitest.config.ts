@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     name: "customer-ui",
     include: ["src/**/*.test.tsx"],
+    setupFiles: ["./src/test-setup.ts"],
     browser: {
       enabled: true,
       provider: playwright(),

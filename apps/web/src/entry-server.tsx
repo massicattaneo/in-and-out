@@ -1,5 +1,6 @@
 import { createApiClient } from "@in-and-out/api-client";
 import { renderSeoHeadTags, type SeoCollector } from "@in-and-out/customer-ui/desktop/seo";
+import { parsePreferredLocaleCookie } from "@in-and-out/domain/locale";
 import { generateHydrationScript, renderToStringAsync } from "solid-js/web";
 import { App } from "./app";
 
@@ -54,8 +55,16 @@ export async function render(
     siteOrigin,
   };
 
+  const preferredLocale = parsePreferredLocaleCookie(options?.headers?.get("cookie")) ?? undefined;
+
   const html = await renderToStringAsync(() => (
-    <App apiBaseUrl={apiBaseUrl} apiClient={apiClient} url={routeUrl} seoCollector={seoCollector} />
+    <App
+      apiBaseUrl={apiBaseUrl}
+      apiClient={apiClient}
+      url={routeUrl}
+      preferredLocale={preferredLocale}
+      seoCollector={seoCollector}
+    />
   ));
   const seoHead = seoCollector.current
     ? renderSeoHeadTags(seoCollector.current, seoCollector.siteOrigin)
