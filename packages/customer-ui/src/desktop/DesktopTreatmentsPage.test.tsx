@@ -271,4 +271,51 @@ describe("DesktopTreatmentsPage + DesktopTreatmentCategoryPage", () => {
       .element(screen.getByRole("region", { name: /En promoción este mes/i }))
       .not.toBeInTheDocument();
   });
+
+  it("uses database treatment photo URLs on category showcase cards with editorial fallback", async () => {
+    const history = createMemoryHistory();
+    history.set({ value: "/es/tratamientos" });
+
+    const treatmentsWithPhotos: PublicTreatment[] = [
+      {
+        ...SAMPLE_TREATMENTS[2]!,
+        photo: "/uploads/tratamiento-faciales-hydrafacial-aquapure.png",
+      },
+      {
+        ...SAMPLE_TREATMENTS[3]!,
+        photo: "/google/drive/tratamientos/desktop.indibafacial.jpg",
+      },
+      {
+        ...SAMPLE_TREATMENTS[0]!,
+        photo: "",
+      },
+    ];
+
+    const screen = render(() => (
+      <MemoryRouter
+        history={history}
+        root={(routeProps) => (
+          <DesktopShell
+            initialCenters={[]}
+            initialTreatments={treatmentsWithPhotos}
+            initialMostRequested={treatmentsWithPhotos}
+          >
+            {routeProps.children}
+          </DesktopShell>
+        )}
+      >
+        <Route path="/es/tratamientos" component={DesktopTreatmentsPage} />
+      </MemoryRouter>
+    ));
+
+    await expect
+      .element(screen.getByRole("img", { name: "Faciales" }))
+      .toHaveAttribute("src", "/uploads/tratamiento-faciales-hydrafacial-aquapure.png");
+    await expect
+      .element(screen.getByRole("img", { name: "Radiofrecuencia Indiba" }))
+      .toHaveAttribute("src", "/google/drive/tratamientos/desktop.indibafacial.jpg");
+    await expect
+      .element(screen.getByRole("img", { name: "Depilación con Hilo" }))
+      .toHaveAttribute("src", "/assets/images/treatment-threading.jpg");
+  });
 });

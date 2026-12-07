@@ -47,6 +47,7 @@ export interface TreatmentTypeTab {
   count: number;
   promoCount: number;
   image: string;
+  fallbackImage: string;
   specialtyId: TreatmentSpecialtyId;
 }
 
@@ -561,8 +562,12 @@ export function getLocalizedTreatmentDescription(
 export function getTreatmentTypeTabs(
   treatments: readonly PublicTreatment[],
   locale: Locale = "es",
+  apiBaseUrl?: string,
 ): TreatmentTypeTab[] {
-  const buckets = new Map<string, { count: number; promoCount: number; enType?: string }>();
+  const buckets = new Map<
+    string,
+    { count: number; promoCount: number; enType?: string; photo?: string }
+  >();
   for (const treatment of treatments) {
     const entry = buckets.get(treatment.type) ?? {
       count: 0,
@@ -573,6 +578,10 @@ export function getTreatmentTypeTabs(
     if (!entry.enType && treatment.translations?.en.type) {
       entry.enType = treatment.translations.en.type;
     }
+    const candidatePhoto = treatment.photo.trim();
+    if (!entry.photo && candidatePhoto) {
+      entry.photo = candidatePhoto;
+    }
     if (treatment.promoPrice !== undefined && treatment.promoPrice < treatment.price) {
       entry.promoCount += 1;
     }
@@ -581,9 +590,10 @@ export function getTreatmentTypeTabs(
   return Array.from(buckets.entries())
     .map(([type, info]) => {
       const specialtyId = resolveTreatmentSpecialty(type);
-      const image =
-        SPECIALTY_DEFINITIONS.find((def) => def.id === specialtyId)?.image ??
-        "/assets/images/treatment-facial.jpg";
+      const fallbackImage = getTreatmentFallbackImage(type);
+      const image = info.photo
+        ? resolveTreatmentImage({ photo: info.photo, type }, apiBaseUrl)
+        : fallbackImage;
       const esSlug = slugifyCategory(type);
       const enSlug = slugifyCategory(info.enType ?? type);
       return {
@@ -595,6 +605,7 @@ export function getTreatmentTypeTabs(
         count: info.count,
         promoCount: info.promoCount,
         image,
+        fallbackImage,
         specialtyId,
       };
     })
@@ -798,17 +809,39 @@ export function buildAlternateLocalePath(
   return `${getLocaleBasePath(targetLocale)}${search}${hash}`;
 }
 
-/** Returns a safe image URL for a treatment, falling back to local editorial photography. */
-export function resolveTreatmentImage(treatment: Pick<PublicTreatment, "photo" | "type">): string {
-  const photo = treatment.photo.trim();
-  if (photo.startsWith("http://") || photo.startsWith("https://") || photo.startsWith("/assets/")) {
-    return photo;
-  }
-  const specialtyId = resolveTreatmentSpecialty(treatment.type);
+/** Returns the local editorial fallback image for a treatment category `type`. */
+export function getTreatmentFallbackImage(type: string): string {
+  const specialtyId = resolveTreatmentSpecialty(type);
   return (
     SPECIALTY_DEFINITIONS.find((def) => def.id === specialtyId)?.image ??
     "/assets/images/treatment-facial.jpg"
   );
+}
+
+/** Returns a safe image URL for a treatment (supporting DB `/uploads/` and `/google/drive/` paths) with editorial fallback. */
+export function resolveTreatmentImage(
+  treatment: Pick<PublicTreatment, "photo" | "type">,
+  apiBaseUrl?: string,
+): string {
+  const photo = treatment.photo.trim();
+  if (photo) {
+    if (
+      photo.startsWith("http://") ||
+      photo.startsWith("https://") ||
+      photo.startsWith("/assets/")
+    ) {
+      return photo;
+    }
+    if (
+      photo.startsWith("/google/drive/") ||
+      photo.startsWith("/uploads/") ||
+      photo.startsWith("/wp-uploads/")
+    ) {
+      const base = apiBaseUrl?.trim().replace(/\/+$/, "");
+      return base ? `${base}${photo}` : photo;
+    }
+  }
+  return getTreatmentFallbackImage(treatment.type);
 }
 
 /** Returns the bonus pack title in the active locale, falling back to Spanish when English is missing. */

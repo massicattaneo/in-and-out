@@ -1,6 +1,7 @@
 import type { PublicTreatment } from "@in-and-out/domain";
 import { RouterContext } from "@solidjs/router";
-import { createMemo, For, Show, Suspense, useContext } from "solid-js";
+import { createMemo, createSignal, For, Show, Suspense, useContext } from "solid-js";
+import { useCustomerPlatform } from "../CustomerHomePage";
 import { treatmentToCartItem } from "./cartHelpers";
 import { useCart } from "./cartStore";
 import { useCenters } from "./centersStore";
@@ -17,11 +18,13 @@ import {
   getLocalizedTreatmentDescription,
   getLocalizedTreatmentTitle,
   getLocalizedTreatmentType,
+  getTreatmentFallbackImage,
   getTreatmentHref,
   getTreatmentTypeTabs,
   getTreatmentsBasePath,
   navigateInternalUrl,
   resolveTreatmentImage,
+  type TreatmentTypeTab,
 } from "./treatmentHelpers";
 import { useTreatments } from "./treatmentsStore";
 
@@ -40,6 +43,7 @@ function PromoTreatmentSpotlightCard(props: {
   const { locale, t } = useLocale();
   const { addItem, items } = useCart();
   const { selectedCenterId } = useCenters();
+  const platform = useCustomerPlatform();
   const router = useContext(RouterContext);
 
   const displayTitle = () => getLocalizedTreatmentTitle(props.treatment, locale());
@@ -48,6 +52,10 @@ function PromoTreatmentSpotlightCard(props: {
     formatTreatmentDescription(getLocalizedTreatmentDescription(props.treatment, locale()));
   const categoryHref = () => getCategoryHref(props.treatment, locale());
   const treatmentHref = () => getTreatmentHref(props.treatment, props.allTreatments, locale());
+  const resolvedPhoto = () => resolveTreatmentImage(props.treatment, platform().apiBaseUrl);
+  const fallbackPhoto = () => getTreatmentFallbackImage(props.treatment.type);
+  const [failedPhoto, setFailedPhoto] = createSignal<string | null>(null);
+  const imgSrc = () => (failedPhoto() === resolvedPhoto() ? fallbackPhoto() : resolvedPhoto());
   const promoPrice = () => props.treatment.promoPrice ?? props.treatment.price;
   const discountPercent = () => {
     if (props.treatment.price <= 0 || promoPrice() >= props.treatment.price) return 0;
@@ -82,10 +90,11 @@ function PromoTreatmentSpotlightCard(props: {
         }`}
       >
         <img
-          src={resolveTreatmentImage(props.treatment)}
+          src={imgSrc()}
           alt={displayTitle()}
           loading="lazy"
           decoding="async"
+          onError={() => setFailedPhoto(resolvedPhoto())}
           class="card-photo-zoom h-full w-full object-cover"
         />
         <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent lg:bg-gradient-to-r lg:from-transparent lg:via-black/20 lg:to-black/70" />
@@ -176,9 +185,57 @@ function PromoTreatmentSpotlightCard(props: {
   );
 }
 
+function CategoryShowcaseCard(props: { category: TreatmentTypeTab }) {
+  const { locale, t } = useLocale();
+  const [failedImage, setFailedImage] = createSignal<string | null>(null);
+  const imgSrc = () =>
+    failedImage() === props.category.image ? props.category.fallbackImage : props.category.image;
+
+  return (
+    <a
+      href={getCategoryHref(props.category, locale())}
+      class="group relative flex aspect-[16/10] min-h-56 flex-col justify-end overflow-hidden rounded-3xl bg-[#111111] text-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
+    >
+      <img
+        src={imgSrc()}
+        alt={props.category.displayType}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailedImage(props.category.image)}
+        class="card-photo-zoom absolute inset-0 h-full w-full object-cover"
+      />
+      <div class="absolute inset-0 bg-gradient-to-t from-black/92 via-black/45 to-black/15 transition-opacity duration-300 group-hover:via-black/35" />
+
+      <Show when={props.category.promoCount > 0}>
+        <div class="absolute top-4 right-4 z-10">
+          <span class="rounded-full bg-[#d3ff00] px-3 py-1 text-[11px] font-bold tracking-wide text-[#111111] uppercase shadow-xs">
+            {props.category.promoCount} {t(COPY.categories.inPromo)}
+          </span>
+        </div>
+      </Show>
+
+      <div class="relative z-10 p-6">
+        <h3 class="font-display text-2xl font-bold tracking-tight text-white uppercase transition-colors group-hover:text-[#d3ff00]">
+          {props.category.displayType}
+        </h3>
+        <div class="mt-2 flex items-center justify-between gap-3 border-t border-white/15 pt-3 text-xs">
+          <p class="font-medium text-stone-200 tabular-nums">
+            {props.category.count} {t(COPY.categories.treatmentsCount)}
+          </p>
+          <span class="inline-flex items-center gap-1.5 font-semibold text-[#d3ff00] transition-transform duration-200 group-hover:translate-x-1">
+            <span>{t(COPY.categories.viewCategory)}</span>
+            <span aria-hidden="true">→</span>
+          </span>
+        </div>
+      </div>
+    </a>
+  );
+}
+
 function DesktopTreatmentsPageContent(props: DesktopTreatmentsPageProps) {
   const { locale, t } = useLocale();
   const treatmentsStore = useTreatments();
+  const platform = useCustomerPlatform();
 
   const treatments = () => props.treatments ?? treatmentsStore.treatments();
   const promoTreatments = createMemo(() =>
@@ -194,7 +251,9 @@ function DesktopTreatmentsPageContent(props: DesktopTreatmentsPageProps) {
 
   const isLoading = () => (props.treatments ? false : treatmentsStore.loading());
   const hasError = () => (props.treatments ? false : Boolean(treatmentsStore.error()));
-  const categories = createMemo(() => getTreatmentTypeTabs(treatments(), locale()));
+  const categories = createMemo(() =>
+    getTreatmentTypeTabs(treatments(), locale(), platform().apiBaseUrl),
+  );
 
   return (
     <>
@@ -371,46 +430,9 @@ function DesktopTreatmentsPageContent(props: DesktopTreatmentsPageProps) {
                     </p>
                   </div>
 
-                  <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  <div class="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
                     <For each={categories()}>
-                      {(category) => (
-                        <a
-                          href={getCategoryHref(category, locale())}
-                          class="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-black/8 bg-white p-5 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#56ab29]/40 hover:shadow-md"
-                        >
-                          <div class="flex items-start justify-between gap-3">
-                            <img
-                              src={category.image}
-                              alt={category.displayType}
-                              class="h-12 w-12 shrink-0 rounded-2xl object-cover"
-                            />
-                            <div class="flex flex-wrap justify-end gap-1.5 text-[11px] font-semibold">
-                              <span class="rounded-full bg-[#eeeeee] px-2.5 py-0.5 text-[#111111] tabular-nums">
-                                {category.count}
-                              </span>
-                              <Show when={category.promoCount > 0}>
-                                <span class="rounded-full bg-[#d3edc4] px-2.5 py-0.5 text-[#36671b]">
-                                  {category.promoCount} {t(COPY.categories.inPromo)}
-                                </span>
-                              </Show>
-                            </div>
-                          </div>
-
-                          <div class="mt-5">
-                            <h3 class="font-display text-lg font-bold tracking-tight text-[#111111] uppercase group-hover:text-[#36671b]">
-                              {category.displayType}
-                            </h3>
-                            <p class="mt-1 text-xs text-[#7d7d7d]">
-                              {category.count} {t(COPY.categories.treatmentsCount)}
-                            </p>
-                          </div>
-
-                          <div class="mt-4 flex items-center gap-1.5 text-xs font-semibold text-[#36671b] transition-transform duration-200 group-hover:translate-x-1">
-                            <span>{t(COPY.categories.viewCategory)}</span>
-                            <span aria-hidden="true">→</span>
-                          </div>
-                        </a>
-                      )}
+                      {(category) => <CategoryShowcaseCard category={category} />}
                     </For>
                   </div>
                 </div>
