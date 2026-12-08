@@ -294,4 +294,107 @@ describe("reviews repository", () => {
     });
     expect("bookingId" in reviews[0]!).toBe(false);
   });
+
+  it("resolves treatment descriptions and center for admin-created bookings in pending feedback", async () => {
+    const startMs = Date.UTC(2026, 11, 10, 9, 0, 0);
+    const endMs = startMs + 60 * 60_000;
+    const nowMs = endMs + 3_600_000;
+    const shiftSlot = {
+      centerIndex: 0,
+      workerIndex: 2,
+      from: 9 * 60,
+      to: 18 * 60,
+      created: 1700000000000,
+    };
+
+    const { db: baseDb } = createReviewsFakeDb({
+      bookings: [
+        {
+          _id: "bkg-admin-past",
+          summary: "Nota interna admin",
+          label: "Nota cliente admin",
+          start: startMs,
+          end: endMs,
+          treatments: ["TRT-130"],
+          workerId: "WRK-2",
+          source: "admin",
+          email: CUSTOMER.email,
+          clientId: CUSTOMER.legacyUserId,
+        },
+      ],
+    });
+
+    const db = {
+      collection: (name: string) => {
+        if (name === "treatments") {
+          return {
+            find: () => ({
+              toArray: async () => [
+                {
+                  id: "TRT-130",
+                  title: "Laminado de cejas",
+                  translations: { en: { title: "Brow lamination" } },
+                },
+              ],
+            }),
+          };
+        }
+        if (name === "workers") {
+          return {
+            find: () => ({
+              toArray: async () => [{ id: "WRK-2", index: 2, label: "Laura" }],
+            }),
+          };
+        }
+        if (name === "centers") {
+          return {
+            find: () => ({
+              toArray: async () => [{ index: 0, label: "Salitre" }],
+            }),
+          };
+        }
+        if (name === "calendars") {
+          return {
+            find: () => ({
+              sort: () => ({
+                toArray: async () => [
+                  {
+                    _id: "cal-2026",
+                    from: Date.UTC(2026, 0, 1),
+                    to: Date.UTC(2026, 11, 31, 23, 59, 59),
+                    weeks: [
+                      {
+                        created: 1700000000000,
+                        days: [
+                          [shiftSlot],
+                          [shiftSlot],
+                          [shiftSlot],
+                          [shiftSlot],
+                          [shiftSlot],
+                          [shiftSlot],
+                          [shiftSlot],
+                        ],
+                      },
+                    ],
+                    exceptions: [],
+                  },
+                ],
+              }),
+            }),
+          };
+        }
+        return (baseDb as unknown as { collection: (n: string) => unknown }).collection(name);
+      },
+    } as unknown as Db;
+
+    const pending = await findPendingAppointmentFeedback(db, CUSTOMER, nowMs);
+    expect(pending).toEqual({
+      bookingId: "bkg-admin-past",
+      summary: "Laminado de cejas",
+      start: startMs,
+      end: endMs,
+      centerLabel: "Salitre",
+      workerName: "Laura",
+    });
+  });
 });

@@ -452,4 +452,202 @@ describe("customerAccount repository", () => {
     expect(unverifiedState.newsletterSubscribers).toHaveLength(1);
     expect(sentEmails).toHaveLength(1);
   });
+
+  it("resolves treatment descriptions, workerName, and centerLabel for studio-created bookings without leaking internal notes", async () => {
+    const startMs = Date.UTC(2026, 11, 10, 9, 0, 0);
+    const endMs = startMs + 60 * 60_000;
+    const shiftSlot = {
+      centerIndex: 0,
+      workerIndex: 2,
+      from: 9 * 60,
+      to: 18 * 60,
+      created: 1700000000000,
+    };
+
+    const studioBookings = [
+      {
+        _id: "bkg-admin-1",
+        summary: "Nota interna confidencial",
+        label: "Cliente VIP llega 5 min tarde",
+        start: startMs,
+        end: endMs,
+        duration: 60,
+        treatments: ["TRT-130"],
+        workerId: "WRK-2",
+        source: "admin",
+        email: "lucia@example.com",
+        clientId: "641f447ae6e56816dae57001",
+      },
+      {
+        _id: "bkg-admin-process",
+        summary: "",
+        start: startMs + 86_400_000,
+        end: endMs + 86_400_000,
+        duration: 45,
+        processId: 7,
+        workerId: "WRK-2",
+        source: "admin",
+        email: "lucia@example.com",
+        clientId: "641f447ae6e56816dae57001",
+      },
+    ];
+
+    const createStudioOverviewDb = () =>
+      ({
+        collection: (name: string) => {
+          if (name === "user") {
+            return {
+              findOne: async () => ({
+                _id: "641f447ae6e56816dae57001",
+                email: "lucia@example.com",
+                name: "Lucia",
+                surname: "Gomez",
+                tel: "611223344",
+                lang: "es",
+              }),
+            };
+          }
+          if (name === "bookings") {
+            return {
+              find: () => ({
+                sort: () => ({
+                  limit: () => ({
+                    toArray: async () => studioBookings,
+                  }),
+                }),
+              }),
+            };
+          }
+          if (name === "bonus" || name === "orders") {
+            return {
+              find: () => ({
+                sort: () => ({
+                  limit: () => ({
+                    toArray: async () => [],
+                  }),
+                }),
+              }),
+            };
+          }
+          if (name === "treatments") {
+            return {
+              find: () => ({
+                toArray: async () => [
+                  {
+                    id: "TRT-130",
+                    title: "Laminado de cejas",
+                    translations: { en: { title: "Brow lamination" } },
+                  },
+                  {
+                    id: "TRT-200",
+                    title: "Tinte de pestañas",
+                    translations: { en: { title: "Eyelash tint" } },
+                  },
+                ],
+              }),
+            };
+          }
+          if (name === "processes") {
+            return {
+              find: () => ({
+                toArray: async () => [{ processId: 7, treatments: ["TRT-130", "TRT-200"] }],
+              }),
+            };
+          }
+          if (name === "workers") {
+            return {
+              find: () => ({
+                toArray: async () => [{ id: "WRK-2", index: 2, label: "Laura" }],
+              }),
+            };
+          }
+          if (name === "centers") {
+            return {
+              find: () => ({
+                toArray: async () => [{ index: 0, label: "Salitre" }],
+              }),
+            };
+          }
+          if (name === "calendars") {
+            return {
+              find: () => ({
+                sort: () => ({
+                  toArray: async () => [
+                    {
+                      _id: "cal-2026",
+                      from: Date.UTC(2026, 0, 1),
+                      to: Date.UTC(2026, 11, 31, 23, 59, 59),
+                      weeks: [
+                        {
+                          created: 1700000000000,
+                          days: [
+                            [shiftSlot],
+                            [shiftSlot],
+                            [shiftSlot],
+                            [shiftSlot],
+                            [shiftSlot],
+                            [shiftSlot],
+                            [shiftSlot],
+                          ],
+                        },
+                      ],
+                      exceptions: [],
+                    },
+                  ],
+                }),
+              }),
+            };
+          }
+          throw new Error(`Unexpected collection: ${name}`);
+        },
+      }) as unknown as Db;
+
+    const esOverview = await fetchCustomerAccountOverview(createStudioOverviewDb(), {
+      id: "ba-user-1",
+      email: "lucia@example.com",
+      name: "Lucia",
+      surname: "Gomez",
+      phone: "611223344",
+      emailVerified: true,
+      role: "customer",
+      legacyUserId: "641f447ae6e56816dae57001",
+      preferredLocale: "es",
+      notifications: { bookReminder: "email", promotions: "email" },
+    });
+
+    expect(esOverview.bookings[0]).toMatchObject({
+      id: "bkg-admin-1",
+      summary: "Laminado de cejas",
+      treatments: ["TRT-130"],
+      workerName: "Laura",
+      centerLabel: "Salitre",
+      source: "admin",
+    });
+    expect(esOverview.bookings[0]?.summary).not.toContain("confidencial");
+    expect(esOverview.bookings[0]?.centerLabel).not.toContain("VIP");
+
+    expect(esOverview.bookings[1]).toMatchObject({
+      id: "bkg-admin-process",
+      summary: "Laminado de cejas, Tinte de pestañas",
+      workerName: "Laura",
+      centerLabel: "Salitre",
+      source: "admin",
+    });
+
+    const enOverview = await fetchCustomerAccountOverview(createStudioOverviewDb(), {
+      id: "ba-user-1",
+      email: "lucia@example.com",
+      name: "Lucia",
+      surname: "Gomez",
+      phone: "611223344",
+      emailVerified: true,
+      role: "customer",
+      legacyUserId: "641f447ae6e56816dae57001",
+      preferredLocale: "en",
+      notifications: { bookReminder: "email", promotions: "email" },
+    });
+
+    expect(enOverview.bookings[0]?.summary).toBe("Brow lamination");
+    expect(enOverview.bookings[1]?.summary).toBe("Brow lamination, Eyelash tint");
+  });
 });

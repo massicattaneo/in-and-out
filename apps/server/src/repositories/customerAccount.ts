@@ -1,9 +1,12 @@
 import {
   apiError,
+  calendarDocSchema,
+  centerDocSchema,
   deleteCustomerAccountResponseSchema,
   legacyUserDocSchema,
   type ApiError,
   type AuthSessionUser,
+  type CalendarDoc,
   type CustomerAccountOverview,
   type CustomerBonusSummary,
   type CustomerBookingSummary,
@@ -16,6 +19,7 @@ import { ObjectId, type Db, type Document } from "mongodb";
 import { ResultAsync } from "neverthrow";
 import { buildAccountDeletedEmailMessage, type AuthMailer } from "../auth/mailer.js";
 import type { OrderReceiptTokenService } from "../pdf/orderReceiptToken.js";
+import { getMadridDateParts, resolveDayCalendarSlots } from "./booking.js";
 import { syncNewsletterSubscriberFromProfile } from "./newsletter.js";
 
 export function normalizeEmail(email: string): string {
@@ -301,30 +305,202 @@ function resolveBookingDurationMinutes(doc: Document): number {
   return 0;
 }
 
-export function mapBookingDoc(doc: Document): CustomerBookingSummary | null {
+export interface BookingDisplayContext {
+  treatmentTitleById?: ReadonlyMap<string, string>;
+  processTreatmentsById?: ReadonlyMap<number, readonly string[]>;
+  workerById?: ReadonlyMap<string, { label: string; index: number }>;
+  centerLabelByIndex?: ReadonlyMap<number, string>;
+  calendars?: readonly CalendarDoc[];
+}
+
+export async function loadBookingDisplayContext(
+  db: Db,
+  bookingDocs: readonly Document[],
+  preferredLocale?: "es" | "en" | null,
+): Promise<BookingDisplayContext> {
+  if (bookingDocs.length === 0) return {};
+
+  const safeFetch = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
+    try {
+      return await fn();
+    } catch {
+      return fallback;
+    }
+  };
+
+  const [rawTreatments, rawProcesses, rawWorkers, rawCenters, rawCalendars] = await Promise.all([
+    safeFetch(
+      () =>
+        db
+          .collection("treatments")
+          .find(
+            { deleted: { $ne: true } },
+            { projection: { id: 1, title: 1, translations: 1 } },
+          )
+          .toArray(),
+      [],
+    ),
+    safeFetch(
+      () =>
+        db
+          .collection("processes")
+          .find({ deleted: { $ne: true } }, { projection: { processId: 1, treatments: 1 } })
+          .toArray(),
+      [],
+    ),
+    safeFetch(
+      () =>
+        db
+          .collection("workers")
+          .find({ deleted: { $ne: true } }, { projection: { id: 1, index: 1, label: 1 } })
+          .toArray(),
+      [],
+    ),
+    safeFetch(
+      () => db.collection("centers").find({ closed: false, physical: true }).toArray(),
+      [],
+    ),
+    safeFetch(() => db.collection("calendars").find({}).sort({ from: -1 }).toArray(), []),
+  ]);
+
+  const treatmentTitleById = new Map<string, string>();
+  for (const raw of rawTreatments) {
+    const id = typeof raw.id === "string" ? raw.id : "";
+    if (!id) continue;
+    const enTitle =
+      preferredLocale === "en" &&
+      raw.translations &&
+      typeof raw.translations === "object" &&
+      "en" in raw.translations &&
+      raw.translations.en &&
+      typeof raw.translations.en === "object" &&
+      typeof (raw.translations.en as { title?: unknown }).title === "string"
+        ? (raw.translations.en as { title: string }).title.trim()
+        : "";
+    const title = enTitle || (typeof raw.title === "string" ? raw.title.trim() : "");
+    if (title) treatmentTitleById.set(id, title);
+  }
+
+  const processTreatmentsById = new Map<number, readonly string[]>();
+  for (const raw of rawProcesses) {
+    if (typeof raw.processId === "number" && Array.isArray(raw.treatments)) {
+      processTreatmentsById.set(
+        raw.processId,
+        raw.treatments.filter((t): t is string => typeof t === "string"),
+      );
+    }
+  }
+
+  const workerById = new Map<string, { label: string; index: number }>();
+  for (const raw of rawWorkers) {
+    if (typeof raw.id === "string" && typeof raw.label === "string") {
+      workerById.set(raw.id, {
+        label: raw.label.trim(),
+        index: typeof raw.index === "number" ? raw.index : -1,
+      });
+    }
+  }
+
+  const centerLabelByIndex = new Map<number, string>();
+  for (const raw of rawCenters) {
+    const parsed = centerDocSchema.safeParse(raw);
+    if (parsed.success) {
+      centerLabelByIndex.set(parsed.data.index, parsed.data.label);
+    } else if (typeof raw.index === "number" && typeof raw.label === "string") {
+      centerLabelByIndex.set(raw.index, raw.label);
+    }
+  }
+
+  const calendars: CalendarDoc[] = [];
+  for (const raw of rawCalendars) {
+    const parsed = calendarDocSchema.safeParse(raw);
+    if (parsed.success) calendars.push(parsed.data);
+  }
+
+  return {
+    treatmentTitleById,
+    processTreatmentsById,
+    workerById,
+    centerLabelByIndex,
+    calendars,
+  };
+}
+
+export function mapBookingDoc(
+  doc: Document,
+  ctx: BookingDisplayContext = {},
+): CustomerBookingSummary | null {
   const id = doc._id ? String(doc._id) : "";
   if (!id) return null;
 
+  const workerId = typeof doc.workerId === "string" ? doc.workerId.trim() : "";
   let workerName: string | null = null;
   if (doc.worker && typeof doc.worker === "object" && "label" in doc.worker) {
     workerName = cleanOptionalString((doc.worker as { label?: unknown }).label);
   }
+  if (!workerName && workerId) {
+    workerName = cleanOptionalString(ctx.workerById?.get(workerId)?.label);
+  }
 
   const start = typeof doc.start === "number" ? doc.start : 0;
   const end = typeof doc.end === "number" ? doc.end : 0;
+  const source = doc.source === "client" || doc.source === "admin" ? doc.source : null;
+  const rawTreatments = Array.isArray(doc.treatments)
+    ? doc.treatments.filter((item): item is string => typeof item === "string")
+    : [];
+  const rawProcessId = typeof doc.processId === "number" ? doc.processId : undefined;
+  const effectiveTreatmentIds =
+    rawTreatments.length > 0
+      ? rawTreatments
+      : rawProcessId !== undefined
+        ? [...(ctx.processTreatmentsById?.get(rawProcessId) ?? [])]
+        : [];
+
+  const resolvedTreatmentTitles = effectiveTreatmentIds
+    .map((trId) => ctx.treatmentTitleById?.get(trId))
+    .filter((title): title is string => Boolean(title));
+
+  const rawSummary = typeof doc.summary === "string" ? doc.summary.trim() : "";
+  const rawLabel = cleanOptionalString(doc.label);
+
+  // For studio-created bookings (`source === "admin"`), `doc.summary` holds internal staff notes
+  // and `doc.label` holds optional client notes; customers should see resolved treatment titles.
+  let summary = rawSummary;
+  if (resolvedTreatmentTitles.length > 0 && (source === "admin" || !rawSummary)) {
+    summary = resolvedTreatmentTitles.join(", ");
+  } else if (source === "admin" && !rawSummary && rawLabel) {
+    summary = rawLabel;
+  }
+
+  let centerLabel: string | null = source === "admin" ? null : rawLabel;
+  if (!centerLabel && start > 0 && workerId && ctx.calendars && ctx.centerLabelByIndex) {
+    const workerIndex =
+      (doc.worker &&
+      typeof doc.worker === "object" &&
+      typeof (doc.worker as { index?: unknown }).index === "number"
+        ? (doc.worker as { index: number }).index
+        : undefined) ?? ctx.workerById?.get(workerId)?.index;
+
+    if (workerIndex !== undefined && workerIndex >= 0) {
+      const dateStr = getMadridDateParts(start).dateStr;
+      const slots = resolveDayCalendarSlots(ctx.calendars, dateStr);
+      const slot = slots.find((s) => s.workerIndex === workerIndex);
+      if (slot) {
+        centerLabel = ctx.centerLabelByIndex.get(slot.centerIndex) ?? null;
+      }
+    }
+  }
 
   return {
     id,
-    summary: typeof doc.summary === "string" ? doc.summary : "",
+    summary,
     start,
     end,
     duration: resolveBookingDurationMinutes(doc),
-    treatments: Array.isArray(doc.treatments)
-      ? doc.treatments.filter((item): item is string => typeof item === "string")
-      : [],
+    treatments: rawTreatments,
     workerName,
-    centerLabel: cleanOptionalString(doc.label),
-    source: doc.source === "client" || doc.source === "admin" ? doc.source : null,
+    centerLabel,
+    source,
   };
 }
 
@@ -419,11 +595,12 @@ export async function fetchCustomerAccountOverview(
       : Promise.resolve([]),
   ]);
 
+  const displayContext = await loadBookingDisplayContext(db, bookingDocs, customer.preferredLocale);
   const qrSubject = customer.legacyUserId ?? customer.id;
 
   return {
     bookings: bookingDocs
-      .map(mapBookingDoc)
+      .map((doc) => mapBookingDoc(doc, displayContext))
       .filter((item): item is CustomerBookingSummary => item !== null),
     bonuses: bonusDocs
       .map(mapBonusDoc)

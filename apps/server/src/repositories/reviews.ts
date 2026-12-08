@@ -9,7 +9,12 @@ import {
 } from "@in-and-out/domain";
 import { ObjectId, type Db, type Document } from "mongodb";
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
-import { buildBookingClientMatch, buildMongoIdFilter, mapBookingDoc } from "./customerAccount.js";
+import {
+  buildBookingClientMatch,
+  buildMongoIdFilter,
+  loadBookingDisplayContext,
+  mapBookingDoc,
+} from "./customerAccount.js";
 
 function clampRating(raw: unknown): number {
   if (typeof raw !== "number" || !Number.isFinite(raw)) return 0;
@@ -98,7 +103,12 @@ export async function findPendingAppointmentFeedback(
   const latestDoc = bookingDocs[0];
   if (!latestDoc) return null;
 
-  const booking = mapBookingDoc(latestDoc);
+  const displayContext = await loadBookingDisplayContext(
+    db,
+    [latestDoc],
+    customer.preferredLocale,
+  );
+  const booking = mapBookingDoc(latestDoc, displayContext);
   if (!booking) return null;
 
   const userDoc = await db.collection("user").findOne(buildMongoIdFilter(customer.id));
