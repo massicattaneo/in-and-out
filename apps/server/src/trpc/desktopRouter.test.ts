@@ -1564,4 +1564,414 @@ describe("desktopRouter", () => {
       finalCli2Ws.bonuses.some((b) => b.title === "Tarjeta Regalo 50" && b.credit === 50),
     ).toBe(true);
   });
+
+  it("supports full Citas calendar day, create/email/conflict, update, delete, and schedule exceptions", async () => {
+    const calendarDocs: Array<Record<string, unknown>> = [
+      {
+        _id: "cal-citas-1",
+        from: Date.UTC(2026, 0, 1),
+        to: Date.UTC(2027, 0, 1),
+        weeks: [
+          {
+            created: Date.UTC(2026, 0, 1),
+            days: [0, 1, 2, 3, 4, 5, 6].map(() => [
+              { centerIndex: 0, workerIndex: 0, from: 9.5, to: 20, created: 1 },
+              { centerIndex: 1, workerIndex: 1, from: 9.5, to: 20, created: 1 },
+            ]),
+          },
+        ],
+        exceptions: [],
+      },
+    ];
+    const bookingDocs: Array<Record<string, unknown>> = [];
+    const bookingLogs: Array<Record<string, unknown>> = [];
+    const desktopSessions: Array<Record<string, unknown>> = [];
+    const sentEmails: SendEmailPayload[] = [];
+    const mailer: AuthMailer = {
+      isConfigured: true,
+      async sendEmail(payload) {
+        sentEmails.push(payload);
+      },
+    };
+
+    const db = {
+      collection(name: string) {
+        if (name === "desktop_sessions") {
+          return {
+            findOne: async (q: { sid: string }) =>
+              desktopSessions.find((s) => s.sid === q.sid) ?? null,
+          };
+        }
+        if (name === "centers") {
+          const rows = [
+            {
+              _id: "c0",
+              id: "salitre",
+              index: 0,
+              label: "Salitre",
+              color: "#cdfaff",
+              address: "C. Salitre, 11",
+              phone: "951131460",
+              mobile: "633909103",
+              closed: false,
+              physical: true,
+              billRef: "14",
+              bbvaRef: "14",
+              rooms: ["Cabina 1"],
+              google: { latitude: "36.7", longitude: "-4.4", placeId: "p0", embedSrc: "e0" },
+            },
+            {
+              _id: "c1",
+              id: "buenaventura",
+              index: 1,
+              label: "Buenaventura",
+              color: "#ffe1f0",
+              address: "C. Buenaventura, 5",
+              phone: "951000001",
+              mobile: "633000001",
+              closed: false,
+              physical: true,
+              billRef: "15",
+              bbvaRef: null,
+              rooms: ["Cabina 2"],
+              google: { latitude: "36.7", longitude: "-4.4", placeId: "p1", embedSrc: "e1" },
+            },
+          ];
+          return {
+            find: () => ({
+              sort: () => ({ toArray: async () => rows }),
+              toArray: async () => rows,
+            }),
+          };
+        }
+        if (name === "workers") {
+          const rows = [
+            {
+              _id: "641f447ae6e56816dae57001",
+              id: "w-1",
+              index: 0,
+              label: "Elena",
+              fullName: "Elena Ruiz",
+              email: "elena@inandoutbelleza.es",
+              photo: "",
+              breakTimeDuration: 0.5,
+              isWaitingList: false,
+              treatments: [{ id: "TRT-101", duration: 60 }],
+            },
+            {
+              _id: "641f447ae6e56816dae57002",
+              id: "w-2",
+              index: 1,
+              label: "Sofia",
+              fullName: "Sofia Perez",
+              email: "sofia@inandoutbelleza.es",
+              photo: "",
+              breakTimeDuration: 0.5,
+              isWaitingList: false,
+              treatments: [{ id: "TRT-101", duration: 60 }],
+            },
+          ];
+          return {
+            find: () => ({
+              sort: () => ({ toArray: async () => rows }),
+              toArray: async () => rows,
+            }),
+          };
+        }
+        if (name === "processes") {
+          return {
+            find: () => ({
+              toArray: async () => [
+                {
+                  _id: "p3",
+                  processId: 3,
+                  summary: "LPG",
+                  duration: 1,
+                  treatments: ["TRT-101"],
+                },
+                {
+                  _id: "p98",
+                  processId: 98,
+                  summary: "Otros",
+                  duration: 0.5,
+                  treatments: [],
+                },
+              ],
+            }),
+          };
+        }
+        if (name === "treatments") {
+          return {
+            find: () => ({
+              toArray: async () => [
+                {
+                  _id: "t1",
+                  id: "TRT-101",
+                  title: "Lpg Corporal",
+                  type: "Corporales",
+                  price: 50,
+                  averageDuration: 60,
+                  needRoom: false,
+                  equipments: [],
+                },
+              ],
+            }),
+          };
+        }
+        if (name === "equipments" || name === "promotions" || name === "bonusCards" || name === "closures") {
+          return { find: () => ({ toArray: async () => [] }) };
+        }
+        if (name === "calendars") {
+          return {
+            find: () => ({ sort: () => ({ toArray: async () => calendarDocs }) }),
+            findOne: async (filter: { _id?: unknown }) =>
+              calendarDocs.find((c) => String(c._id) === String(filter._id)) ?? null,
+            updateOne: async (
+              filter: { _id?: unknown },
+              update: { $set?: Record<string, unknown> },
+            ) => {
+              const idx = calendarDocs.findIndex((c) => String(c._id) === String(filter._id));
+              if (idx !== -1) {
+                calendarDocs[idx] = { ...calendarDocs[idx]!, ...(update.$set ?? {}) };
+              }
+              return { matchedCount: idx === -1 ? 0 : 1, modifiedCount: 1 };
+            },
+          };
+        }
+        if (name === "users") {
+          const clientDocs = [
+            {
+              _id: "cli-2",
+              name: "Lucía",
+              surname: "Gómez",
+              tel: "600111222",
+              email: "lucia@example.com",
+            },
+          ];
+          return {
+            find: () => ({ toArray: async () => clientDocs }),
+          };
+        }
+        if (name === "bookings") {
+          const matchId = (doc: Record<string, unknown>, filter: Record<string, unknown>) => {
+            if (Array.isArray(filter.$or)) {
+              return filter.$or.some(
+                (clause) => String(doc._id) === String((clause as { _id?: unknown })._id),
+              );
+            }
+            return String(doc._id) === String(filter._id);
+          };
+          return {
+            findOne: async (filter: Record<string, unknown>) =>
+              bookingDocs.find((b) => matchId(b, filter)) ?? null,
+            find: (filter: Record<string, unknown> = {}) => {
+              const matched = bookingDocs.filter((b) => {
+                if (typeof filter.workerId === "string" && b.workerId !== filter.workerId) {
+                  return false;
+                }
+                const s = filter.start as { $lt?: number } | undefined;
+                if (s?.$lt !== undefined && !(Number(b.start) < s.$lt)) return false;
+                const e = filter.end as { $gt?: number } | undefined;
+                if (e?.$gt !== undefined && !(Number(b.end) > e.$gt)) return false;
+                return true;
+              });
+              return { toArray: async () => matched };
+            },
+            insertOne: async (doc: Record<string, unknown>) => {
+              bookingDocs.push({ ...doc, _id: String(doc._id) });
+              return { insertedId: doc._id };
+            },
+            updateOne: async (
+              filter: Record<string, unknown>,
+              update: { $set?: Record<string, unknown> },
+            ) => {
+              const idx = bookingDocs.findIndex((b) => matchId(b, filter));
+              if (idx !== -1) {
+                bookingDocs[idx] = { ...bookingDocs[idx]!, ...(update.$set ?? {}) };
+              }
+              return { matchedCount: idx === -1 ? 0 : 1, modifiedCount: 1 };
+            },
+            deleteOne: async (filter: Record<string, unknown>) => {
+              const idx = bookingDocs.findIndex((b) => matchId(b, filter));
+              if (idx !== -1) bookingDocs.splice(idx, 1);
+              return { deletedCount: idx === -1 ? 0 : 1 };
+            },
+          };
+        }
+        if (name === "bookings-logs") {
+          return {
+            insertOne: async (doc: Record<string, unknown>) => {
+              bookingLogs.push(doc);
+              return { insertedId: "log-1" };
+            },
+          };
+        }
+        throw new Error(`Unexpected collection ${name}`);
+      },
+    } as unknown as Db;
+
+    const tokenService = createDesktopSessionTokenService("citas-test-secret");
+    const maxiSigned = tokenService.signSession({ userId: "maxi", adminLevel: 2 });
+    const workerSigned = tokenService.signSession({
+      userId: "641f447ae6e56816dae57001",
+      adminLevel: 1,
+    });
+    for (const s of [maxiSigned, workerSigned]) {
+      desktopSessions.push({
+        sid: s.payload.sid,
+        userId: s.payload.userId,
+        kind: s.payload.kind,
+        subject: s.payload.subject,
+        adminLevel: s.payload.adminLevel,
+        createdAtMs: s.payload.iat,
+        expiresAtMs: s.payload.exp,
+        revokedAtMs: null,
+      });
+    }
+
+    const adminCaller = createDesktopCaller(db, {
+      desktopSession: maxiSigned.payload,
+      desktopSessionTokens: tokenService,
+      mailer,
+    });
+    const workerCaller = createDesktopCaller(db, {
+      desktopSession: workerSigned.payload,
+      desktopSessionTokens: tokenService,
+      mailer,
+    });
+
+    const dateStr = "2026-12-08";
+    const start10 = madridLocalToUtcMs(dateStr, 10);
+    const end11 = madridLocalToUtcMs(dateStr, 11);
+
+    // Create booking with confirmation email
+    const created = await adminCaller.bookings.create({
+      workerId: "w-1",
+      start: start10,
+      end: end11,
+      summary: "Lpg sesión",
+      label: "Traer ropa cómoda",
+      processId: 98,
+      clientId: "cli-2",
+      email: "lucia@example.com",
+      treatments: ["TRT-101"],
+      blockedWith: "w-1",
+      sendConfirmationEmail: true,
+      skipCheckAvailability: false,
+    });
+    expect(created).toMatchObject({
+      workerId: "w-1",
+      resolvedProcessId: 3,
+      clientName: "Lucía",
+      blockedWith: "w-1",
+    });
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0]?.to).toBe("lucia@example.com");
+
+    // Overlapping create fails with CONFLICT
+    await expect(
+      adminCaller.bookings.create({
+        workerId: "w-1",
+        start: madridLocalToUtcMs(dateStr, 10.5),
+        end: madridLocalToUtcMs(dateStr, 11.5),
+        summary: "Solapada",
+        label: "",
+        processId: 98,
+        clientId: "",
+        email: "",
+        treatments: [],
+        blockedWith: "",
+        sendConfirmationEmail: false,
+        skipCheckAvailability: false,
+      }),
+    ).rejects.toThrow("Parece que ya hay una cita en esas horas");
+
+    // Note (processId 96) with skipCheckAvailability succeeds outside shift hours
+    const note = await adminCaller.bookings.create({
+      workerId: "w-1",
+      start: madridLocalToUtcMs(dateStr, 20.5),
+      end: madridLocalToUtcMs(dateStr, 21.5),
+      summary: "Llamar a proveedora",
+      label: "",
+      processId: 96,
+      clientId: "",
+      email: "",
+      treatments: [],
+      blockedWith: "",
+      sendConfirmationEmail: false,
+      skipCheckAvailability: true,
+    });
+    expect(note.processId).toBe(96);
+
+    // Day query returns bookings & metadata; worker only sees own bookings
+    const adminDay = await adminCaller.bookings.day({ date: dateStr });
+    expect(adminDay.bookings).toHaveLength(2);
+    expect(adminDay.calendarId).toBe("cal-citas-1");
+
+    const workerDay = await workerCaller.bookings.day({ date: dateStr });
+    expect(workerDay.restrictedWorkerId).toBe("w-1");
+    expect(workerDay.bookings).toHaveLength(2);
+
+    // Fetch single booking by id
+    const loaded = await adminCaller.bookings.byId({ id: created.id });
+    expect(loaded.id).toBe(created.id);
+
+    // Move booking to w-2 at 12:00..13:00
+    const updated = await adminCaller.bookings.update({
+      id: created.id,
+      workerId: "w-2",
+      start: madridLocalToUtcMs(dateStr, 12),
+      end: madridLocalToUtcMs(dateStr, 13),
+      summary: "Movida",
+      label: "",
+      processId: 3,
+      clientId: "cli-2",
+      email: "lucia@example.com",
+      treatments: ["TRT-101"],
+      blockedWith: "",
+      skipCheckAvailability: false,
+    });
+    expect(updated.workerId).toBe("w-2");
+
+    // Upsert schedule exception for w-1
+    await expect(
+      adminCaller.bookings.upsertException({
+        calendarId: "cal-citas-1",
+        date: dateStr,
+        workerIndex: 0,
+        centerIndex: 1,
+        from: 10,
+        to: 18,
+      }),
+    ).resolves.toEqual({ ok: true });
+
+    const dayAfterExc = await adminCaller.bookings.day({ date: dateStr });
+    expect(dayAfterExc.dayShifts.find((s) => s.workerIndex === 0)).toMatchObject({
+      centerIndex: 1,
+      from: 10,
+      to: 18,
+      hasException: true,
+    });
+
+    // Worker cannot mutate or read byId
+    await expect(workerCaller.bookings.byId({ id: created.id })).rejects.toThrow(
+      "Insufficient desktop permissions",
+    );
+    await expect(
+      workerCaller.bookings.delete({ id: created.id, motivation: "Test" }),
+    ).rejects.toThrow("Insufficient desktop permissions");
+
+    // Delete booking with motivation logs to bookings-logs
+    await expect(
+      adminCaller.bookings.delete({ id: created.id, motivation: "Carmen - cancelada por cliente" }),
+    ).resolves.toEqual({ deleted: true, id: created.id });
+
+    expect(bookingLogs.map((l) => l.action)).toEqual([
+      "insert",
+      "insert",
+      "update",
+      "delete",
+    ]);
+    expect(bookingLogs[3]?.motivation).toBe("Carmen - cancelada por cliente");
+  });
 });

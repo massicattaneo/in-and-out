@@ -169,6 +169,11 @@ export function ClientesPage(props: ClientesPageProps) {
                               <button
                                 type="button"
                                 aria-label={`Editar cita ${booking.clientName}`.trim()}
+                                onClick={() =>
+                                  navigate(
+                                    `/citas/${encodeURIComponent(booking.workerId)}/${encodeURIComponent(booking.id)}`,
+                                  )
+                                }
                                 class="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-stone-600 transition hover:bg-black/10 hover:text-stone-900"
                               >
                                 <svg

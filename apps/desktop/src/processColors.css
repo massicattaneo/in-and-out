@@ -187,3 +187,49 @@
   background-color: #46b1bb;
   color: white;
 }
+
+.process-color-disabled {
+  background: repeating-linear-gradient(
+    -45deg,
+    #e7e5e4,
+    #e7e5e4 7px,
+    #dcd9d5 7px,
+    #dcd9d5 14px
+  );
+  color: #44403c;
+}
+
+@keyframes desktop-modal-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes desktop-modal-panel-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.desktop-modal-backdrop {
+  animation: desktop-modal-backdrop-in 180ms ease-out both;
+}
+
+.desktop-modal-panel {
+  animation: desktop-modal-panel-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desktop-modal-backdrop,
+  .desktop-modal-panel {
+    animation: none !important;
+  }
+}

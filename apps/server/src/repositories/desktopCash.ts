@@ -371,7 +371,7 @@ export function createDesktopCashEntry(
         description: input.description.trim(),
         type: input.type,
         user: input.user,
-        cart: [],
+        cart: input.cart ?? [],
       };
 
       return fromMongoPromise(

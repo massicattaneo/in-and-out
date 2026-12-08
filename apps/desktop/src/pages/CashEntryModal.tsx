@@ -19,6 +19,10 @@ export interface CashEntryModalProps {
   selectedDate: string;
   entry?: DesktopCashEntry | null;
   client?: DesktopClientSummary | null;
+  initialAmount?: number;
+  initialDescription?: string;
+  initialCart?: readonly string[];
+  initialCenterId?: LegacyCenterId;
   editableCenters: readonly DesktopCashEditableCenter[];
   desktopClient: DesktopApiClient;
   onClose: () => void;
@@ -46,11 +50,15 @@ export function CashEntryModal(props: CashEntryModalProps) {
       setPaymentType(props.entry.type === "tarjeta" ? "tarjeta" : "efectivo");
       setCenterUser(props.entry.user);
     } else {
+      const preferredCenter =
+        props.initialCenterId && props.editableCenters.some((c) => c.id === props.initialCenterId)
+          ? props.initialCenterId
+          : defaultCenter;
       setDateTimeLocal(buildDefaultMadridDatetimeLocal(props.selectedDate));
-      setAmountStr("");
-      setDescription("");
+      setAmountStr(props.initialAmount !== undefined ? String(props.initialAmount) : "");
+      setDescription(props.initialDescription ?? "");
       setPaymentType("");
-      setCenterUser(defaultCenter);
+      setCenterUser(preferredCenter);
     }
   });
 
@@ -112,6 +120,9 @@ export function CashEntryModal(props: CashEntryModalProps) {
           description: cleanDescription,
           type: chosenType,
           user: centerUser(),
+          ...(props.initialCart && props.initialCart.length > 0
+            ? { cart: [...props.initialCart] }
+            : {}),
         });
       }
       props.onSaved(timestampMs);

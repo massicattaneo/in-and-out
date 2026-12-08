@@ -1,20 +1,29 @@
 import type { DesktopApiClient } from "@in-and-out/api-client";
-import type {
-  DesktopAuthMeResponse,
-  DesktopCashCreateInput,
-  DesktopCashDayResponse,
-  DesktopCashDepositInput,
-  DesktopCashEntry,
-  DesktopCashUpdateInput,
-  DesktopClientCreateInput,
-  DesktopClientDetail,
-  DesktopClientSummary,
-  DesktopClientUpdateInput,
-  DesktopClientWorkspaceResponse,
-  DesktopTodayBookingsResponse,
-  DesktopUser,
+import {
+  adminMadridHourToUtcMs,
+  getAdminMadridParts,
+  type DesktopAuthMeResponse,
+  type DesktopBookingCreateInput,
+  type DesktopBookingDeleteInput,
+  type DesktopBookingEvent,
+  type DesktopBookingExceptionInput,
+  type DesktopBookingsDayResponse,
+  type DesktopBookingUpdateInput,
+  type DesktopCashCreateInput,
+  type DesktopCashDayResponse,
+  type DesktopCashDepositInput,
+  type DesktopCashEntry,
+  type DesktopCashUpdateInput,
+  type DesktopClientCreateInput,
+  type DesktopClientDetail,
+  type DesktopClientSummary,
+  type DesktopClientUpdateInput,
+  type DesktopClientWorkspaceResponse,
+  type DesktopTodayBookingsResponse,
+  type DesktopUser,
 } from "@in-and-out/domain";
 import { describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
 import { render } from "vitest-browser-solid";
 import { DesktopApp } from "./App";
 
@@ -534,11 +543,252 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
         };
       })(),
     },
-    bookings: {
-      today: {
-        query: vi.fn(async () => MOCK_TODAY),
-      },
-    },
+    bookings: (() => {
+      const todayStr = getAdminMadridParts(Date.now()).dateStr;
+      const start10 = adminMadridHourToUtcMs(todayStr, 10);
+      const end11 = adminMadridHourToUtcMs(todayStr, 11);
+      const start18 = adminMadridHourToUtcMs(todayStr, 18);
+      const end19 = adminMadridHourToUtcMs(todayStr, 19);
+      const citasEvents: DesktopBookingEvent[] = [
+        {
+          id: "book-1",
+          workerId: "w-1",
+          summary: "",
+          start: start10,
+          end: end11,
+          duration: 1,
+          label: "",
+          processId: 3,
+          resolvedProcessId: 3,
+          clientId: "cli-2",
+          clientName: "Lucía",
+          clientSurname: "Gómez",
+          clientTel: "600111222",
+          clientEmail: "lucia@example.com",
+          treatments: ["TRT-101"],
+          email: "lucia@example.com",
+          blockedWith: "w-1",
+          reminderSent: "email",
+          created: Date.now() - 10_000,
+          source: "admin",
+        },
+        {
+          id: "book-late",
+          workerId: "w-2",
+          summary: "Cita tarde",
+          start: start18,
+          end: end19,
+          duration: 1,
+          label: "",
+          processId: 98,
+          resolvedProcessId: 98,
+          clientId: "",
+          clientName: "",
+          clientSurname: "",
+          clientTel: "",
+          clientEmail: "",
+          treatments: [],
+          email: "",
+          blockedWith: "",
+          reminderSent: "none",
+          created: Date.now() - 10_000,
+          source: "admin",
+        },
+      ];
+      let shifts = [
+        {
+          centerIndex: 0,
+          workerIndex: 0,
+          from: 9.5,
+          to: 20,
+          hasException: false,
+          closureType: null,
+        },
+        {
+          centerIndex: 1,
+          workerIndex: 1,
+          from: 9.5,
+          to: 20,
+          hasException: false,
+          closureType: null,
+        },
+      ];
+
+      return {
+        today: {
+          query: vi.fn(async () => MOCK_TODAY),
+        },
+        day: {
+          query: vi.fn(async ({ date }: { date: string }): Promise<DesktopBookingsDayResponse> => {
+            const isWorker = currentMe.user?.kind === "worker";
+            return {
+              date,
+              centers: [
+                {
+                  id: "salitre",
+                  index: 0,
+                  label: "Salitre",
+                  color: "#cdfaff",
+                  rooms: ["Cabina 1"],
+                },
+                {
+                  id: "buenaventura",
+                  index: 1,
+                  label: "Buenaventura",
+                  color: "#ffe1f0",
+                  rooms: ["Manicura"],
+                },
+              ],
+              workers: [
+                {
+                  id: "w-1",
+                  index: 0,
+                  label: "Elena",
+                  fullName: "Elena Ruiz",
+                  email: "elena@inandoutbelleza.es",
+                  breakTimeDuration: 0.5,
+                  isWaitingList: false,
+                  treatments: [{ id: "TRT-101", duration: 60 }],
+                },
+                {
+                  id: "w-2",
+                  index: 1,
+                  label: "Sofia",
+                  fullName: "Sofia Perez",
+                  email: "sofia@inandoutbelleza.es",
+                  breakTimeDuration: 0.5,
+                  isWaitingList: false,
+                  treatments: [{ id: "TRT-101", duration: 60 }],
+                },
+              ],
+              processes: [
+                { processId: 3, summary: "LPG", duration: 1, treatments: ["TRT-101"] },
+                { processId: 98, summary: "Otros", duration: 0.5, treatments: [] },
+                { processId: 99, summary: "Cierre", duration: 0, treatments: [] },
+                { processId: 100, summary: "Vacaciones", duration: 0, treatments: [] },
+                { processId: 101, summary: "Festivo", duration: 0, treatments: [] },
+                { processId: 102, summary: "Descanso", duration: 0, treatments: [] },
+              ],
+              treatments: [
+                {
+                  id: "TRT-101",
+                  title: "Lpg Corporal",
+                  type: "Corporales",
+                  price: 50,
+                  averageDuration: 60,
+                  needRoom: false,
+                  equipments: [],
+                },
+              ],
+              equipments: [],
+              promotions: [],
+              bonusCards: [],
+              calendarId: "cal-1",
+              dayShifts: shifts,
+              bookings: isWorker
+                ? citasEvents.filter((b) => b.workerId === "w-1")
+                : [...citasEvents],
+              editableCenters: isWorker
+                ? []
+                : [
+                    { id: "salitre", label: "Salitre", color: "#cdfaff" },
+                    { id: "buenaventura", label: "Buenaventura", color: "#ffe1f0" },
+                  ],
+              allowedCenterIds: isWorker ? [] : ["salitre", "buenaventura"],
+              restrictedWorkerId: isWorker ? "w-1" : null,
+            };
+          }),
+        },
+        byId: {
+          query: vi.fn(async ({ id }: { id: string }) => {
+            const found = citasEvents.find((b) => b.id === id);
+            if (!found) throw new Error("Cita no encontrada");
+            return found;
+          }),
+        },
+        create: {
+          mutate: vi.fn(async (input: DesktopBookingCreateInput) => {
+            const client = input.clientId ? detailsStore[input.clientId] : undefined;
+            const created: DesktopBookingEvent = {
+              id: `book-${citasEvents.length + 10}`,
+              workerId: input.workerId,
+              summary: input.summary ?? "",
+              start: input.start,
+              end: input.end,
+              duration: (input.end - input.start) / 3_600_000,
+              label: input.label ?? "",
+              processId: input.processId ?? 98,
+              resolvedProcessId: input.treatments?.length ? 3 : (input.processId ?? 98),
+              clientId: input.clientId ?? "",
+              clientName: client?.name ?? "",
+              clientSurname: client?.surname ?? "",
+              clientTel: client?.tel ?? "",
+              clientEmail: client?.email ?? input.email ?? "",
+              treatments: input.treatments ?? [],
+              email: input.email ?? "",
+              blockedWith: input.blockedWith ?? "",
+              reminderSent: "none",
+              created: Date.now(),
+              source: "admin",
+            };
+            citasEvents.push(created);
+            return created;
+          }),
+        },
+        update: {
+          mutate: vi.fn(async (input: DesktopBookingUpdateInput) => {
+            const idx = citasEvents.findIndex((b) => b.id === input.id);
+            if (idx === -1) throw new Error("Cita no encontrada");
+            const prev = citasEvents[idx]!;
+            const client = input.clientId ? detailsStore[input.clientId] : undefined;
+            const updated: DesktopBookingEvent = {
+              ...prev,
+              workerId: input.workerId,
+              summary: input.summary ?? "",
+              start: input.start,
+              end: input.end,
+              duration: (input.end - input.start) / 3_600_000,
+              label: input.label ?? "",
+              processId: input.processId ?? prev.processId,
+              resolvedProcessId: input.treatments?.length ? 3 : (input.processId ?? prev.processId),
+              clientId: input.clientId ?? "",
+              clientName: client?.name ?? "",
+              clientSurname: client?.surname ?? "",
+              clientTel: client?.tel ?? "",
+              clientEmail: client?.email ?? input.email ?? "",
+              treatments: input.treatments ?? [],
+              email: input.email ?? "",
+              blockedWith: input.blockedWith ?? "",
+            };
+            citasEvents[idx] = updated;
+            return updated;
+          }),
+        },
+        delete: {
+          mutate: vi.fn(async ({ id }: DesktopBookingDeleteInput) => {
+            const idx = citasEvents.findIndex((b) => b.id === id);
+            if (idx !== -1) citasEvents.splice(idx, 1);
+            return { deleted: true as const, id };
+          }),
+        },
+        upsertException: {
+          mutate: vi.fn(async (input: DesktopBookingExceptionInput) => {
+            shifts = shifts.map((s) =>
+              s.workerIndex === input.workerIndex
+                ? {
+                    ...s,
+                    centerIndex: input.centerIndex,
+                    from: input.from,
+                    to: input.to,
+                    hasException: true,
+                  }
+                : s,
+            );
+            return { ok: true as const };
+          }),
+        },
+      };
+    })(),
     cash: (() => {
       let cashEntries: DesktopCashEntry[] = [
         {
@@ -1120,5 +1370,171 @@ describe("DesktopApp", () => {
         cart: ["TRT-101", "TRT-101"],
       }),
     );
+  });
+
+  it("renders Citas calendar, toggles centers, edits notes/exceptions, opens EventMenu for Pagar cita & Elimina cita", async () => {
+    await page.viewport(1280, 800);
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[1]!, // Maxi admin
+    });
+
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/citas" />
+    ));
+
+    // Nav link and both center columns visible
+    await expect.element(screen.getByRole("link", { name: "Citas" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Elena" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Sofia" })).toBeVisible();
+    await expect.element(screen.getByText("Lucía Gómez")).toBeVisible();
+
+    // Unchecking Buenaventura hides Sofia's column
+    await screen.getByRole("checkbox", { name: /Buenaventura/i }).click();
+    await expect.element(screen.getByRole("button", { name: "Sofia" })).not.toBeInTheDocument();
+    await screen.getByRole("checkbox", { name: /Buenaventura/i }).click();
+    await expect.element(screen.getByRole("button", { name: "Sofia" })).toBeVisible();
+
+    // Add a day note on Elena's column
+    await screen.getByRole("button", { name: "NOTAS" }).first().click();
+    const noteDialog = screen.getByRole("dialog", { name: "NOTAS:" });
+    await noteDialog.getByLabelText("Nota").fill("Revisar cabina 1");
+    await noteDialog.getByRole("button", { name: "Guardar" }).click();
+    expect(desktopClient.bookings.create.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workerId: "w-1",
+        processId: 96,
+        summary: "Revisar cabina 1",
+        skipCheckAvailability: true,
+      }),
+    );
+
+    // Edit worker schedule exception
+    await screen.getByRole("button", { name: "Elena" }).click();
+    const excDialog = screen.getByRole("dialog", { name: /Cambiar el horario/i });
+    await excDialog.getByLabelText("DESDE").selectOptions("10");
+    await excDialog.getByLabelText("HASTA").selectOptions("18");
+    await excDialog.getByRole("button", { name: "Guardar" }).click();
+    expect(desktopClient.bookings.upsertException.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workerIndex: 0,
+        from: 10,
+        to: 18,
+      }),
+    );
+
+    // Click existing event -> EventMenu -> Pagar cita pre-fills CashEntryModal
+    await screen.getByText("Lucía Gómez").click();
+    const menuDialog = screen.getByRole("dialog", { name: "Detalle de cita" });
+    await expect.element(menuDialog.getByText(/Bloqueada con Elena/)).toBeVisible();
+    await expect.element(menuDialog.getByText(/Correo de recordatorio enviado/)).toBeVisible();
+
+    // Verify Detalle de cita modal sits above late-day booking cards (z-index isolation)
+    const lateCard = document.querySelector('[data-booking-id="book-late"]') as HTMLElement | null;
+    expect(lateCard).not.toBeNull();
+    const lateRect = lateCard!.getBoundingClientRect();
+    const topElAtLateCard = document.elementFromPoint(
+      lateRect.left + lateRect.width / 2,
+      lateRect.top + lateRect.height / 2,
+    );
+    expect(lateCard!.contains(topElAtLateCard)).toBe(false);
+
+    await menuDialog.getByRole("button", { name: "Pagar cita" }).click();
+
+    const cashDialog = screen.getByRole("dialog", { name: "Nueva caja" });
+    await expect.element(cashDialog.getByLabelText("Valor (€) *")).toHaveValue(50);
+    await expect.element(cashDialog.getByLabelText("Descripción *")).toHaveValue("Lpg Corporal");
+    await cashDialog.getByRole("radio", { name: "Tarjeta" }).click();
+    await cashDialog.getByRole("button", { name: "Guardar" }).click();
+    expect(desktopClient.cash.create.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: 50,
+        clientId: "cli-2",
+        description: "Lpg Corporal",
+        cart: ["TRT-101"],
+      }),
+    );
+
+    // Delete booking with motivation prompt
+    await screen.getByText("Lucía Gómez").click();
+    const menuDialog2 = screen.getByRole("dialog", { name: "Detalle de cita" });
+    await menuDialog2.getByRole("button", { name: "Elimina cita" }).click();
+    const delDialog = screen.getByRole("dialog", { name: "Eliminar cita" });
+    await delDialog.getByLabelText("Detalles").fill("Maxi - cancelada");
+    await delDialog.getByRole("button", { name: "Eliminar" }).click();
+    expect(desktopClient.bookings.delete.mutate).toHaveBeenCalledWith({
+      id: "book-1",
+      motivation: "Maxi - cancelada",
+    });
+  });
+
+  it("creates a booking via CitasDetailPage with client, treatment, duration, and confirmation email", async () => {
+    await page.viewport(1280, 800);
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[0]!,
+    });
+    const todayStr = getAdminMadridParts(Date.now()).dateStr;
+    const startMs = adminMadridHourToUtcMs(todayStr, 12);
+    const endMs = adminMadridHourToUtcMs(todayStr, 12.5);
+
+    const screen = render(() => (
+      <DesktopApp
+        desktopClient={desktopClient}
+        initialUrl={`/citas/w-1/new-event?date=${todayStr}&start=${startMs}&end=${endMs}&duration=0.5`}
+      />
+    ));
+
+    // Verify occupied booking in preview has opaque occupied styling and legend is visible
+    await expect.element(screen.getByText("Ocupado")).toBeVisible();
+    const occupiedCard = document.querySelector('[data-booking-id="book-1"]') as HTMLElement | null;
+    expect(occupiedCard?.classList.contains("process-color-disabled")).toBe(true);
+    expect(getComputedStyle(occupiedCard!).backgroundImage).toContain("linear-gradient");
+
+    // Select client from left search rail
+    await screen.getByRole("button", { name: /Lucía/i }).click();
+    await expect.element(screen.getByText(/lucia@example\.com/i)).toBeVisible();
+
+    // Add treatment from TreatmentsFinder
+    await screen.getByRole("button", { name: /Lpg Corporal/i }).click();
+    await expect.element(screen.getByText("TOTAL: 50.00 Euro")).toBeVisible();
+
+    // Apply estimated duration (1h)
+    await screen.getByRole("button", { name: "APLICA" }).click();
+    await expect.element(screen.getByText("12:00 - 13:00")).toBeVisible();
+
+    // Toggle blockedWith and immediate confirmation email
+    await screen.getByRole("checkbox", { name: /Cita libre/i }).click();
+    await expect.element(screen.getByText("Cita bloqueada con Elena")).toBeVisible();
+    await screen.getByRole("checkbox", { name: /Enviar correo de confirmación/i }).click();
+
+    await screen.getByRole("button", { name: "GUARDAR CITA" }).click();
+    expect(desktopClient.bookings.create.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workerId: "w-1",
+        clientId: "cli-2",
+        treatments: ["TRT-101"],
+        blockedWith: "w-1",
+        sendConfirmationEmail: true,
+      }),
+    );
+  });
+
+  it("restricts worker accounts to their own Citas column without editing controls", async () => {
+    await page.viewport(1280, 800);
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[2]!, // Elena worker
+    });
+
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/citas/w-1/new-event" />
+    ));
+
+    // Redirected from /citas/:workerId/:eventId back to /citas
+    await expect.element(screen.getByRole("button", { name: "Elena" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Sofia" })).not.toBeInTheDocument();
+    await expect.element(screen.getByLabelText("Procesos")).not.toBeInTheDocument();
+    await expect.element(screen.getByText("GUARDAR CITA")).not.toBeInTheDocument();
   });
 });

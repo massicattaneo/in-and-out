@@ -14,6 +14,8 @@ import {
 } from "@solidjs/router";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { CajaPage } from "./pages/CajaPage";
+import { CitasDetailPage } from "./pages/CitasDetailPage";
+import { CitasPage } from "./pages/CitasPage";
 import { ClientesPage } from "./pages/ClientesPage";
 import { InicioPage } from "./pages/InicioPage";
 
@@ -262,6 +264,14 @@ export function DesktopApp(props: DesktopAppProps = {}) {
                 class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
               >
                 Inicio
+              </A>
+              <A
+                href="/citas"
+                activeClass="bg-white/15 text-white"
+                inactiveClass="text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
+                class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
+              >
+                Citas
               </A>
               <A
                 href="/clientes"
@@ -522,6 +532,17 @@ export function DesktopApp(props: DesktopAppProps = {}) {
     </div>
   );
 
+  const CitasShell = () => (
+    <CitasPage
+      desktopClient={desktopClient()}
+      isWorker={authState()?.user?.kind === "worker"}
+    />
+  );
+  const CitasDetailShell = () => (
+    <Show when={authState()?.user?.kind !== "worker"} fallback={<Navigate href="/citas" />}>
+      <CitasDetailPage desktopClient={desktopClient()} />
+    </Show>
+  );
   const ClientesShell = () => <ClientesPage desktopClient={desktopClient()} />;
   const CajaShell = () => (
     <Show when={authState()?.user?.kind !== "worker"} fallback={<Navigate href="/" />}>
@@ -532,6 +553,8 @@ export function DesktopApp(props: DesktopAppProps = {}) {
   const renderRoutes = () => (
     <>
       <Route path="/" component={InicioPage} />
+      <Route path="/citas" component={CitasShell} />
+      <Route path="/citas/:workerId/:eventId" component={CitasDetailShell} />
       <Route path="/clientes" component={ClientesShell}>
         <Route path="/" component={() => null} />
         <Route path="/:id" component={() => null} />

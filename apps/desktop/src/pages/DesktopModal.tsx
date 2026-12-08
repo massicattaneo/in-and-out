@@ -37,13 +37,13 @@ export function DesktopModal(props: DesktopModalProps) {
         aria-labelledby={props.titleId}
       >
         <div
-          class="fixed inset-0 bg-black/55 backdrop-blur-[1px]"
+          class="desktop-modal-backdrop fixed inset-0 bg-black/55 backdrop-blur-[1px]"
           aria-hidden="true"
           onClick={handleClose}
         />
 
         <div
-          class={`relative z-10 flex max-h-[90dvh] w-full ${props.maxWidthClass ?? "max-w-lg"} flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl`}
+          class={`desktop-modal-panel relative z-10 flex max-h-[90dvh] w-full ${props.maxWidthClass ?? "max-w-lg"} flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl`}
         >
           <div class="flex items-center justify-between gap-3 bg-[#111111] px-5 py-3.5 text-white">
             <div class="min-w-0">

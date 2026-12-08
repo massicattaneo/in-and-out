@@ -1,5 +1,11 @@
 import {
   apiError,
+  desktopBookingByIdInputSchema,
+  desktopBookingCreateInputSchema,
+  desktopBookingDeleteInputSchema,
+  desktopBookingExceptionInputSchema,
+  desktopBookingsDayInputSchema,
+  desktopBookingUpdateInputSchema,
   desktopBonusCompletePayInputSchema,
   desktopBonusDeleteInputSchema,
   desktopBonusReactivateSessionInputSchema,
@@ -70,6 +76,14 @@ import {
   fetchDesktopTodayBookings,
   updateDesktopClient,
 } from "../repositories/desktopClients.js";
+import {
+  createDesktopBooking,
+  deleteDesktopBooking,
+  fetchDesktopBookingById,
+  fetchDesktopBookingsDay,
+  updateDesktopBooking,
+  upsertDesktopCalendarException,
+} from "../repositories/desktopBookings.js";
 import { buildDesktopWorkers, fetchActiveWorkers } from "../repositories/workers.js";
 import { fromMongoPromise } from "./helpers.js";
 import { desktopCenterProcedure, desktopStaffProcedure, publicProcedure, router } from "./trpc.js";
@@ -535,6 +549,93 @@ export const desktopRouter = router({
           .map(({ todayBookings }) => todayBookings),
       );
     }),
+    day: desktopStaffProcedure
+      .input(desktopBookingsDayInputSchema)
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "bookingsDay",
+              execute: ({ mongodb, desktopUser }) =>
+                fromMongoPromise(
+                  fetchDesktopBookingsDay(mongodb, desktopUser, input.date),
+                  "Failed to load day bookings",
+                ),
+            })
+            .run()
+            .map(({ bookingsDay }) => bookingsDay),
+        );
+      }),
+    byId: desktopCenterProcedure
+      .input(desktopBookingByIdInputSchema)
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "bookingById",
+              execute: ({ mongodb }) => fetchDesktopBookingById(mongodb, input),
+            })
+            .run()
+            .map(({ bookingById }) => bookingById),
+        );
+      }),
+    create: desktopCenterProcedure
+      .input(desktopBookingCreateInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "createBooking",
+              execute: ({ mongodb, desktopUser }) =>
+                createDesktopBooking(mongodb, desktopUser, input, {
+                  mailer: ctx.mailer,
+                }),
+            })
+            .run()
+            .map(({ createBooking }) => createBooking),
+        );
+      }),
+    update: desktopCenterProcedure
+      .input(desktopBookingUpdateInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "updateBooking",
+              execute: ({ mongodb, desktopUser }) =>
+                updateDesktopBooking(mongodb, desktopUser, input),
+            })
+            .run()
+            .map(({ updateBooking }) => updateBooking),
+        );
+      }),
+    delete: desktopCenterProcedure
+      .input(desktopBookingDeleteInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "deleteBooking",
+              execute: ({ mongodb, desktopUser }) =>
+                deleteDesktopBooking(mongodb, desktopUser, input),
+            })
+            .run()
+            .map(({ deleteBooking }) => deleteBooking),
+        );
+      }),
+    upsertException: desktopCenterProcedure
+      .input(desktopBookingExceptionInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "upsertCalendarException",
+              execute: ({ mongodb }) => upsertDesktopCalendarException(mongodb, input),
+            })
+            .run()
+            .map(({ upsertCalendarException }) => upsertCalendarException),
+        );
+      }),
   }),
   cash: router({
     day: desktopCenterProcedure.input(desktopCashDayInputSchema).query(({ ctx, input }) => {
