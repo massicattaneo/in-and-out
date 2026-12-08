@@ -94,9 +94,6 @@ export function DesktopApp(props: DesktopAppProps = {}) {
   const adminAccounts = createMemo(() =>
     filteredAccounts().filter((account) => account.adminLevel !== 1),
   );
-  const workerAccounts = createMemo(() =>
-    filteredAccounts().filter((account) => account.adminLevel === 1),
-  );
 
   const otpCode = createMemo(() => otpDigits().join(""));
 
@@ -328,199 +325,235 @@ export function DesktopApp(props: DesktopAppProps = {}) {
           <Show
             when={authState()?.authenticated}
             fallback={
-              <div class="h-full overflow-y-auto p-4 md:p-6">
-                <div class="mx-auto mt-6 max-w-lg rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
-                  <h1 class="text-xl font-semibold">Acceso de Centros (OTP)</h1>
-                  <p class="mt-1 text-sm text-stone-600">
-                    Conectado al router desktop (<code>/trpc-desktop</code>).
-                  </p>
+              <div class="flex h-full items-center justify-center overflow-y-auto bg-gradient-to-br from-[#eeeeee] via-[#f4f8f0] to-[#e6f0de] p-4 md:p-8">
+                <div class="desktop-modal-panel w-full max-w-lg overflow-hidden rounded-3xl border border-stone-200/90 bg-white shadow-xl">
+                  <div class="flex flex-col items-center border-b border-white/10 bg-[#111111] px-6 py-6 text-center text-white">
+                    <InOutLogo tone="light" size="lg" />
+                    <h1 class="mt-4 text-lg font-semibold tracking-tight text-white">
+                      Acceso de Centros (OTP)
+                    </h1>
+                    <p class="mt-1 text-xs text-stone-400">
+                      Gestión de centros y citas · Verificación por código de seguridad
+                    </p>
+                  </div>
 
-                  <Show
-                    when={otpTargetAccount()}
-                    fallback={
-                      <div class="mt-5 space-y-4">
-                        <div>
-                          <label
-                            class="block text-xs font-medium text-stone-700"
-                            for="desktop-account-search"
-                          >
-                            Selecciona tu usuario
-                          </label>
-                          <input
-                            id="desktop-account-search"
-                            type="text"
-                            value={accountQuery()}
-                            onInput={(e) => setAccountQuery(e.currentTarget.value)}
-                            placeholder="Buscar centro o empleada..."
-                            class="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-                          />
-                        </div>
-
-                        <div class="max-h-60 space-y-3 overflow-y-auto rounded-xl border border-stone-200 p-2">
-                          <Show when={adminAccounts().length > 0}>
-                            <div>
-                              <div class="px-2 py-1 text-[11px] font-semibold tracking-wider text-stone-500 uppercase">
-                                Administradores
-                              </div>
-                              <div class="space-y-1">
-                                <For each={adminAccounts()}>
-                                  {(account) => (
-                                    <button
-                                      type="button"
-                                      onClick={() => selectAccount(account)}
-                                      class={`flex w-full flex-col rounded-lg px-3 py-2 text-left transition ${
-                                        selectedAccount()?.id === account.id
-                                          ? "bg-stone-900 text-white"
-                                          : "bg-stone-50 text-stone-900 hover:bg-stone-100"
-                                      }`}
-                                    >
-                                      <span class="text-sm font-medium">{account.name}</span>
-                                      <span
-                                        class={`text-xs ${
-                                          selectedAccount()?.id === account.id
-                                            ? "text-stone-300"
-                                            : "text-stone-500"
-                                        }`}
-                                      >
-                                        {account.otp.join(", ")}
-                                      </span>
-                                    </button>
-                                  )}
-                                </For>
-                              </div>
-                            </div>
-                          </Show>
-
-                          <Show when={workerAccounts().length > 0}>
-                            <div>
-                              <div class="px-2 py-1 text-[11px] font-semibold tracking-wider text-stone-500 uppercase">
-                                Usuarios
-                              </div>
-                              <div class="space-y-1">
-                                <For each={workerAccounts()}>
-                                  {(account) => (
-                                    <button
-                                      type="button"
-                                      onClick={() => selectAccount(account)}
-                                      class={`flex w-full flex-col rounded-lg px-3 py-2 text-left transition ${
-                                        selectedAccount()?.id === account.id
-                                          ? "bg-stone-900 text-white"
-                                          : "bg-stone-50 text-stone-900 hover:bg-stone-100"
-                                      }`}
-                                    >
-                                      <span class="text-sm font-medium">{account.name}</span>
-                                      <span
-                                        class={`text-xs ${
-                                          selectedAccount()?.id === account.id
-                                            ? "text-stone-300"
-                                            : "text-stone-500"
-                                        }`}
-                                      >
-                                        {account.otp[0]}
-                                      </span>
-                                    </button>
-                                  )}
-                                </For>
-                              </div>
-                            </div>
-                          </Show>
-                        </div>
-
-                        <Show when={selectedAccount()}>
-                          {(account) => (
-                            <div class="rounded-xl border border-stone-200 bg-stone-50 p-4">
-                              <div class="flex items-center justify-between gap-3">
-                                <p class="text-sm">
-                                  Tu selección: <strong>{account().name}</strong>
-                                </p>
-                                <button
-                                  type="button"
-                                  disabled={requestingOtp()}
-                                  onClick={() => void handleRequestOtp()}
-                                  class="rounded-lg bg-[#56ab29] px-4 py-2 text-xs font-semibold tracking-wider text-white uppercase hover:bg-[#499322] disabled:opacity-50"
-                                >
-                                  {requestingOtp() ? "Enviando..." : "CONFIRMA"}
-                                </button>
-                              </div>
-                              <p class="mt-2 text-xs text-stone-500">
-                                Se enviará un código de seguridad para acceder a la aplicación a:{" "}
-                                {account().otp.join(", ")}
-                              </p>
-                            </div>
-                          )}
-                        </Show>
-
-                        <Show when={authError()}>
-                          {(msg) => <p class="text-xs font-medium text-rose-700">{msg()}</p>}
-                        </Show>
-                      </div>
-                    }
-                  >
-                    {(target) => (
-                      <form
-                        class="mt-6 space-y-5 text-center"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          void submitOtpCode();
-                        }}
-                      >
-                        <div>
-                          <p class="text-sm font-semibold tracking-wide uppercase">
-                            Introduce el código de seguridad
-                          </p>
-                          <p class="mt-1 text-xs text-stone-500">
-                            Enviado por correo para <strong>{target().name}</strong> (
-                            {target().otp.join(", ")})
-                          </p>
-                        </div>
-
-                        <div class="flex justify-center gap-2">
-                          <For each={OTP_DIGITS}>
-                            {(index) => (
+                  <div class="p-6">
+                    <Show
+                      when={otpTargetAccount()}
+                      fallback={
+                        <div class="space-y-4">
+                          <div>
+                            <label
+                              class="block text-xs font-semibold tracking-wide text-stone-600 uppercase"
+                              for="desktop-account-search"
+                            >
+                              Selecciona tu centro o administrador
+                            </label>
+                            <div class="relative mt-1.5">
+                              <svg
+                                viewBox="0 0 20 20"
+                                fill="currentColor"
+                                aria-hidden="true"
+                                class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-stone-400"
+                              >
+                                <path
+                                  fill-rule="evenodd"
+                                  d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z"
+                                  clip-rule="evenodd"
+                                />
+                              </svg>
                               <input
-                                id={`otp-code-digit-${index}`}
-                                aria-label={`OTP digit ${index + 1}`}
-                                type="tel"
-                                inputMode="numeric"
-                                maxLength={1}
-                                autocomplete="one-time-code"
-                                value={otpDigits()[index] ?? ""}
-                                onFocus={(e) => e.currentTarget.select()}
-                                onInput={(e) => handleDigitInput(index, e.currentTarget.value)}
-                                onKeyDown={(e) => handleDigitKeyDown(index, e)}
-                                onPaste={handleDigitPaste}
-                                class="h-12 w-10 rounded-lg border border-stone-300 text-center text-lg font-semibold focus:border-stone-900 focus:outline-none"
+                                id="desktop-account-search"
+                                type="text"
+                                value={accountQuery()}
+                                onInput={(e) => setAccountQuery(e.currentTarget.value)}
+                                placeholder="Buscar centro o administrador..."
+                                class="w-full rounded-xl border border-stone-300 bg-stone-50/60 py-2.5 pr-3 pl-9 text-sm text-stone-900 transition placeholder:text-stone-400 focus:border-[#56ab29] focus:bg-white focus:ring-2 focus:ring-[#56ab29]/20 focus:outline-none"
                               />
+                            </div>
+                          </div>
+
+                          <div class="max-h-64 space-y-1.5 overflow-y-auto rounded-2xl border border-stone-200/90 bg-stone-50/50 p-2">
+                            <Show
+                              when={adminAccounts().length > 0}
+                              fallback={
+                                <p class="py-6 text-center text-xs text-stone-500">
+                                  No se encontraron cuentas disponibles.
+                                </p>
+                              }
+                            >
+                              <For each={adminAccounts()}>
+                                {(account) => {
+                                  const isSelected = () => selectedAccount()?.id === account.id;
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={() => selectAccount(account)}
+                                      class={`group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition ${
+                                        isSelected()
+                                          ? "border-[#56ab29] bg-[#111111] text-white shadow-sm"
+                                          : "border-transparent bg-white text-stone-900 shadow-2xs hover:border-stone-200 hover:bg-stone-100/80"
+                                      }`}
+                                    >
+                                      <div class="flex min-w-0 items-center gap-3">
+                                        <span
+                                          class={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold uppercase transition ${
+                                            isSelected()
+                                              ? "bg-[#56ab29] text-white"
+                                              : "bg-[#d3edc4]/60 text-[#36671b]"
+                                          }`}
+                                        >
+                                          {account.name.slice(0, 2)}
+                                        </span>
+                                        <div class="min-w-0">
+                                          <div class="truncate text-sm font-semibold">
+                                            {account.name}
+                                          </div>
+                                          <div
+                                            class={`truncate text-xs ${
+                                              isSelected() ? "text-stone-300" : "text-stone-500"
+                                            }`}
+                                          >
+                                            {account.otp.join(", ")}
+                                          </div>
+                                        </div>
+                                      </div>
+                                      <span
+                                        class={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase ${
+                                          account.kind === "admin"
+                                            ? isSelected()
+                                              ? "bg-white/15 text-stone-200"
+                                              : "bg-stone-100 text-stone-600"
+                                            : isSelected()
+                                              ? "bg-[#56ab29]/30 text-[#d3edc4]"
+                                              : "bg-[#f2f9ee] text-[#36671b]"
+                                        }`}
+                                      >
+                                        {account.kind === "admin" ? "Admin" : "Centro"}
+                                      </span>
+                                    </button>
+                                  );
+                                }}
+                              </For>
+                            </Show>
+                          </div>
+
+                          <Show when={selectedAccount()}>
+                            {(account) => (
+                              <div class="rounded-2xl border border-[#56ab29]/30 bg-[#f5faf2] p-4">
+                                <div class="flex items-center justify-between gap-3">
+                                  <p class="text-sm text-stone-800">
+                                    Tu selección:{" "}
+                                    <strong class="font-semibold text-stone-950">
+                                      {account().name}
+                                    </strong>
+                                  </p>
+                                  <button
+                                    type="button"
+                                    disabled={requestingOtp()}
+                                    onClick={() => void handleRequestOtp()}
+                                    class="cursor-pointer rounded-xl bg-[#56ab29] px-5 py-2 text-xs font-semibold tracking-wider text-white uppercase shadow-xs transition hover:bg-[#499322] disabled:cursor-not-allowed disabled:opacity-50"
+                                  >
+                                    {requestingOtp() ? "Enviando..." : "CONFIRMA"}
+                                  </button>
+                                </div>
+                                <p class="mt-2 text-xs text-stone-600">
+                                  Se enviará un código de seguridad para acceder a la aplicación a:{" "}
+                                  <span class="font-medium text-stone-800">
+                                    {account().otp.join(", ")}
+                                  </span>
+                                </p>
+                              </div>
                             )}
-                          </For>
-                        </div>
+                          </Show>
 
-                        <Show when={authError()}>
-                          {(msg) => <p class="text-xs font-medium text-rose-700">{msg()}</p>}
-                        </Show>
-
-                        <div class="flex items-center justify-center gap-3">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setOtpTargetAccount(null);
-                              setAuthError(null);
-                            }}
-                            class="rounded-lg border border-stone-300 px-4 py-2 text-xs font-medium text-stone-700 hover:bg-stone-100"
-                          >
-                            Cambiar usuario
-                          </button>
-                          <button
-                            type="submit"
-                            disabled={verifyingOtp()}
-                            class="rounded-lg bg-[#56ab29] px-5 py-2 text-xs font-semibold tracking-wider text-white uppercase hover:bg-[#499322] disabled:opacity-50"
-                          >
-                            {verifyingOtp() ? "Verificando..." : "ENTRA"}
-                          </button>
+                          <Show when={authError()}>
+                            {(msg) => (
+                              <p
+                                role="alert"
+                                class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+                              >
+                                {msg()}
+                              </p>
+                            )}
+                          </Show>
                         </div>
-                      </form>
-                    )}
-                  </Show>
+                      }
+                    >
+                      {(target) => (
+                        <form
+                          class="space-y-5 text-center"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void submitOtpCode();
+                          }}
+                        >
+                          <div>
+                            <p class="text-sm font-semibold tracking-wide text-stone-900 uppercase">
+                              Introduce el código de seguridad
+                            </p>
+                            <p class="mt-1 text-xs text-stone-500">
+                              Enviado por correo para{" "}
+                              <strong class="text-stone-800">{target().name}</strong> (
+                              {target().otp.join(", ")})
+                            </p>
+                          </div>
+
+                          <div class="flex justify-center gap-2.5">
+                            <For each={OTP_DIGITS}>
+                              {(index) => (
+                                <input
+                                  id={`otp-code-digit-${index}`}
+                                  aria-label={`OTP digit ${index + 1}`}
+                                  type="tel"
+                                  inputMode="numeric"
+                                  maxLength={1}
+                                  autocomplete="one-time-code"
+                                  value={otpDigits()[index] ?? ""}
+                                  onFocus={(e) => e.currentTarget.select()}
+                                  onInput={(e) => handleDigitInput(index, e.currentTarget.value)}
+                                  onKeyDown={(e) => handleDigitKeyDown(index, e)}
+                                  onPaste={handleDigitPaste}
+                                  class="h-12 w-11 rounded-xl border border-stone-300 bg-stone-50/50 text-center text-lg font-bold text-stone-900 transition focus:border-[#56ab29] focus:bg-white focus:ring-2 focus:ring-[#56ab29]/20 focus:outline-none"
+                                />
+                              )}
+                            </For>
+                          </div>
+
+                          <Show when={authError()}>
+                            {(msg) => (
+                              <p
+                                role="alert"
+                                class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+                              >
+                                {msg()}
+                              </p>
+                            )}
+                          </Show>
+
+                          <div class="flex items-center justify-center gap-3 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOtpTargetAccount(null);
+                                setAuthError(null);
+                              }}
+                              class="cursor-pointer rounded-xl border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-700 transition hover:bg-stone-50"
+                            >
+                              Cambiar usuario
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={verifyingOtp()}
+                              class="cursor-pointer rounded-xl bg-[#56ab29] px-6 py-2 text-xs font-semibold tracking-wider text-white uppercase shadow-xs transition hover:bg-[#499322] disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {verifyingOtp() ? "Verificando..." : "ENTRA"}
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </Show>
+                  </div>
                 </div>
               </div>
             }
