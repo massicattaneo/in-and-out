@@ -11,9 +11,9 @@ See [docs/architecture.md](./docs/architecture.md) for the full architecture and
 - **Node.js:** `v24.19.0` (managed via `nvm` using `.nvmrc`)
 - **Package Manager:** `pnpm` `>=10` (`12.x`)
 - **Docker:** for running local MongoDB `3.6.23`
-- **Tauri v2 Native Toolchains** _(only needed when running native mobile/desktop builds)_:
+- **Tauri v2 Native Toolchains** _(only needed when running native mobile builds)_:
   - Rust & Cargo (`rustc >= 1.92`)
-  - macOS Xcode (for iOS & macOS builds) and/or Android Studio / SDK / NDK (for Android builds)
+  - macOS Xcode (for iOS builds) and/or Android Studio / SDK / NDK (for Android builds)
 
 ---
 
@@ -38,7 +38,7 @@ See [docs/architecture.md](./docs/architecture.md) for the full architecture and
    cp apps/server/.env.example apps/server/.env.local
    cp apps/web/.env.example apps/web/.env.local
    cp apps/mobile/.env.example apps/mobile/.env.local
-   cp apps/desktop/.env.example apps/desktop/.env.local
+   cp apps/center/.env.example apps/center/.env.local
    ```
    > **Note:** `.env.local` files are git-ignored by `.gitignore`. Generate a strong `1` in `apps/server/.env.local` (for example with `openssl rand -base64 32`).
 
@@ -91,11 +91,11 @@ MONGODB_URI=mongodb://127.0.0.1:27017/in_and_out
 | `PORT`         | SSR web server port (default `3000`).                        |
 | `VITE_API_URL` | Base URL of `apps/server` (default `http://localhost:4000`). |
 
-### `apps/mobile/.env.local` and `apps/desktop/.env.local`
+### `apps/mobile/.env.local` and `apps/center/.env.local`
 
 | Variable       | Description                                                                                                               |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `VITE_API_URL` | Base URL of `apps/server` (default `http://localhost:4000`; use LAN IP / tunnel when testing on physical mobile devices). |
+| `VITE_API_URL` | Base URL of `apps/server` (mobile default `http://localhost:4000`; use LAN IP / tunnel when testing on physical mobile devices). For `apps/center`, leave it unset in production builds so the app calls the same origin that serves it. |
 
 ---
 
@@ -132,14 +132,11 @@ pnpm dev
   pnpm --filter @in-and-out/mobile tauri android dev
   ```
 
-- **Desktop App (`apps/desktop` — Vite `http://localhost:5175` or Tauri Desktop):**
+- **Center App (`apps/center` — client-only Vite SPA, `http://localhost:5175/center/`):**
   ```bash
-  # WebView UI only
-  pnpm --filter @in-and-out/desktop dev
-
-  # Native Tauri macOS / Windows window
-  pnpm --filter @in-and-out/desktop tauri dev
+  pnpm --filter @in-and-out/center dev
   ```
+  In production the unified server serves the center build (`apps/center/dist`) as static assets under `/center/*` (override the location with `CENTER_DIST_DIR`).
 
 ---
 
@@ -147,7 +144,7 @@ pnpm dev
 
 ### Option A: Single-Process Unified Server (EvenNode / Single Port)
 
-To run both the backend API (`/trpc/*`, `/api/*`, `/google/drive/*`, `/uploads/*`) and the SolidJS SSR web server (`/es/*`, `/en/*`, `/assets/*`, `/favicon.ico`) inside **one Node process** on `process.env.PORT` (default `3000`):
+To run both the backend API (`/trpc/*`, `/api/*`, `/google/drive/*`, `/uploads/*`) the static center SPA (`/center/*`), and the SolidJS SSR web server (`/es/*`, `/en/*`, `/assets/*`, `/favicon.ico`) inside **one Node process** on `process.env.PORT` (default `3000`):
 
 1. **Build the workspace bundles:**
 

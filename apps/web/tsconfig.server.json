@@ -10,6 +10,7 @@
     "src/webRoutes.ts",
     "src/unified.ts",
     "src/unifiedApp.ts",
+    "src/centerApp.ts",
     "src/sitemap.ts"
   ]
 }

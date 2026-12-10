@@ -1,5 +1,5 @@
 {
-  "name": "@in-and-out/desktop",
+  "name": "@in-and-out/center",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -7,7 +7,6 @@
     "dev": "vite --port 5175",
     "build": "vite build",
     "preview": "vite preview --port 5175",
-    "tauri": "tauri",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -16,14 +15,12 @@
     "@in-and-out/domain": "workspace:*",
     "@in-and-out/ui": "workspace:*",
     "@solidjs/router": "catalog:",
-    "@tauri-apps/api": "catalog:",
     "neverthrow": "catalog:",
     "solid-js": "catalog:"
   },
   "devDependencies": {
     "@in-and-out/tsconfig": "workspace:*",
     "@tailwindcss/vite": "catalog:",
-    "@tauri-apps/cli": "catalog:",
     "@vitest/browser-playwright": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",

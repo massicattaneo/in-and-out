@@ -60,7 +60,7 @@ in-and-out/
 
 - **ESLint (Flat Config, `eslint.config.mjs`):**
   - TypeScript ESLint rules across all workspaces.
-  - **`eslint-plugin-solid`** enabled for SolidJS apps and packages (`apps/web`, `apps/mobile`, `apps/desktop`, `packages/ui`, `packages/customer-ui`) to catch Solid reactivity pitfalls (e.g., props destructuring, uncalled signals in JSX).
+  - **`eslint-plugin-solid`** enabled for SolidJS apps and packages (`apps/web`, `apps/mobile`, `apps/center`, `packages/ui`, `packages/customer-ui`) to catch Solid reactivity pitfalls (e.g., props destructuring, uncalled signals in JSX).
 - **Prettier (`prettier.config.mjs`):**
   - Consistent formatting across TS, TSX, JSON, CSS, and Markdown, with `prettier-plugin-tailwindcss` for Tailwind class ordering.
 
@@ -70,7 +70,7 @@ See [Testing Strategy](./testing.md) for the full 3-tier test architecture:
 
 - **Unit & Backend Integration (`Vitest`):** `packages/domain`, `packages/api-client`, `apps/server` (Hono `app.request()`, tRPC `createCaller`, Better Auth, and `mongo:3.6.23` integration).
 - **Component Tests (`Vitest Browser Mode`):** SolidJS components (`packages/ui`, `packages/customer-ui`, app views) rendered in headless Chromium via `@vitest/browser-playwright` + `vitest-browser-solid`.
-- **E2E Tests (`Playwright`):** Full-stack journeys for `apps/web` SSR (desktop & mobile viewports) and Vite UI builds for `apps/mobile` & `apps/desktop` against `apps/server`.
+- **E2E Tests (`Playwright`):** Full-stack journeys for `apps/web` SSR (desktop & mobile viewports) and Vite UI builds for `apps/mobile` & `apps/center` against `apps/server`.
 
 ---
 

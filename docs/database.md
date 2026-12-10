@@ -21,7 +21,7 @@
 - **Validation & Typing:** **`zod`** schemas as the single source of truth for:
   - Runtime document parsing / validation at the repository boundary
   - tRPC input/output contracts
-  - Shared TypeScript domain types across `apps/server`, `apps/web`, `apps/mobile`, and `apps/desktop`
+  - Shared TypeScript domain types across `apps/server`, `apps/web`, `apps/mobile`, and `apps/center`
 
 _(No ODM such as Mongoose will be used.)_
 

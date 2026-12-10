@@ -7,12 +7,12 @@
 
 ## 1. Scope & Selected SSR Approach
 
-- **SSR Scope:** Server-Side Rendering applies **exclusively to `apps/web`** (the customer-facing web application). `apps/mobile` and `apps/desktop` are Tauri applications rendered purely client-side inside their native WebViews.
+- **SSR Scope:** Server-Side Rendering applies **exclusively to `apps/web`** (the customer-facing web application). `apps/mobile` is a Tauri application rendered purely client-side inside native WebViews; `apps/center` is a client-only Vite SPA served as static assets by the unified server under `/center/*`.
 - **Selected SSR Stack (Option A):** **Custom Vite + SolidJS SSR + Hono** (`vite-plugin-solid` with `ssr: true`, `@solidjs/router`, and Solid's `renderToStringAsync` / `renderToStream`), served via a Hono HTTP entry point (`entry-server.tsx` / `entry-client.tsx`).
 
 ### Why Option A Was Chosen
 
-1. **100% stack parity across `apps/web`, `apps/mobile`, and `apps/desktop`:** All SolidJS frontends share the exact same Vite + SolidJS + `@solidjs/router` + Tailwind CSS + tRPC toolchain, without introducing SolidStart's Nitro or `"use server"` abstractions alongside `apps/server`.
+1. **100% stack parity across `apps/web`, `apps/mobile`, and `apps/center`:** All SolidJS frontends share the exact same Vite + SolidJS + `@solidjs/router` + Tailwind CSS + tRPC toolchain, without introducing SolidStart's Nitro or `"use server"` abstractions alongside `apps/server`.
 2. **SSR with Better Auth Cookies:** On initial request, the Hono SSR handler forwards/reads the `HttpOnly` session cookie so authenticated customer views render on the server without hydration flicker.
 3. **Full HTTP Control:** Clean integration with Hono middleware, caching headers, and Vite asset manifests.
 

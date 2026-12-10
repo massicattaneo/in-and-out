@@ -49,14 +49,14 @@ The monorepo hosts four primary applications:
 | **Server**  | `apps/server`   | All client apps              | Node.js, TypeScript, Hono.js, tRPC, MongoDB | Central API and business services for web, mobile, and desktop.                         |
 | **Web**     | `apps/web`      | Customers                    | SolidJS (SSR), Vite, Tailwind CSS           | Customer-facing web application with server-side rendering.                             |
 | **Mobile**  | `apps/mobile`   | Customers & Workers          | Tauri Mobile, SolidJS, Vite, Tailwind CSS   | Single native mobile app serving role-based views for both customers and staff/workers. |
-| **Desktop** | `apps/desktop`  | Beauty Center Staff / Admins | Tauri Desktop, SolidJS, Vite, Tailwind CSS  | Desktop application for managing the **3 beauty centers**.                              |
+| **Center**  | `apps/center`  | Beauty Center Staff / Admins | Client-only Vite SPA, SolidJS, Tailwind CSS | Browser app (served at `/center/*` by the unified server) for managing the **3 beauty centers**.                              |
 
 ### Key Application Characteristics
 
 - **Mobile-Friendly Web & Shared Customer UI:** `apps/web` is a mobile-friendly SolidJS SSR app (using custom Vite + SolidJS SSR + Hono, **SSR only for `apps/web`**). Because the customer experience in `apps/mobile` mirrors the mobile web experience, customer UI views, components, and tRPC client logic are shared between `apps/web` and `apps/mobile` via workspace packages — see [Web SSR & Hosting Design](./web-ssr.md).
 - **Unified Mobile App:** `apps/mobile` is a single Tauri Mobile application that dynamically renders shared customer views or worker views based on the authenticated user's role.
-- **Multi-Center Desktop App:** `apps/desktop` supports operations across the 3 beauty centers (location/center context and scoping to be designed during domain modeling).
-- **Shared End-to-End Types:** `apps/web`, `apps/mobile`, and `apps/desktop` consume the tRPC API exported by `apps/server`.
+- **Multi-Center Center App:** `apps/center` supports operations across the 3 beauty centers (location/center context and scoping to be designed during domain modeling).
+- **Shared End-to-End Types:** `apps/web`, `apps/mobile`, and `apps/center` consume the tRPC API exported by `apps/server`.
 
 ---
 
@@ -92,12 +92,12 @@ The following decisions are intentionally left open to be resolved step by step:
 2. **MongoDB Version & Data Layer (Decided)**
    - **Selected:** Direct connection to existing production MongoDB (3.6 / 3.7.x; `mongo:3.6.23` for local dev), official `mongodb` driver strictly pinned to `6.9.0` + `zod` (no ODM). See [database.md](./database.md).
 3. **Authentication & Authorization (Core Decided — Details TBD)**
-   - **Selected:** Better Auth (self-hosted in `apps/server`, MongoDB adapter, HttpOnly cookies for `apps/web` SSR + Bearer token plugin for `apps/mobile` & `apps/desktop`, Email+Password, OTP, Google/Apple OAuth, global customer accounts, multi-center worker/admin memberships). See [auth.md](./auth.md).
+   - **Selected:** Better Auth (self-hosted in `apps/server`, MongoDB adapter, HttpOnly cookies for `apps/web` SSR + Bearer token plugin for `apps/mobile` & `apps/center`, Email+Password, OTP, Google/Apple OAuth, global customer accounts, multi-center worker/admin memberships). See [auth.md](./auth.md).
    - **Remaining TBD:** Email vs. SMS OTP confirmation, email/SMTP transport, exact role matrix, and Tauri OAuth deep-link / secure storage setup.
 4. **SolidJS SSR & Web Hosting Architecture (Decided)**
    - **Selected:** Custom **Vite + SolidJS SSR + Hono** (SSR exclusively for `apps/web`; mobile-friendly design; customer UI shared with `apps/mobile` via SSR-safe packages), deployed separately from `apps/server` (separate EvenNode app or separate Node host, with cross-subdomain cookies or proxy + SSR `Cookie` forwarding). See [web-ssr.md](./web-ssr.md).
 5. **Tauri Version & Cross-Platform Strategy (Core Defined — Details TBD)**
-   - **Selected:** **Tauri v2** for `apps/mobile` (**iOS & Android**, with **remote push notifications** via APNs/FCM) and `apps/desktop` (**macOS & Windows** for the 3 beauty centers), client-side Vite + SolidJS + Tailwind SPAs, Better Auth Bearer tokens in OS secure storage, `tauri-plugin-deep-link` + `tauri-plugin-opener` (+ `tauri-plugin-single-instance` on desktop) for Google/Apple OAuth, and thin platform adapters so shared customer UI stays Tauri-agnostic. See [tauri.md](./tauri.md).
+   - **Selected:** **Tauri v2** for `apps/mobile` (**iOS & Android**, with **remote push notifications** via APNs/FCM) (`apps/center` is now a client-only Vite SPA served by the unified server at `/center/*`), client-side Vite + SolidJS + Tailwind SPAs, Better Auth Bearer tokens in OS secure storage, `tauri-plugin-deep-link` + `tauri-plugin-opener` for Google/Apple OAuth, and thin platform adapters so shared customer UI stays Tauri-agnostic. See [tauri.md](./tauri.md).
    - **Remaining TBD:** Signing/auto-updater, legacy hardware audit (from `../in-and-out-belleza`), push server SDK, and custom Rust keyring/deep-link vs. `tauri-plugin-better-auth`.
 6. **Monorepo Build, Hosting & Quality Tooling (Decided)**
    - **Selected:** Native `pnpm` workspaces + `catalog:` (no Turborepo), `packages/{domain,api-client,ui,customer-ui,tsconfig}`, ESLint flat config (`eslint-plugin-solid`) + Prettier (`prettier-plugin-tailwindcss`), Vitest `projects`, and standalone EvenNode deployment outputs for `apps/server` and `apps/web` (`process.env.PORT`, Node 24/26). See [monorepo.md](./monorepo.md).

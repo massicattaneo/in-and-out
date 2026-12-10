@@ -6,6 +6,7 @@ describe("createUnifiedApp", () => {
   it("routes API and media paths to apiApp and SSR/static routes to webHono", async () => {
     const apiApp = new Hono();
     apiApp.all("/trpc/*", (c) => c.json({ target: "api", path: c.req.path }));
+    apiApp.all("/trpc-desktop/*", (c) => c.json({ target: "api", path: c.req.path }));
     apiApp.all("/api/*", (c) => c.json({ target: "api", path: c.req.path }));
     apiApp.get("/google/drive/*", (c) => c.json({ target: "api", path: c.req.path }));
     apiApp.get("/uploads/*", (c) => c.json({ target: "api", path: c.req.path }));
@@ -13,7 +14,10 @@ describe("createUnifiedApp", () => {
     const webHono = new Hono();
     webHono.all("*", (c) => c.json({ target: "web", path: c.req.path }));
 
-    const unified = createUnifiedApp({ apiApp, webHono });
+    const centerHono = new Hono();
+    centerHono.all("*", (c) => c.json({ target: "center", path: c.req.path }));
+
+    const unified = createUnifiedApp({ apiApp, webHono, centerHono });
 
     const healthRes = await unified.request("http://localhost:3000/health");
     expect(healthRes.status).toBe(200);
@@ -21,6 +25,7 @@ describe("createUnifiedApp", () => {
 
     for (const apiPath of [
       "/trpc/health.check",
+      "/trpc-desktop/auth.me",
       "/api/auth/session",
       "/api/careers/apply",
       "/google/drive/treatments/cejas.jpg",
@@ -42,5 +47,14 @@ describe("createUnifiedApp", () => {
       expect(res.status).toBe(200);
       await expect(res.json()).resolves.toEqual({ target: "web", path: webPath });
     }
+
+    for (const centerPath of ["/center", "/center/", "/center/citas", "/center/assets/a.js"]) {
+      const res = await unified.request(`http://localhost:3000${centerPath}`);
+      expect(res.status).toBe(200);
+      await expect(res.json()).resolves.toEqual({ target: "center", path: centerPath });
+    }
+
+    const lookalike = await unified.request("http://localhost:3000/centers");
+    await expect(lookalike.json()).resolves.toEqual({ target: "web", path: "/centers" });
   });
 });

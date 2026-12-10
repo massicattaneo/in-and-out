@@ -6,7 +6,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [solidPlugin(), tailwindcss()],
   test: {
-    name: "desktop",
+    name: "center",
     include: ["src/**/*.test.tsx"],
     browser: {
       enabled: true,

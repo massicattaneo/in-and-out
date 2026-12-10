@@ -25,7 +25,7 @@ Authentication and session management will be handled by **Better Auth (`better-
 3. **OAuth Social Login**
    - **Google** (Google Cloud OAuth credentials)
    - **Apple** (Apple Developer Sign in with Apple credentials)
-   - _Note for Tauri (`apps/mobile` and `apps/desktop`):_ OAuth flows in native apps will use system browser + custom URL scheme / deep-link callback to exchange credentials cleanly without webview restrictions.
+   - _Note for Tauri (`apps/mobile`):_ OAuth flows in native apps will use system browser + custom URL scheme / deep-link callback to exchange credentials cleanly without webview restrictions.
 
 ---
 
@@ -37,7 +37,7 @@ Because our clients run in different environments, `apps/server` supports a **du
 | -------------- | --------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`     | SolidJS SSR (Browser)                   | **HttpOnly Cookies**                           | Allows the SSR server to read the session on initial request without hydration flicker, with CSRF protection.          |
 | `apps/mobile`  | Tauri Mobile (iOS / Android)            | **Bearer Token** (Better Auth `bearer` plugin) | Avoids cross-origin `WKWebView`/Android WebView cookie issues; token persisted in native secure storage / OS keychain. |
-| `apps/desktop` | Tauri Desktop (macOS / Windows / Linux) | **Bearer Token** (Better Auth `bearer` plugin) | Avoids custom-origin cookie issues; token persisted in OS keychain / secure Tauri storage.                             |
+| `apps/center` | Browser SPA (static, `/center/*`) | **Bearer Token** (Better Auth `bearer` plugin) | Same-origin API calls from the unified server; token persisted in `localStorage`.                             |
 
 ---
 
@@ -53,7 +53,7 @@ The platform serves **3 beauty centers**, with distinct account scoping by user 
 ### Workers & Center Staff / Admins
 
 - **Multi-center membership:** A worker or admin can operate in **one or more** of the 3 beauty centers (many-to-many user ↔ center relationship).
-- **Center-scoped authorization:** Permissions and operational views are scoped to the user's assigned centers (with an active center context when operating in `apps/mobile` worker views or `apps/desktop`).
+- **Center-scoped authorization:** Permissions and operational views are scoped to the user's assigned centers (with an active center context when operating in `apps/mobile` worker views or `apps/center`).
 - _Implementation note:_ Can be modeled with Better Auth's **Organization** plugin (mapping each beauty center as an organization with center-level roles such as `admin` / `worker`) or a dedicated `center_memberships` collection validated in tRPC middleware. Exact schema and role matrix to be finalized after reviewing `../in-and-out-belleza`.
 
 ---
@@ -63,5 +63,5 @@ The platform serves **3 beauty centers**, with distinct account scoping by user 
 - Confirm OTP delivery channel(s): **Email OTP only** vs. **Email + SMS OTP**.
 - Choose transactional email / SMTP transport for verification, password reset, and Email OTP.
 - Define exact role & permission matrix (`customer`, `worker`, `center_admin`, `super_admin` / owner) after auditing `../in-and-out-belleza`.
-- Define Tauri deep-link scheme and secure token storage plugin for `apps/mobile` and `apps/desktop`.
+- Define Tauri deep-link scheme and secure token storage plugin for `apps/mobile`.
 - Configure Better Auth rate limiting, session TTL, and token rotation policies.

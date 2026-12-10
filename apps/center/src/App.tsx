@@ -22,6 +22,20 @@ import { InicioPage } from "./pages/InicioPage";
 const DESKTOP_TOKEN_KEY = "inout_desktop_bearer_token";
 const OTP_DIGITS = [0, 1, 2, 3, 4, 5] as const;
 
+/** Router base derived from Vite `base` (e.g. "/center/" -> "/center"). */
+const ROUTER_BASE = import.meta.env.BASE_URL.replace(/\/+$/, "");
+
+/**
+ * API origin: explicit `VITE_API_URL` (dev against a separate API server), otherwise the
+ * same origin that serves the app (unified server serving the center build as static assets).
+ */
+function resolveDefaultApiBaseUrl(): string {
+  const fromEnv = import.meta.env.VITE_API_URL as string | undefined;
+  if (fromEnv) return fromEnv;
+  if (typeof window !== "undefined") return window.location.origin;
+  return "http://localhost:4000";
+}
+
 function readStoredToken(): string | null {
   try {
     return typeof localStorage !== "undefined" ? localStorage.getItem(DESKTOP_TOKEN_KEY) : null;
@@ -50,8 +64,7 @@ export interface DesktopAppProps {
 }
 
 export function DesktopApp(props: DesktopAppProps = {}) {
-  const apiBaseUrl = () =>
-    props.apiBaseUrl ?? import.meta.env.VITE_API_URL ?? "http://localhost:4000";
+  const apiBaseUrl = () => props.apiBaseUrl ?? resolveDefaultApiBaseUrl();
   const [bearerToken, setBearerToken] = createSignal<string | null>(readStoredToken());
 
   const desktopClient = createMemo<DesktopApiClient>(() => {
@@ -610,7 +623,11 @@ export function DesktopApp(props: DesktopAppProps = {}) {
   return (
     <Show
       when={props.initialUrl !== undefined}
-      fallback={<Router root={renderShell}>{renderRoutes()}</Router>}
+      fallback={
+        <Router base={ROUTER_BASE} root={renderShell}>
+          {renderRoutes()}
+        </Router>
+      }
     >
       {renderMemoryRouter()}
     </Show>
