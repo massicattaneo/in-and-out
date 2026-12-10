@@ -1799,10 +1799,37 @@ describe("desktopRouter", () => {
           };
         }
         if (name === "bookings-logs") {
+          const inRange = (value: unknown, range: { $gte: number; $lte: number }) =>
+            typeof value === "number" && value >= range.$gte && value <= range.$lte;
           return {
             insertOne: async (doc: Record<string, unknown>) => {
               bookingLogs.push(doc);
               return { insertedId: "log-1" };
+            },
+            aggregate: (pipeline: Array<Record<string, unknown>>) => {
+              const match = pipeline[0]?.$match as {
+                $or: [
+                  { "event.start": { $gte: number; $lte: number } },
+                  { previousStart: { $gte: number; $lte: number } },
+                ];
+              };
+              const [byStart, byPrevious] = match.$or;
+              const matched = bookingLogs.filter(
+                (log) =>
+                  inRange((log.event as { start?: unknown }).start, byStart["event.start"]) ||
+                  inRange(log.previousStart, byPrevious.previousStart),
+              );
+              const rows =
+                matched.length === 0
+                  ? []
+                  : [
+                      {
+                        _id: null,
+                        latest: Math.max(...matched.map((l) => Number(l.timestamp))),
+                        count: matched.length,
+                      },
+                    ];
+              return { toArray: async () => rows };
             },
           };
         }
@@ -1843,6 +1870,12 @@ describe("desktopRouter", () => {
     const dateStr = "2026-12-08";
     const start10 = madridLocalToUtcMs(dateStr, 10);
     const end11 = madridLocalToUtcMs(dateStr, 11);
+
+    // Empty day has a stable zero revision
+    await expect(adminCaller.bookings.dayRevision({ date: dateStr })).resolves.toEqual({
+      date: dateStr,
+      revision: "0-0",
+    });
 
     // Create booking with confirmation email
     const created = await adminCaller.bookings.create({
@@ -1932,6 +1965,36 @@ describe("desktopRouter", () => {
       skipCheckAvailability: false,
     });
     expect(updated.workerId).toBe("w-2");
+    expect(bookingLogs[2]?.previousStart).toBe(start10);
+
+    // Every logged change for the day bumps the revision; workers may poll it too
+    const revAfterUpdate = await workerCaller.bookings.dayRevision({ date: dateStr });
+    expect(revAfterUpdate.revision).toMatch(/^\d+-3$/);
+    await expect(adminCaller.bookings.dayRevision({ date: "2026-12-09" })).resolves.toEqual({
+      date: "2026-12-09",
+      revision: "0-0",
+    });
+
+    // Moving a booking to another day changes the revision of both days
+    const moved = await adminCaller.bookings.update({
+      id: note.id,
+      workerId: "w-1",
+      start: madridLocalToUtcMs("2026-12-09", 20.5),
+      end: madridLocalToUtcMs("2026-12-09", 21.5),
+      summary: "Llamar a proveedora",
+      label: "",
+      processId: 96,
+      clientId: "",
+      email: "",
+      treatments: [],
+      blockedWith: "",
+      skipCheckAvailability: true,
+    });
+    expect(moved.start).toBe(madridLocalToUtcMs("2026-12-09", 20.5));
+    expect((await adminCaller.bookings.dayRevision({ date: dateStr })).revision).toMatch(/-4$/);
+    expect((await adminCaller.bookings.dayRevision({ date: "2026-12-09" })).revision).toMatch(
+      /-1$/,
+    );
 
     // Upsert schedule exception for w-1
     await expect(
@@ -1970,8 +2033,9 @@ describe("desktopRouter", () => {
       "insert",
       "insert",
       "update",
+      "update",
       "delete",
     ]);
-    expect(bookingLogs[3]?.motivation).toBe("Carmen - cancelada por cliente");
+    expect(bookingLogs[4]?.motivation).toBe("Carmen - cancelada por cliente");
   });
 });

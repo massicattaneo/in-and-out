@@ -699,6 +699,12 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
             };
           }),
         },
+        dayRevision: {
+          query: vi.fn(async ({ date }: { date: string }) => ({
+            date,
+            revision: citasEvents.map((b) => `${b.id}@${b.start}`).join("|"),
+          })),
+        },
         byId: {
           query: vi.fn(async ({ id }: { id: string }) => {
             const found = citasEvents.find((b) => b.id === id);
@@ -1469,6 +1475,48 @@ describe("DesktopApp", () => {
       id: "book-1",
       motivation: "Maxi - cancelada",
     });
+  });
+
+  it("silently reloads the Citas grid when another center changes the day", async () => {
+    await page.viewport(1280, 800);
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[1]!, // Maxi admin
+    });
+
+    const screen = render(() => <DesktopApp desktopClient={desktopClient} initialUrl="/citas" />);
+    await expect.element(screen.getByText("Lucía Gómez")).toBeVisible();
+    const dayCallsBefore = vi.mocked(desktopClient.bookings.day.query).mock.calls.length;
+
+    // Unchanged revision: focusing the window must not refetch the day
+    window.dispatchEvent(new Event("focus"));
+    await expect
+      .poll(() => vi.mocked(desktopClient.bookings.dayRevision.query).mock.calls.length)
+      .toBeGreaterThan(1);
+    expect(vi.mocked(desktopClient.bookings.day.query).mock.calls.length).toBe(dayCallsBefore);
+
+    // Simulate a booking created from another center, then regain focus
+    const todayStr = getAdminMadridParts(Date.now()).dateStr;
+    await desktopClient.bookings.create.mutate({
+      workerId: "w-2",
+      start: adminMadridHourToUtcMs(todayStr, 17),
+      end: adminMadridHourToUtcMs(todayStr, 18),
+      summary: "Reservada en otro centro",
+      label: "",
+      processId: 98,
+      clientId: "",
+      email: "",
+      treatments: [],
+      blockedWith: "",
+      sendConfirmationEmail: false,
+      skipCheckAvailability: true,
+    });
+    window.dispatchEvent(new Event("focus"));
+
+    await expect.element(screen.getByText("Reservada en otro centro")).toBeVisible();
+    expect(vi.mocked(desktopClient.bookings.day.query).mock.calls.length).toBe(dayCallsBefore + 1);
+    // Grid stayed mounted: no loading placeholder during the background refresh
+    expect(screen.getByText("Cargando citas...").query()).toBeNull();
   });
 
   it("creates a booking via CitasDetailPage with client, treatment, duration, and confirmation email", async () => {

@@ -12,6 +12,7 @@ import {
   desktopBookingProcessSchema,
   desktopBookingPromotionSchema,
   desktopBookingsDayResponseSchema,
+  desktopBookingsDayRevisionResponseSchema,
   desktopBookingTreatmentSchema,
   desktopBookingWorkerSchema,
   equipmentDocSchema,
@@ -31,6 +32,7 @@ import {
   type DesktopBookingEvent,
   type DesktopBookingExceptionInput,
   type DesktopBookingsDayResponse,
+  type DesktopBookingsDayRevisionResponse,
   type DesktopBookingTreatment,
   type DesktopBookingUpdateInput,
   type DesktopUser,
@@ -577,6 +579,54 @@ export async function fetchDesktopBookingsDay(
 }
 
 /** Fetches a single booking by ID for the booking detail editor (`/citas/:workerId/:eventId`). */
+const BOOKINGS_LOGS_COLLECTION = "bookings-logs";
+
+/**
+ * Ensures the indexes backing {@link fetchDesktopBookingsDayRevision}. Built in the
+ * background so the legacy `bookings-logs` collection is never locked (Mongo 3.6).
+ */
+export async function ensureDesktopBookingsIndexes(db: Db): Promise<void> {
+  const logs = db.collection(BOOKINGS_LOGS_COLLECTION);
+  await Promise.all([
+    logs.createIndex(
+      { "event.start": 1, timestamp: -1 },
+      { name: "event_start_timestamp", background: true },
+    ),
+    logs.createIndex(
+      { previousStart: 1, timestamp: -1 },
+      { name: "previous_start_timestamp", background: true, sparse: true },
+    ),
+  ]);
+}
+
+/**
+ * Returns an opaque revision for a Citas day: `<latest log timestamp>-<log count>` over
+ * every `bookings-logs` entry whose booking starts (or started, for moves) that day.
+ * Any create/update/delete from desktop or web changes it, so clients can poll this
+ * cheaply and reload the full day only when it differs.
+ */
+export async function fetchDesktopBookingsDayRevision(
+  db: Db,
+  dateStr: string,
+): Promise<DesktopBookingsDayRevisionResponse> {
+  const { dayStartMs, dayEndMs } = getMadridDayRange(dateStr);
+  const range = { $gte: dayStartMs, $lte: dayEndMs };
+  const [summary] = await db
+    .collection(BOOKINGS_LOGS_COLLECTION)
+    .aggregate<{ latest: unknown; count: unknown }>([
+      { $match: { $or: [{ "event.start": range }, { previousStart: range }] } },
+      { $group: { _id: null, latest: { $max: "$timestamp" }, count: { $sum: 1 } } },
+    ])
+    .toArray();
+
+  const latest = typeof summary?.latest === "number" ? summary.latest : 0;
+  const count = typeof summary?.count === "number" ? summary.count : 0;
+  return desktopBookingsDayRevisionResponseSchema.parse({
+    date: dateStr,
+    revision: `${latest}-${count}`,
+  });
+}
+
 export function fetchDesktopBookingById(
   db: Db,
   input: DesktopBookingByIdInput,
@@ -942,6 +992,9 @@ export function updateDesktopBooking(
           .updateOne(buildMongoIdFilter(input.id), { $set: updates });
 
         const merged = { ...row, ...updates, _id: existingId };
+        // Keep the original start so the day the booking was moved away from also sees a new revision.
+        const previousStart =
+          typeof row.start === "number" && row.start !== updates.start ? row.start : undefined;
         await db
           .collection("bookings-logs")
           .insertOne({
@@ -949,6 +1002,7 @@ export function updateDesktopBooking(
             action: "update",
             source: "admin",
             event: merged,
+            ...(previousStart !== undefined ? { previousStart } : {}),
             session: buildBookingLogSession(desktopUser),
           })
           .catch(() => {});

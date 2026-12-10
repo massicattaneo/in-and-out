@@ -6,6 +6,7 @@ import { createAuthMailer } from "./auth/mailer.js";
 import { loadServerEnv, type ServerEnv } from "./config/env.js";
 import { connectMongo } from "./db/mongo.js";
 import { createSabadellClient } from "./payments/sabadell.js";
+import { ensureDesktopBookingsIndexes } from "./repositories/desktopBookings.js";
 
 export interface BootstrapServerOptions {
   portOverride?: number;
@@ -38,6 +39,10 @@ export async function createConfiguredServer(
   };
 
   const { client, db } = await connectMongo(env.mongoUri, env.mongoDbName);
+  // Best-effort and non-blocking: startup must not wait for (or fail on) index builds.
+  void ensureDesktopBookingsIndexes(db).catch((error: unknown) => {
+    console.warn("Failed to ensure bookings-logs indexes:", error);
+  });
   const mailer = createAuthMailer({
     host: env.smtpHost,
     port: env.smtpPort,

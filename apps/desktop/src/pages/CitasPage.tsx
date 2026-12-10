@@ -17,11 +17,7 @@ import { CashEntryModal } from "./CashEntryModal";
 import { formatClientPhone } from "./ClientSearchRail";
 import { DesktopModal } from "./DesktopModal";
 import { MiniCalendar } from "./MiniCalendar";
-import {
-  getMadridDateTimeParts,
-  getTodayMadridDateStr,
-  isValidDateStr,
-} from "./cashDateUtils";
+import { getMadridDateTimeParts, getTodayMadridDateStr, isValidDateStr } from "./cashDateUtils";
 import {
   addDaysToDateStr,
   EXCEPTION_HOUR_SLOTS,
@@ -33,6 +29,8 @@ import {
 } from "./citasUtils";
 
 const VISIBLE_CENTERS_STORAGE_KEY = "in-and-out-desktop.visible-centers";
+/** How often the Citas grid checks whether another center changed the selected day. */
+const REVISION_POLL_MS = 5_000;
 
 function readStoredVisibleCenters(): string[] {
   try {
@@ -125,24 +123,49 @@ export function CitasPage(props: CitasPageProps) {
   } | null>(null);
 
   let dayRequestSeq = 0;
+  /** Revision of the day currently rendered; compared against `bookings.dayRevision` polls. */
+  let loadedRevision: { date: string; revision: string } | null = null;
 
-  const loadDay = async (dateStr: string) => {
-    const seq = ++dayRequestSeq;
-    setLoading(true);
-    setError(null);
+  const fetchDayRevision = async (dateStr: string): Promise<string | null> => {
     try {
+      const res = await props.desktopClient.bookings.dayRevision.query({ date: dateStr });
+      return res.revision;
+    } catch {
+      return null;
+    }
+  };
+
+  /**
+   * Loads a day. `silent` refreshes in place (no spinner, no error banner) so background
+   * updates never unmount the grid or reset scroll. The revision is fetched before the
+   * day so any change racing with the load is picked up by the next poll.
+   */
+  const loadDay = async (
+    dateStr: string,
+    options: { silent?: boolean; revision?: string } = {},
+  ) => {
+    const seq = ++dayRequestSeq;
+    if (!options.silent) {
+      setLoading(true);
+      setError(null);
+    }
+    try {
+      const revision = options.revision ?? (await fetchDayRevision(dateStr));
+      if (seq !== dayRequestSeq) return;
       const res = await props.desktopClient.bookings.day.query({ date: dateStr });
       if (seq !== dayRequestSeq) return;
       setDayData(res);
+      if (options.silent) setError(null);
+      loadedRevision = revision === null ? null : { date: dateStr, revision };
       if (!props.isWorker && visibleCenters().length === 0 && res.allowedCenterIds.length > 0) {
         setVisibleCenters(res.allowedCenterIds);
         writeStoredVisibleCenters(res.allowedCenterIds);
       }
     } catch (err) {
-      if (seq !== dayRequestSeq) return;
+      if (seq !== dayRequestSeq || options.silent) return;
       setError(err instanceof Error ? err.message : "No se pudieron cargar las citas del día");
     } finally {
-      if (seq === dayRequestSeq) {
+      if (seq === dayRequestSeq && !options.silent) {
         setLoading(false);
       }
     }
@@ -160,15 +183,47 @@ export function CitasPage(props: CitasPageProps) {
   const anyModalOpen = () =>
     Boolean(
       menuEvent() ||
-        noteModal() ||
-        exceptionModal() ||
-        holidayModalWorker() ||
-        deleteTarget() ||
-        cashModalState()?.open,
+      noteModal() ||
+      exceptionModal() ||
+      holidayModalWorker() ||
+      deleteTarget() ||
+      cashModalState()?.open,
     );
+
+  let revisionCheckInFlight = false;
+
+  /**
+   * Polls the day revision and silently reloads when another center (or the web) changed
+   * it. Skipped while hidden, loading, dragging or with a modal open; the pending change
+   * is picked up on the next tick once the user is done.
+   */
+  const checkForRemoteChanges = async () => {
+    if (revisionCheckInFlight) return;
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+    if (loading() || !dayData() || anyModalOpen() || dragProcess() || draggingEvent()) return;
+
+    const dateStr = selectedDate();
+    revisionCheckInFlight = true;
+    try {
+      const revision = await fetchDayRevision(dateStr);
+      if (revision === null || dateStr !== selectedDate()) return;
+      if (loadedRevision?.date === dateStr && loadedRevision.revision === revision) return;
+      if (anyModalOpen() || dragProcess() || draggingEvent()) return;
+      await loadDay(dateStr, { silent: true, revision });
+    } finally {
+      revisionCheckInFlight = false;
+    }
+  };
 
   onMount(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 60_000);
+    const revisionTimer = setInterval(() => void checkForRemoteChanges(), REVISION_POLL_MS);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void checkForRemoteChanges();
+    };
+    const onWindowFocus = () => void checkForRemoteChanges();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("focus", onWindowFocus);
     const mq =
       typeof window !== "undefined" && typeof window.matchMedia === "function"
         ? window.matchMedia("(max-width: 767px)")
@@ -204,6 +259,9 @@ export function CitasPage(props: CitasPageProps) {
     document.addEventListener("keydown", handleKeyDown);
     onCleanup(() => {
       clearInterval(timer);
+      clearInterval(revisionTimer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("focus", onWindowFocus);
       mq?.removeEventListener("change", onMqChange);
       document.removeEventListener("keydown", handleKeyDown);
     });
@@ -586,7 +644,7 @@ export function CitasPage(props: CitasPageProps) {
     event.preventDefault();
     const target = deleteTarget();
     const motivation = deleteMotivation().trim();
-    if (!target || !motivation || deleteBusy()) return;
+    if (!target || deleteBusy()) return;
     setDeleteBusy(true);
     try {
       await props.desktopClient.bookings.delete.mutate({
@@ -620,7 +678,9 @@ export function CitasPage(props: CitasPageProps) {
     const worker = data.workers.find((w) => w.id === ev.workerId);
     const shift = worker ? data.dayShifts.find((s) => s.workerIndex === worker.index) : undefined;
     const center = shift ? data.centers.find((c) => c.index === shift.centerIndex) : undefined;
-    const defaultCenterId = (center?.id ?? data.editableCenters[0]?.id ?? "salitre") as LegacyCenterId;
+    const defaultCenterId = (center?.id ??
+      data.editableCenters[0]?.id ??
+      "salitre") as LegacyCenterId;
 
     const clientSummary: DesktopClientSummary | null = ev.clientId
       ? {
@@ -703,24 +763,24 @@ export function CitasPage(props: CitasPageProps) {
                   when={draggingEvent()}
                   fallback={
                     <div aria-label="Procesos" class="flex flex-wrap gap-1.5">
-                        <For each={data().processes}>
-                          {(proc) => (
-                            <span
-                              draggable={true}
-                              onDragStart={(e) => {
-                                e.dataTransfer?.setData("text/plain", String(proc.processId));
-                                setDragProcess(proc);
-                              }}
-                              onDragEnd={() => {
-                                setDragProcess(null);
-                              }}
-                              title={proc.summary}
-                              class={`inline-flex cursor-grab items-center rounded-full px-2.5 py-1 text-[11px] font-medium shadow-xs active:cursor-grabbing process-color-${proc.processId}`}
-                            >
-                              {proc.summary}
-                            </span>
-                          )}
-                        </For>
+                      <For each={data().processes}>
+                        {(proc) => (
+                          <span
+                            draggable={true}
+                            onDragStart={(e) => {
+                              e.dataTransfer?.setData("text/plain", String(proc.processId));
+                              setDragProcess(proc);
+                            }}
+                            onDragEnd={() => {
+                              setDragProcess(null);
+                            }}
+                            title={proc.summary}
+                            class={`inline-flex cursor-grab items-center rounded-full px-2.5 py-1 text-[11px] font-medium shadow-xs active:cursor-grabbing process-color-${proc.processId}`}
+                          >
+                            {proc.summary}
+                          </span>
+                        )}
+                      </For>
                     </div>
                   }
                 >
@@ -1058,7 +1118,10 @@ export function CitasPage(props: CitasPageProps) {
 
               <div class="grid grid-cols-2 gap-3">
                 <div>
-                  <label for="citas-exception-from" class="block text-xs font-medium text-stone-700">
+                  <label
+                    for="citas-exception-from"
+                    class="block text-xs font-medium text-stone-700"
+                  >
                     DESDE
                   </label>
                   <select
@@ -1189,15 +1252,12 @@ export function CitasPage(props: CitasPageProps) {
         onClose={() => setDeleteTarget(null)}
       >
         <form class="space-y-3.5 p-5" onSubmit={(e) => void handleConfirmDelete(e)}>
-          <p class="text-xs text-stone-600">
-            Añade tu nombre y mas detalles para eliminar la cita
-          </p>
+          <p class="text-xs text-stone-600">Añade tu nombre y mas detalles para eliminar la cita</p>
           <input
             type="text"
             aria-label="Detalles"
             placeholder="Detalles"
             autofocus
-            required
             value={deleteMotivation()}
             onInput={(e) => setDeleteMotivation(e.currentTarget.value)}
             disabled={deleteBusy()}
@@ -1214,7 +1274,7 @@ export function CitasPage(props: CitasPageProps) {
             </button>
             <button
               type="submit"
-              disabled={deleteBusy() || !deleteMotivation().trim()}
+              disabled={deleteBusy()}
               class="cursor-pointer rounded-lg bg-rose-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
             >
               {deleteBusy() ? "Eliminando..." : "Eliminar"}

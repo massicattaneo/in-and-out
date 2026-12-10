@@ -149,6 +149,18 @@ export const desktopBookingsDayResponseSchema = z.object({
 });
 export type DesktopBookingsDayResponse = z.infer<typeof desktopBookingsDayResponseSchema>;
 
+/**
+ * Lightweight change marker for a Citas day, derived from `bookings-logs`.
+ * Opaque to clients: compare for equality only and reload the day when it changes.
+ */
+export const desktopBookingsDayRevisionResponseSchema = z.object({
+  date: desktopBookingDateSchema,
+  revision: z.string(),
+});
+export type DesktopBookingsDayRevisionResponse = z.infer<
+  typeof desktopBookingsDayRevisionResponseSchema
+>;
+
 export const desktopBookingByIdInputSchema = z.object({
   id: z.string().trim().min(1),
 });

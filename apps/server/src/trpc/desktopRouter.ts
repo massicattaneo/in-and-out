@@ -81,6 +81,7 @@ import {
   deleteDesktopBooking,
   fetchDesktopBookingById,
   fetchDesktopBookingsDay,
+  fetchDesktopBookingsDayRevision,
   updateDesktopBooking,
   upsertDesktopCalendarException,
 } from "../repositories/desktopBookings.js";
@@ -564,6 +565,23 @@ export const desktopRouter = router({
             })
             .run()
             .map(({ bookingsDay }) => bookingsDay),
+        );
+      }),
+    dayRevision: desktopStaffProcedure
+      .input(desktopBookingsDayInputSchema)
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "bookingsDayRevision",
+              execute: ({ mongodb }) =>
+                fromMongoPromise(
+                  fetchDesktopBookingsDayRevision(mongodb, input.date),
+                  "Failed to load day revision",
+                ),
+            })
+            .run()
+            .map(({ bookingsDayRevision }) => bookingsDayRevision),
         );
       }),
     byId: desktopCenterProcedure
