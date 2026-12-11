@@ -14,6 +14,8 @@ import {
 } from "@solidjs/router";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { AjustesPage } from "./pages/AjustesPage";
+import { BeautyPartiesPage } from "./pages/BeautyPartiesPage";
+import { BonosPage } from "./pages/BonosPage";
 import { CalendarioPage } from "./pages/CalendarioPage";
 import { CentrosPage } from "./pages/CentrosPage";
 import { CierresPage } from "./pages/CierresPage";
@@ -21,7 +23,9 @@ import { CitasRapidasPage } from "./pages/CitasRapidasPage";
 import { EmpleadosPage } from "./pages/EmpleadosPage";
 import { EquiposPage } from "./pages/EquiposPage";
 import { HomePage } from "./pages/HomePage";
+import { NovedadesPage } from "./pages/NovedadesPage";
 import { ProductosPage } from "./pages/ProductosPage";
+import { PromocionesPage } from "./pages/PromocionesPage";
 import { TratamientosPage } from "./pages/TratamientosPage";
 
 /** Separate from center and worker keys: all apps share the same origin on the unified server. */
@@ -126,6 +130,15 @@ export function AdminApp(props: AdminAppProps = {}) {
       items: [
         { href: "/tratamientos", label: "Tratamientos" },
         { href: "/productos", label: "Productos" },
+        { href: "/bonos", label: "Bonos" },
+        { href: "/beauty-parties", label: "Beauty Parties" },
+      ],
+    },
+    {
+      label: "Marketing",
+      items: [
+        { href: "/promociones", label: "Promociones" },
+        { href: "/novedades", label: "Novedades" },
       ],
     },
   ];
@@ -678,6 +691,28 @@ export function AdminApp(props: AdminAppProps = {}) {
       getBearerToken={() => bearerToken()}
     />
   );
+  const BonosShell = () => <BonosPage adminClient={adminClient()} />;
+  const BeautyPartiesShell = () => (
+    <BeautyPartiesPage
+      adminClient={adminClient()}
+      apiBaseUrl={apiBaseUrl()}
+      getBearerToken={() => bearerToken()}
+    />
+  );
+  const PromocionesShell = () => (
+    <PromocionesPage
+      adminClient={adminClient()}
+      apiBaseUrl={apiBaseUrl()}
+      getBearerToken={() => bearerToken()}
+    />
+  );
+  const NovedadesShell = () => (
+    <NovedadesPage
+      adminClient={adminClient()}
+      apiBaseUrl={apiBaseUrl()}
+      getBearerToken={() => bearerToken()}
+    />
+  );
   const AjustesShell = () => <AjustesPage adminClient={adminClient()} />;
 
   const renderRoutes = () => (
@@ -691,6 +726,10 @@ export function AdminApp(props: AdminAppProps = {}) {
       <Route path="/citas-rapidas" component={CitasRapidasShell} />
       <Route path="/tratamientos" component={TratamientosShell} />
       <Route path="/productos" component={ProductosShell} />
+      <Route path="/bonos" component={BonosShell} />
+      <Route path="/beauty-parties" component={BeautyPartiesShell} />
+      <Route path="/promociones" component={PromocionesShell} />
+      <Route path="/novedades" component={NovedadesShell} />
       <Route path="/ajustes" component={AjustesShell} />
       <Route path="*" component={() => <Navigate href="/" />} />
     </>

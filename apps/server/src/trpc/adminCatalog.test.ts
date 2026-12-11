@@ -294,4 +294,68 @@ describe("adminRouter treatments & products procedures", () => {
     const afterDelete = await caller.products.list();
     expect(afterDelete.products).toHaveLength(1);
   });
+
+  it("supports full CRUD on bonuses (TAR codes), beautyParties (BEA), promotions (PROM), and news (NOV)", async () => {
+    const db = createInMemoryCatalogDb();
+    const caller = await createAdminCaller(db, true);
+
+    // Bonuses
+    const bonus = await caller.bonuses.create({
+      title: "Bono 5 Indiba",
+      description: "<p>Pack 5 sesiones</p>",
+      price: 280,
+      credit: 0,
+      position: 1,
+      fromDate: "2026-01-01",
+      toDate: "2026-12-31",
+      treatments: [{ id: "TRT-1", quantity: 5 }],
+      translations: { en: { title: "5 Indiba Pack", description: "<p>5 sessions</p>" } },
+    });
+    expect(bonus.id).toBe("TAR-1");
+    expect(bonus.treatments).toEqual([{ id: "TRT-1", quantity: 5 }]);
+
+    // Beauty Parties
+    const bp = await caller.beautyParties.create({
+      title: "Beauty Party Gold",
+      price: 199,
+      photo: "/uploads/beauty-parties/gold.webp",
+      description: "<p>Evento privado</p>",
+    });
+    expect(bp.id).toBe("BEA-1");
+
+    // Promotions
+    const promoListBefore = await caller.promotions.list();
+    expect(promoListBefore.targets.length).toBeGreaterThanOrEqual(3); // TRT-1, PRD-1, TAR-1
+
+    const promo = await caller.promotions.create({
+      title: "Promo Verano",
+      description: "<p>20% descuento</p>",
+      photo: "/uploads/promotions/verano.webp",
+      fromDate: "2026-06-01",
+      toDate: "2026-08-31",
+      discounts: [{ id: "TRT-1", quantity: 1, multiplier: 0.8, operator: "or" }],
+    });
+    expect(promo.id).toBe("PROM-1");
+
+    // News
+    const newsItem = await caller.news.create({
+      title: "Nueva tecnología Indiba",
+      description: "<p>Ya disponible</p>",
+      photo: "/uploads/news/indiba.webp",
+      dateStr: "2026-05-15",
+    });
+    expect(newsItem.id).toBe("NOV-1");
+    expect(newsItem.dateStr).toBe("2026-05-15");
+
+    // Soft-deletes
+    await caller.bonuses.delete({ id: "TAR-1" });
+    await caller.beautyParties.delete({ id: "BEA-1" });
+    await caller.promotions.delete({ id: "PROM-1" });
+    await caller.news.delete({ id: "NOV-1" });
+
+    expect((await caller.bonuses.list()).bonuses).toHaveLength(0);
+    expect((await caller.beautyParties.list()).beautyParties).toHaveLength(0);
+    expect((await caller.promotions.list()).promotions).toHaveLength(0);
+    expect((await caller.news.list()).news).toHaveLength(0);
+  });
 });

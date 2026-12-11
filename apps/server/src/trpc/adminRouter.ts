@@ -4,19 +4,27 @@ import {
   adminWorktimeSummaryInputSchema,
   apiError,
   cloneAdminCalendarInputSchema,
+  createAdminBeautyPartyInputSchema,
+  createAdminBonusInputSchema,
   createAdminCalendarInputSchema,
   createAdminEquipmentInputSchema,
+  createAdminNewsInputSchema,
   createAdminProcessInputSchema,
   createAdminProductInputSchema,
+  createAdminPromotionInputSchema,
   createAdminTreatmentInputSchema,
   createAdminWorkerInputSchema,
   createCenterClosureInputSchema,
   createWorkerAbsenceInputSchema,
   createWorkerHolidayInputSchema,
+  deleteAdminBeautyPartyInputSchema,
+  deleteAdminBonusInputSchema,
   deleteAdminCalendarInputSchema,
   deleteAdminEquipmentInputSchema,
+  deleteAdminNewsInputSchema,
   deleteAdminProcessInputSchema,
   deleteAdminProductInputSchema,
+  deleteAdminPromotionInputSchema,
   deleteAdminTreatmentInputSchema,
   deleteAdminWorkerInputSchema,
   deleteClosureInputSchema,
@@ -29,11 +37,15 @@ import {
   listAdminWorkersInputSchema,
   listWorkerHolidaysInputSchema,
   unwrapOrThrowTRPC,
+  updateAdminBeautyPartyInputSchema,
+  updateAdminBonusInputSchema,
   updateAdminCalendarInputSchema,
   updateAdminCenterInputSchema,
   updateAdminEquipmentInputSchema,
+  updateAdminNewsInputSchema,
   updateAdminProcessInputSchema,
   updateAdminProductInputSchema,
+  updateAdminPromotionInputSchema,
   updateAdminSettingsInputSchema,
   updateAdminTreatmentInputSchema,
   updateAdminWorkerInputSchema,
@@ -43,6 +55,18 @@ import {
 } from "@in-and-out/domain";
 import { errAsync } from "neverthrow";
 import { createDesktopSessionTokenService } from "../auth/desktopSessionToken.js";
+import {
+  createAdminBeautyParty,
+  listAdminBeautyParties,
+  softDeleteAdminBeautyParty,
+  updateAdminBeautyParty,
+} from "../repositories/adminBeautyParties.js";
+import {
+  createAdminBonus,
+  listAdminBonuses,
+  softDeleteAdminBonus,
+  updateAdminBonus,
+} from "../repositories/adminBonuses.js";
 import {
   cloneAdminCalendar,
   createAdminCalendar,
@@ -58,6 +82,12 @@ import {
   updateAdminEquipment,
 } from "../repositories/adminEquipments.js";
 import {
+  createAdminNews,
+  listAdminNews,
+  softDeleteAdminNews,
+  updateAdminNews,
+} from "../repositories/adminNews.js";
+import {
   createAdminProcess,
   listAdminProcesses,
   softDeleteAdminProcess,
@@ -69,6 +99,12 @@ import {
   softDeleteAdminProduct,
   updateAdminProduct,
 } from "../repositories/adminProducts.js";
+import {
+  createAdminPromotion,
+  listAdminPromotions,
+  softDeleteAdminPromotion,
+  updateAdminPromotion,
+} from "../repositories/adminPromotions.js";
 import {
   createAdminTreatment,
   listAdminTreatments,
@@ -831,6 +867,218 @@ export const adminRouter = router({
             })
             .run()
             .map(({ deletedProduct }) => deletedProduct),
+        );
+      }),
+  }),
+  bonuses: router({
+    list: desktopAdminProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "bonuses",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(listAdminBonuses(mongodb), "Failed to load bonuses"),
+          })
+          .run()
+          .map(({ bonuses }) => bonuses),
+      );
+    }),
+    create: desktopAdminProcedure
+      .input(createAdminBonusInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "bonus",
+              execute: ({ mongodb }) => createAdminBonus(mongodb, input),
+            })
+            .run()
+            .map(({ bonus }) => bonus),
+        );
+      }),
+    update: desktopAdminProcedure
+      .input(updateAdminBonusInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "bonus",
+              execute: ({ mongodb }) => updateAdminBonus(mongodb, input),
+            })
+            .run()
+            .map(({ bonus }) => bonus),
+        );
+      }),
+    delete: desktopAdminProcedure
+      .input(deleteAdminBonusInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "deletedBonus",
+              execute: ({ mongodb }) => softDeleteAdminBonus(mongodb, input),
+            })
+            .run()
+            .map(({ deletedBonus }) => deletedBonus),
+        );
+      }),
+  }),
+  beautyParties: router({
+    list: desktopAdminProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "beautyParties",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(listAdminBeautyParties(mongodb), "Failed to load beauty parties"),
+          })
+          .run()
+          .map(({ beautyParties }) => beautyParties),
+      );
+    }),
+    create: desktopAdminProcedure
+      .input(createAdminBeautyPartyInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "beautyParty",
+              execute: ({ mongodb }) => createAdminBeautyParty(mongodb, input),
+            })
+            .run()
+            .map(({ beautyParty }) => beautyParty),
+        );
+      }),
+    update: desktopAdminProcedure
+      .input(updateAdminBeautyPartyInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "beautyParty",
+              execute: ({ mongodb }) => updateAdminBeautyParty(mongodb, input),
+            })
+            .run()
+            .map(({ beautyParty }) => beautyParty),
+        );
+      }),
+    delete: desktopAdminProcedure
+      .input(deleteAdminBeautyPartyInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "deletedBeautyParty",
+              execute: ({ mongodb }) => softDeleteAdminBeautyParty(mongodb, input),
+            })
+            .run()
+            .map(({ deletedBeautyParty }) => deletedBeautyParty),
+        );
+      }),
+  }),
+  promotions: router({
+    list: desktopAdminProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "promotions",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(listAdminPromotions(mongodb), "Failed to load promotions"),
+          })
+          .run()
+          .map(({ promotions }) => promotions),
+      );
+    }),
+    create: desktopAdminProcedure
+      .input(createAdminPromotionInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "promotion",
+              execute: ({ mongodb }) => createAdminPromotion(mongodb, input),
+            })
+            .run()
+            .map(({ promotion }) => promotion),
+        );
+      }),
+    update: desktopAdminProcedure
+      .input(updateAdminPromotionInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "promotion",
+              execute: ({ mongodb }) => updateAdminPromotion(mongodb, input),
+            })
+            .run()
+            .map(({ promotion }) => promotion),
+        );
+      }),
+    delete: desktopAdminProcedure
+      .input(deleteAdminPromotionInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "deletedPromotion",
+              execute: ({ mongodb }) => softDeleteAdminPromotion(mongodb, input),
+            })
+            .run()
+            .map(({ deletedPromotion }) => deletedPromotion),
+        );
+      }),
+  }),
+  news: router({
+    list: desktopAdminProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "news",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(listAdminNews(mongodb), "Failed to load news"),
+          })
+          .run()
+          .map(({ news }) => news),
+      );
+    }),
+    create: desktopAdminProcedure
+      .input(createAdminNewsInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "newsItem",
+              execute: ({ mongodb }) => createAdminNews(mongodb, input),
+            })
+            .run()
+            .map(({ newsItem }) => newsItem),
+        );
+      }),
+    update: desktopAdminProcedure
+      .input(updateAdminNewsInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "newsItem",
+              execute: ({ mongodb }) => updateAdminNews(mongodb, input),
+            })
+            .run()
+            .map(({ newsItem }) => newsItem),
+        );
+      }),
+    delete: desktopAdminProcedure
+      .input(deleteAdminNewsInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "deletedNews",
+              execute: ({ mongodb }) => softDeleteAdminNews(mongodb, input),
+            })
+            .run()
+            .map(({ deletedNews }) => deletedNews),
         );
       }),
   }),

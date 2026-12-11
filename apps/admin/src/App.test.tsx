@@ -1,12 +1,16 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
 import type {
+  AdminBeautyPartyDetail,
+  AdminBonusDetail,
   AdminCalendarDetail,
   AdminCenterDetail,
   AdminClosureItem,
   AdminEquipmentDetail,
   AdminHolidaySummaryOutput,
+  AdminNewsDetail,
   AdminProcessDetail,
   AdminProductDetail,
+  AdminPromotionDetail,
   AdminSettingsOutput,
   AdminTreatmentDetail,
   AdminWorkerDetail,
@@ -230,6 +234,55 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
       online: true,
       available: true,
       created: 1700000000000,
+    },
+  ];
+  let adminBonuses: AdminBonusDetail[] = [
+    {
+      id: "TAR-1",
+      position: 1,
+      title: "Bono 5 Indiba",
+      description: "<p>Pack 5</p>",
+      price: 280,
+      credit: 0,
+      from: Date.UTC(2026, 0, 1),
+      to: Date.UTC(2026, 11, 31),
+      fromDate: "2026-01-01",
+      toDate: "2026-12-31",
+      treatments: [{ id: "TRT-1", quantity: 5 }],
+    },
+  ];
+  let adminBeautyParties: AdminBeautyPartyDetail[] = [
+    {
+      id: "BEA-1",
+      title: "Beauty Party Gold",
+      price: 199,
+      photo: "",
+      description: "<p>Gold</p>",
+      created: 1700000000000,
+    },
+  ];
+  let adminPromotions: AdminPromotionDetail[] = [
+    {
+      id: "PROM-1",
+      title: "Promo Verano",
+      description: "<p>Verano</p>",
+      photo: "",
+      from: Date.UTC(2026, 5, 1),
+      to: Date.UTC(2026, 7, 31),
+      fromDate: "2026-06-01",
+      toDate: "2026-08-31",
+      discounts: [{ id: "TRT-1", quantity: 1, multiplier: 0.8, operator: "and" }],
+      created: 1700000000000,
+    },
+  ];
+  let adminNews: AdminNewsDetail[] = [
+    {
+      id: "NOV-1",
+      title: "Nueva tecnología Indiba",
+      description: "<p>Ya disponible</p>",
+      photo: "",
+      date: Date.UTC(2026, 4, 15),
+      dateStr: "2026-05-15",
     },
   ];
   let workers: AdminWorkerDetail[] = [
@@ -814,6 +867,152 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
         }),
       },
     },
+    bonuses: {
+      list: {
+        query: vi.fn(async () => ({
+          bonuses: adminBonuses,
+          treatments: [{ id: "TRT-1" as const, type: "Facial", title: "Indiba Facial", price: 65 }],
+        })),
+      },
+      create: {
+        mutate: vi.fn(async (input: Omit<AdminBonusDetail, "id" | "from" | "to">) => {
+          const created: AdminBonusDetail = {
+            ...input,
+            id: `TAR-${adminBonuses.length + 1}` as AdminBonusDetail["id"],
+            from: Date.parse(input.fromDate),
+            to: Date.parse(input.toDate),
+          };
+          adminBonuses = [...adminBonuses, created];
+          return created;
+        }),
+      },
+      update: {
+        mutate: vi.fn(async (input: Omit<AdminBonusDetail, "from" | "to">) => {
+          const prev = adminBonuses.find((b) => b.id === input.id)!;
+          const updated: AdminBonusDetail = { ...prev, ...input };
+          adminBonuses = adminBonuses.map((b) => (b.id === input.id ? updated : b));
+          return updated;
+        }),
+      },
+      delete: {
+        mutate: vi.fn(async (input: { id: AdminBonusDetail["id"] }) => {
+          adminBonuses = adminBonuses.filter((b) => b.id !== input.id);
+          return { deleted: true as const, id: input.id };
+        }),
+      },
+    },
+    beautyParties: {
+      list: {
+        query: vi.fn(async () => ({ beautyParties: adminBeautyParties })),
+      },
+      create: {
+        mutate: vi.fn(async (input: Omit<AdminBeautyPartyDetail, "id" | "created">) => {
+          const created: AdminBeautyPartyDetail = {
+            ...input,
+            id: `BEA-${adminBeautyParties.length + 1}` as AdminBeautyPartyDetail["id"],
+            created: Date.now(),
+          };
+          adminBeautyParties = [...adminBeautyParties, created];
+          return created;
+        }),
+      },
+      update: {
+        mutate: vi.fn(async (input: Omit<AdminBeautyPartyDetail, "created">) => {
+          const prev = adminBeautyParties.find((b) => b.id === input.id)!;
+          const updated: AdminBeautyPartyDetail = { ...prev, ...input };
+          adminBeautyParties = adminBeautyParties.map((b) => (b.id === input.id ? updated : b));
+          return updated;
+        }),
+      },
+      delete: {
+        mutate: vi.fn(async (input: { id: AdminBeautyPartyDetail["id"] }) => {
+          adminBeautyParties = adminBeautyParties.filter((b) => b.id !== input.id);
+          return { deleted: true as const, id: input.id };
+        }),
+      },
+    },
+    promotions: {
+      list: {
+        query: vi.fn(async () => ({
+          promotions: adminPromotions,
+          targets: [
+            {
+              id: "TRT-1",
+              kind: "treatment" as const,
+              groupLabel: "Tratamientos",
+              label: "Facial: Indiba Facial",
+              price: 65,
+            },
+          ],
+        })),
+      },
+      create: {
+        mutate: vi.fn(async (input: Omit<AdminPromotionDetail, "id" | "from" | "to" | "created">) => {
+          const created: AdminPromotionDetail = {
+            ...input,
+            id: `PROM-${adminPromotions.length + 1}` as AdminPromotionDetail["id"],
+            from: Date.parse(input.fromDate),
+            to: Date.parse(input.toDate),
+            created: Date.now(),
+          };
+          adminPromotions = [...adminPromotions, created];
+          return created;
+        }),
+      },
+      update: {
+        mutate: vi.fn(async (input: Omit<AdminPromotionDetail, "from" | "to" | "created">) => {
+          const prev = adminPromotions.find((p) => p.id === input.id)!;
+          const updated: AdminPromotionDetail = { ...prev, ...input };
+          adminPromotions = adminPromotions.map((p) => (p.id === input.id ? updated : p));
+          return updated;
+        }),
+      },
+      delete: {
+        mutate: vi.fn(async (input: { id: AdminPromotionDetail["id"] }) => {
+          adminPromotions = adminPromotions.filter((p) => p.id !== input.id);
+          return { deleted: true as const, id: input.id };
+        }),
+      },
+    },
+    news: {
+      list: {
+        query: vi.fn(async () => ({ news: adminNews })),
+      },
+      create: {
+        mutate: vi.fn(async (input: { title: string; description: string; photo: string; dateStr?: string }) => {
+          const created: AdminNewsDetail = {
+            id: `NOV-${adminNews.length + 1}` as AdminNewsDetail["id"],
+            title: input.title,
+            description: input.description,
+            photo: input.photo,
+            date: Date.now(),
+            dateStr: input.dateStr ?? "2026-05-15",
+          };
+          adminNews = [created, ...adminNews];
+          return created;
+        }),
+      },
+      update: {
+        mutate: vi.fn(async (input: { id: AdminNewsDetail["id"]; title: string; description: string; photo: string; dateStr?: string }) => {
+          const prev = adminNews.find((n) => n.id === input.id)!;
+          const updated: AdminNewsDetail = {
+            ...prev,
+            title: input.title,
+            description: input.description,
+            photo: input.photo,
+            dateStr: input.dateStr ?? prev.dateStr,
+          };
+          adminNews = adminNews.map((n) => (n.id === input.id ? updated : n));
+          return updated;
+        }),
+      },
+      delete: {
+        mutate: vi.fn(async (input: { id: AdminNewsDetail["id"] }) => {
+          adminNews = adminNews.filter((n) => n.id !== input.id);
+          return { deleted: true as const, id: input.id };
+        }),
+      },
+    },
     workers: {
       list: {
         query: vi.fn(
@@ -1231,5 +1430,75 @@ describe("AdminApp", () => {
       expect.objectContaining({ id: "PRD-1", price: 95 }),
     );
     await expect.element(screen.getByText("Producto actualizado correctamente.")).toBeVisible();
+  });
+
+  it("displays real total price in /bonos and saves bonus updates", async () => {
+    const adminClient = createMockAdminClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[1]!,
+    });
+    const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/bonos" />);
+
+    await expect.element(screen.getByRole("heading", { name: "Bono 5 Indiba" })).toBeVisible();
+    await expect.element(screen.getByText("325.00 €")).toBeVisible();
+    await screen.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect.element(screen.getByText("Bono actualizado correctamente.")).toBeVisible();
+  });
+
+  it("edits a beauty party in /beauty-parties", async () => {
+    const adminClient = createMockAdminClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[1]!,
+    });
+    const screen = render(() => (
+      <AdminApp adminClient={adminClient} initialUrl="/beauty-parties" />
+    ));
+
+    await expect.element(screen.getByRole("heading", { name: "Beauty Party Gold" })).toBeVisible();
+    await screen.getByLabelText("Precio (€) *").fill("220");
+    await screen.getByRole("button", { name: "Guardar cambios" }).click();
+    expect(adminClient.beautyParties.update.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "BEA-1", price: 220 }),
+    );
+    await expect.element(screen.getByText("Beauty Party actualizada correctamente.")).toBeVisible();
+  });
+
+  it("updates operator consistently across promotion discounts in /promociones", async () => {
+    const adminClient = createMockAdminClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[1]!,
+    });
+    const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/promociones" />);
+
+    await expect.element(screen.getByRole("heading", { name: "Promo Verano" })).toBeVisible();
+    await screen.getByLabelText("Operador:").selectOptions("or");
+    await screen.getByRole("button", { name: "Guardar cambios" }).click();
+
+    expect(adminClient.promotions.update.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "PROM-1",
+        discounts: [expect.objectContaining({ id: "TRT-1", operator: "or" })],
+      }),
+    );
+    await expect.element(screen.getByText("Promoción actualizada correctamente.")).toBeVisible();
+  });
+
+  it("edits a news item in /novedades", async () => {
+    const adminClient = createMockAdminClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[1]!,
+    });
+    const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/novedades" />);
+
+    await expect
+      .element(screen.getByRole("heading", { name: "Nueva tecnología Indiba" }))
+      .toBeVisible();
+    await screen.getByLabelText("Título *").fill("Indiba 2026");
+    await screen.getByRole("button", { name: "Guardar cambios" }).click();
+
+    expect(adminClient.news.update.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "NOV-1", title: "Indiba 2026" }),
+    );
+    await expect.element(screen.getByText("Novedad actualizada correctamente.")).toBeVisible();
   });
 });
