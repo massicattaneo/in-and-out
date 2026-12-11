@@ -12,7 +12,7 @@ import {
   Router,
   type RouteSectionProps,
 } from "@solidjs/router";
-import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { CashPage } from "./pages/CashPage";
 import { AppointmentDetailPage } from "./pages/AppointmentDetailPage";
 import { AppointmentsPage } from "./pages/AppointmentsPage";
@@ -82,6 +82,7 @@ export function DesktopApp(props: DesktopAppProps = {}) {
 
   const [authState, setAuthState] = createSignal<DesktopAuthMeResponse | null>(null);
   const [accounts, setAccounts] = createSignal<DesktopUser[]>([]);
+  const [pendingOrdersCount, setPendingOrdersCount] = createSignal(0);
   const [loadingWorkspace, setLoadingWorkspace] = createSignal(true);
   const [loadError, setLoadError] = createSignal<string | null>(null);
 
@@ -111,6 +112,15 @@ export function DesktopApp(props: DesktopAppProps = {}) {
 
   const otpCode = createMemo(() => otpDigits().join(""));
 
+  const refreshPendingOrdersCount = async (client = desktopClient()) => {
+    try {
+      const pending = await client.orders.pendingProducts.query();
+      setPendingOrdersCount(pending.length);
+    } catch {
+      // Non-blocking badge refresh: ignore transient errors.
+    }
+  };
+
   const refreshWorkspace = async () => {
     setLoadingWorkspace(true);
     setLoadError(null);
@@ -120,8 +130,13 @@ export function DesktopApp(props: DesktopAppProps = {}) {
       setAuthState(me);
 
       if (!me.authenticated) {
+        setPendingOrdersCount(0);
         const availableAccounts = await client.auth.accounts.query();
         setAccounts(availableAccounts);
+      } else if (me.user?.kind !== "worker") {
+        void refreshPendingOrdersCount(client);
+      } else {
+        setPendingOrdersCount(0);
       }
     } catch (error) {
       setLoadError(
@@ -134,6 +149,16 @@ export function DesktopApp(props: DesktopAppProps = {}) {
 
   onMount(() => {
     void refreshWorkspace();
+    const handleWindowFocus = () => {
+      const state = authState();
+      if (state?.authenticated && state.user?.kind !== "worker") {
+        void refreshPendingOrdersCount();
+      }
+    };
+    window.addEventListener("focus", handleWindowFocus);
+    onCleanup(() => {
+      window.removeEventListener("focus", handleWindowFocus);
+    });
   });
 
   const selectAccount = (account: DesktopUser) => {
@@ -241,6 +266,7 @@ export function DesktopApp(props: DesktopAppProps = {}) {
     setBearerToken(null);
     writeStoredToken(null);
     setAuthState({ authenticated: false, user: null });
+    setPendingOrdersCount(0);
     setSelectedAccount(null);
     setOtpTargetAccount(null);
     setOtpDigits(["", "", "", "", "", ""]);
@@ -305,9 +331,18 @@ export function DesktopApp(props: DesktopAppProps = {}) {
                   href="/pedidos"
                   activeClass="bg-white/15 text-white"
                   inactiveClass="text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
-                  class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
+                  class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition"
                 >
-                  Pedidos
+                  <span>Pedidos</span>
+                  <Show when={pendingOrdersCount() > 0}>
+                    <span
+                      data-testid="pending-orders-badge"
+                      title={`${pendingOrdersCount()} ${pendingOrdersCount() === 1 ? "pedido pendiente" : "pedidos pendientes"}`}
+                      class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] leading-none font-bold text-white"
+                    >
+                      {pendingOrdersCount()}
+                    </span>
+                  </Show>
                 </A>
               </Show>
             </nav>
@@ -606,7 +641,10 @@ export function DesktopApp(props: DesktopAppProps = {}) {
   );
   const OnlineOrdersShell = () => (
     <Show when={authState()?.user?.kind !== "worker"} fallback={<Navigate href="/" />}>
-      <OnlineOrdersPage desktopClient={desktopClient()} />
+      <OnlineOrdersPage
+        desktopClient={desktopClient()}
+        onPendingCountChange={(count) => setPendingOrdersCount(count)}
+      />
     </Show>
   );
 

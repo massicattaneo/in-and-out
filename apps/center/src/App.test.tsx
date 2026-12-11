@@ -1646,7 +1646,8 @@ describe("DesktopApp", () => {
       <DesktopApp desktopClient={desktopClient} initialUrl="/pedidos" />
     ));
 
-    await expect.element(screen.getByRole("link", { name: "Pedidos" })).toBeVisible();
+    await expect.element(screen.getByRole("link", { name: /Pedidos/ })).toBeVisible();
+    await expect.element(screen.getByTestId("pending-orders-badge")).toHaveTextContent("1");
     await expect.element(screen.getByRole("heading", { name: "Envíos pendientes" })).toBeVisible();
     await expect.element(screen.getByRole("link", { name: "Lucia Garcia" })).toBeVisible();
     await expect.element(screen.getByText("Sérum Vitamina C")).toBeVisible();
@@ -1670,6 +1671,7 @@ describe("DesktopApp", () => {
       orderId: "ord-1",
     });
     await expect.element(screen.getByText("Ningún envío pendiente")).toBeVisible();
+    await expect.element(screen.getByTestId("pending-orders-badge")).not.toBeInTheDocument();
   });
 
   it("hides Pedidos navigation and redirects worker accounts away from /pedidos", async () => {

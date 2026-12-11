@@ -7,6 +7,8 @@ import { formatCurrencyEur, formatLongSpanishDate, getMadridDateTimeParts } from
 
 export interface OnlineOrdersPageProps {
   desktopClient: DesktopApiClient;
+  /** Invoked whenever the pending orders list is refreshed so the header badge stays in sync. */
+  onPendingCountChange?: (count: number) => void;
 }
 
 function normalizeSearch(value: string): string {
@@ -45,6 +47,7 @@ export function OnlineOrdersPage(props: OnlineOrdersPageProps) {
     try {
       const list = await props.desktopClient.orders.pendingProducts.query();
       setOrders(list);
+      props.onPendingCountChange?.(list.length);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudieron cargar los envíos pendientes.");
     } finally {
