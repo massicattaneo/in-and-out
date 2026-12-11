@@ -17,6 +17,7 @@ import {
   desktopCashDepositInputSchema,
   desktopCashUpdateInputSchema,
   desktopClientBillDaysInputSchema,
+  desktopClientCommunicationsInputSchema,
   desktopClientCreateInputSchema,
   desktopClientDetailInputSchema,
   desktopClientPurchaseCartInputSchema,
@@ -28,8 +29,10 @@ import {
   desktopOrderCartItemActionInputSchema,
   desktopOrderGiftToClientInputSchema,
   desktopOrderTreatmentActionInputSchema,
+  desktopPreviewCommunicationInputSchema,
   desktopSaveClientBillInputSchema,
   desktopSendClientBillEmailInputSchema,
+  desktopSendCommunicationInputSchema,
   desktopUseOnlineGiftInputSchema,
   desktopRequestOtpInputSchema,
   desktopVerifyOtpInputSchema,
@@ -44,6 +47,11 @@ import {
   saveDesktopClientBill,
   sendDesktopClientBillEmail,
 } from "../repositories/desktopBills.js";
+import {
+  listClientCommunications,
+  renderClientCommunicationPreview,
+  sendClientCommunication,
+} from "../repositories/desktopCommunications.js";
 import {
   buildDesktopCenters,
   deriveWeeklyHoursByCenter,
@@ -597,6 +605,48 @@ export const desktopRouter = router({
             })
             .run()
             .map(({ sendClientBillEmail }) => sendClientBillEmail),
+        );
+      }),
+    communications: desktopCenterProcedure
+      .input(desktopClientCommunicationsInputSchema)
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "clientCommunications",
+              execute: ({ mongodb }) => listClientCommunications(mongodb, input.clientId),
+            })
+            .run()
+            .map(({ clientCommunications }) => clientCommunications),
+        );
+      }),
+    previewCommunication: desktopCenterProcedure
+      .input(desktopPreviewCommunicationInputSchema)
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "previewCommunication",
+              execute: ({ mongodb }) => renderClientCommunicationPreview(mongodb, input),
+            })
+            .run()
+            .map(({ previewCommunication }) => previewCommunication),
+        );
+      }),
+    sendCommunication: desktopCenterProcedure
+      .input(desktopSendCommunicationInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "sendCommunication",
+              execute: ({ mongodb }) =>
+                sendClientCommunication(mongodb, input, {
+                  mailer: ctx.mailer,
+                }),
+            })
+            .run()
+            .map(({ sendCommunication }) => sendCommunication),
         );
       }),
   }),

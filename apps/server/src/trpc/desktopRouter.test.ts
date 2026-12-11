@@ -2444,4 +2444,280 @@ describe("desktopRouter", () => {
       'attachment; filename="factura-14000013.pdf"',
     );
   });
+
+  it("lists, previews (draft & history), and sends client communications while enforcing email and worker guards", async () => {
+    const authSecret = "test-comms-secret";
+    const sessionTokens = createDesktopSessionTokenService(authSecret);
+    const adminSigned = sessionTokens.signSession({
+      sid: "sess-admin-comms",
+      userId: "maxi",
+      adminLevel: 2,
+    });
+    const workerSigned = sessionTokens.signSession({
+      sid: "sess-worker-comms",
+      userId: "w-1",
+      adminLevel: 1,
+    });
+
+    const activeSessions = new Map<string, Record<string, unknown>>([
+      [
+        adminSigned.payload.sid,
+        {
+          sid: adminSigned.payload.sid,
+          userId: adminSigned.payload.userId,
+          kind: adminSigned.payload.kind,
+          subject: adminSigned.payload.subject,
+          adminLevel: adminSigned.payload.adminLevel,
+          createdAtMs: adminSigned.payload.iat,
+          expiresAtMs: adminSigned.payload.exp,
+          revokedAtMs: null,
+        },
+      ],
+      [
+        workerSigned.payload.sid,
+        {
+          sid: workerSigned.payload.sid,
+          userId: workerSigned.payload.userId,
+          kind: workerSigned.payload.kind,
+          subject: workerSigned.payload.subject,
+          adminLevel: workerSigned.payload.adminLevel,
+          createdAtMs: workerSigned.payload.iat,
+          expiresAtMs: workerSigned.payload.exp,
+          revokedAtMs: null,
+        },
+      ],
+    ]);
+
+    const centers = [
+      {
+        _id: "c-1",
+        id: "salitre",
+        index: 0,
+        label: "Salitre",
+        color: "#56ab29",
+        address: "C/ Salitre 11",
+        phone: "951 131 460",
+        mobile: "600 000 001",
+        closed: false,
+        physical: true,
+        billRef: "14",
+        bbvaRef: null,
+        rooms: ["1"],
+        google: { latitude: "0", longitude: "0", placeId: "ChIJ-SALITRE", embedSrc: "" },
+      },
+    ];
+
+    const workers = [
+      {
+        _id: "w-doc-1",
+        id: "w-1",
+        index: 0,
+        label: "Ana",
+        fullName: "Ana López",
+        email: "ana@example.com",
+        photo: "",
+        breakTimeDuration: 15,
+        isWaitingList: false,
+        treatments: [],
+      },
+    ];
+
+    const users = [
+      {
+        _id: "cli-comms-1",
+        name: "Lucía",
+        surname: "Gómez",
+        tel: "600111222",
+        email: "lucia@example.com",
+      },
+      {
+        _id: "cli-comms-no-email",
+        name: "Marta",
+        surname: "Sin Email",
+        tel: "600222333",
+        email: "",
+      },
+    ];
+
+    const communications: Array<Record<string, unknown>> = [
+      {
+        _id: "comm-old-1",
+        type: "email",
+        action: "dayBill",
+        clientId: "cli-comms-1",
+        date: Date.UTC(2026, 11, 9, 10, 0),
+        sent: true,
+        data: {
+          email: "lucia@example.com",
+          name: "Lucía",
+          billNumber: "14000010",
+          dateStr: "2026-12-09",
+          url: "https://api.inandoutbelleza.es/api/pdf/bill/cli-comms-1/2026-12-09?token=abc",
+        },
+      },
+    ];
+
+    const sentEmails: SendEmailPayload[] = [];
+    const mailer: AuthMailer = {
+      isConfigured: true,
+      async sendEmail(payload) {
+        sentEmails.push(payload);
+      },
+    };
+
+    const matchesDoc = (doc: Record<string, unknown>, filter: Record<string, unknown>): boolean => {
+      for (const [key, cond] of Object.entries(filter)) {
+        if (key === "$and" && Array.isArray(cond)) {
+          if (!cond.every((sub) => matchesDoc(doc, sub as Record<string, unknown>))) return false;
+          continue;
+        }
+        if (key === "$or" && Array.isArray(cond)) {
+          if (!cond.some((sub) => matchesDoc(doc, sub as Record<string, unknown>))) return false;
+          continue;
+        }
+        const val = doc[key];
+        if (String(val) !== String(cond)) return false;
+      }
+      return true;
+    };
+
+    const fakeDb = {
+      collection(name: string) {
+        if (name === "desktop_sessions") {
+          return {
+            findOne: async (filter: { sid?: string }) =>
+              filter.sid ? (activeSessions.get(filter.sid) ?? null) : null,
+          };
+        }
+        if (name === "centers") {
+          return {
+            find: () => ({
+              sort: () => ({ toArray: async () => centers }),
+              toArray: async () => centers,
+            }),
+          };
+        }
+        if (name === "workers") {
+          return {
+            find: () => ({
+              sort: () => ({ toArray: async () => workers }),
+              toArray: async () => workers,
+            }),
+          };
+        }
+        if (name === "users") {
+          return {
+            findOne: async (filter: { _id?: unknown; $or?: Array<{ _id?: unknown }> }) => {
+              const ids = filter.$or
+                ? filter.$or.map((e) => String(e._id))
+                : filter._id
+                  ? [String(filter._id)]
+                  : [];
+              return users.find((u) => ids.includes(u._id)) ?? null;
+            },
+          };
+        }
+        if (name === "communications") {
+          return {
+            find: (filter: Record<string, unknown> = {}) => {
+              const matched = communications.filter((d) => matchesDoc(d, filter));
+              return {
+                sort: () => ({
+                  toArray: async () =>
+                    [...matched].sort((a, b) => Number(b.date) - Number(a.date)),
+                }),
+                toArray: async () => matched,
+              };
+            },
+            findOne: async (filter: Record<string, unknown>) =>
+              communications.find((d) => matchesDoc(d, filter)) ?? null,
+            insertOne: async (doc: Record<string, unknown>) => {
+              communications.push(doc);
+              return { insertedId: doc._id };
+            },
+          };
+        }
+        return {
+          find: () => ({ toArray: async () => [] }),
+          findOne: async () => null,
+        };
+      },
+    } as unknown as Db;
+
+    const adminCaller = createDesktopCaller(fakeDb, {
+      authSecret,
+      mailer,
+      webmasterEmail: "admin@example.com",
+      desktopSession: adminSigned.payload,
+    });
+    const workerCaller = createDesktopCaller(fakeDb, {
+      authSecret,
+      mailer,
+      webmasterEmail: "admin@example.com",
+      desktopSession: workerSigned.payload,
+    });
+
+    // Worker cannot access communications procedures
+    await expect(
+      workerCaller.clients.communications({ clientId: "cli-comms-1" }),
+    ).rejects.toThrow("Insufficient desktop permissions");
+
+    // 1. List existing communications + centers
+    const listRes = await adminCaller.clients.communications({ clientId: "cli-comms-1" });
+    expect(listRes.centers).toHaveLength(1);
+    expect(listRes.centers[0]?.id).toBe("salitre");
+    expect(listRes.items).toHaveLength(1);
+    expect(listRes.items[0]).toMatchObject({
+      id: "comm-old-1",
+      action: "dayBill",
+      billNumber: "14000010",
+    });
+
+    // 2. Preview historical communication (dayBill)
+    const historyPreview = await adminCaller.clients.previewCommunication({
+      clientId: "cli-comms-1",
+      mode: "history",
+      communicationId: "comm-old-1",
+    });
+    expect(historyPreview.subject).toContain("14000010");
+    expect(historyPreview.html).toContain("Descargar factura (PDF)");
+
+    // 3. Preview draft (googleReview) without sending
+    const draftPreview = await adminCaller.clients.previewCommunication({
+      clientId: "cli-comms-1",
+      mode: "draft",
+      draft: { action: "googleReview", centerId: "salitre" },
+    });
+    expect(draftPreview.subject).toContain("Salitre");
+    expect(draftPreview.html).toContain("ChIJ-SALITRE");
+    expect(sentEmails).toHaveLength(0);
+
+    // 4. Send customEmail -> sanitizes HTML, sends via mailer, persists to communications
+    const sentRes = await adminCaller.clients.sendCommunication({
+      clientId: "cli-comms-1",
+      draft: {
+        action: "customEmail",
+        subject: "Aviso importante",
+        html: `<p>Hola Lucía</p><script>alert(1)</script>`,
+      },
+    });
+    expect(sentRes.sent).toBe(true);
+    expect(sentRes.item).toMatchObject({
+      action: "customEmail",
+      email: "lucia@example.com",
+      subject: "Aviso importante",
+      sent: true,
+    });
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0]?.html).not.toContain("<script");
+    expect(communications).toHaveLength(2);
+
+    // 5. Reject sending to client without email
+    await expect(
+      adminCaller.clients.sendCommunication({
+        clientId: "cli-comms-no-email",
+        draft: { action: "privacyEmail" },
+      }),
+    ).rejects.toThrow("correo electrónico");
+  });
 });

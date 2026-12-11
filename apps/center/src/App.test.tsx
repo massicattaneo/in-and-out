@@ -604,6 +604,87 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
               communicationId: "comm-bill-1",
             })),
           },
+          communications: {
+            query: vi.fn(async ({ clientId }: { clientId: string }) => ({
+              clientId,
+              items: [
+                {
+                  id: "comm-hist-1",
+                  type: "email" as const,
+                  action: "dayBill" as const,
+                  date: Date.UTC(2026, 11, 9, 10, 0),
+                  sent: true,
+                  email: "lucia@example.com",
+                  subject: "Tu factura 14000010 · In&Out Belleza",
+                  centerLabel: null,
+                  billNumber: "14000010",
+                  url: "http://localhost:4000/api/pdf/bill/cli-2/2026-12-09?token=abc",
+                },
+              ],
+              centers: [
+                {
+                  id: "salitre" as const,
+                  index: 0,
+                  label: "Salitre",
+                  placeId: "ChIJ-SALITRE",
+                },
+              ],
+            })),
+          },
+          previewCommunication: {
+            query: vi.fn(
+              async (input: {
+                clientId: string;
+                mode: "draft" | "history";
+                draft?: { action: string; centerId?: string; subject?: string; html?: string };
+                communicationId?: string;
+              }) => {
+                if (input.mode === "history") {
+                  return {
+                    subject: "Tu factura 14000010 · In&Out Belleza",
+                    html: "<html><body><p>Factura histórica 14000010</p></body></html>",
+                  };
+                }
+                if (input.draft?.action === "privacyEmail") {
+                  return {
+                    subject: "Información sobre protección de datos y privacidad · In&Out Belleza",
+                    html: "<html><body><p>Privacidad RGPD</p></body></html>",
+                  };
+                }
+                return {
+                  subject: "¿Qué tal tu experiencia en In&Out Salitre?",
+                  html: "<html><body><p>Valoración Salitre</p></body></html>",
+                };
+              },
+            ),
+          },
+          sendCommunication: {
+            mutate: vi.fn(
+              async ({
+                draft,
+              }: {
+                clientId: string;
+                draft: { action: "googleReview" | "privacyEmail" | "customEmail"; subject?: string };
+              }) => ({
+                sent: true as const,
+                item: {
+                  id: "comm-new-1",
+                  type: "email" as const,
+                  action: draft.action,
+                  date: Date.UTC(2026, 11, 11, 15, 0),
+                  sent: true,
+                  email: "lucia@example.com",
+                  subject:
+                    draft.action === "privacyEmail"
+                      ? "Información sobre protección de datos y privacidad · In&Out Belleza"
+                      : (draft.subject ?? "¿Qué tal tu experiencia en In&Out Salitre?"),
+                  centerLabel: draft.action === "googleReview" ? "Salitre" : null,
+                  billNumber: null,
+                  url: null,
+                },
+              }),
+            ),
+          },
         };
       })(),
     },
@@ -1939,6 +2020,67 @@ describe("DesktopApp", () => {
 
     const screen = render(() => (
       <DesktopApp desktopClient={desktopClient} initialUrl="/clientes/cli-2/facturas" />
+    ));
+
+    await expect.element(screen.getByRole("region", { name: "Inicio" })).toBeVisible();
+  });
+
+  it("navigates from ClientDetailPanel to /clientes/:id/comunicaciones, previews template, sends email, and refreshes history", async () => {
+    await page.viewport(1280, 800);
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[0]!,
+    });
+
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/clientes/cli-2" />
+    ));
+
+    await expect
+      .element(screen.getByRole("region", { name: "Información básica del cliente" }))
+      .toBeVisible();
+
+    await screen.getByRole("button", { name: "Comunicaciones" }).click();
+
+    await expect
+      .element(screen.getByRole("region", { name: "Comunicaciones del cliente" }))
+      .toBeVisible();
+    await expect.element(screen.getByText("Tu factura 14000010 · In&Out Belleza")).toBeVisible();
+
+    // Select privacy template and check sandboxed preview iframe
+    await screen.getByLabelText("Plantilla de correo").selectOptions("privacyEmail");
+    const previewIframe = screen.getByTitle("Vista previa del correo");
+    await expect.element(previewIframe).toBeVisible();
+    await expect.element(previewIframe).toHaveAttribute("sandbox", "");
+
+    // Trigger send and confirm
+    await screen.getByRole("button", { name: "Enviar" }).click();
+    await expect
+      .element(screen.getByText('¿Enviar "Informativa privacidad" a lucia@example.com?'))
+      .toBeVisible();
+    await screen.getByRole("button", { name: "Sí, enviar correo" }).click();
+
+    expect(desktopClient.clients.sendCommunication.mutate).toHaveBeenCalledWith({
+      clientId: "cli-2",
+      draft: { action: "privacyEmail" },
+    });
+    await expect
+      .element(
+        screen.getByText(
+          'Correo "Información sobre protección de datos y privacidad · In&Out Belleza" enviado a lucia@example.com.',
+        ),
+      )
+      .toBeVisible();
+  });
+
+  it("redirects worker accounts away from /clientes/:id/comunicaciones", async () => {
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[2]!,
+    });
+
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/clientes/cli-2/comunicaciones" />
     ));
 
     await expect.element(screen.getByRole("region", { name: "Inicio" })).toBeVisible();

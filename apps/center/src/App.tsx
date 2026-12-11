@@ -17,6 +17,7 @@ import { CashPage } from "./pages/CashPage";
 import { AppointmentDetailPage } from "./pages/AppointmentDetailPage";
 import { AppointmentsPage } from "./pages/AppointmentsPage";
 import { ClientBillsPage } from "./pages/ClientBillsPage";
+import { ClientCommunicationsPage } from "./pages/ClientCommunicationsPage";
 import { ClientsPage } from "./pages/ClientsPage";
 import { HomePage } from "./pages/HomePage";
 import { OnlineGiftsPage } from "./pages/OnlineGiftsPage";
@@ -654,6 +655,11 @@ export function DesktopApp(props: DesktopAppProps = {}) {
       <ClientBillsPage desktopClient={desktopClient()} apiBaseUrl={apiBaseUrl()} />
     </Show>
   );
+  const ClientCommunicationsShell = () => (
+    <Show when={authState()?.user?.kind !== "worker"} fallback={<Navigate href="/" />}>
+      <ClientCommunicationsPage desktopClient={desktopClient()} />
+    </Show>
+  );
   const CashShell = () => (
     <Show when={authState()?.user?.kind !== "worker"} fallback={<Navigate href="/" />}>
       <CashPage desktopClient={desktopClient()} />
@@ -683,6 +689,7 @@ export function DesktopApp(props: DesktopAppProps = {}) {
         <Route path="/:id" component={() => null} />
       </Route>
       <Route path="/clientes/:id/facturas" component={ClientBillsShell} />
+      <Route path="/clientes/:id/comunicaciones" component={ClientCommunicationsShell} />
       <Route path="/caja" component={CashShell} />
       <Route path="/pedidos" component={OnlineOrdersShell} />
       <Route path="/regalos" component={OnlineGiftsShell}>

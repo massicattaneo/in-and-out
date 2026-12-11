@@ -42,6 +42,7 @@ export * from "./schemas/desktopBills.js";
 export * from "./schemas/desktopBookings.js";
 export * from "./schemas/desktopCash.js";
 export * from "./schemas/desktopClients.js";
+export * from "./schemas/desktopCommunications.js";
 export * from "./schemas/desktopOrders.js";
 export * from "./schemas/careers.js";
 export * from "./schemas/catalog.js";
