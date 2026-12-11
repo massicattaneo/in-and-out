@@ -1,8 +1,11 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
 import type {
+  AdminCalendarDetail,
   AdminCenterDetail,
   AdminClosureItem,
+  AdminEquipmentDetail,
   AdminHolidaySummaryOutput,
+  AdminProcessDetail,
   AdminSettingsOutput,
   AdminWorkerDetail,
   DesktopAuthMeResponse,
@@ -160,6 +163,38 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
       bbvaRef: null,
       rooms: ["Cabina A"],
       roomEquipmentUsage: {},
+    },
+  ];
+  let adminEquipments: AdminEquipmentDetail[] = [
+    {
+      id: "EQUI-1",
+      label: "Indiba",
+      installations: [{ centerId: "salitre", quantity: 1, rooms: ["Cabina 1"] }],
+      linkedTreatments: ["Facial: Indiba Facial"],
+    },
+  ];
+  let adminProcesses: AdminProcessDetail[] = [
+    {
+      processId: 1,
+      summary: "Limpieza cabina",
+      duration: 0.25,
+      treatments: ["TRT-1"],
+    },
+  ];
+  let adminCalendars: AdminCalendarDetail[] = [
+    {
+      id: "cal-1",
+      from: Date.UTC(2026, 0, 5, 0, 0, 0),
+      to: Date.UTC(2026, 11, 31, 22, 59, 59),
+      fromDate: "2026-01-05",
+      toDate: "2026-12-31",
+      weeks: [
+        {
+          created: 1001,
+          days: [[], [], [], [], [], [], []],
+        },
+      ],
+      exceptions: [],
     },
   ];
   let workers: AdminWorkerDetail[] = [
@@ -516,6 +551,166 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
         ),
       },
     },
+    equipments: {
+      list: {
+        query: vi.fn(async () => ({
+          equipments: adminEquipments,
+          centers: adminCenters.map((c) => ({
+            id: c.id,
+            index: c.index,
+            label: c.label,
+            color: c.color,
+            rooms: c.rooms,
+          })),
+        })),
+      },
+      create: {
+        mutate: vi.fn(
+          async (input: {
+            label: string;
+            installations: AdminEquipmentDetail["installations"];
+          }) => {
+            const created: AdminEquipmentDetail = {
+              id: `EQUI-${adminEquipments.length + 1}`,
+              label: input.label,
+              installations: input.installations,
+              linkedTreatments: [],
+            };
+            adminEquipments = [...adminEquipments, created];
+            return created;
+          },
+        ),
+      },
+      update: {
+        mutate: vi.fn(
+          async (input: {
+            id: AdminEquipmentDetail["id"];
+            label: string;
+            installations: AdminEquipmentDetail["installations"];
+          }) => {
+            const updated: AdminEquipmentDetail = {
+              ...(adminEquipments.find((e) => e.id === input.id) ?? {
+                id: input.id,
+                linkedTreatments: [],
+              }),
+              label: input.label,
+              installations: input.installations,
+            };
+            adminEquipments = adminEquipments.map((e) => (e.id === input.id ? updated : e));
+            return updated;
+          },
+        ),
+      },
+      delete: {
+        mutate: vi.fn(async (input: { id: string }) => {
+          adminEquipments = adminEquipments.filter((e) => e.id !== input.id);
+          return { deleted: true as const, id: input.id };
+        }),
+      },
+    },
+    processes: {
+      list: {
+        query: vi.fn(async () => ({
+          processes: adminProcesses,
+          treatments: [
+            { id: "TRT-1", type: "Facial", title: "Indiba Facial" },
+            { id: "TRT-2", type: "Manicura", title: "Manicura Semipermanente" },
+          ],
+        })),
+      },
+      create: {
+        mutate: vi.fn(
+          async (input: { summary: string; duration: number; treatments: string[] }) => {
+            const created: AdminProcessDetail = {
+              processId: adminProcesses.length + 1,
+              ...input,
+            };
+            adminProcesses = [...adminProcesses, created];
+            return created;
+          },
+        ),
+      },
+      update: {
+        mutate: vi.fn(async (input: AdminProcessDetail) => {
+          adminProcesses = adminProcesses.map((p) =>
+            p.processId === input.processId ? input : p,
+          );
+          return input;
+        }),
+      },
+      delete: {
+        mutate: vi.fn(async (input: { processId: number }) => {
+          adminProcesses = adminProcesses.filter((p) => p.processId !== input.processId);
+          return { deleted: true as const, processId: input.processId };
+        }),
+      },
+    },
+    calendars: {
+      list: {
+        query: vi.fn(async () => ({
+          calendars: adminCalendars,
+          centers: adminSettings.physicalCenters,
+          workers: [
+            { id: "1", index: 1, label: "Elena", fullName: "Elena Ruiz", deleted: false },
+          ],
+        })),
+      },
+      create: {
+        mutate: vi.fn(async (input: { fromDate: string; toDate: string }) => {
+          const created: AdminCalendarDetail = {
+            id: `cal-${adminCalendars.length + 1}`,
+            from: Date.parse(input.fromDate),
+            to: Date.parse(input.toDate),
+            fromDate: input.fromDate,
+            toDate: input.toDate,
+            weeks: [],
+            exceptions: [],
+          };
+          adminCalendars = [created, ...adminCalendars];
+          return created;
+        }),
+      },
+      update: {
+        mutate: vi.fn(
+          async (input: {
+            id: string;
+            fromDate?: string;
+            toDate?: string;
+            weeks?: AdminCalendarDetail["weeks"];
+            exceptions?: AdminCalendarDetail["exceptions"];
+          }) => {
+            const prev = adminCalendars.find((c) => c.id === input.id)!;
+            const updated: AdminCalendarDetail = {
+              ...prev,
+              fromDate: input.fromDate ?? prev.fromDate,
+              toDate: input.toDate ?? prev.toDate,
+              weeks: input.weeks ?? prev.weeks,
+              exceptions: input.exceptions ?? prev.exceptions,
+            };
+            adminCalendars = adminCalendars.map((c) => (c.id === input.id ? updated : c));
+            return updated;
+          },
+        ),
+      },
+      clone: {
+        mutate: vi.fn(async (input: { id: string; changeDate: string }) => {
+          const prev = adminCalendars.find((c) => c.id === input.id)!;
+          const created: AdminCalendarDetail = {
+            ...prev,
+            id: `cal-clone-${adminCalendars.length + 1}`,
+            fromDate: input.changeDate,
+          };
+          adminCalendars = [created, ...adminCalendars];
+          return { closed: prev, created };
+        }),
+      },
+      delete: {
+        mutate: vi.fn(async (input: { id: string }) => {
+          adminCalendars = adminCalendars.filter((c) => c.id !== input.id);
+          return { deleted: true as const, id: input.id };
+        }),
+      },
+    },
     workers: {
       list: {
         query: vi.fn(
@@ -837,5 +1032,61 @@ describe("AdminApp", () => {
       }),
     );
     await expect.element(screen.getByText("Centro actualizado correctamente.")).toBeVisible();
+  });
+
+  it("manages equipments in /equipos (view linked treatments, create new equipment)", async () => {
+    const adminClient = createMockAdminClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[1]!,
+    });
+    const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/equipos" />);
+
+    await expect.element(screen.getByRole("heading", { name: "Indiba" })).toBeVisible();
+    await expect.element(screen.getByText(/Facial: Indiba Facial/)).toBeVisible();
+
+    await screen.getByLabelText("Nombre del equipo *").fill("Indiba Elite");
+    await screen.getByRole("button", { name: "Guardar cambios" }).click();
+    expect(adminClient.equipments.update.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "EQUI-1", label: "Indiba Elite" }),
+    );
+    await expect.element(screen.getByText("Equipo actualizado correctamente.")).toBeVisible();
+  });
+
+  it("manages quick appointments in /citas-rapidas", async () => {
+    const adminClient = createMockAdminClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[1]!,
+    });
+    const screen = render(() => (
+      <AdminApp adminClient={adminClient} initialUrl="/citas-rapidas" />
+    ));
+
+    await expect.element(screen.getByRole("heading", { name: "Limpieza cabina" })).toBeVisible();
+    await screen.getByLabelText("Duración *").selectOptions("0.5");
+    await screen.getByRole("button", { name: "Guardar cambios" }).click();
+    expect(adminClient.processes.update.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ processId: 1, duration: 0.5 }),
+    );
+    await expect.element(screen.getByText("Cita rápida actualizada correctamente.")).toBeVisible();
+  });
+
+  it("assigns a worker shift in /calendario and saves weeks", async () => {
+    const adminClient = createMockAdminClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[1]!,
+    });
+    const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/calendario" />);
+
+    await expect
+      .element(screen.getByRole("heading", { name: /05\/01\/2026 – 31\/12\/2026/ }))
+      .toBeVisible();
+    await screen.getByRole("button", { name: "Elena", exact: true }).click();
+    await screen.getByRole("button", { name: "Asignar a SALITRE Lunes" }).click();
+    await screen.getByRole("button", { name: "Guardar cambios" }).click();
+
+    expect(adminClient.calendars.update.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "cal-1" }),
+    );
+    await expect.element(screen.getByText("Cambios guardados correctamente.")).toBeVisible();
   });
 });

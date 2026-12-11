@@ -1,6 +1,6 @@
 # Piano di Migrazione: Ex `/es/adjustes/` → Pagine Separate in `apps/admin`
 
-> **Stato:** Approvato — In corso (M1 completata)  
+> **Stato:** Approvato — In corso (M1 e M2 completate)  
 > **Ambito:** Audit completo di tutte le 12 voci del menu laterale legacy `/es/adjustes/` (`SettingsPage.tsx` in `../in-and-out-belleza`) e piano di migrazione in `apps/admin` con **una pagina dedicata e una voce nella header** per ciascuna sezione.  
 > **Riferimenti:** [Admin Plan](./admin-plan.md) · [Admin Empleados Plan](./admin-empleados-plan.md) · [Architecture](./architecture.md) · [Database](./database.md)
 

@@ -86,6 +86,108 @@ function createInMemoryStudioDb() {
         },
       ],
     ],
+    [
+      "treatments",
+      [
+        {
+          _id: new ObjectId("65f1a2b3c4d5e6f7a8b9c030"),
+          id: "TRT-1",
+          type: "Facial",
+          title: "Indiba Facial",
+          price: 65,
+          position: 1,
+          photo: "",
+          description: "",
+          canBookOnline: true,
+          creation: 1700000000000,
+          active: true,
+          averageDuration: 60,
+          equipments: ["EQUI-1"],
+          needRoom: true,
+        },
+      ],
+    ],
+    [
+      "processes",
+      [
+        {
+          _id: new ObjectId("65f1a2b3c4d5e6f7a8b9c040"),
+          processId: 1,
+          summary: "Limpieza cabina",
+          duration: 0.25,
+          treatments: [],
+        },
+      ],
+    ],
+    [
+      "workers",
+      [
+        {
+          _id: new ObjectId("65f1a2b3c4d5e6f7a8b9c050"),
+          id: "1",
+          index: 1,
+          label: "Elena",
+          fullName: "Elena Ruiz",
+          email: "elena@inandoutbelleza.es",
+          photo: "",
+          breakTimeDuration: 0.5,
+          isWaitingList: false,
+          treatments: [],
+        },
+      ],
+    ],
+    [
+      "calendars",
+      [
+        {
+          _id: new ObjectId("65f1a2b3c4d5e6f7a8b9c060"),
+          from: Date.UTC(2026, 0, 5, 0, 0, 0),
+          to: Date.UTC(2026, 11, 31, 22, 59, 59),
+          weeks: [
+            {
+              created: 1001,
+              days: [
+                [],
+                [{ centerIndex: 0, workerIndex: 1, from: 9.5, to: 18, created: 101 }],
+                [],
+                [],
+                [],
+                [],
+                [],
+              ],
+            },
+            {
+              created: 1002,
+              days: [
+                [],
+                [],
+                [{ centerIndex: 0, workerIndex: 1, from: 10, to: 19, created: 102 }],
+                [],
+                [],
+                [],
+                [],
+              ],
+            },
+          ],
+          exceptions: [
+            {
+              timestamp: Date.UTC(2026, 0, 10, 10, 0, 0),
+              workerIndex: 1,
+              centerIndex: 0,
+              from: 10,
+              to: 14,
+            },
+            {
+              timestamp: Date.UTC(2026, 5, 10, 10, 0, 0),
+              workerIndex: 1,
+              centerIndex: 0,
+              from: 10,
+              to: 14,
+            },
+          ],
+        },
+      ],
+    ],
   ]);
 
   const getDocs = (name: string) => {
@@ -101,6 +203,10 @@ function createInMemoryStudioDb() {
       if (expected && typeof expected === "object") {
         if ("$ne" in expected) return doc[key] !== (expected as { $ne: unknown }).$ne;
         if ("$gt" in expected) return Number(doc[key]) > Number((expected as { $gt: unknown }).$gt);
+        if ("$in" in expected) {
+          const vals = (expected as { $in: unknown[] }).$in;
+          return vals.some((v) => String(v) === String(doc[key]));
+        }
       }
       if (doc[key] instanceof ObjectId || expected instanceof ObjectId) {
         return String(doc[key]) === String(expected);
@@ -249,5 +355,100 @@ describe("adminRouter settings & centers procedures", () => {
     expect(updated.label).toBe("SALITRE CENTRO");
     expect(updated.rooms).toEqual(["Cabina 1", "Cabina 2", "Cabina VIP"]);
     expect(updated.roomEquipmentUsage).toEqual({ "Cabina 1": ["Indiba"] });
+  });
+
+  it("supports full CRUD on equipments with linked treatments and auto-generated EQUI codes", async () => {
+    const db = createInMemoryStudioDb();
+    const caller = await createAdminCaller(db, true);
+
+    const list = await caller.equipments.list();
+    expect(list.equipments).toHaveLength(1);
+    expect(list.equipments[0]?.linkedTreatments).toEqual(["Facial: Indiba Facial"]);
+
+    const created = await caller.equipments.create({
+      label: "Láser Diodo",
+      installations: [{ centerId: "salitre", quantity: 2, rooms: ["Cabina 2"] }],
+    });
+    expect(created.id).toBe("EQUI-2");
+    expect(created.installations[0]?.quantity).toBe(2);
+
+    const updated = await caller.equipments.update({
+      id: "EQUI-2",
+      label: "Láser Diodo Pro",
+      installations: [{ centerId: "salitre", quantity: 3, rooms: ["Cabina 1", "Cabina 2"] }],
+    });
+    expect(updated.label).toBe("Láser Diodo Pro");
+    expect(updated.installations[0]?.quantity).toBe(3);
+
+    const deleted = await caller.equipments.delete({ id: "EQUI-2" });
+    expect(deleted.deleted).toBe(true);
+    const afterDelete = await caller.equipments.list();
+    expect(afterDelete.equipments).toHaveLength(1);
+  });
+
+  it("supports full CRUD on processes (Citas Rápidas) with auto-increment processId", async () => {
+    const db = createInMemoryStudioDb();
+    const caller = await createAdminCaller(db, true);
+
+    const list = await caller.processes.list();
+    expect(list.processes).toHaveLength(1);
+    expect(list.treatments).toHaveLength(1);
+
+    const created = await caller.processes.create({
+      summary: "Retoque exprés",
+      duration: 0.5,
+      treatments: ["TRT-1"],
+    });
+    expect(created.processId).toBe(2);
+    expect(created.treatments).toEqual(["TRT-1"]);
+
+    const updated = await caller.processes.update({
+      processId: 2,
+      summary: "Retoque exprés 45m",
+      duration: 0.75,
+      treatments: ["TRT-1"],
+    });
+    expect(updated.duration).toBe(0.75);
+
+    await caller.processes.delete({ processId: 2 });
+    const afterDelete = await caller.processes.list();
+    expect(afterDelete.processes).toHaveLength(1);
+  });
+
+  it("supports calendar CRUD, preserves exceptions on date update, and rotates weeks on clone", async () => {
+    const db = createInMemoryStudioDb();
+    const caller = await createAdminCaller(db, true);
+
+    const initial = await caller.calendars.list();
+    expect(initial.calendars).toHaveLength(1);
+    const sourceId = initial.calendars[0]!.id;
+
+    // Updating dates must preserve existing exceptions
+    const updatedDates = await caller.calendars.update({
+      id: sourceId,
+      fromDate: "2026-01-05",
+      toDate: "2026-12-30",
+    });
+    expect(updatedDates.exceptions).toHaveLength(2);
+
+    // Clone 1 week after start (2026-01-12): 2-week rotation shifts week[1] -> week[0], splits exceptions
+    const cloned = await caller.calendars.clone({
+      id: sourceId,
+      changeDate: "2026-01-12",
+    });
+    expect(cloned.closed.exceptions).toHaveLength(1);
+    expect(cloned.created.exceptions).toHaveLength(1);
+    expect(cloned.created.weeks[0]?.created).toBe(1002);
+    expect(cloned.created.weeks[1]?.created).toBe(1001);
+
+    // Create + Delete
+    const extra = await caller.calendars.create({
+      fromDate: "2027-01-01",
+      toDate: "2027-06-30",
+    });
+    expect(extra.weeks).toEqual([]);
+    await caller.calendars.delete({ id: extra.id });
+    const final = await caller.calendars.list();
+    expect(final.calendars).toHaveLength(2);
   });
 });

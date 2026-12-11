@@ -3,10 +3,17 @@ import {
   adminHourBookInputSchema,
   adminWorktimeSummaryInputSchema,
   apiError,
+  cloneAdminCalendarInputSchema,
+  createAdminCalendarInputSchema,
+  createAdminEquipmentInputSchema,
+  createAdminProcessInputSchema,
   createAdminWorkerInputSchema,
   createCenterClosureInputSchema,
   createWorkerAbsenceInputSchema,
   createWorkerHolidayInputSchema,
+  deleteAdminCalendarInputSchema,
+  deleteAdminEquipmentInputSchema,
+  deleteAdminProcessInputSchema,
   deleteAdminWorkerInputSchema,
   deleteClosureInputSchema,
   deleteWorkerHolidayInputSchema,
@@ -18,7 +25,10 @@ import {
   listAdminWorkersInputSchema,
   listWorkerHolidaysInputSchema,
   unwrapOrThrowTRPC,
+  updateAdminCalendarInputSchema,
   updateAdminCenterInputSchema,
+  updateAdminEquipmentInputSchema,
+  updateAdminProcessInputSchema,
   updateAdminSettingsInputSchema,
   updateAdminWorkerInputSchema,
   updateHolidayStatusInputSchema,
@@ -27,7 +37,26 @@ import {
 } from "@in-and-out/domain";
 import { errAsync } from "neverthrow";
 import { createDesktopSessionTokenService } from "../auth/desktopSessionToken.js";
+import {
+  cloneAdminCalendar,
+  createAdminCalendar,
+  deleteAdminCalendar,
+  listAdminCalendars,
+  updateAdminCalendar,
+} from "../repositories/adminCalendars.js";
 import { listAdminCenters, updateAdminCenter } from "../repositories/adminCenters.js";
+import {
+  createAdminEquipment,
+  listAdminEquipments,
+  softDeleteAdminEquipment,
+  updateAdminEquipment,
+} from "../repositories/adminEquipments.js";
+import {
+  createAdminProcess,
+  listAdminProcesses,
+  softDeleteAdminProcess,
+  updateAdminProcess,
+} from "../repositories/adminProcesses.js";
 import {
   createCenterClosures,
   createWorkerAbsence,
@@ -506,6 +535,178 @@ export const adminRouter = router({
             })
             .run()
             .map(({ center }) => center),
+        );
+      }),
+  }),
+  equipments: router({
+    list: desktopAdminProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "equipments",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(listAdminEquipments(mongodb), "Failed to load equipments"),
+          })
+          .run()
+          .map(({ equipments }) => equipments),
+      );
+    }),
+    create: desktopAdminProcedure
+      .input(createAdminEquipmentInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "equipment",
+              execute: ({ mongodb }) => createAdminEquipment(mongodb, input),
+            })
+            .run()
+            .map(({ equipment }) => equipment),
+        );
+      }),
+    update: desktopAdminProcedure
+      .input(updateAdminEquipmentInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "equipment",
+              execute: ({ mongodb }) => updateAdminEquipment(mongodb, input),
+            })
+            .run()
+            .map(({ equipment }) => equipment),
+        );
+      }),
+    delete: desktopAdminProcedure
+      .input(deleteAdminEquipmentInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "deletedEquipment",
+              execute: ({ mongodb }) => softDeleteAdminEquipment(mongodb, input),
+            })
+            .run()
+            .map(({ deletedEquipment }) => deletedEquipment),
+        );
+      }),
+  }),
+  processes: router({
+    list: desktopAdminProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "processes",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(listAdminProcesses(mongodb), "Failed to load processes"),
+          })
+          .run()
+          .map(({ processes }) => processes),
+      );
+    }),
+    create: desktopAdminProcedure
+      .input(createAdminProcessInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "process",
+              execute: ({ mongodb }) => createAdminProcess(mongodb, input),
+            })
+            .run()
+            .map(({ process }) => process),
+        );
+      }),
+    update: desktopAdminProcedure
+      .input(updateAdminProcessInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "process",
+              execute: ({ mongodb }) => updateAdminProcess(mongodb, input),
+            })
+            .run()
+            .map(({ process }) => process),
+        );
+      }),
+    delete: desktopAdminProcedure
+      .input(deleteAdminProcessInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "deletedProcess",
+              execute: ({ mongodb }) => softDeleteAdminProcess(mongodb, input),
+            })
+            .run()
+            .map(({ deletedProcess }) => deletedProcess),
+        );
+      }),
+  }),
+  calendars: router({
+    list: desktopAdminProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "calendars",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(listAdminCalendars(mongodb), "Failed to load calendars"),
+          })
+          .run()
+          .map(({ calendars }) => calendars),
+      );
+    }),
+    create: desktopAdminProcedure
+      .input(createAdminCalendarInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "calendar",
+              execute: ({ mongodb }) => createAdminCalendar(mongodb, input),
+            })
+            .run()
+            .map(({ calendar }) => calendar),
+        );
+      }),
+    update: desktopAdminProcedure
+      .input(updateAdminCalendarInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "calendar",
+              execute: ({ mongodb }) => updateAdminCalendar(mongodb, input),
+            })
+            .run()
+            .map(({ calendar }) => calendar),
+        );
+      }),
+    clone: desktopAdminProcedure
+      .input(cloneAdminCalendarInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "cloned",
+              execute: ({ mongodb }) => cloneAdminCalendar(mongodb, input),
+            })
+            .run()
+            .map(({ cloned }) => cloned),
+        );
+      }),
+    delete: desktopAdminProcedure
+      .input(deleteAdminCalendarInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "deletedCalendar",
+              execute: ({ mongodb }) => deleteAdminCalendar(mongodb, input),
+            })
+            .run()
+            .map(({ deletedCalendar }) => deletedCalendar),
         );
       }),
   }),

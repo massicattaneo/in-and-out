@@ -14,9 +14,12 @@ import {
 } from "@solidjs/router";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { AjustesPage } from "./pages/AjustesPage";
+import { CalendarioPage } from "./pages/CalendarioPage";
 import { CentrosPage } from "./pages/CentrosPage";
 import { CierresPage } from "./pages/CierresPage";
+import { CitasRapidasPage } from "./pages/CitasRapidasPage";
 import { EmpleadosPage } from "./pages/EmpleadosPage";
+import { EquiposPage } from "./pages/EquiposPage";
 import { HomePage } from "./pages/HomePage";
 
 /** Separate from center and worker keys: all apps share the same origin on the unified server. */
@@ -104,12 +107,15 @@ export function AdminApp(props: AdminAppProps = {}) {
         { href: "/", label: "Inicio", end: true },
         { href: "/empleados", label: "Empleados" },
         { href: "/cierres", label: "Cierres" },
+        { href: "/calendario", label: "Calendario" },
       ],
     },
     {
       label: "Estudio",
       items: [
         { href: "/centros", label: "Centros" },
+        { href: "/equipos", label: "Equipos" },
+        { href: "/citas-rapidas", label: "Citas Rápidas" },
         { href: "/ajustes", label: "Ajustes" },
       ],
     },
@@ -645,7 +651,10 @@ export function AdminApp(props: AdminAppProps = {}) {
     />
   );
   const CierresShell = () => <CierresPage adminClient={adminClient()} />;
+  const CalendarioShell = () => <CalendarioPage adminClient={adminClient()} />;
   const CentrosShell = () => <CentrosPage adminClient={adminClient()} />;
+  const EquiposShell = () => <EquiposPage adminClient={adminClient()} />;
+  const CitasRapidasShell = () => <CitasRapidasPage adminClient={adminClient()} />;
   const AjustesShell = () => <AjustesPage adminClient={adminClient()} />;
 
   const renderRoutes = () => (
@@ -653,7 +662,10 @@ export function AdminApp(props: AdminAppProps = {}) {
       <Route path="/" component={HomeShell} />
       <Route path="/empleados" component={EmpleadosShell} />
       <Route path="/cierres" component={CierresShell} />
+      <Route path="/calendario" component={CalendarioShell} />
       <Route path="/centros" component={CentrosShell} />
+      <Route path="/equipos" component={EquiposShell} />
+      <Route path="/citas-rapidas" component={CitasRapidasShell} />
       <Route path="/ajustes" component={AjustesShell} />
       <Route path="*" component={() => <Navigate href="/" />} />
     </>

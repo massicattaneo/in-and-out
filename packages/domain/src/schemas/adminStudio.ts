@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { legacyCenterIdSchema } from "./primitives.js";
+import { equipmentCodeSchema, legacyCenterIdSchema } from "./primitives.js";
+import { calendarExceptionSchema, calendarWeekSchema } from "./scheduling.js";
+import { equipmentInstallationSchema } from "./studio.js";
 
 /** Allowed upload folders for admin media assets (`POST /api/admin/media/upload`). */
 export const ADMIN_MEDIA_FOLDERS = [
@@ -83,3 +85,149 @@ export const updateAdminCenterInputSchema = z.object({
   rooms: z.array(z.string().trim().min(1)),
 });
 export type UpdateAdminCenterInput = z.infer<typeof updateAdminCenterInputSchema>;
+
+const isoDateStringSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Formato de fecha inválido (YYYY-MM-DD)");
+
+/** Center option exposed to the Equipments editor (`equipments.list`). */
+export const adminEquipmentCenterOptionSchema = z.object({
+  id: legacyCenterIdSchema,
+  index: z.number(),
+  label: z.string().min(1),
+  color: z.string(),
+  rooms: z.array(z.string()),
+});
+export type AdminEquipmentCenterOption = z.infer<typeof adminEquipmentCenterOptionSchema>;
+
+/** Admin equipment record (`equipments` collection) with linked treatments metadata. */
+export const adminEquipmentDetailSchema = z.object({
+  id: equipmentCodeSchema,
+  label: z.string().min(1),
+  installations: z.array(equipmentInstallationSchema),
+  linkedTreatments: z.array(z.string()),
+});
+export type AdminEquipmentDetail = z.infer<typeof adminEquipmentDetailSchema>;
+
+export const listAdminEquipmentsOutputSchema = z.object({
+  equipments: z.array(adminEquipmentDetailSchema),
+  centers: z.array(adminEquipmentCenterOptionSchema),
+});
+export type ListAdminEquipmentsOutput = z.infer<typeof listAdminEquipmentsOutputSchema>;
+
+export const createAdminEquipmentInputSchema = z.object({
+  label: z.string().trim().min(1, "El nombre del equipo es obligatorio"),
+  installations: z.array(
+    z.object({
+      centerId: legacyCenterIdSchema,
+      quantity: z.number().int().min(1).max(50),
+      rooms: z.array(z.string().trim().min(1)),
+    }),
+  ),
+});
+export type CreateAdminEquipmentInput = z.infer<typeof createAdminEquipmentInputSchema>;
+
+export const updateAdminEquipmentInputSchema = createAdminEquipmentInputSchema.extend({
+  id: equipmentCodeSchema,
+});
+export type UpdateAdminEquipmentInput = z.infer<typeof updateAdminEquipmentInputSchema>;
+
+export const deleteAdminEquipmentInputSchema = z.object({
+  id: equipmentCodeSchema,
+});
+export type DeleteAdminEquipmentInput = z.infer<typeof deleteAdminEquipmentInputSchema>;
+
+/** Treatment option exposed to Citas Rápidas (`processes.list`). */
+export const adminProcessTreatmentOptionSchema = z.object({
+  id: z.string().min(1),
+  type: z.string(),
+  title: z.string().min(1),
+});
+export type AdminProcessTreatmentOption = z.infer<typeof adminProcessTreatmentOptionSchema>;
+
+/** Admin quick-appointment process record (`processes` collection). */
+export const adminProcessDetailSchema = z.object({
+  processId: z.number().int().nonnegative(),
+  summary: z.string().min(1),
+  duration: z.number().min(0).max(8),
+  treatments: z.array(z.string()),
+});
+export type AdminProcessDetail = z.infer<typeof adminProcessDetailSchema>;
+
+export const listAdminProcessesOutputSchema = z.object({
+  processes: z.array(adminProcessDetailSchema),
+  treatments: z.array(adminProcessTreatmentOptionSchema),
+});
+export type ListAdminProcessesOutput = z.infer<typeof listAdminProcessesOutputSchema>;
+
+export const createAdminProcessInputSchema = z.object({
+  summary: z.string().trim().min(1, "El título es obligatorio"),
+  duration: z.number().min(0).max(8),
+  treatments: z.array(z.string().trim().min(1)),
+});
+export type CreateAdminProcessInput = z.infer<typeof createAdminProcessInputSchema>;
+
+export const updateAdminProcessInputSchema = createAdminProcessInputSchema.extend({
+  processId: z.number().int().nonnegative(),
+});
+export type UpdateAdminProcessInput = z.infer<typeof updateAdminProcessInputSchema>;
+
+export const deleteAdminProcessInputSchema = z.object({
+  processId: z.number().int().nonnegative(),
+});
+export type DeleteAdminProcessInput = z.infer<typeof deleteAdminProcessInputSchema>;
+
+/** Worker option exposed to the Calendar shift editor (`calendars.list`). */
+export const adminCalendarWorkerOptionSchema = z.object({
+  id: z.string().min(1),
+  index: z.number(),
+  label: z.string().min(1),
+  fullName: z.string(),
+  deleted: z.boolean(),
+});
+export type AdminCalendarWorkerOption = z.infer<typeof adminCalendarWorkerOptionSchema>;
+
+/** Admin calendar shift schedule record (`calendars` collection). */
+export const adminCalendarDetailSchema = z.object({
+  id: z.string().min(1),
+  from: z.number(),
+  to: z.number(),
+  fromDate: isoDateStringSchema,
+  toDate: isoDateStringSchema,
+  weeks: z.array(calendarWeekSchema),
+  exceptions: z.array(calendarExceptionSchema),
+});
+export type AdminCalendarDetail = z.infer<typeof adminCalendarDetailSchema>;
+
+export const listAdminCalendarsOutputSchema = z.object({
+  calendars: z.array(adminCalendarDetailSchema),
+  centers: z.array(adminSettingsCenterSummarySchema),
+  workers: z.array(adminCalendarWorkerOptionSchema),
+});
+export type ListAdminCalendarsOutput = z.infer<typeof listAdminCalendarsOutputSchema>;
+
+export const createAdminCalendarInputSchema = z.object({
+  fromDate: isoDateStringSchema,
+  toDate: isoDateStringSchema,
+});
+export type CreateAdminCalendarInput = z.infer<typeof createAdminCalendarInputSchema>;
+
+export const updateAdminCalendarInputSchema = z.object({
+  id: z.string().min(1),
+  fromDate: isoDateStringSchema.optional(),
+  toDate: isoDateStringSchema.optional(),
+  weeks: z.array(calendarWeekSchema).optional(),
+  exceptions: z.array(calendarExceptionSchema).optional(),
+});
+export type UpdateAdminCalendarInput = z.infer<typeof updateAdminCalendarInputSchema>;
+
+export const cloneAdminCalendarInputSchema = z.object({
+  id: z.string().min(1),
+  changeDate: isoDateStringSchema,
+});
+export type CloneAdminCalendarInput = z.infer<typeof cloneAdminCalendarInputSchema>;
+
+export const deleteAdminCalendarInputSchema = z.object({
+  id: z.string().min(1),
+});
+export type DeleteAdminCalendarInput = z.infer<typeof deleteAdminCalendarInputSchema>;
