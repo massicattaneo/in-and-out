@@ -32,7 +32,7 @@ Audit of all `adminLevel: 2` (`maxi`, `carmen`) pages and capabilities in the le
 | --- | --- | --- | --- |
 | `/es/` (`adminLevel: 2`) | `AdminHomePage` (KPIs, cash per center, quarterly VAT, unused gifts/bonuses, today cash, period comparisons, pending holidays, Libro Firmas & Holiday Timeline shortcuts) | Pending | **Phase 1** |
 | `/es/adjustes/` | `SettingsPage` — 11 vertical tabs (General, Centers, Calendar/Shifts, Equipments, Processes, Treatments, Products, Bonuses, Beauty Parties, Promotions, News; legacy `Workers` tab moved into `/empleados`) | Pending | **Phase 2 & 3** |
-| `/es/empleados/` | `AdminWorkersPage` — split into **`/empleados`** (Worker CRUD from legacy Settings, Holidays/Sick Leave, Worktime Summary + real Libro Firmas PDF, Holiday Summary, Payroll PDF Split & Email) and **`/cierres`** (Center Bank Holidays & Closures) | Pending | **Phase 4** |
+| `/es/empleados/` | `AdminWorkersPage` — split into **`/empleados`** (Worker CRUD from legacy Settings, `workerHolidays` ledger & Holidays/Sick Leave, Horas y Rendimiento KPIs + real Libro Firmas PDF, Multi-PDF Split & Email) and **`/cierres`** (Center Bank Holidays & Closures) | ✅ Completed | **Phase 4** |
 | `/es/trimestres/` | `QuarterBillingPage` — Multi-quarter selector, BBVA CSV upload, BBVA expense review + `.xlsx` export, Quarterly VAT/Bills preview & batch emission, Benefits per center, Quarter-over-quarter comparison | Pending | **Phase 5** |
 | `/es/estaditicas/` | `StatisticsPage` — Treatments by day-of-week & hour bar chart (filtered by treatment & worker) | Pending | **Phase 6** |
 | `/es/gestoria/` | `ManagementPage` — Read/export subset of `QuarterBillingPage` (`BillsReview` + `QuarterPreview`) for external accountant | Optional / TBD | **Phase 7 (TBD)** |
@@ -137,8 +137,8 @@ _(Note: legacy `SettingsWorkers` tab is consolidated into `/empleados` in Phase 
 
 ---
 
-### Phase 4 — Employees (`/empleados`) & Center Closures (`/cierres`)
-**Goal:** Port `AdminWorkersPage` and legacy `SettingsWorkers` with a clean separation between **HR / Employees** (`/empleados`) and **Center Bank Holidays & Closures** (`/cierres`). See detailed breakdown in [admin-empleados-plan.md](./admin-empleados-plan.md).
+### Phase 4 — Employees (`/empleados`) & Center Closures (`/cierres`) ✅ _(Completed)_
+**Goal:** Port `AdminWorkersPage` and legacy `SettingsWorkers` with a clean separation between **HR / Employees** (`/empleados`) and **Center Bank Holidays & Closures** (`/cierres`). See detailed breakdown in [admin-empleados-plan.md](./admin-empleados-plan.md) and [admin-worker-holidays-plan.md](./admin-worker-holidays-plan.md).
 
 #### Page `/cierres` — Festividades y Cierres
 - Filter by year, center, type (`bankHoliday` / `closure`), and search text.
@@ -146,19 +146,23 @@ _(Note: legacy `SettingsWorkers` tab is consolidated into `/empleados` in Phase 
 
 #### Page `/empleados` — 4 Tabs
 1. **Equipo (from legacy `SettingsWorkers`):**
-   - List, create, edit, and soft-delete workers (`fullName`, `label`, `email`, `totalHolidays`, `breakTimeDuration`, `autoAcceptHours`, `isWaitingList`, treatment capabilities & custom `±15'` durations).
+   - List, create, edit, and soft-delete workers (`fullName`, `label`, `email`, `breakTimeDuration`, `autoAcceptHours`, `isWaitingList`, treatment capabilities & custom `±15'` durations; `totalHolidays` deprecated in favor of `workerHolidays`).
    - Direct profile photo upload (`POST /api/admin/workers/photo`, persisted in MongoDB `media_assets` and served via `mediaProxy.ts`).
-2. **Vacaciones y Bajas (`SettingsClosures` worker scope + `WorkerHolidaySummary` + `AdminWorkerTimelineView`):**
+2. **Vacaciones y Bajas (`SettingsClosures` worker scope + `workerHolidays` ledger + `AdminWorkerTimelineView`):**
    - Pending worker holiday requests with inline **Approve / Reject** (confirmation + automated email notification).
-   - Manual creation of **Vacaciones** (`holiday`) and **Baja** (`exception`), per-worker annual holiday summary (`calculateHolidayDuration` / `getTotalHolidays`), and visual **Calendario Vacaciones** timeline.
-3. **Horas y Rendimiento (`WorkerWorktimeSummary` + `AdminWorkerHourBook`):**
-   - Worker hour contribution `%` and center revenue per hour / per worker-hour.
-   - Interactive **Libro Firmas** timeline and **real PDF generation** (`GET /api/admin/worker-hour-book` via `pdfkit` with per-worker monthly attendance tables, totals, and signature box).
+   - Annual holiday ledger (`workerHolidays` collection) with FEFO expiry calculation (`computeWorkerHolidayBalance`), single/multi-worker day movements (`±0.5`), year initialization with optional carryover, and one-time legacy import (CLI + UI button).
+   - Manual creation of **Vacaciones** (`holiday`) and **Baja** (`exception`) and visual **Calendario Vacaciones** monthly timeline modal.
+3. **Horas y Rendimiento (Redesigned Operational KPIs + `Libro de Firmas` PDF):**
+   - Quick period presets (`Este mes`, `Mes anterior`, `Últimos 3 meses`, `Este año`), custom dates, and center filter.
+   - 4 KPI cards with previous-period deltas (cabin occupancy `%` using merged non-overlapping client booking intervals, `€/h` worked, worked vs. planned hours capped to today, completed appointments).
+   - Sortable per-worker performance table (with Spanish metric tooltips) and per-center performance cards.
+   - **Real PDF generation** (`GET /api/admin/worker-hour-book` via `pdfkit`, full team or per-worker) with monthly attendance tables, totals, and company/worker signature boxes.
 4. **Envía Documentos (`ManagmentDocumentsUpload`):**
-   - Multi-PDF upload -> server splits PDF pages and matches each page to workers by `fullName` -> admin previews matches (and unmatched pages), toggles recipients, sets email subject, and sends individual PDF attachments to each worker's email.
+   - Multi-PDF drag-and-drop upload -> server extracts text per page (`unpdf`) and matches workers (accent/order insensitive) -> admin previews matches & unmatched pages (with manual assignment dropdown), toggles recipients, sets email subject, and sends individual split PDF attachments (`pdf-lib`) via email.
 
 #### Backend
-- `/trpc-admin`: `workers.{list, create, update, delete}`, `closures.{list, createCenter, createWorkerAbsence, updateStatus, delete}`, `hr.{holidaySummary, worktimeSummary, hourBook}`.
+- `/trpc-admin`: `workers.{list, create, update, delete}`, `workerHolidays.{list, create, update, delete, importLegacy, initializeYear}`, `closures.{list, createCenter, createWorkerAbsence, updateStatus, delete}`, `hr.{holidaySummary, worktimeSummary, hourBook}`.
+- CLI migration: `pnpm --filter @in-and-out/server migrate:worker-holidays`.
 - Hono HTTP routes:
   - `POST /api/admin/workers/photo` (multipart image upload)
   - `GET /api/admin/worker-hour-book` (real PDF stream)
