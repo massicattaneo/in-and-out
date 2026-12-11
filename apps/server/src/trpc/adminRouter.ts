@@ -140,6 +140,7 @@ import {
   getAdminDemandHeatmap,
   getAdminStatisticsOverview,
 } from "../repositories/adminStatistics.js";
+import { getAdminDashboardOverview } from "../repositories/adminDashboard.js";
 import { getAdminSettings, updateAdminSettings } from "../repositories/adminSettings.js";
 import {
   createWorkerHoliday,
@@ -1201,6 +1202,23 @@ export const adminRouter = router({
             .map(({ demandHeatmap }) => demandHeatmap),
         );
       }),
+  }),
+  dashboard: router({
+    overview: desktopAdminProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "dashboardOverview",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                getAdminDashboardOverview(mongodb),
+                "Failed to load dashboard overview",
+              ),
+          })
+          .run()
+          .map(({ dashboardOverview }) => dashboardOverview),
+      );
+    }),
   }),
 });
 

@@ -39,6 +39,7 @@ export * from "./locale.js";
 export * from "./schemas/auth.js";
 export * from "./schemas/adminCatalog.js";
 export * from "./schemas/adminClosures.js";
+export * from "./schemas/adminDashboard.js";
 export * from "./schemas/adminFinance.js";
 export * from "./schemas/adminHr.js";
 export * from "./schemas/adminStatistics.js";

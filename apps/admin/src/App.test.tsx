@@ -329,6 +329,149 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
         }),
       },
     },
+    dashboard: {
+      overview: {
+        query: vi.fn(async () => {
+          const pendingHolidays = closures.filter(
+            (item) => item.type === "holiday" && item.status === "pending",
+          );
+          return {
+            generatedAt: Date.now(),
+            todayDate: "2026-05-13",
+            currentYear: 2026,
+            currentQuarter: 2 as const,
+            alerts: {
+              bookingOnlineEnabled: true,
+              pendingHolidaysCount: pendingHolidays.length,
+              pendingProductOrdersCount: 0,
+              highCashThresholdEur: 1500,
+              highCashCentersCount: 0,
+            },
+            pendingHolidays,
+            today: {
+              date: "2026-05-13",
+              revenueTotalEur: 620,
+              revenueCardEur: 400,
+              revenueCashEur: 120,
+              revenueOnlineEur: 100,
+              revenueLastWeekSameDayEur: 500,
+              revenueDeltaPct: 24,
+              appointmentsCount: 14,
+              bookedHours: 16.5,
+              scheduledHours: 24,
+              occupancyPct: 68.8,
+              centers: centers.map((c) => ({
+                centerId: c.id,
+                centerIndex: c.index,
+                label: c.label,
+                color: c.color,
+                revenueEur: 310,
+                cardEur: 200,
+                cashEur: 110,
+                appointmentsCount: 7,
+                bookedHours: 8.2,
+                scheduledHours: 12,
+                occupancyPct: 68.3,
+              })),
+            },
+            upcomingAbsences: [],
+            cashDrawers: {
+              totalDrawerCashEur: 850,
+              centers: centers.map((c) => ({
+                centerId: c.id,
+                label: c.label,
+                color: c.color,
+                drawerCashEur: 425,
+                adjustmentEur: 0,
+                isHighCash: false,
+              })),
+            },
+            quarterlyVat: {
+              year: 2026,
+              totalVatPayableEur: 4200,
+              quarters: [
+                {
+                  quarter: 1 as const,
+                  label: "Q1",
+                  isCurrent: false,
+                  isFuture: false,
+                  inputsEur: 15000,
+                  deductibleOutputsEur: 5000,
+                  vatPayableEur: 2100,
+                },
+                {
+                  quarter: 2 as const,
+                  label: "Q2",
+                  isCurrent: true,
+                  isFuture: false,
+                  inputsEur: 14000,
+                  deductibleOutputsEur: 4000,
+                  vatPayableEur: 2100,
+                },
+                {
+                  quarter: 3 as const,
+                  label: "Q3",
+                  isCurrent: false,
+                  isFuture: true,
+                  inputsEur: 0,
+                  deductibleOutputsEur: 0,
+                  vatPayableEur: 0,
+                },
+                {
+                  quarter: 4 as const,
+                  label: "Q4",
+                  isCurrent: false,
+                  isFuture: true,
+                  inputsEur: 0,
+                  deductibleOutputsEur: 0,
+                  vatPayableEur: 0,
+                },
+              ],
+            },
+            liabilities: {
+              giftsValidCount: 4,
+              giftsValidEur: 480,
+              giftsExpiredCount: 1,
+              giftsExpiredEur: 80,
+              bonusesValidCount: 6,
+              bonusesValidEur: 920,
+              bonusesExpiredCount: 0,
+              bonusesExpiredEur: 0,
+              totalActiveLiabilityEur: 1400,
+            },
+            comparisons: {
+              month: {
+                label: "Mayo 2026",
+                currentEur: 18500,
+                previousEur: 16000,
+                deltaPct: 15.6,
+                projectedEur: 44115,
+                elapsedDays: 13,
+                totalDays: 31,
+              },
+              quarter: {
+                label: "Q2 2026",
+                currentEur: 52000,
+                previousEur: 48000,
+                deltaPct: 8.3,
+                projectedEur: null,
+                elapsedDays: 43,
+                totalDays: 91,
+              },
+              year: {
+                label: "Año 2026",
+                currentEur: 148000,
+                previousEur: 135000,
+                deltaPct: 9.6,
+                projectedEur: null,
+                elapsedDays: 133,
+                totalDays: 365,
+              },
+            },
+          };
+        }),
+      },
+    },
     closures: {
       list: {
         query: vi.fn(
@@ -1273,11 +1416,11 @@ describe("AdminApp", () => {
     const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/" />);
 
     await expect
-      .element(screen.getByText("Hay 1 solicitud de vacaciones pendiente de revisar"))
+      .element(screen.getByText("1 solicitud de vacaciones pendiente de revisar"))
       .toBeVisible();
     await expect.element(screen.getByText("06/07/2026 – 10/07/2026")).toBeVisible();
 
-    await screen.getByRole("link", { name: /Revisar solicitudes/ }).click();
+    await screen.getByRole("link", { name: /Gestionar en Empleados/ }).click();
     await expect
       .element(screen.getByRole("tab", { name: "Vacaciones y Bajas", selected: true }))
       .toBeVisible();
@@ -1295,7 +1438,7 @@ describe("AdminApp", () => {
     if (menuButton.query()) {
       await menuButton.click();
     }
-    await screen.getByRole("link", { name: "Ajustes" }).click();
+    await screen.getByRole("link", { name: "Ajustes", exact: true }).click();
     await expect.element(screen.getByRole("heading", { name: "Ajustes Generales" })).toBeVisible();
 
     await screen.getByLabelText("Días de antelación para pedir vacaciones").fill("20");
