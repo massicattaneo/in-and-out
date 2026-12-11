@@ -1,5 +1,6 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import { createSignal, For, Match, Switch } from "solid-js";
+import { useSearchParams } from "@solidjs/router";
+import { createEffect, createSignal, For, Match, Switch } from "solid-js";
 import { DocumentsTab } from "../components/empleados/DocumentsTab";
 import { HolidaysTab } from "../components/empleados/HolidaysTab";
 import { WorkersTab } from "../components/empleados/WorkersTab";
@@ -21,8 +22,27 @@ const TABS: ReadonlyArray<{ id: EmpleadosTabId; label: string }> = [
 ];
 
 export function EmpleadosPage(props: EmpleadosPageProps) {
-  const [activeTab, setActiveTab] = createSignal<EmpleadosTabId>("equipo");
+  const [searchParams] = useSearchParams();
+  const initialTab = (): EmpleadosTabId => {
+    const param = searchParams.tab;
+    if (param === "vacaciones" || param === "horas" || param === "documentos") return param;
+    return "equipo";
+  };
+
+  const [activeTab, setActiveTab] = createSignal<EmpleadosTabId>(initialTab());
   const [focusedWorkerIndex, setFocusedWorkerIndex] = createSignal<number | null>(null);
+
+  createEffect(() => {
+    const param = searchParams.tab;
+    if (
+      param === "equipo" ||
+      param === "vacaciones" ||
+      param === "horas" ||
+      param === "documentos"
+    ) {
+      setActiveTab(param);
+    }
+  });
 
   const handleManageHolidays = (workerIndex: number) => {
     setFocusedWorkerIndex(workerIndex);

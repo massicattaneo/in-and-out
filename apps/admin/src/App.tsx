@@ -562,7 +562,9 @@ export function AdminApp(props: AdminAppProps = {}) {
     </div>
   );
 
-  const HomeShell = () => <HomePage user={authState()?.user ?? null} />;
+  const HomeShell = () => (
+    <HomePage user={authState()?.user ?? null} adminClient={adminClient()} />
+  );
   const EmpleadosShell = () => (
     <EmpleadosPage
       adminClient={adminClient()}

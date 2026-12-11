@@ -682,4 +682,22 @@ describe("AdminApp", () => {
     await expect.element(screen.getByRole("button", { name: "Seleccionar PDFs" })).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Ver avance" })).toBeDisabled();
   });
+
+  it("shows pending holidays banner on Inicio and links directly to Vacaciones y Bajas tab", async () => {
+    const adminClient = createMockAdminClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[1]!,
+    });
+    const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/" />);
+
+    await expect
+      .element(screen.getByText("Hay 1 solicitud de vacaciones pendiente de revisar"))
+      .toBeVisible();
+    await expect.element(screen.getByText("06/07/2026 – 10/07/2026")).toBeVisible();
+
+    await screen.getByRole("link", { name: /Revisar solicitudes/ }).click();
+    await expect
+      .element(screen.getByRole("tab", { name: "Vacaciones y Bajas", selected: true }))
+      .toBeVisible();
+  });
 });
