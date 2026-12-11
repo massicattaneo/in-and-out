@@ -1,9 +1,11 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
 import type {
   AdminClosureItem,
+  AdminWorkerDetail,
   DesktopAuthMeResponse,
   DesktopUser,
   ListAdminClosuresOutput,
+  ListAdminWorkersOutput,
 } from "@in-and-out/domain";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-solid";
@@ -62,6 +64,25 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
   const centers = [
     { id: "salitre", index: 0, label: "SALITRE", color: "#d3edc4", closed: false, physical: true },
     { id: "teatinos", index: 1, label: "TEATINOS", color: "#fde68a", closed: false, physical: true },
+  ];
+  let workers: AdminWorkerDetail[] = [
+    {
+      id: "1",
+      index: 1,
+      label: "Elena",
+      fullName: "Elena Ruiz",
+      email: "elena@inandoutbelleza.es",
+      photo: "",
+      breakTimeDuration: 0.5,
+      autoAcceptHours: false,
+      isWaitingList: false,
+      deleted: false,
+      treatments: [{ id: "TRT-1", duration: 30 }],
+    },
+  ];
+  const treatments = [
+    { id: "TRT-1", title: "Higiene Facial", averageDuration: 30, active: true },
+    { id: "TRT-2", title: "Manicura Spa", averageDuration: 45, active: true },
   ];
 
   return {
@@ -146,6 +167,41 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
         }),
       },
     },
+    workers: {
+      list: {
+        query: vi.fn(
+          async (input?: { includeDeleted?: boolean }): Promise<ListAdminWorkersOutput> => ({
+            workers: input?.includeDeleted ? workers : workers.filter((w) => !w.deleted),
+            treatments,
+          }),
+        ),
+      },
+      create: {
+        mutate: vi.fn(async (input: Omit<AdminWorkerDetail, "id" | "index" | "deleted">) => {
+          const nextIndex = workers.reduce((max, w) => Math.max(max, w.index), 0) + 1;
+          const created: AdminWorkerDetail = {
+            ...input,
+            id: String(nextIndex),
+            index: nextIndex,
+            deleted: false,
+          };
+          workers = [...workers, created];
+          return created;
+        }),
+      },
+      update: {
+        mutate: vi.fn(async (input: Omit<AdminWorkerDetail, "index" | "deleted">) => {
+          workers = workers.map((w) => (w.id === input.id ? { ...w, ...input } : w));
+          return workers.find((w) => w.id === input.id)!;
+        }),
+      },
+      delete: {
+        mutate: vi.fn(async ({ id }: { id: string }) => {
+          workers = workers.map((w) => (w.id === id ? { ...w, deleted: true, email: "" } : w));
+          return { id, deleted: true as const };
+        }),
+      },
+    },
   } as unknown as AdminApiClient;
 }
 
@@ -222,5 +278,55 @@ describe("AdminApp", () => {
 
     expect(adminClient.closures.delete.mutate).toHaveBeenCalledWith({ id: "clo-1" });
     await expect.element(screen.getByText("Año Nuevo")).not.toBeInTheDocument();
+  });
+
+  it("manages workers in /empleados Equipo tab (add treatment, adjust duration, create, soft-delete)", async () => {
+    const adminClient = createMockAdminClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[1]!,
+    });
+    const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/empleados" />);
+
+    await expect.element(screen.getByRole("region", { name: "Empleados" })).toBeVisible();
+    await expect.element(screen.getByLabelText("Nombre completo")).toHaveValue("Elena Ruiz");
+
+    // Add treatment and adjust duration +15'
+    await screen.getByRole("button", { name: /\+ Manicura Spa/ }).click();
+    await screen.getByRole("button", { name: "Sumar 15 minutos a Manicura Spa" }).click();
+    await screen.getByRole("button", { name: "Guardar cambios" }).click();
+
+    expect(adminClient.workers.update.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "1",
+        treatments: [
+          { id: "TRT-1", duration: 30 },
+          { id: "TRT-2", duration: 60 },
+        ],
+      }),
+    );
+
+    // Create a new worker
+    await screen.getByRole("button", { name: "+ Nuevo empleado" }).click();
+    await screen.getByLabelText("Nombre completo").fill("Laura Gómez");
+    await screen.getByLabelText("Nombre calendario").fill("Laura");
+    await screen.getByLabelText("Correo personal").fill("laura@inandoutbelleza.es");
+    await screen.getByRole("button", { name: "Crear empleado" }).click();
+
+    expect(adminClient.workers.create.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fullName: "Laura Gómez",
+        label: "Laura",
+        email: "laura@inandoutbelleza.es",
+      }),
+    );
+
+    // Soft-delete the newly created worker
+    await screen.getByRole("button", { name: "Eliminar (baja)" }).click();
+    await expect
+      .element(screen.getByRole("dialog", { name: "Confirmar baja de empleado" }))
+      .toBeVisible();
+    await screen.getByRole("button", { name: "Confirmar baja" }).click();
+
+    expect(adminClient.workers.delete.mutate).toHaveBeenCalledWith({ id: "2" });
   });
 });

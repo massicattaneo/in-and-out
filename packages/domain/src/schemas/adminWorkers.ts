@@ -16,12 +16,26 @@ export const adminWorkerDetailSchema = z.object({
 });
 export type AdminWorkerDetail = z.infer<typeof adminWorkerDetailSchema>;
 
+export const adminWorkerTreatmentOptionSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  averageDuration: z.number().nonnegative(),
+  active: z.boolean(),
+});
+export type AdminWorkerTreatmentOption = z.infer<typeof adminWorkerTreatmentOptionSchema>;
+
 export const listAdminWorkersInputSchema = z
   .object({
     includeDeleted: z.boolean().optional(),
   })
   .optional();
 export type ListAdminWorkersInput = z.infer<typeof listAdminWorkersInputSchema>;
+
+export const listAdminWorkersOutputSchema = z.object({
+  workers: z.array(adminWorkerDetailSchema),
+  treatments: z.array(adminWorkerTreatmentOptionSchema),
+});
+export type ListAdminWorkersOutput = z.infer<typeof listAdminWorkersOutputSchema>;
 
 export const createAdminWorkerInputSchema = z.object({
   fullName: z.string().trim().min(1, "El nombre completo es obligatorio").max(120),

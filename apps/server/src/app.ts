@@ -17,6 +17,7 @@ import {
   createOrderReceiptTokenService,
   type OrderReceiptTokenService,
 } from "./pdf/orderReceiptToken.js";
+import { registerAdminWorkerPhotoRoute } from "./routes/adminWorkerPhoto.js";
 import { registerBillPdfRoutes } from "./routes/billPdf.js";
 import { registerCareersApplyRoute } from "./routes/careersApply.js";
 import { registerGiftPdfRoute } from "./routes/giftPdf.js";
@@ -130,7 +131,13 @@ export function createApp(options: CreateAppOptions = {}) {
     webOrigin,
     logger,
   });
-  registerMediaProxyRoutes(app);
+  registerAdminWorkerPhotoRoute(app, {
+    db: options.db,
+    desktopSessionTokens,
+    webmasterEmail: options.webmasterEmail,
+    logger,
+  });
+  registerMediaProxyRoutes(app, { db: options.db });
   registerNewsletterRoutes(app, {
     db: options.db,
     newsletterTokens,

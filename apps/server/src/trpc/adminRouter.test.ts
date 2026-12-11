@@ -339,4 +339,77 @@ describe("adminRouter (/trpc-admin)", () => {
       /no encontrado/i,
     );
   });
+
+  it("manages workers (list, create, update, soft-delete clearing email) for authenticated admins", async () => {
+    const { db } = createInMemoryAdminDb();
+    const secret = "test-admin-secret-32-characters!!";
+    const tokenService = createDesktopSessionTokenService(secret);
+    let sentCode = "";
+    const mailer: AuthMailer = {
+      isConfigured: true,
+      sendEmail: vi.fn(async (payload) => {
+        const match = payload.text.match(/\b(\d{6})\b/);
+        if (match?.[1]) sentCode = match[1];
+      }),
+    };
+    const loginCaller = createAdminCaller(db, {
+      mailer,
+      authSecret: secret,
+      desktopSessionTokens: tokenService,
+    });
+    await loginCaller.auth.requestOtp({ userId: "maxi" });
+    const verifyRes = await loginCaller.auth.verifyOtp({ userId: "maxi", code: sentCode });
+    const sessionPayload = tokenService.verifyToken(verifyRes.token);
+
+    const authedCaller = createAdminCaller(db, {
+      authSecret: secret,
+      desktopSessionTokens: tokenService,
+      desktopSession: sessionPayload,
+    });
+
+    const initial = await authedCaller.workers.list({});
+    expect(initial.workers).toHaveLength(1);
+    expect(initial.workers[0]?.label).toBe("Elena");
+
+    const created = await authedCaller.workers.create({
+      fullName: "Laura Gómez",
+      label: "Laura",
+      email: "laura@inandoutbelleza.es",
+      photo: "/uploads/workers/laura.png",
+      breakTimeDuration: 0.5,
+      autoAcceptHours: true,
+      isWaitingList: false,
+      treatments: [{ id: "TRT-1", duration: 45 }],
+    });
+    expect(created.index).toBe(2);
+    expect(created.id).toBe("2");
+    expect(created.treatments).toEqual([{ id: "TRT-1", duration: 45 }]);
+
+    const updated = await authedCaller.workers.update({
+      id: created.id,
+      fullName: "Laura Gómez Ruiz",
+      label: "Laura G.",
+      email: "laura@inandoutbelleza.es",
+      photo: "/uploads/workers/laura.png",
+      breakTimeDuration: 0.75,
+      autoAcceptHours: false,
+      isWaitingList: false,
+      treatments: [{ id: "TRT-1", duration: 60 }],
+    });
+    expect(updated.fullName).toBe("Laura Gómez Ruiz");
+    expect(updated.breakTimeDuration).toBe(0.75);
+    expect(updated.treatments[0]?.duration).toBe(60);
+
+    const deleted = await authedCaller.workers.delete({ id: created.id });
+    expect(deleted).toEqual({ id: created.id, deleted: true });
+
+    const activeOnly = await authedCaller.workers.list({});
+    expect(activeOnly.workers).toHaveLength(1);
+
+    const withDeleted = await authedCaller.workers.list({ includeDeleted: true });
+    expect(withDeleted.workers).toHaveLength(2);
+    const deletedDoc = withDeleted.workers.find((w) => w.id === created.id);
+    expect(deletedDoc?.deleted).toBe(true);
+    expect(deletedDoc?.email).toBe("");
+  });
 });

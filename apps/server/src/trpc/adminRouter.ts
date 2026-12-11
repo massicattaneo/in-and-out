@@ -1,11 +1,15 @@
 import {
   apiError,
+  createAdminWorkerInputSchema,
   createCenterClosureInputSchema,
+  deleteAdminWorkerInputSchema,
   deleteClosureInputSchema,
   desktopRequestOtpInputSchema,
   desktopVerifyOtpInputSchema,
   listAdminClosuresInputSchema,
+  listAdminWorkersInputSchema,
   unwrapOrThrowTRPC,
+  updateAdminWorkerInputSchema,
   type DesktopAuthMeResponse,
 } from "@in-and-out/domain";
 import { errAsync } from "neverthrow";
@@ -15,6 +19,12 @@ import {
   deleteAdminClosure,
   listAdminClosures,
 } from "../repositories/adminClosures.js";
+import {
+  createAdminWorker,
+  listAdminWorkers,
+  softDeleteAdminWorker,
+  updateAdminWorker,
+} from "../repositories/adminWorkers.js";
 import {
   findDesktopAdminUserById,
   listDesktopAdminUsers,
@@ -195,6 +205,59 @@ export const adminRouter = router({
           .map(({ deletedClosure }) => deletedClosure),
       );
     }),
+  }),
+  workers: router({
+    list: desktopAdminProcedure.input(listAdminWorkersInputSchema).query(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "workersList",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(listAdminWorkers(mongodb, input), "Failed to load workers"),
+          })
+          .run()
+          .map(({ workersList }) => workersList),
+      );
+    }),
+    create: desktopAdminProcedure
+      .input(createAdminWorkerInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "createdWorker",
+              execute: ({ mongodb }) => createAdminWorker(mongodb, input),
+            })
+            .run()
+            .map(({ createdWorker }) => createdWorker),
+        );
+      }),
+    update: desktopAdminProcedure
+      .input(updateAdminWorkerInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "updatedWorker",
+              execute: ({ mongodb }) => updateAdminWorker(mongodb, input),
+            })
+            .run()
+            .map(({ updatedWorker }) => updatedWorker),
+        );
+      }),
+    delete: desktopAdminProcedure
+      .input(deleteAdminWorkerInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "deletedWorker",
+              execute: ({ mongodb }) => softDeleteAdminWorker(mongodb, input.id),
+            })
+            .run()
+            .map(({ deletedWorker }) => deletedWorker),
+        );
+      }),
   }),
 });
 
