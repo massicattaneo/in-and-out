@@ -329,6 +329,20 @@ export function AdminApp(props: AdminAppProps = {}) {
       return items.some((item) => path === item.href || path.endsWith(item.href));
     };
 
+    const activeSubmenuBreadcrumb = createMemo(() => {
+      const path = location.pathname;
+      for (const group of navGroups) {
+        if (!dropdownGroupLabels.has(group.label)) continue;
+        const matched = group.items.find(
+          (item) => path === item.href || path.endsWith(item.href),
+        );
+        if (matched) {
+          return { groupLabel: group.label, itemLabel: matched.label };
+        }
+      }
+      return null;
+    });
+
     onMount(() => {
       const handleDocumentClick = (event: MouseEvent) => {
         if (openDropdown() && navRef && !navRef.contains(event.target as Node)) {
@@ -353,12 +367,31 @@ export function AdminApp(props: AdminAppProps = {}) {
       <div class="flex h-screen flex-col overflow-hidden bg-[#eeeeee] text-[#111111]">
         <header class="relative z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#111111] px-4 text-white">
           <Show when={authState()?.authenticated} fallback={<InOutLogo tone="light" size="sm" />}>
-            <A href="/" aria-label="Inicio" class="inline-flex shrink-0 items-center gap-2.5">
-              <InOutLogo tone="light" size="sm" />
-              <span class="rounded-md bg-[#56ab29]/20 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-[#d3edc4] uppercase">
-                Admin
-              </span>
-            </A>
+            <div class="flex min-w-0 items-center gap-2.5">
+              <A href="/" aria-label="Inicio" class="inline-flex shrink-0 items-center gap-2.5">
+                <InOutLogo tone="light" size="sm" />
+                <span class="rounded-md bg-[#56ab29]/20 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-[#d3edc4] uppercase">
+                  Admin
+                </span>
+              </A>
+              <Show when={activeSubmenuBreadcrumb()}>
+                {(crumb) => (
+                  <nav
+                    aria-label="Ruta actual"
+                    class="hidden min-w-0 items-center gap-1.5 text-xs sm:inline-flex"
+                  >
+                    <span aria-hidden="true" class="text-white/25">
+                      /
+                    </span>
+                    <span class="shrink-0 text-stone-400">{crumb().groupLabel}</span>
+                    <span aria-hidden="true" class="text-stone-600">
+                      ›
+                    </span>
+                    <span class="truncate font-medium text-white">{crumb().itemLabel}</span>
+                  </nav>
+                )}
+              </Show>
+            </div>
           </Show>
 
           <Show when={authState()?.authenticated}>
