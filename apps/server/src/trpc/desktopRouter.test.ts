@@ -2720,4 +2720,267 @@ describe("desktopRouter", () => {
       }),
     ).rejects.toThrow("correo electrónico");
   });
+
+  it("soft-deletes a client via clients.delete, frees email into _email, excludes from clients.list, and enforces center/admin role", async () => {
+    const authSecret = "test-desktop-secret";
+    const sessionTokens = createDesktopSessionTokenService(authSecret);
+
+    const centerSigned = sessionTokens.signSession({
+      sid: "sess-center-soft-del",
+      userId: "salitre",
+      adminLevel: 0,
+    });
+    const workerSigned = sessionTokens.signSession({
+      sid: "sess-worker-soft-del",
+      userId: "worker-1",
+      adminLevel: 1,
+    });
+
+    const sessions = new Map<string, Record<string, unknown>>([
+      [
+        centerSigned.payload.sid,
+        {
+          sid: centerSigned.payload.sid,
+          userId: centerSigned.payload.userId,
+          kind: centerSigned.payload.kind,
+          subject: centerSigned.payload.subject,
+          adminLevel: centerSigned.payload.adminLevel,
+          createdAtMs: centerSigned.payload.iat,
+          expiresAtMs: centerSigned.payload.exp,
+          revokedAtMs: null,
+        },
+      ],
+      [
+        workerSigned.payload.sid,
+        {
+          sid: workerSigned.payload.sid,
+          userId: workerSigned.payload.userId,
+          kind: workerSigned.payload.kind,
+          subject: workerSigned.payload.subject,
+          adminLevel: workerSigned.payload.adminLevel,
+          createdAtMs: workerSigned.payload.iat,
+          expiresAtMs: workerSigned.payload.exp,
+          revokedAtMs: null,
+        },
+      ],
+    ]);
+
+    const users: Array<Record<string, unknown>> = [
+      {
+        _id: "cli-soft-1",
+        name: "Ana",
+        surname: "López",
+        tel: "600123456",
+        email: "ana@example.com",
+        user: "salitre",
+        active: true,
+        privacy: true,
+        deleted: false,
+        notes: "Cliente habitual",
+        notifications: { promotions: "email", bookReminder: "email" },
+      },
+      {
+        _id: "cli-soft-2",
+        name: "Bea",
+        surname: "Ruiz",
+        tel: "600999888",
+        email: "bea@example.com",
+        user: "salitre",
+        active: true,
+        privacy: true,
+        deleted: false,
+      },
+    ];
+    const cashDocs: Array<Record<string, unknown>> = [
+      {
+        _id: "cash-keep-1",
+        clientId: "cli-soft-1",
+        amount: 45,
+        date: Date.UTC(2026, 11, 5, 11, 0),
+        description: "Limpieza facial",
+        type: "tarjeta",
+        user: "salitre",
+        cart: ["TRT-101"],
+      },
+    ];
+    const centers: Array<Record<string, unknown>> = [
+      {
+        _id: "center-1",
+        id: "salitre",
+        index: 0,
+        label: "Salitre",
+        color: "#56ab29",
+        address: "C/ Salitre 11",
+        phone: "951 131 460",
+        mobile: "600 000 001",
+        closed: false,
+        physical: true,
+        billRef: "14",
+        bbvaRef: null,
+        rooms: ["1"],
+        google: { latitude: "0", longitude: "0", placeId: "ChIJ-SALITRE", embedSrc: "" },
+      },
+    ];
+    const workers: Array<Record<string, unknown>> = [
+      {
+        _id: "worker-doc-1",
+        id: "worker-1",
+        index: 0,
+        label: "Elena",
+        fullName: "Elena Ruiz",
+        email: "elena@example.com",
+        photo: "",
+        breakTimeDuration: 15,
+        isWaitingList: false,
+        treatments: [],
+      },
+    ];
+
+    const matchesDoc = (doc: Record<string, unknown>, filter: Record<string, unknown>): boolean => {
+      for (const [key, val] of Object.entries(filter)) {
+        if (key === "$or" && Array.isArray(val)) {
+          if (!val.some((branch) => matchesDoc(doc, branch as Record<string, unknown>))) {
+            return false;
+          }
+          continue;
+        }
+        if (key === "$and" && Array.isArray(val)) {
+          if (!val.every((branch) => matchesDoc(doc, branch as Record<string, unknown>))) {
+            return false;
+          }
+          continue;
+        }
+        if (val !== null && typeof val === "object" && "$ne" in (val as Record<string, unknown>)) {
+          if (doc[key] === (val as Record<string, unknown>).$ne) return false;
+          continue;
+        }
+        if (doc[key] !== val) return false;
+      }
+      return true;
+    };
+
+    const fakeDb = {
+      collection: (name: string) => {
+        if (name === "desktop_sessions") {
+          return {
+            findOne: async (filter: { sid?: string }) =>
+              filter.sid ? (sessions.get(filter.sid) ?? null) : null,
+          };
+        }
+        if (name === "centers") {
+          return {
+            find: () => ({
+              sort: () => ({ toArray: async () => centers }),
+              toArray: async () => centers,
+            }),
+            findOne: async (filter: Record<string, unknown>) =>
+              centers.find((d) => matchesDoc(d, filter)) ?? null,
+          };
+        }
+        if (name === "workers") {
+          return {
+            find: () => ({
+              sort: () => ({ toArray: async () => workers }),
+              toArray: async () => workers,
+            }),
+            findOne: async (filter: Record<string, unknown>) =>
+              workers.find((d) => matchesDoc(d, filter)) ?? null,
+          };
+        }
+        if (name === "users") {
+          return {
+            countDocuments: async (filter: Record<string, unknown> = {}) =>
+              users.filter((d) => matchesDoc(d, filter)).length,
+            find: (filter: Record<string, unknown> = {}) => {
+              const matched = users.filter((d) => matchesDoc(d, filter));
+              return {
+                sort: () => ({
+                  skip: (n: number) => ({
+                    limit: (l: number) => ({
+                      toArray: async () => matched.slice(n, n + l),
+                    }),
+                  }),
+                }),
+                toArray: async () => matched,
+              };
+            },
+            findOne: async (filter: Record<string, unknown>) =>
+              users.find((d) => matchesDoc(d, filter)) ?? null,
+            updateOne: async (
+              filter: Record<string, unknown>,
+              update: { $set?: Record<string, unknown> },
+            ) => {
+              const found = users.find((d) => matchesDoc(d, filter));
+              if (found && update.$set) {
+                Object.assign(found, update.$set);
+              }
+              return { matchedCount: found ? 1 : 0, modifiedCount: found ? 1 : 0 };
+            },
+          };
+        }
+        if (name === "cash") {
+          return {
+            find: (filter: Record<string, unknown> = {}) => ({
+              toArray: async () => cashDocs.filter((d) => matchesDoc(d, filter)),
+            }),
+          };
+        }
+        return {
+          find: () => ({ toArray: async () => [] }),
+          findOne: async () => null,
+        };
+      },
+    } as unknown as Db;
+
+    const centerCaller = createDesktopCaller(fakeDb, {
+      authSecret,
+      webmasterEmail: "admin@example.com",
+      desktopSession: centerSigned.payload,
+    });
+    const workerCaller = createDesktopCaller(fakeDb, {
+      authSecret,
+      webmasterEmail: "admin@example.com",
+      desktopSession: workerSigned.payload,
+    });
+
+    // Worker cannot soft-delete clients
+    await expect(workerCaller.clients.delete({ id: "cli-soft-1" })).rejects.toThrow(
+      "Insufficient desktop permissions",
+    );
+
+    // Missing client returns NOT_FOUND
+    await expect(centerCaller.clients.delete({ id: "cli-missing" })).rejects.toThrow(
+      "Cliente no encontrado",
+    );
+
+    // Soft-delete cli-soft-1
+    const deleted = await centerCaller.clients.delete({ id: "cli-soft-1" });
+    expect(deleted.id).toBe("cli-soft-1");
+    expect(deleted.inactive).toBe(true);
+    expect(deleted.email).toBe("");
+
+    // Verify stored user fields
+    expect(users[0]).toMatchObject({
+      active: false,
+      privacy: false,
+      deleted: true,
+      _email: "ana@example.com",
+      email: "",
+    });
+
+    // Idempotent second call preserves _email
+    const deletedAgain = await centerCaller.clients.delete({ id: "cli-soft-1" });
+    expect(deletedAgain.inactive).toBe(true);
+    expect(users[0]?._email).toBe("ana@example.com");
+    expect(users[0]?.email).toBe("");
+
+    // Excluded from clients.list
+    const listRes = await centerCaller.clients.list({});
+    expect(listRes.total).toBe(1);
+    expect(listRes.items.map((c) => c.id)).toEqual(["cli-soft-2"]);
+
+    // Historical cash record is preserved
+    expect(cashDocs).toHaveLength(1);
+    expect(cashDocs[0]?.clientId).toBe("cli-soft-1");
+  });
 });

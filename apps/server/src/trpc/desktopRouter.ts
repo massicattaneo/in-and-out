@@ -19,6 +19,7 @@ import {
   desktopClientBillDaysInputSchema,
   desktopClientCommunicationsInputSchema,
   desktopClientCreateInputSchema,
+  desktopClientDeleteInputSchema,
   desktopClientDetailInputSchema,
   desktopClientPurchaseCartInputSchema,
   desktopClientSellBonusInputSchema,
@@ -91,6 +92,7 @@ import {
 } from "../repositories/desktopClientWorkspace.js";
 import {
   createDesktopClient,
+  deleteDesktopClient,
   fetchDesktopClientById,
   fetchDesktopClientsPage,
   fetchDesktopTodayBookings,
@@ -356,6 +358,33 @@ export const desktopRouter = router({
             })
             .run()
             .map(({ updateClient }) => updateClient),
+        );
+      }),
+    delete: desktopCenterProcedure
+      .input(desktopClientDeleteInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "deleteClient",
+              execute: ({ mongodb }) =>
+                fromMongoPromise(
+                  deleteDesktopClient(mongodb, input.id),
+                  "Failed to delete client",
+                ).andThen((client) =>
+                  client
+                    ? okAsync(client)
+                    : errAsync(
+                        apiError({
+                          code: "NOT_FOUND",
+                          message: "Cliente no encontrado",
+                          service: "desktop-clients",
+                        }),
+                      ),
+                ),
+            })
+            .run()
+            .map(({ deleteClient }) => deleteClient),
         );
       }),
     workspace: desktopStaffProcedure

@@ -350,6 +350,25 @@ export function ClientDetailPanel(props: ClientDetailPanelProps) {
     });
   };
 
+  const handleDeleteClient = () => {
+    const current = client();
+    if (!current || current.inactive) return;
+    const fullName = [current.name, current.surname].filter(Boolean).join(" ").trim();
+    setActionError(null);
+    setConfirmState({
+      title: "¿Eliminar el cliente?",
+      message: `¿Estás seguro que quieres eliminar el cliente "${fullName}"?`,
+      confirmLabel: "Eliminar",
+      danger: true,
+      action: async () => {
+        const deleted = await props.desktopClient.clients.delete.mutate({ id: current.id });
+        setClient(deleted);
+        setCartItems([]);
+        props.onClientUpdated?.(deleted);
+      },
+    });
+  };
+
   return (
     <div class="flex h-full min-h-0 flex-col">
       <div class="mb-2 flex items-center justify-between gap-2">
@@ -433,6 +452,27 @@ export function ClientDetailPanel(props: ClientDetailPanelProps) {
                 <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z" />
               </svg>
               <span>Editar</span>
+            </button>
+          </Show>
+          <Show when={client() && !client()?.inactive && !props.isWorker}>
+            <button
+              type="button"
+              onClick={handleDeleteClient}
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-rose-200 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-800"
+            >
+              <svg
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                aria-hidden="true"
+                class="h-3.5 w-3.5 text-rose-600"
+              >
+                <path
+                  fill-rule="evenodd"
+                  d="M8.75 1A2.75 2.75 0 0 0 6 3.75v.443c-.795.077-1.584.176-2.365.298a.75.75 0 1 0 .23 1.482l.149-.022.841 10.518A2.75 2.75 0 0 0 7.596 19h4.807a2.75 2.75 0 0 0 2.742-2.53l.841-10.52.149.023a.75.75 0 0 0 .23-1.482A41.03 41.03 0 0 0 14 4.193V3.75A2.75 2.75 0 0 0 11.25 1h-2.5ZM10 4c.84 0 1.673.025 2.5.075V3.75c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.25.56-1.25 1.25v.325C8.327 4.025 9.16 4 10 4ZM8.58 7.72a.75.75 0 0 0-1.5.06l.3 7.5a.75.75 0 1 0 1.5-.06l-.3-7.5Zm4.34.06a.75.75 0 1 0-1.5-.06l-.3 7.5a.75.75 0 1 0 1.5.06l.3-7.5Z"
+                  clip-rule="evenodd"
+                />
+              </svg>
+              <span>Eliminar</span>
             </button>
           </Show>
         </div>

@@ -254,6 +254,41 @@ export async function updateDesktopClient(
   return fetchDesktopClientById(db, trimmed);
 }
 
+/**
+ * Soft-deletes a client from `users`, preserving historical records (`cash`, `bookings`, `orders`, `bonus`)
+ * while marking the client inactive/deleted and freeing their email address (backed up into `_email`).
+ */
+export async function deleteDesktopClient(
+  db: Db,
+  clientId: string,
+): Promise<DesktopClientDetail | null> {
+  const trimmed = clientId.trim();
+  if (!trimmed) return null;
+
+  const filter = buildDesktopClientIdFilter(trimmed);
+  const existing = await db.collection("users").findOne(filter);
+  if (!existing) return null;
+
+  const doc = existing as Record<string, unknown>;
+  const existingEmail = typeof doc.email === "string" ? doc.email.trim() : "";
+
+  const updateFields: Record<string, unknown> = {
+    active: false,
+    privacy: false,
+    deleted: true,
+    email: "",
+  };
+  if (existingEmail) {
+    updateFields._email = existingEmail;
+  }
+
+  await db.collection("users").updateOne(filter, {
+    $set: updateFields,
+  });
+
+  return fetchDesktopClientById(db, trimmed);
+}
+
 function escapeEmailRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

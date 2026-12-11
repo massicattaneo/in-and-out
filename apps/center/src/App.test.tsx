@@ -266,6 +266,21 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
           return updated;
         }),
       },
+      delete: {
+        mutate: vi.fn(async ({ id }: { id: string }) => {
+          const existing = detailsStore[id];
+          if (!existing) throw new Error("Cliente no encontrado");
+          const deleted: DesktopClientDetail = {
+            ...existing,
+            email: "",
+            inactive: true,
+          };
+          detailsStore[id] = deleted;
+          const idx = clientsStore.findIndex((c) => c.id === id);
+          if (idx >= 0) clientsStore.splice(idx, 1);
+          return deleted;
+        }),
+      },
       ...(() => {
         const workspaceStore: Record<string, DesktopClientWorkspaceResponse> = {
           "cli-2": {
@@ -2084,5 +2099,63 @@ describe("DesktopApp", () => {
     ));
 
     await expect.element(screen.getByRole("region", { name: "Inicio" })).toBeVisible();
+  });
+
+  it("soft-deletes a client from ClientDetailPanel after confirmation, shows inactive state, and removes them from search rail", async () => {
+    await page.viewport(1280, 800);
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[0]!,
+    });
+
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/clientes/cli-2" />
+    ));
+
+    await expect
+      .element(screen.getByRole("region", { name: "Información básica del cliente" }))
+      .toBeVisible();
+
+    const searchRail = screen.getByRole("region", { name: "Lista de clientes" });
+    await expect.element(searchRail.getByText("gómez")).toBeVisible();
+
+    // Open delete confirmation dialog
+    await screen.getByRole("button", { name: "Eliminar" }).click();
+    await expect.element(screen.getByText("¿Eliminar el cliente?")).toBeVisible();
+    await expect
+      .element(screen.getByText('¿Estás seguro que quieres eliminar el cliente "Lucía Gómez"?'))
+      .toBeVisible();
+
+    // Confirm deletion inside dialog
+    const dialog = screen.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Eliminar" }).click();
+
+    expect(desktopClient.clients.delete.mutate).toHaveBeenCalledWith({ id: "cli-2" });
+
+    // Card transitions to inactive state and delete button is hidden
+    await expect.element(screen.getByText("Cliente eliminado")).toBeVisible();
+    await expect.element(screen.getByText("Sin email")).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Eliminar" })).not.toBeInTheDocument();
+
+    // Deleted client disappears from the active client search rail
+    await expect.element(searchRail.getByText("gómez")).not.toBeInTheDocument();
+  });
+
+  it("hides Eliminar button on ClientDetailPanel for worker accounts", async () => {
+    await page.viewport(1280, 800);
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[2]!,
+    });
+
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/clientes/cli-2" />
+    ));
+
+    await expect
+      .element(screen.getByRole("region", { name: "Información básica del cliente" }))
+      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Editar" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Eliminar" })).not.toBeInTheDocument();
   });
 });

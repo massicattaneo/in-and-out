@@ -58,6 +58,9 @@ export function ClientsPage(props: ClientsPageProps) {
 
   const handleClientUpdated = (updated: DesktopClientDetail) => {
     setLastUpdatedClient(updated);
+    if (updated.inactive) {
+      setReloadTrigger((n) => n + 1);
+    }
     setTodayData((prev) => ({
       ...prev,
       bookings: prev.bookings.map((booking) =>

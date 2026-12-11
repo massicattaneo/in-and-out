@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { legacyCenterIdSchema } from "./primitives.js";
+import { legacyCenterIdSchema, mongoIdSchema } from "./primitives.js";
 
 export const DESKTOP_BUY_EXPIRATION_MS = 365 * 24 * 60 * 60 * 1000;
 export const DESKTOP_BUY_EXPIRATION_LABEL = "1 año";
@@ -63,6 +63,11 @@ export const desktopClientUpdateInputSchema = z.object({
   ...desktopClientProfileFieldsShape,
 });
 export type DesktopClientUpdateInput = z.infer<typeof desktopClientUpdateInputSchema>;
+
+export const desktopClientDeleteInputSchema = z.object({
+  id: mongoIdSchema,
+});
+export type DesktopClientDeleteInput = z.infer<typeof desktopClientDeleteInputSchema>;
 
 export const desktopClientDetailSchema = z.object({
   id: z.string().min(1),

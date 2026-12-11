@@ -91,6 +91,10 @@ export function ClientSearchRail(props: ClientSearchRailProps) {
   createEffect(() => {
     const updated = props.updatedClient;
     if (!updated) return;
+    if (updated.inactive) {
+      setClients((prev) => prev.filter((item) => item.id !== updated.id));
+      return;
+    }
     setClients((prev) =>
       prev.map((item) =>
         item.id === updated.id
