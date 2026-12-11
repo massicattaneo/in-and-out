@@ -10,9 +10,10 @@ import {
   Navigate,
   Route,
   Router,
+  useLocation,
   type RouteSectionProps,
 } from "@solidjs/router";
-import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { AjustesPage } from "./pages/AjustesPage";
 import { BeautyPartiesPage } from "./pages/BeautyPartiesPage";
 import { BonosPage } from "./pages/BonosPage";
@@ -102,6 +103,14 @@ export function AdminApp(props: AdminAppProps = {}) {
   const [verifyingOtp, setVerifyingOtp] = createSignal(false);
   const [authError, setAuthError] = createSignal<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = createSignal(false);
+  const [catalogMenuOpen, setCatalogMenuOpen] = createSignal(false);
+
+  const catalogItems: Array<{ href: string; label: string }> = [
+    { href: "/tratamientos", label: "Tratamientos" },
+    { href: "/productos", label: "Productos" },
+    { href: "/bonos", label: "Bonos" },
+    { href: "/beauty-parties", label: "Beauty Parties" },
+  ];
 
   const navGroups: Array<{
     label: string;
@@ -122,17 +131,11 @@ export function AdminApp(props: AdminAppProps = {}) {
         { href: "/centros", label: "Centros" },
         { href: "/equipos", label: "Equipos" },
         { href: "/citas-rapidas", label: "Citas Rápidas" },
-        { href: "/ajustes", label: "Ajustes" },
       ],
     },
     {
       label: "Catálogo",
-      items: [
-        { href: "/tratamientos", label: "Tratamientos" },
-        { href: "/productos", label: "Productos" },
-        { href: "/bonos", label: "Bonos" },
-        { href: "/beauty-parties", label: "Beauty Parties" },
-      ],
+      items: catalogItems,
     },
     {
       label: "Marketing",
@@ -140,6 +143,10 @@ export function AdminApp(props: AdminAppProps = {}) {
         { href: "/promociones", label: "Promociones" },
         { href: "/novedades", label: "Novedades" },
       ],
+    },
+    {
+      label: "Sistema",
+      items: [{ href: "/ajustes", label: "Ajustes" }],
     },
   ];
 
@@ -301,106 +308,189 @@ export function AdminApp(props: AdminAppProps = {}) {
     }
   };
 
-  const renderShell = (routeProps: RouteSectionProps) => (
-    <div class="flex h-screen flex-col overflow-hidden bg-[#eeeeee] text-[#111111]">
-      <header class="relative flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#111111] px-4 text-white">
-        <Show when={authState()?.authenticated} fallback={<InOutLogo tone="light" size="sm" />}>
-          <A href="/" aria-label="Inicio" class="inline-flex shrink-0 items-center gap-2.5">
-            <InOutLogo tone="light" size="sm" />
-            <span class="rounded-md bg-[#56ab29]/20 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-[#d3edc4] uppercase">
-              Admin
-            </span>
-          </A>
-        </Show>
+  const renderShell = (routeProps: RouteSectionProps) => {
+    const location = useLocation();
+    let catalogDropdownRef: HTMLDivElement | undefined;
 
-        <Show when={authState()?.authenticated}>
-          <div class="flex min-w-0 flex-1 items-center justify-end gap-2">
-            <nav
-              aria-label="Navegación principal"
-              class="hidden min-w-0 items-center gap-1 overflow-x-auto py-1 md:flex"
-            >
-              <For each={navGroups}>
-                {(group, groupIndex) => (
-                  <>
-                    <Show when={groupIndex() > 0}>
-                      <span
-                        aria-hidden="true"
-                        class="mx-1 h-4 w-px shrink-0 bg-white/15"
-                      />
-                    </Show>
-                    <For each={group.items}>
-                      {(item) => (
-                        <A
-                          href={item.href}
-                          end={item.end}
-                          activeClass="bg-white/15 text-white"
-                          inactiveClass="text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
-                          class="shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap transition"
-                        >
-                          {item.label}
-                        </A>
-                      )}
-                    </For>
-                  </>
-                )}
-              </For>
-            </nav>
+    const isCatalogActive = createMemo(() => {
+      const path = location.pathname;
+      return catalogItems.some((item) => path === item.href || path.endsWith(item.href));
+    });
 
-            <button
-              type="button"
-              aria-label="Abrir menú de navegación"
-              aria-expanded={mobileNavOpen()}
-              onClick={() => setMobileNavOpen((prev) => !prev)}
-              class="inline-flex cursor-pointer items-center rounded-lg border border-white/15 bg-white/[0.05] px-2.5 py-1.5 text-xs font-medium text-stone-200 transition hover:bg-white/[0.12] md:hidden"
-            >
-              Menú
-            </button>
+    onMount(() => {
+      const handleDocumentClick = (event: MouseEvent) => {
+        if (
+          catalogMenuOpen() &&
+          catalogDropdownRef &&
+          !catalogDropdownRef.contains(event.target as Node)
+        ) {
+          setCatalogMenuOpen(false);
+        }
+      };
+      const handleKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") {
+          setCatalogMenuOpen(false);
+          setMobileNavOpen(false);
+        }
+      };
+      document.addEventListener("click", handleDocumentClick);
+      document.addEventListener("keydown", handleKeyDown);
+      onCleanup(() => {
+        document.removeEventListener("click", handleDocumentClick);
+        document.removeEventListener("keydown", handleKeyDown);
+      });
+    });
 
-            <button
-              type="button"
-              onClick={() => {
-                setMobileNavOpen(false);
-                void handleSignOut();
-              }}
-              class="shrink-0 cursor-pointer rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-medium text-stone-200 transition hover:border-white/25 hover:bg-white/[0.12] hover:text-white"
-            >
-              Logout
-            </button>
-          </div>
+    return (
+      <div class="flex h-screen flex-col overflow-hidden bg-[#eeeeee] text-[#111111]">
+        <header class="relative z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#111111] px-4 text-white">
+          <Show when={authState()?.authenticated} fallback={<InOutLogo tone="light" size="sm" />}>
+            <A href="/" aria-label="Inicio" class="inline-flex shrink-0 items-center gap-2.5">
+              <InOutLogo tone="light" size="sm" />
+              <span class="rounded-md bg-[#56ab29]/20 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-[#d3edc4] uppercase">
+                Admin
+              </span>
+            </A>
+          </Show>
 
-          <Show when={mobileNavOpen()}>
-            <div class="absolute top-14 right-0 left-0 z-40 border-b border-white/15 bg-[#111111] px-4 py-3 shadow-xl md:hidden">
-              <div class="space-y-3">
+          <Show when={authState()?.authenticated}>
+            <div class="flex min-w-0 flex-1 items-center justify-end gap-2">
+              <nav
+                aria-label="Navegación principal"
+                class="hidden items-center gap-1 py-1 md:flex"
+              >
                 <For each={navGroups}>
-                  {(group) => (
-                    <div>
-                      <div class="mb-1.5 px-2 text-[10px] font-semibold tracking-wider text-stone-400 uppercase">
-                        {group.label}
-                      </div>
-                      <div class="flex flex-wrap gap-1.5">
-                        <For each={group.items}>
-                          {(item) => (
-                            <A
-                              href={item.href}
-                              end={item.end}
-                              onClick={() => setMobileNavOpen(false)}
-                              activeClass="bg-white/15 text-white"
-                              inactiveClass="bg-white/[0.04] text-stone-300 hover:bg-white/[0.1]"
-                              class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
+                  {(group, groupIndex) => (
+                    <>
+                      <Show when={groupIndex() > 0}>
+                        <span
+                          aria-hidden="true"
+                          class="mx-1 h-4 w-px shrink-0 bg-white/15"
+                        />
+                      </Show>
+
+                      <Show
+                        when={group.label === "Catálogo"}
+                        fallback={
+                          <For each={group.items}>
+                            {(item) => (
+                              <A
+                                href={item.href}
+                                end={item.end}
+                                onClick={() => setCatalogMenuOpen(false)}
+                                activeClass="bg-white/15 text-white"
+                                inactiveClass="text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
+                                class="shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap transition"
+                              >
+                                {item.label}
+                              </A>
+                            )}
+                          </For>
+                        }
+                      >
+                        <div ref={catalogDropdownRef} class="relative shrink-0">
+                          <button
+                            type="button"
+                            aria-haspopup="menu"
+                            aria-expanded={catalogMenuOpen()}
+                            onClick={() => setCatalogMenuOpen((prev) => !prev)}
+                            class={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap transition ${
+                              isCatalogActive() || catalogMenuOpen()
+                                ? "bg-white/15 text-white"
+                                : "text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
+                            }`}
+                          >
+                            <span>Catálogo</span>
+                            <span aria-hidden="true" class="text-[10px] opacity-80">
+                              ▾
+                            </span>
+                          </button>
+
+                          <Show when={catalogMenuOpen()}>
+                            <div
+                              role="menu"
+                              aria-label="Catálogo"
+                              class="absolute top-full left-0 z-50 mt-2 w-48 overflow-hidden rounded-xl border border-white/15 bg-[#1a1a1a] p-1.5 shadow-2xl"
                             >
-                              {item.label}
-                            </A>
-                          )}
-                        </For>
-                      </div>
-                    </div>
+                              <For each={catalogItems}>
+                                {(item) => (
+                                  <A
+                                    href={item.href}
+                                    role="menuitem"
+                                    onClick={() => setCatalogMenuOpen(false)}
+                                    activeClass="bg-[#56ab29]/25 text-white"
+                                    inactiveClass="text-stone-300 hover:bg-white/[0.08] hover:text-white"
+                                    class="block rounded-lg px-3 py-2 text-xs font-medium transition"
+                                  >
+                                    {item.label}
+                                  </A>
+                                )}
+                              </For>
+                            </div>
+                          </Show>
+                        </div>
+                      </Show>
+                    </>
                   )}
                 </For>
-              </div>
+              </nav>
+
+              <button
+                type="button"
+                aria-label="Abrir menú de navegación"
+                aria-expanded={mobileNavOpen()}
+                onClick={() => setMobileNavOpen((prev) => !prev)}
+                class="inline-flex cursor-pointer items-center rounded-lg border border-white/15 bg-white/[0.05] px-2.5 py-1.5 text-xs font-medium text-stone-200 transition hover:bg-white/[0.12] md:hidden"
+              >
+                Menú
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  setCatalogMenuOpen(false);
+                  void handleSignOut();
+                }}
+                class="shrink-0 cursor-pointer rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-medium text-stone-200 transition hover:border-white/25 hover:bg-white/[0.12] hover:text-white"
+              >
+                Logout
+              </button>
             </div>
+
+            <Show when={mobileNavOpen()}>
+              <div class="absolute top-14 right-0 left-0 z-40 border-b border-white/15 bg-[#111111] px-4 py-3 shadow-xl md:hidden">
+                <div class="space-y-3">
+                  <For each={navGroups}>
+                    {(group) => (
+                      <div>
+                        <div class="mb-1.5 px-2 text-[10px] font-semibold tracking-wider text-stone-400 uppercase">
+                          {group.label}
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                          <For each={group.items}>
+                            {(item) => (
+                              <A
+                                href={item.href}
+                                end={item.end}
+                                onClick={() => setMobileNavOpen(false)}
+                                activeClass="bg-white/15 text-white"
+                                inactiveClass="bg-white/[0.04] text-stone-300 hover:bg-white/[0.1]"
+                                class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
+                              >
+                                {item.label}
+                              </A>
+                            )}
+                          </For>
+                        </div>
+                      </div>
+                    )}
+                  </For>
+                </div>
+              </div>
+            </Show>
           </Show>
-        </Show>
-      </header>
+        </header>
 
       <main class="min-h-0 flex-1 overflow-hidden">
         <Show when={loadError()}>
@@ -660,7 +750,8 @@ export function AdminApp(props: AdminAppProps = {}) {
         </Show>
       </main>
     </div>
-  );
+    );
+  };
 
   const HomeShell = () => (
     <HomePage user={authState()?.user ?? null} adminClient={adminClient()} />
