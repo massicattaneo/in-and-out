@@ -666,4 +666,20 @@ describe("AdminApp", () => {
       expect.objectContaining({ centerIndex: 0 }),
     );
   });
+
+  it("renders Envía Documentos tab with subject input and PDF dropzone", async () => {
+    const adminClient = createMockAdminClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[1]!,
+    });
+    const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/empleados" />);
+
+    await screen.getByRole("tab", { name: "Envía Documentos" }).click();
+    await expect
+      .element(screen.getByText("Envía Documentos (Nóminas / PDFs)"))
+      .toBeVisible();
+    await expect.element(screen.getByLabelText("Título del correo")).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Seleccionar PDFs" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Ver avance" })).toBeDisabled();
+  });
 });

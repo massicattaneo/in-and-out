@@ -1,5 +1,6 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
 import { createSignal, For, Match, Switch } from "solid-js";
+import { DocumentsTab } from "../components/empleados/DocumentsTab";
 import { HolidaysTab } from "../components/empleados/HolidaysTab";
 import { WorkersTab } from "../components/empleados/WorkersTab";
 import { WorktimeTab } from "../components/empleados/WorktimeTab";
@@ -100,12 +101,10 @@ export function EmpleadosPage(props: EmpleadosPageProps) {
           </Match>
 
           <Match when={activeTab() === "documentos"}>
-            <div class="rounded-2xl border border-stone-200/90 bg-white p-8 text-center shadow-xs">
-              <h2 class="text-sm font-semibold text-stone-900">Envía Documentos</h2>
-              <p class="mt-1 text-xs text-stone-500">
-                Próximamente: carga de PDFs con emparejamiento automático y envío de correos.
-              </p>
-            </div>
+            <DocumentsTab
+              apiBaseUrl={props.apiBaseUrl}
+              getBearerToken={props.getBearerToken}
+            />
           </Match>
         </Switch>
         </div>

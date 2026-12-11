@@ -828,3 +828,41 @@ export function buildWorkerHolidayStatusEmailMessage(params: {
     html,
   };
 }
+
+/** Builds an email sent to a worker with their matched PDF document(s) attached (e.g. payroll / nómina). */
+export function buildWorkerDocumentEmailMessage(params: {
+  email: string;
+  workerName: string;
+  subject: string;
+  filename: string;
+  pdfBuffer: Buffer;
+}): SendEmailPayload {
+  const safeName = escapeHtml(params.workerName);
+  const safeSubject = escapeHtml(params.subject);
+
+  const text = `Hola ${params.workerName},\n\nAdjuntamos tu documento "${params.subject}" en formato PDF.\n\nUn saludo,\nIn&Out Belleza`;
+  const html = wrapEmailLayout(
+    params.subject,
+    `
+      <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Hola <strong>${safeName}</strong>,</p>
+      <p style="margin:0 0 16px;font-size:14px;color:#333333;line-height:1.6;">
+        Adjuntamos en este correo tu documento <strong>${safeSubject}</strong> en formato PDF.
+      </p>
+      <p style="margin:0;font-size:13px;color:#555555;">Un saludo,<br /><strong>In&amp;Out Belleza</strong></p>
+    `,
+  );
+
+  return {
+    to: params.email,
+    subject: params.subject,
+    text,
+    html,
+    attachments: [
+      {
+        filename: params.filename,
+        content: params.pdfBuffer,
+        contentType: "application/pdf",
+      },
+    ],
+  };
+}
