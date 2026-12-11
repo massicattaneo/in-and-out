@@ -1372,20 +1372,45 @@ describe("AdminApp", () => {
     await expect.element(screen.getByText("Cita rápida actualizada correctamente.")).toBeVisible();
   });
 
-  it("assigns a worker shift in /calendario and saves weeks", async () => {
+  it("manages shifts in full-width /calendario matrix (add worker L-V, inline edit, coverage view, save)", async () => {
     const adminClient = createMockAdminClient({
       authenticated: true,
       user: MOCK_ACCOUNTS[1]!,
     });
     const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/calendario" />);
 
-    await expect
-      .element(screen.getByRole("heading", { name: /05\/01\/2026 – 31\/12\/2026/ }))
-      .toBeVisible();
-    await screen.getByRole("button", { name: "Elena", exact: true }).click();
-    await screen.getByRole("button", { name: "Asignar a SALITRE Lunes" }).click();
-    await screen.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect.element(screen.getByLabelText("Seleccionar horario")).toBeVisible();
 
+    // Add Elena to SALITRE across L-V via modal
+    await screen.getByRole("button", { name: "+ Añadir empleada" }).first().click();
+    await expect
+      .element(screen.getByRole("dialog", { name: "Añadir empleada a SALITRE" }))
+      .toBeVisible();
+    await screen.getByRole("button", { name: "Añadir turno" }).click();
+
+    // Verify Elena row appears with 42.5h (5 * 8.5h)
+    await expect.element(screen.getByText("42.5h")).toBeVisible();
+
+    // Click Monday cell to edit inline and apply 12:00-20:00 across L-V
+    await screen.getByRole("button", { name: "Elena SALITRE Lunes" }).click();
+    await expect
+      .element(screen.getByRole("dialog", { name: "Editar turno de Elena" }))
+      .toBeVisible();
+    await screen.getByRole("button", { name: "12:00–20:00" }).click();
+    await screen.getByRole("button", { name: "Aplicar a L–V" }).click();
+    await expect.element(screen.getByText("40h")).toBeVisible();
+
+    // Switch center tab to BUENAVENTURA and back to SALITRE
+    await screen.getByRole("tab", { name: /BUENAVENTURA/ }).click();
+    await expect.element(screen.getByRole("heading", { name: "BUENAVENTURA" })).toBeVisible();
+    await screen.getByRole("tab", { name: /SALITRE/ }).click();
+
+    // Switch to Cobertura view
+    await screen.getByRole("button", { name: "Cobertura" }).click();
+    await expect.element(screen.getByText("Cobertura horaria (09:00 – 21:00)")).toBeVisible();
+
+    // Save changes
+    await screen.getByRole("button", { name: "Guardar cambios" }).click();
     expect(adminClient.calendars.update.mutate).toHaveBeenCalledWith(
       expect.objectContaining({ id: "cal-1" }),
     );

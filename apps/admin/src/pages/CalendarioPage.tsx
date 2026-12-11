@@ -5,86 +5,30 @@ import type {
   AdminSettingsCenterSummary,
 } from "@in-and-out/domain";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
-import { CatalogMasterDetailLayout } from "../components/shared/CatalogMasterDetailLayout";
+import { AddWorkerToCenterModal } from "../components/calendario/AddWorkerToCenterModal";
+import { CalendarCoverageView } from "../components/calendario/CalendarCoverageView";
+import { CalendarExceptionsPanel } from "../components/calendario/CalendarExceptionsPanel";
+import { CalendarMatrixView } from "../components/calendario/CalendarMatrixView";
+import {
+  cloneWeeksDeep,
+  cloneWeekWithFreshTimestamps,
+  computeFrequentShiftPresets,
+  createEmptyWeek,
+  formatIsoDateEs,
+  todayIsoMadrid,
+  WEEKDAYS,
+  type CalendarWeek,
+} from "../components/calendario/calendarUtils";
+import {
+  ShiftEditorModal,
+  type ShiftEditorTarget,
+} from "../components/calendario/ShiftEditorModal";
 
 export interface CalendarioPageProps {
   adminClient: AdminApiClient;
 }
 
-type CalendarWeek = AdminCalendarDetail["weeks"][number];
-type CalendarSlot = CalendarWeek["days"][number][number];
-
-const WORKING_HOURS: number[] = [];
-for (let h = 9; h <= 21; h += 0.25) {
-  WORKING_HOURS.push(h);
-}
-
-const WEEKDAYS = [
-  { day: 1, label: "Lunes" },
-  { day: 2, label: "Martes" },
-  { day: 3, label: "Miércoles" },
-  { day: 4, label: "Jueves" },
-  { day: 5, label: "Viernes" },
-] as const;
-
-function formatDecimalHour(value: number): string {
-  const hours = Math.floor(value);
-  const mins = Math.round((value - hours) * 60);
-  return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
-}
-
-function formatIsoDateEs(iso: string): string {
-  const [y, m, d] = iso.split("-");
-  if (!y || !m || !d) return iso;
-  return `${d}/${m}/${y}`;
-}
-
-function formatTimestampEs(ts: number): string {
-  return new Intl.DateTimeFormat("es-ES", {
-    timeZone: "Europe/Madrid",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(new Date(ts));
-}
-
-function todayIsoMadrid(): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Madrid",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
-
-function createEmptyWeek(seed: number): CalendarWeek {
-  return {
-    created: seed,
-    days: [[], [], [], [], [], [], []],
-  };
-}
-
-function cloneWeekWithFreshTimestamps(week: CalendarWeek, baseSeed: number): CalendarWeek {
-  let offset = 1;
-  const cloneSlots = (slots: CalendarSlot[]): CalendarSlot[] =>
-    slots.map((slot) => ({
-      ...slot,
-      created: baseSeed + offset++,
-    }));
-
-  return {
-    created: baseSeed,
-    days: [
-      cloneSlots(week.days[0]),
-      cloneSlots(week.days[1]),
-      cloneSlots(week.days[2]),
-      cloneSlots(week.days[3]),
-      cloneSlots(week.days[4]),
-      cloneSlots(week.days[5]),
-      cloneSlots(week.days[6]),
-    ],
-  };
-}
+type ActiveTab = { kind: "week"; index: number } | { kind: "exceptions" };
 
 export function CalendarioPage(props: CalendarioPageProps) {
   const [loading, setLoading] = createSignal(true);
@@ -93,16 +37,22 @@ export function CalendarioPage(props: CalendarioPageProps) {
   const [centers, setCenters] = createSignal<AdminSettingsCenterSummary[]>([]);
   const [workers, setWorkers] = createSignal<AdminCalendarWorkerOption[]>([]);
   const [selectedId, setSelectedId] = createSignal<string | null>(null);
-  const [search, setSearch] = createSignal("");
 
   const [weeks, setWeeks] = createSignal<CalendarWeek[]>([]);
-  const [expandedWeekIdx, setExpandedWeekIdx] = createSignal<number>(0);
-  const [clipboardWeek, setClipboardWeek] = createSignal<CalendarWeek | null>(null);
+  const [undoStack, setUndoStack] = createSignal<CalendarWeek[][]>([]);
+  const [isDirty, setIsDirty] = createSignal(false);
 
-  const [slotFrom, setSlotFrom] = createSignal<number>(9.5);
-  const [slotTo, setSlotTo] = createSignal<number>(18);
-  const [activeWorkerIndex, setActiveWorkerIndex] = createSignal<number | null>(null);
-  const [draggedWorkerIndex, setDraggedWorkerIndex] = createSignal<number | null>(null);
+  const [activeTab, setActiveTab] = createSignal<ActiveTab>({ kind: "week", index: 0 });
+  const [selectedCenterTab, setSelectedCenterTab] = createSignal<string>("all");
+  const [viewMode, setViewMode] = createSignal<"table" | "coverage">("table");
+  const [highlightDiff, setHighlightDiff] = createSignal(true);
+  const [workerFilter, setWorkerFilter] = createSignal("");
+
+  const [shiftEditorTarget, setShiftEditorTarget] = createSignal<ShiftEditorTarget | null>(null);
+  const [addWorkerTarget, setAddWorkerTarget] = createSignal<{
+    center: AdminSettingsCenterSummary;
+    existingWorkerIndexes: Set<number>;
+  } | null>(null);
 
   const [saving, setSaving] = createSignal(false);
   const [saveError, setSaveError] = createSignal<string | null>(null);
@@ -116,23 +66,33 @@ export function CalendarioPage(props: CalendarioPageProps) {
   const [cloneModalOpen, setCloneModalOpen] = createSignal(false);
   const [cloneChangeDate, setCloneChangeDate] = createSignal(todayIsoMadrid());
 
+  const nowMs = Date.now();
+
   const selectedCalendar = createMemo(
     () => calendars().find((c) => c.id === selectedId()) ?? null,
   );
   const activeWorkers = createMemo(() => workers().filter((w) => !w.deleted));
 
-  const filteredCalendars = createMemo(() => {
-    const q = search().trim().toLowerCase();
-    if (!q) return calendars();
-    return calendars().filter(
-      (c) =>
-        `${formatIsoDateEs(c.fromDate)} - ${formatIsoDateEs(c.toDate)}`
-          .toLowerCase()
-          .includes(q) ||
-        c.fromDate.includes(q) ||
-        c.toDate.includes(q),
-    );
+  const activeCalendar = createMemo(
+    () => calendars().find((c) => c.from <= nowMs && c.to >= nowMs) ?? null,
+  );
+
+  const currentAndUpcomingCalendars = createMemo(() =>
+    calendars().filter((c) => c.to >= nowMs),
+  );
+  const historicalCalendars = createMemo(() =>
+    calendars().filter((c) => c.to < nowMs),
+  );
+
+  const selectedStatus = createMemo<"active" | "upcoming" | "historical" | null>(() => {
+    const cal = selectedCalendar();
+    if (!cal) return null;
+    if (cal.to < nowMs) return "historical";
+    if (cal.from > nowMs) return "upcoming";
+    return "active";
   });
+
+  const frequentPresets = createMemo(() => computeFrequentShiftPresets(weeks()));
 
   const futureExceptions = createMemo(() => {
     const cal = selectedCalendar();
@@ -147,21 +107,10 @@ export function CalendarioPage(props: CalendarioPageProps) {
 
   const selectCalendar = (cal: AdminCalendarDetail) => {
     setSelectedId(cal.id);
-    setWeeks(
-      cal.weeks.map((w) => ({
-        created: w.created,
-        days: [
-          [...w.days[0]],
-          [...w.days[1]],
-          [...w.days[2]],
-          [...w.days[3]],
-          [...w.days[4]],
-          [...w.days[5]],
-          [...w.days[6]],
-        ],
-      })),
-    );
-    setExpandedWeekIdx(0);
+    setWeeks(cloneWeeksDeep(cal.weeks));
+    setUndoStack([]);
+    setIsDirty(false);
+    setActiveTab({ kind: "week", index: 0 });
     setConfirmDelete(false);
     setSaveError(null);
     setSaveSuccess(null);
@@ -175,9 +124,18 @@ export function CalendarioPage(props: CalendarioPageProps) {
       setCalendars(res.calendars);
       setCenters(res.centers);
       setWorkers(res.workers);
+      if (
+        res.centers.length > 0 &&
+        selectedCenterTab() === "all"
+      ) {
+        setSelectedCenterTab(res.centers[0]!.id);
+      }
       const currentId = selectedId();
       const target =
-        res.calendars.find((c) => c.id === currentId) ?? res.calendars[0] ?? null;
+        res.calendars.find((c) => c.id === currentId) ??
+        res.calendars.find((c) => c.from <= nowMs && c.to >= nowMs) ??
+        res.calendars[0] ??
+        null;
       if (target) {
         selectCalendar(target);
       } else {
@@ -196,42 +154,80 @@ export function CalendarioPage(props: CalendarioPageProps) {
     void loadData();
   });
 
-  const assignWorkerToCell = (weekIndex: number, day: number, centerIndex: number, workerIndex: number) => {
-    const from = slotFrom();
-    const to = slotTo();
-    if (to <= from) {
-      setSaveError("La hora de fin debe ser posterior a la hora de inicio.");
-      return;
-    }
-    setSaveError(null);
-    setWeeks((prev) =>
+  const mutateWeeks = (updater: (prev: CalendarWeek[]) => CalendarWeek[]) => {
+    const snapshot = cloneWeeksDeep(weeks());
+    setUndoStack((prev) => [...prev.slice(-19), snapshot]);
+    setWeeks((prev) => updater(prev));
+    setIsDirty(true);
+    setSaveSuccess(null);
+  };
+
+  const handleUndo = () => {
+    const stack = undoStack();
+    if (stack.length === 0) return;
+    const previous = stack[stack.length - 1]!;
+    setUndoStack(stack.slice(0, -1));
+    setWeeks(previous);
+    setIsDirty(true);
+    setSaveSuccess(null);
+  };
+
+  const activeWeekIndex = () => {
+    const tab = activeTab();
+    return tab.kind === "week" ? tab.index : -1;
+  };
+
+  const upsertSlotForDays = (
+    weekIndex: number,
+    centerIndex: number,
+    workerIndex: number,
+    days: number[],
+    from: number,
+    to: number,
+  ) => {
+    const daySet = new Set(days);
+    let seedOffset = 0;
+    const baseSeed = Date.now();
+    mutateWeeks((prev) =>
       prev.map((week, idx) => {
         if (idx !== weekIndex) return week;
-        const nextDays = week.days.map((daySlots, dIdx) =>
-          dIdx === day
-            ? [
-                ...daySlots,
-                {
-                  centerIndex,
-                  workerIndex,
-                  from,
-                  to,
-                  created: Date.now() + Math.floor(Math.random() * 1000),
-                },
-              ]
-            : daySlots,
-        ) as CalendarWeek["days"];
+        const nextDays = week.days.map((daySlots, dIdx) => {
+          if (!daySet.has(dIdx)) return daySlots;
+          const filtered = daySlots.filter(
+            (s) => !(s.centerIndex === centerIndex && s.workerIndex === workerIndex),
+          );
+          return [
+            ...filtered,
+            {
+              centerIndex,
+              workerIndex,
+              from,
+              to,
+              created: baseSeed + seedOffset++,
+            },
+          ];
+        }) as CalendarWeek["days"];
         return { ...week, days: nextDays };
       }),
     );
   };
 
-  const removeSlot = (weekIndex: number, day: number, slotCreated: number) => {
-    setWeeks((prev) =>
+  const removeSlotForDays = (
+    weekIndex: number,
+    centerIndex: number,
+    workerIndex: number,
+    days: number[],
+  ) => {
+    const daySet = new Set(days);
+    mutateWeeks((prev) =>
       prev.map((week, idx) => {
         if (idx !== weekIndex) return week;
         const nextDays = week.days.map((daySlots, dIdx) =>
-          dIdx === day ? daySlots.filter((s) => s.created !== slotCreated) : daySlots,
+          daySet.has(dIdx)
+            ? daySlots.filter(
+                (s) => !(s.centerIndex === centerIndex && s.workerIndex === workerIndex),
+              )
+            : daySlots,
         ) as CalendarWeek["days"];
         return { ...week, days: nextDays };
       }),
@@ -240,20 +236,25 @@ export function CalendarioPage(props: CalendarioPageProps) {
 
   const handleAddWeek = () => {
     const nextIdx = weeks().length;
-    setWeeks((prev) => [...prev, createEmptyWeek(Date.now() + nextIdx)]);
-    setExpandedWeekIdx(nextIdx);
+    mutateWeeks((prev) => [...prev, createEmptyWeek(Date.now() + nextIdx)]);
+    setActiveTab({ kind: "week", index: nextIdx });
   };
 
-  const handlePasteWeek = (targetIndex: number) => {
-    const clip = clipboardWeek();
-    if (!clip) return;
-    const fresh = cloneWeekWithFreshTimestamps(clip, Date.now());
-    setWeeks((prev) => prev.map((w, idx) => (idx === targetIndex ? fresh : w)));
+  const handleDuplicateCurrentWeek = () => {
+    const idx = activeWeekIndex();
+    const current = weeks()[idx];
+    if (!current) return;
+    const copy = cloneWeekWithFreshTimestamps(current, Date.now());
+    const nextIdx = weeks().length;
+    mutateWeeks((prev) => [...prev, copy]);
+    setActiveTab({ kind: "week", index: nextIdx });
   };
 
-  const handleDeleteWeek = (targetIndex: number) => {
-    setWeeks((prev) => prev.filter((_, idx) => idx !== targetIndex));
-    setExpandedWeekIdx(0);
+  const handleDeleteCurrentWeek = () => {
+    const idx = activeWeekIndex();
+    if (idx < 0 || idx >= weeks().length) return;
+    mutateWeeks((prev) => prev.filter((_, i) => i !== idx));
+    setActiveTab({ kind: "week", index: Math.max(0, idx - 1) });
   };
 
   const handleSaveWeeks = async () => {
@@ -268,7 +269,9 @@ export function CalendarioPage(props: CalendarioPageProps) {
         weeks: weeks(),
       });
       setCalendars((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
-      selectCalendar(updated);
+      setWeeks(cloneWeeksDeep(updated.weeks));
+      setUndoStack([]);
+      setIsDirty(false);
       setSaveSuccess("Cambios guardados correctamente.");
     } catch (error) {
       setSaveError(
@@ -279,7 +282,9 @@ export function CalendarioPage(props: CalendarioPageProps) {
     }
   };
 
-  const handleDeleteException = async (exceptionToRemove: AdminCalendarDetail["exceptions"][number]) => {
+  const handleDeleteException = async (
+    exceptionToRemove: AdminCalendarDetail["exceptions"][number],
+  ) => {
     const cal = selectedCalendar();
     if (!cal) return;
     setSaving(true);
@@ -300,7 +305,6 @@ export function CalendarioPage(props: CalendarioPageProps) {
         exceptions: nextExceptions,
       });
       setCalendars((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
-      selectCalendar(updated);
       setSaveSuccess("Excepción eliminada.");
     } catch (error) {
       setSaveError(
@@ -405,598 +409,710 @@ export function CalendarioPage(props: CalendarioPageProps) {
     }
   };
 
-  const nowMs = Date.now();
+  const currentWeek = createMemo(() => {
+    const idx = activeWeekIndex();
+    return idx >= 0 ? weeks()[idx] ?? null : null;
+  });
+
+  const visibleCenters = createMemo(() => {
+    const tab = selectedCenterTab();
+    if (tab === "all") return centers();
+    const matched = centers().filter((c) => c.id === tab);
+    return matched.length > 0 ? matched : centers();
+  });
+
+  const workerCountForCenterInCurrentWeek = (centerIndex: number): number => {
+    const w = currentWeek();
+    if (!w) return 0;
+    const set = new Set<number>();
+    for (const { day } of WEEKDAYS) {
+      for (const slot of w.days[day] ?? []) {
+        if (slot.centerIndex === centerIndex) set.add(slot.workerIndex);
+      }
+    }
+    return set.size;
+  };
 
   return (
-    <CatalogMasterDetailLayout
-      hasSelection={Boolean(selectedCalendar())}
-      onClearSelection={() => setSelectedId(null)}
-      sidebarWidthClass="lg:w-72 xl:w-80"
-      sidebar={
-        <div class="flex h-full min-h-0 flex-col">
-          <div class="border-b border-stone-200 p-4">
-            <div class="flex items-center justify-between gap-2">
-              <h1 class="text-base font-bold text-stone-900">Calendario</h1>
-              <button
-                type="button"
-                onClick={() => {
-                  const today = todayIsoMadrid();
-                  setModalFromDate(today);
-                  setModalToDate(today);
-                  setDateModalMode("create");
-                }}
-                class="cursor-pointer rounded-xl bg-[#56ab29] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#499322]"
-              >
-                + Nuevo
-              </button>
-            </div>
-            <input
-              type="text"
-              value={search()}
-              onInput={(e) => setSearch(e.currentTarget.value)}
-              placeholder="Filtrar por fecha..."
-              class="mt-3 w-full rounded-xl border border-stone-300 bg-stone-50/60 px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 focus:border-[#56ab29] focus:bg-white focus:ring-2 focus:ring-[#56ab29]/20 focus:outline-none"
-            />
-          </div>
+    <div class="h-full overflow-y-auto bg-[#eeeeee] p-4 md:p-6">
+      <div class="mx-auto max-w-7xl space-y-4">
+        {/* Top bar: calendar selector + global actions */}
+        <header class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h1 class="text-base font-bold text-stone-900">Calendario</h1>
 
-          <div class="min-h-0 flex-1 overflow-y-auto p-2">
-            <Show when={loadError()}>
-              {(err) => (
-                <div class="m-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
-                  <div>{err()}</div>
-                  <button
-                    type="button"
-                    onClick={() => void loadData()}
-                    class="mt-2 cursor-pointer rounded-lg bg-rose-900 px-2.5 py-1 text-[11px] font-medium text-white"
-                  >
-                    Reintentar
-                  </button>
-                </div>
-              )}
+            <Show when={!loading() && calendars().length > 0}>
+              <select
+                aria-label="Seleccionar horario"
+                value={selectedId() ?? ""}
+                onChange={(e) => {
+                  const found = calendars().find((c) => c.id === e.currentTarget.value);
+                  if (found) selectCalendar(found);
+                }}
+                class="rounded-xl border border-stone-300 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-900 focus:border-[#56ab29] focus:bg-white focus:outline-none"
+              >
+                <Show when={currentAndUpcomingCalendars().length > 0}>
+                  <optgroup label="Activos y próximos">
+                    <For each={currentAndUpcomingCalendars()}>
+                      {(cal) => (
+                        <option value={cal.id}>
+                          {cal.from <= nowMs ? "● Activo · " : "Próximo · "}
+                          {formatIsoDateEs(cal.fromDate)} – {formatIsoDateEs(cal.toDate)} (
+                          {cal.weeks.length} sem.)
+                        </option>
+                      )}
+                    </For>
+                  </optgroup>
+                </Show>
+                <Show when={historicalCalendars().length > 0}>
+                  <optgroup label={`Histórico (${historicalCalendars().length})`}>
+                    <For each={historicalCalendars()}>
+                      {(cal) => (
+                        <option value={cal.id}>
+                          {formatIsoDateEs(cal.fromDate)} – {formatIsoDateEs(cal.toDate)} (
+                          {cal.weeks.length} sem.)
+                        </option>
+                      )}
+                    </For>
+                  </optgroup>
+                </Show>
+              </select>
             </Show>
 
-            <Show
-              when={!loading()}
-              fallback={<p class="p-4 text-xs text-stone-500">Cargando calendarios...</p>}
+            <Show when={selectedStatus() === "active"}>
+              <span class="rounded-full bg-[#56ab29]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#36671b]">
+                Activo
+              </span>
+            </Show>
+            <Show when={selectedStatus() === "upcoming"}>
+              <span class="rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700">
+                Próximo
+              </span>
+            </Show>
+            <Show when={selectedStatus() === "historical"}>
+              <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                Histórico
+              </span>
+            </Show>
+
+            <button
+              type="button"
+              onClick={() => {
+                const today = todayIsoMadrid();
+                setModalFromDate(today);
+                setModalToDate(today);
+                setDateModalMode("create");
+              }}
+              class="cursor-pointer rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 transition hover:bg-stone-50"
             >
-              <div class="space-y-1">
-                <For each={filteredCalendars()}>
-                  {(cal) => {
-                    const isSelected = () => selectedId() === cal.id;
-                    const isActive = () => cal.from <= nowMs && cal.to >= nowMs;
+              + Nuevo
+            </button>
+          </div>
+
+          <Show when={selectedCalendar()}>
+            {(cal) => (
+              <div class="flex flex-wrap items-center gap-2">
+                <Show when={isDirty()}>
+                  <span class="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
+                    Cambios sin guardar
+                  </span>
+                </Show>
+
+                <button
+                  type="button"
+                  disabled={undoStack().length === 0}
+                  onClick={handleUndo}
+                  class="cursor-pointer rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Deshacer
+                </button>
+
+                <button
+                  type="button"
+                  disabled={saving()}
+                  onClick={() => void handleSaveWeeks()}
+                  class={`cursor-pointer rounded-xl px-4 py-1.5 text-xs font-semibold text-white shadow-xs transition disabled:opacity-50 ${
+                    isDirty()
+                      ? "bg-[#56ab29] ring-2 ring-[#56ab29]/30 hover:bg-[#499322]"
+                      : "bg-[#56ab29] hover:bg-[#499322]"
+                  }`}
+                >
+                  {saving() ? "Guardando..." : "Guardar cambios"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalFromDate(cal().fromDate);
+                    setModalToDate(cal().toDate);
+                    setDateModalMode("edit");
+                  }}
+                  class="cursor-pointer rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                >
+                  Fechas
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCloneChangeDate(todayIsoMadrid());
+                    setCloneModalOpen(true);
+                  }}
+                  class="cursor-pointer rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100"
+                >
+                  Clonar
+                </button>
+
+                <Show
+                  when={confirmDelete()}
+                  fallback={
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(true)}
+                      class="cursor-pointer rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                    >
+                      Eliminar
+                    </button>
+                  }
+                >
+                  <button
+                    type="button"
+                    disabled={saving()}
+                    onClick={() => void handleDeleteCalendar()}
+                    class="cursor-pointer rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+                  >
+                    Confirmar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(false)}
+                    class="cursor-pointer rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-700"
+                  >
+                    Cancelar
+                  </button>
+                </Show>
+              </div>
+            )}
+          </Show>
+        </header>
+
+        {/* Historical notice banner */}
+        <Show when={selectedStatus() === "historical" && activeCalendar()}>
+          {(active) => (
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+              <span>
+                Estás consultando un <strong>horario histórico</strong>.
+              </span>
+              <button
+                type="button"
+                onClick={() => selectCalendar(active())}
+                class="cursor-pointer rounded-lg bg-amber-900 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-800"
+              >
+                Volver al activo
+              </button>
+            </div>
+          )}
+        </Show>
+
+        <Show when={loadError()}>
+          {(err) => (
+            <div
+              role="alert"
+              class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800"
+            >
+              <div class="font-semibold">{err()}</div>
+              <button
+                type="button"
+                onClick={() => void loadData()}
+                class="mt-2 cursor-pointer rounded-lg bg-rose-900 px-3 py-1.5 font-medium text-white"
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
+        </Show>
+
+        <Show when={saveError()}>
+          {(err) => (
+            <div
+              role="alert"
+              class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700"
+            >
+              {err()}
+            </div>
+          )}
+        </Show>
+
+        <Show when={saveSuccess()}>
+          {(msg) => (
+            <div
+              role="status"
+              class="rounded-xl border border-[#56ab29]/30 bg-[#f2f9ee] px-4 py-2.5 text-xs font-medium text-[#36671b]"
+            >
+              {msg()}
+            </div>
+          )}
+        </Show>
+
+        <Show
+          when={!loading()}
+          fallback={
+            <div class="rounded-2xl border border-stone-200 bg-white p-8 text-center text-sm text-stone-500">
+              Cargando calendario...
+            </div>
+          }
+        >
+          <Show
+            when={selectedCalendar()}
+            fallback={
+              <div class="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-stone-500">
+                <p>No hay horarios creados todavía.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const today = todayIsoMadrid();
+                    setModalFromDate(today);
+                    setModalToDate(today);
+                    setDateModalMode("create");
+                  }}
+                  class="mt-3 cursor-pointer rounded-xl bg-[#56ab29] px-4 py-2 text-xs font-semibold text-white hover:bg-[#499322]"
+                >
+                  + Crear primer horario
+                </button>
+              </div>
+            }
+          >
+            {/* Week tabs + view switch toolbar */}
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-2.5 shadow-2xs">
+              <div role="tablist" aria-label="Semanas del horario" class="flex flex-wrap items-center gap-1.5">
+                <For each={weeks()}>
+                  {(_, idx) => {
+                    const isSelected = () =>
+                      activeTab().kind === "week" &&
+                      (activeTab() as { kind: "week"; index: number }).index === idx();
                     return (
                       <button
                         type="button"
-                        onClick={() => selectCalendar(cal)}
-                        class={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition ${
+                        role="tab"
+                        aria-selected={isSelected()}
+                        onClick={() => setActiveTab({ kind: "week", index: idx() })}
+                        class={`cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
                           isSelected()
-                            ? "border-[#56ab29] bg-[#f2f9ee] text-stone-950 shadow-2xs"
-                            : "border-transparent bg-white text-stone-800 hover:bg-stone-50"
+                            ? "bg-[#111111] text-white shadow-2xs"
+                            : "bg-stone-100 text-stone-700 hover:bg-stone-200"
                         }`}
                       >
-                        <div class="min-w-0">
-                          <div class="truncate text-xs font-semibold">
-                            {formatIsoDateEs(cal.fromDate)} – {formatIsoDateEs(cal.toDate)}
-                          </div>
-                          <div class="mt-0.5 text-[11px] text-stone-500">
-                            {cal.weeks.length} semana{cal.weeks.length === 1 ? "" : "s"}
-                          </div>
-                        </div>
-                        <Show when={isActive()}>
-                          <span class="shrink-0 rounded-full bg-[#56ab29]/15 px-2 py-0.5 text-[10px] font-semibold text-[#36671b]">
-                            Activo
-                          </span>
-                        </Show>
+                        Semana {idx() + 1}
                       </button>
                     );
                   }}
                 </For>
-              </div>
-            </Show>
-          </div>
-        </div>
-      }
-      emptyState={
-        <div class="flex h-full flex-col items-center justify-center gap-3 p-8 text-sm text-stone-500">
-          <p>Selecciona un horario o crea uno nuevo.</p>
-          <button
-            type="button"
-            onClick={() => {
-              const today = todayIsoMadrid();
-              setModalFromDate(today);
-              setModalToDate(today);
-              setDateModalMode("create");
-            }}
-            class="cursor-pointer rounded-xl bg-[#56ab29] px-4 py-2 text-xs font-semibold text-white hover:bg-[#499322]"
-          >
-            + Añadir horario
-          </button>
-        </div>
-      }
-      detail={
-        <Show when={selectedCalendar()}>
-          {(cal) => (
-            <div class="space-y-4 p-4 md:p-5">
-              {/* Header & primary actions */}
-              <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
-                <div>
-                  <h2 class="text-base font-bold text-stone-900">
-                    Horario: {formatIsoDateEs(cal().fromDate)} – {formatIsoDateEs(cal().toDate)}
-                  </h2>
-                  <p class="text-xs text-stone-500">
-                    Arrastra un empleado o selecciónalo para asignarlo a cualquier día y centro.
-                  </p>
-                </div>
 
+                <button
+                  type="button"
+                  onClick={handleAddWeek}
+                  class="cursor-pointer rounded-xl border border-dashed border-stone-300 px-3 py-1.5 text-xs font-semibold text-stone-600 transition hover:border-[#56ab29] hover:text-[#36671b]"
+                >
+                  + Semana
+                </button>
+
+                <span aria-hidden="true" class="mx-1 h-4 w-px bg-stone-200" />
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab().kind === "exceptions"}
+                  onClick={() => setActiveTab({ kind: "exceptions" })}
+                  class={`cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                    activeTab().kind === "exceptions"
+                      ? "bg-[#111111] text-white shadow-2xs"
+                      : "bg-stone-100 text-stone-700 hover:bg-stone-200"
+                  }`}
+                >
+                  Excepciones ({futureExceptions().length})
+                </button>
+              </div>
+
+              <Show when={activeTab().kind === "week" && currentWeek()}>
                 <div class="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={saving()}
-                    onClick={() => void handleSaveWeeks()}
-                    class="cursor-pointer rounded-xl bg-[#56ab29] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#499322] disabled:opacity-50"
-                  >
-                    {saving() ? "Guardando..." : "Guardar cambios"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleAddWeek}
-                    class="cursor-pointer rounded-xl bg-[#111111] px-3 py-2 text-xs font-semibold text-white transition hover:bg-stone-800"
-                  >
-                    + Añadir semana
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setModalFromDate(cal().fromDate);
-                      setModalToDate(cal().toDate);
-                      setDateModalMode("edit");
-                    }}
-                    class="cursor-pointer rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100"
-                  >
-                    Modificar fechas
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCloneChangeDate(todayIsoMadrid());
-                      setCloneModalOpen(true);
-                    }}
-                    class="cursor-pointer rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-800 hover:bg-sky-100"
-                  >
-                    Clonar horario
-                  </button>
+                  <input
+                    type="text"
+                    value={workerFilter()}
+                    onInput={(e) => setWorkerFilter(e.currentTarget.value)}
+                    placeholder="Filtrar empleada..."
+                    class="w-36 rounded-xl border border-stone-300 bg-stone-50 px-2.5 py-1.5 text-xs text-stone-900 placeholder:text-stone-400 focus:border-[#56ab29] focus:bg-white focus:outline-none"
+                  />
 
-                  <Show
-                    when={confirmDelete()}
-                    fallback={
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDelete(true)}
-                        class="cursor-pointer rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
-                      >
-                        Eliminar
-                      </button>
-                    }
-                  >
-                    <button
-                      type="button"
-                      disabled={saving()}
-                      onClick={() => void handleDeleteCalendar()}
-                      class="cursor-pointer rounded-xl bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-700"
-                    >
-                      Confirmar eliminar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete(false)}
-                      class="cursor-pointer rounded-xl border border-stone-300 bg-white px-2.5 py-2 text-xs text-stone-700"
-                    >
-                      Cancelar
-                    </button>
-                  </Show>
-                </div>
-              </div>
-
-              <Show when={saveError()}>
-                {(err) => (
-                  <div
-                    role="alert"
-                    class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700"
-                  >
-                    {err()}
-                  </div>
-                )}
-              </Show>
-
-              <Show when={saveSuccess()}>
-                {(msg) => (
-                  <div
-                    role="status"
-                    class="rounded-xl border border-[#56ab29]/30 bg-[#f2f9ee] px-4 py-2.5 text-xs font-medium text-[#36671b]"
-                  >
-                    {msg()}
-                  </div>
-                )}
-              </Show>
-
-              {/* Shift time selector + worker chips */}
-              <section class="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
-                <div class="flex flex-wrap items-center gap-3">
-                  <span class="text-xs font-semibold tracking-wide text-stone-600 uppercase">
-                    Franja horaria:
-                  </span>
-                  <select
-                    aria-label="Hora inicio turno"
-                    value={slotFrom()}
-                    onChange={(e) => setSlotFrom(Number(e.currentTarget.value))}
-                    class="rounded-lg border border-stone-300 bg-stone-50 px-2.5 py-1.5 text-xs font-medium text-stone-900"
-                  >
-                    <For each={WORKING_HOURS}>
-                      {(h) => <option value={h}>{formatDecimalHour(h)}</option>}
-                    </For>
-                  </select>
-                  <span class="text-xs text-stone-400">a</span>
-                  <select
-                    aria-label="Hora fin turno"
-                    value={slotTo()}
-                    onChange={(e) => setSlotTo(Number(e.currentTarget.value))}
-                    class="rounded-lg border border-stone-300 bg-stone-50 px-2.5 py-1.5 text-xs font-medium text-stone-900"
-                  >
-                    <For each={WORKING_HOURS}>
-                      {(h) => <option value={h}>{formatDecimalHour(h)}</option>}
-                    </For>
-                  </select>
-                </div>
-
-                <div class="mt-3 flex flex-wrap gap-1.5">
-                  <For each={activeWorkers()}>
-                    {(worker) => {
-                      const isSelected = () => activeWorkerIndex() === worker.index;
-                      return (
-                        <button
-                          type="button"
-                          draggable
-                          onDragStart={() => setDraggedWorkerIndex(worker.index)}
-                          onDragEnd={() => setDraggedWorkerIndex(null)}
-                          onClick={() =>
-                            setActiveWorkerIndex((prev) =>
-                              prev === worker.index ? null : worker.index,
-                            )
-                          }
-                          class={`cursor-grab rounded-full border px-3 py-1 text-xs font-medium transition active:cursor-grabbing ${
-                            isSelected()
-                              ? "border-[#56ab29] bg-[#56ab29] text-white shadow-2xs"
-                              : "border-stone-300 bg-stone-50 text-stone-800 hover:border-stone-400 hover:bg-stone-100"
-                          }`}
-                        >
-                          {worker.label}
-                        </button>
-                      );
-                    }}
-                  </For>
-                </div>
-              </section>
-
-              {/* Weeks accordion */}
-              <div class="space-y-3">
-                <Show
-                  when={weeks().length > 0}
-                  fallback={
-                    <div class="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-center text-xs text-stone-500">
-                      Este calendario no tiene semanas todavía. Pulsa <strong>+ Añadir semana</strong>.
-                    </div>
-                  }
-                >
-                  <For each={weeks()}>
-                    {(week, weekIdx) => {
-                      const isOpen = () => expandedWeekIdx() === weekIdx();
-                      return (
-                        <section class="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xs">
-                          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 bg-stone-50 px-4 py-2.5">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedWeekIdx((prev) => (prev === weekIdx() ? -1 : weekIdx()))
-                              }
-                              class="cursor-pointer text-sm font-bold text-stone-900"
-                            >
-                              {isOpen() ? "▾" : "▸"} SEMANA {weekIdx() + 1}
-                            </button>
-
-                            <div class="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setClipboardWeek(week)}
-                                class="cursor-pointer rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100"
-                              >
-                                Copiar
-                              </button>
-                              <button
-                                type="button"
-                                disabled={!clipboardWeek()}
-                                onClick={() => handlePasteWeek(weekIdx())}
-                                class="cursor-pointer rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-40"
-                              >
-                                Pegar
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteWeek(weekIdx())}
-                                class="cursor-pointer rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-100"
-                              >
-                                Eliminar semana
-                              </button>
-                            </div>
-                          </div>
-
-                          <Show when={isOpen()}>
-                            <div class="overflow-x-auto p-3">
-                              <div class="min-w-[700px] space-y-2">
-                                <For each={centers()}>
-                                  {(center) => (
-                                    <div class="grid grid-cols-[110px_repeat(5,minmax(120px,1fr))] gap-2 rounded-xl border border-stone-200 bg-stone-50/70 p-2">
-                                      <div class="flex items-center gap-1.5 text-xs font-bold text-stone-800">
-                                        <span
-                                          class="h-2.5 w-2.5 shrink-0 rounded-full"
-                                          style={{ "background-color": center.color || "#56ab29" }}
-                                        />
-                                        <span class="truncate">{center.label}</span>
-                                      </div>
-
-                                      <For each={WEEKDAYS}>
-                                        {({ day, label: dayLabel }) => {
-                                          const cellSlots = () =>
-                                            (week.days[day] ?? []).filter(
-                                              (s) => s.centerIndex === center.index,
-                                            );
-                                          return (
-                                            <div
-                                              onDragOver={(e) => e.preventDefault()}
-                                              onDrop={(e) => {
-                                                e.preventDefault();
-                                                const wIdx = draggedWorkerIndex();
-                                                if (wIdx !== null) {
-                                                  assignWorkerToCell(weekIdx(), day, center.index, wIdx);
-                                                }
-                                              }}
-                                              class="rounded-lg border border-dashed border-stone-300 bg-white p-1.5"
-                                            >
-                                              <div class="mb-1 flex items-center justify-between gap-1 border-b border-stone-100 pb-1">
-                                                <span class="text-[11px] font-semibold text-stone-600">
-                                                  {dayLabel}
-                                                </span>
-                                                <Show when={activeWorkerIndex() !== null}>
-                                                  <button
-                                                    type="button"
-                                                    aria-label={`Asignar a ${center.label} ${dayLabel}`}
-                                                    onClick={() => {
-                                                      const wIdx = activeWorkerIndex();
-                                                      if (wIdx !== null) {
-                                                        assignWorkerToCell(
-                                                          weekIdx(),
-                                                          day,
-                                                          center.index,
-                                                          wIdx,
-                                                        );
-                                                      }
-                                                    }}
-                                                    class="cursor-pointer rounded bg-[#56ab29]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#36671b] hover:bg-[#56ab29] hover:text-white"
-                                                  >
-                                                    +
-                                                  </button>
-                                                </Show>
-                                              </div>
-
-                                              <div class="space-y-1">
-                                                <For each={cellSlots()}>
-                                                  {(slot) => {
-                                                    const worker = () =>
-                                                      workers().find(
-                                                        (w) => w.index === slot.workerIndex,
-                                                      );
-                                                    return (
-                                                      <button
-                                                        type="button"
-                                                        title="Pulsa para quitar turno"
-                                                        onClick={() =>
-                                                          removeSlot(weekIdx(), day, slot.created)
-                                                        }
-                                                        class="flex w-full cursor-pointer items-center justify-between gap-1 rounded bg-stone-100 px-1.5 py-1 text-left text-[11px] text-stone-800 transition hover:bg-rose-100 hover:text-rose-800"
-                                                      >
-                                                        <span class="truncate font-medium">
-                                                          {worker()?.label ?? `#${slot.workerIndex}`}
-                                                        </span>
-                                                        <span class="shrink-0 font-mono text-[10px] text-stone-500">
-                                                          {formatDecimalHour(slot.from)}–
-                                                          {formatDecimalHour(slot.to)}
-                                                        </span>
-                                                      </button>
-                                                    );
-                                                  }}
-                                                </For>
-                                              </div>
-                                            </div>
-                                          );
-                                        }}
-                                      </For>
-                                    </div>
-                                  )}
-                                </For>
-                              </div>
-                            </div>
-                          </Show>
-                        </section>
-                      );
-                    }}
-                  </For>
-                </Show>
-              </div>
-
-              {/* Future exceptions */}
-              <Show when={futureExceptions().length > 0}>
-                <section class="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
-                  <h3 class="text-sm font-semibold text-stone-900">Excepciones futuras</h3>
-                  <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    <For each={futureExceptions()}>
-                      {(ex) => {
-                        const worker = () => workers().find((w) => w.index === ex.workerIndex);
-                        const center = () => centers().find((c) => c.index === ex.centerIndex);
-                        return (
-                          <div class="flex items-start justify-between gap-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3">
-                            <div class="min-w-0 text-xs">
-                              <div class="font-semibold text-stone-900">
-                                {formatTimestampEs(ex.timestamp)}
-                              </div>
-                              <div class="truncate text-stone-700">
-                                {worker()?.fullName || worker()?.label || `Empleado #${ex.workerIndex}`}
-                              </div>
-                              <div class="text-[11px] text-stone-500">
-                                {center()?.label ?? `Centro #${ex.centerIndex}`} ·{" "}
-                                {formatDecimalHour(ex.from)}–{formatDecimalHour(ex.to)}
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteException(ex)}
-                              class="cursor-pointer rounded-lg border border-stone-200 bg-white px-2 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-50"
-                            >
-                              Quitar
-                            </button>
-                          </div>
-                        );
-                      }}
-                    </For>
-                  </div>
-                </section>
-              </Show>
-
-              {/* Create / Edit dates modal */}
-              <Show when={dateModalMode()}>
-                {(mode) => (
-                  <div
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label={mode() === "create" ? "Nuevo horario" : "Modificar fechas"}
-                    class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-                  >
-                    <form
-                      onSubmit={(e) => void handleDateModalSubmit(e)}
-                      class="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-xl"
-                    >
-                      <h3 class="text-base font-bold text-stone-900">
-                        {mode() === "create" ? "Añadir horario" : "Modificar fechas del horario"}
-                      </h3>
-                      <div class="grid grid-cols-2 gap-3">
-                        <div>
-                          <label
-                            for="cal-modal-from"
-                            class="block text-xs font-semibold text-stone-600 uppercase"
-                          >
-                            Desde
-                          </label>
-                          <input
-                            id="cal-modal-from"
-                            type="date"
-                            required
-                            value={modalFromDate()}
-                            onInput={(e) => setModalFromDate(e.currentTarget.value)}
-                            class="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label
-                            for="cal-modal-to"
-                            class="block text-xs font-semibold text-stone-600 uppercase"
-                          >
-                            Hasta
-                          </label>
-                          <input
-                            id="cal-modal-to"
-                            type="date"
-                            required
-                            value={modalToDate()}
-                            onInput={(e) => setModalToDate(e.currentTarget.value)}
-                            class="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
-                          />
-                        </div>
-                      </div>
-                      <div class="flex justify-end gap-2 pt-2">
-                        <button
-                          type="button"
-                          onClick={() => setDateModalMode(null)}
-                          class="cursor-pointer rounded-xl border border-stone-300 px-4 py-2 text-xs font-medium text-stone-700"
-                        >
-                          Cancelar
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={saving()}
-                          class="cursor-pointer rounded-xl bg-[#56ab29] px-4 py-2 text-xs font-semibold text-white hover:bg-[#499322]"
-                        >
-                          {saving() ? "Guardando..." : "Guardar"}
-                        </button>
-                      </div>
-                    </form>
-                  </div>
-                )}
-              </Show>
-
-              {/* Clone calendar modal */}
-              <Show when={cloneModalOpen()}>
-                <div
-                  role="dialog"
-                  aria-modal="true"
-                  aria-label="Clonar horario"
-                  class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-                >
-                  <form
-                    onSubmit={(e) => void handleCloneSubmit(e)}
-                    class="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-xl"
-                  >
-                    <h3 class="text-base font-bold text-stone-900">Clonar horario</h3>
-                    <p class="text-xs text-stone-500">
-                      El horario actual se cerrará el día anterior a la fecha de cambio y se creará
-                      un nuevo horario con las semanas rotadas automáticamente.
-                    </p>
-                    <div>
-                      <label
-                        for="cal-clone-date"
-                        class="block text-xs font-semibold text-stone-600 uppercase"
-                      >
-                        Fecha de cambio
-                      </label>
+                  <Show when={activeWeekIndex() > 0 && viewMode() === "table"}>
+                    <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1 text-[11px] font-medium text-amber-900">
                       <input
-                        id="cal-clone-date"
-                        type="date"
-                        required
-                        value={cloneChangeDate()}
-                        onInput={(e) => setCloneChangeDate(e.currentTarget.value)}
-                        class="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                        type="checkbox"
+                        checked={highlightDiff()}
+                        onChange={(e) => setHighlightDiff(e.currentTarget.checked)}
+                        class="h-3.5 w-3.5 accent-amber-600"
                       />
-                    </div>
-                    <div class="flex justify-end gap-2 pt-2">
-                      <button
-                        type="button"
-                        onClick={() => setCloneModalOpen(false)}
-                        class="cursor-pointer rounded-xl border border-stone-300 px-4 py-2 text-xs font-medium text-stone-700"
-                      >
-                        Cancelar
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={saving()}
-                        class="cursor-pointer rounded-xl bg-[#56ab29] px-4 py-2 text-xs font-semibold text-white hover:bg-[#499322]"
-                      >
-                        {saving() ? "Clonando..." : "Clonar"}
-                      </button>
-                    </div>
-                  </form>
+                      Cambios vs S1
+                    </label>
+                  </Show>
+
+                  <div class="inline-flex rounded-xl border border-stone-200 bg-stone-100 p-0.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setViewMode("table")}
+                      class={`cursor-pointer rounded-lg px-2.5 py-1 font-semibold transition ${
+                        viewMode() === "table"
+                          ? "bg-white text-stone-900 shadow-2xs"
+                          : "text-stone-500 hover:text-stone-800"
+                      }`}
+                    >
+                      Tabla
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode("coverage")}
+                      class={`cursor-pointer rounded-lg px-2.5 py-1 font-semibold transition ${
+                        viewMode() === "coverage"
+                          ? "bg-white text-stone-900 shadow-2xs"
+                          : "text-stone-500 hover:text-stone-800"
+                      }`}
+                    >
+                      Cobertura
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleDuplicateCurrentWeek}
+                    class="cursor-pointer rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
+                  >
+                    Duplicar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDeleteCurrentWeek}
+                    class="cursor-pointer rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-100"
+                  >
+                    Quitar semana
+                  </button>
                 </div>
               </Show>
             </div>
+
+            {/* Active tab content */}
+            <Show
+              when={activeTab().kind === "week"}
+              fallback={
+                <CalendarExceptionsPanel
+                  calendarFromDate={selectedCalendar()?.fromDate ?? todayIsoMadrid()}
+                  weeks={weeks()}
+                  exceptions={futureExceptions()}
+                  centers={centers()}
+                  workers={workers()}
+                  saving={saving()}
+                  onDelete={(ex) => void handleDeleteException(ex)}
+                />
+              }
+            >
+              <Show
+                when={currentWeek()}
+                fallback={
+                  <div class="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-xs text-stone-500">
+                    Este horario no tiene semanas todavía. Pulsa <strong>+ Semana</strong> para
+                    añadir la primera.
+                  </div>
+                }
+              >
+                {(week) => (
+                  <div class="space-y-3">
+                    {/* Center tabs */}
+                    <Show when={centers().length > 1}>
+                      <div
+                        role="tablist"
+                        aria-label="Filtrar por centro"
+                        class="flex flex-wrap items-center gap-1.5"
+                      >
+                        <For each={centers()}>
+                          {(center) => {
+                            const isSelected = () => selectedCenterTab() === center.id;
+                            const count = () => workerCountForCenterInCurrentWeek(center.index);
+                            return (
+                              <button
+                                type="button"
+                                role="tab"
+                                aria-selected={isSelected()}
+                                onClick={() => setSelectedCenterTab(center.id)}
+                                class={`inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                                  isSelected()
+                                    ? "border-[#56ab29] bg-white text-stone-950 shadow-2xs ring-1 ring-[#56ab29]/30"
+                                    : "border-stone-200 bg-white/70 text-stone-600 hover:bg-white hover:text-stone-900"
+                                }`}
+                              >
+                                <span
+                                  class="h-2.5 w-2.5 rounded-full border border-black/10"
+                                  style={{ "background-color": center.color || "#56ab29" }}
+                                />
+                                <span>{center.label}</span>
+                                <span
+                                  class={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                                    isSelected()
+                                      ? "bg-[#f2f9ee] text-[#36671b]"
+                                      : "bg-stone-100 text-stone-500"
+                                  }`}
+                                >
+                                  {count()}
+                                </span>
+                              </button>
+                            );
+                          }}
+                        </For>
+
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={selectedCenterTab() === "all"}
+                          onClick={() => setSelectedCenterTab("all")}
+                          class={`cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                            selectedCenterTab() === "all"
+                              ? "border-[#111111] bg-[#111111] text-white shadow-2xs"
+                              : "border-stone-200 bg-white/70 text-stone-600 hover:bg-white hover:text-stone-900"
+                          }`}
+                        >
+                          Todos
+                        </button>
+                      </div>
+                    </Show>
+
+                    <Show
+                      when={viewMode() === "table"}
+                      fallback={
+                        <CalendarCoverageView
+                          week={week()}
+                          centers={visibleCenters()}
+                          workers={workers()}
+                          onEditCell={setShiftEditorTarget}
+                        />
+                      }
+                    >
+                      <CalendarMatrixView
+                        week={week()}
+                        baseWeek={activeWeekIndex() > 0 ? weeks()[0] : undefined}
+                        highlightDiff={highlightDiff() && activeWeekIndex() > 0}
+                        centers={visibleCenters()}
+                        allCenters={centers()}
+                        workers={workers()}
+                        workerFilter={workerFilter()}
+                        onEditCell={setShiftEditorTarget}
+                        onOpenAddWorker={(center, existingWorkerIndexes) =>
+                          setAddWorkerTarget({ center, existingWorkerIndexes })
+                        }
+                      />
+                    </Show>
+                  </div>
+                )}
+              </Show>
+            </Show>
+          </Show>
+        </Show>
+
+        {/* Inline shift editor modal */}
+        <Show when={shiftEditorTarget()}>
+          {(target) => (
+            <ShiftEditorModal
+              target={target()}
+              presets={frequentPresets()}
+              onSaveDay={(from, to) => {
+                upsertSlotForDays(
+                  activeWeekIndex(),
+                  target().centerIndex,
+                  target().workerIndex,
+                  [target().day],
+                  from,
+                  to,
+                );
+                setShiftEditorTarget(null);
+              }}
+              onApplyAllWeekdays={(from, to) => {
+                upsertSlotForDays(
+                  activeWeekIndex(),
+                  target().centerIndex,
+                  target().workerIndex,
+                  WEEKDAYS.map((d) => d.day),
+                  from,
+                  to,
+                );
+                setShiftEditorTarget(null);
+              }}
+              onRemoveDay={() => {
+                removeSlotForDays(
+                  activeWeekIndex(),
+                  target().centerIndex,
+                  target().workerIndex,
+                  [target().day],
+                );
+                setShiftEditorTarget(null);
+              }}
+              onRemoveAllWeekdays={() => {
+                removeSlotForDays(
+                  activeWeekIndex(),
+                  target().centerIndex,
+                  target().workerIndex,
+                  WEEKDAYS.map((d) => d.day),
+                );
+                setShiftEditorTarget(null);
+              }}
+              onClose={() => setShiftEditorTarget(null)}
+            />
           )}
         </Show>
-      }
-    />
+
+        {/* Add worker to center modal */}
+        <Show when={addWorkerTarget()}>
+          {(target) => (
+            <AddWorkerToCenterModal
+              centerLabel={target().center.label}
+              workers={activeWorkers()}
+              existingWorkerIndexes={target().existingWorkerIndexes}
+              presets={frequentPresets()}
+              onAdd={(workerIndex, days, from, to) => {
+                upsertSlotForDays(
+                  activeWeekIndex(),
+                  target().center.index,
+                  workerIndex,
+                  days,
+                  from,
+                  to,
+                );
+                setAddWorkerTarget(null);
+              }}
+              onClose={() => setAddWorkerTarget(null)}
+            />
+          )}
+        </Show>
+
+        {/* Create / Edit dates modal */}
+        <Show when={dateModalMode()}>
+          {(mode) => (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={mode() === "create" ? "Nuevo horario" : "Modificar fechas"}
+              class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+            >
+              <form
+                onSubmit={(e) => void handleDateModalSubmit(e)}
+                class="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-xl"
+              >
+                <h3 class="text-base font-bold text-stone-900">
+                  {mode() === "create" ? "Añadir horario" : "Modificar fechas del horario"}
+                </h3>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      for="cal-modal-from"
+                      class="block text-xs font-semibold text-stone-600 uppercase"
+                    >
+                      Desde
+                    </label>
+                    <input
+                      id="cal-modal-from"
+                      type="date"
+                      required
+                      value={modalFromDate()}
+                      onInput={(e) => setModalFromDate(e.currentTarget.value)}
+                      class="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      for="cal-modal-to"
+                      class="block text-xs font-semibold text-stone-600 uppercase"
+                    >
+                      Hasta
+                    </label>
+                    <input
+                      id="cal-modal-to"
+                      type="date"
+                      required
+                      value={modalToDate()}
+                      onInput={(e) => setModalToDate(e.currentTarget.value)}
+                      class="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setDateModalMode(null)}
+                    class="cursor-pointer rounded-xl border border-stone-300 px-4 py-2 text-xs font-medium text-stone-700"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving()}
+                    class="cursor-pointer rounded-xl bg-[#56ab29] px-4 py-2 text-xs font-semibold text-white hover:bg-[#499322]"
+                  >
+                    {saving() ? "Guardando..." : "Guardar"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+        </Show>
+
+        {/* Clone calendar modal */}
+        <Show when={cloneModalOpen()}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Clonar horario"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          >
+            <form
+              onSubmit={(e) => void handleCloneSubmit(e)}
+              class="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-xl"
+            >
+              <h3 class="text-base font-bold text-stone-900">Clonar horario</h3>
+              <p class="text-xs text-stone-500">
+                El horario actual se cerrará el día anterior a la fecha de cambio y se creará un
+                nuevo horario con las semanas rotadas automáticamente.
+              </p>
+              <div>
+                <label
+                  for="cal-clone-date"
+                  class="block text-xs font-semibold text-stone-600 uppercase"
+                >
+                  Fecha de cambio
+                </label>
+                <input
+                  id="cal-clone-date"
+                  type="date"
+                  required
+                  value={cloneChangeDate()}
+                  onInput={(e) => setCloneChangeDate(e.currentTarget.value)}
+                  class="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div class="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCloneModalOpen(false)}
+                  class="cursor-pointer rounded-xl border border-stone-300 px-4 py-2 text-xs font-medium text-stone-700"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving()}
+                  class="cursor-pointer rounded-xl bg-[#56ab29] px-4 py-2 text-xs font-semibold text-white hover:bg-[#499322]"
+                >
+                  {saving() ? "Clonando..." : "Clonar"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </Show>
+      </div>
+    </div>
   );
 }
