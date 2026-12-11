@@ -24,6 +24,7 @@ export interface CalendarMatrixViewProps {
   workerFilter: string;
   onEditCell: (target: ShiftEditorTarget) => void;
   onOpenAddWorker: (center: AdminSettingsCenterSummary, existingWorkerIndexes: Set<number>) => void;
+  onRemoveWorkerFromCenter: (centerIndex: number, workerIndex: number) => void;
 }
 
 function formatHoursBadge(hours: number): string {
@@ -158,7 +159,7 @@ export function CalendarMatrixView(props: CalendarMatrixViewProps) {
                           </th>
                         )}
                       </For>
-                      <th class="w-20 px-3 py-2 text-right">Total</th>
+                      <th class="w-28 px-3 py-2 text-right">Total</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-stone-100">
@@ -279,9 +280,22 @@ export function CalendarMatrixView(props: CalendarMatrixViewProps) {
                               </For>
 
                               <td class="px-3 py-2 text-right">
-                                <span class="inline-block rounded-lg bg-stone-100 px-2 py-0.5 font-mono text-xs font-semibold text-stone-700">
-                                  {formatHoursBadge(totalHours())}
-                                </span>
+                                <div class="inline-flex items-center justify-end gap-1.5">
+                                  <span class="inline-block rounded-lg bg-stone-100 px-2 py-0.5 font-mono text-xs font-semibold text-stone-700">
+                                    {formatHoursBadge(totalHours())}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    title={`Quitar a ${row.label} de ${center.label} en esta semana`}
+                                    aria-label={`Quitar a ${row.label} de ${center.label}`}
+                                    onClick={() =>
+                                      props.onRemoveWorkerFromCenter(center.index, row.workerIndex)
+                                    }
+                                    class="cursor-pointer rounded-lg p-1 text-xs text-stone-400 transition hover:bg-rose-50 hover:text-rose-700"
+                                  >
+                                    ✕
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           );

@@ -62,9 +62,7 @@ export function CalendarioPage(props: CalendarioPageProps) {
   const [dateModalMode, setDateModalMode] = createSignal<"create" | "edit" | null>(null);
   const [modalFromDate, setModalFromDate] = createSignal(todayIsoMadrid());
   const [modalToDate, setModalToDate] = createSignal(todayIsoMadrid());
-
-  const [cloneModalOpen, setCloneModalOpen] = createSignal(false);
-  const [cloneChangeDate, setCloneChangeDate] = createSignal(todayIsoMadrid());
+  const [copyFromCurrent, setCopyFromCurrent] = createSignal(true);
 
   const nowMs = Date.now();
 
@@ -166,9 +164,10 @@ export function CalendarioPage(props: CalendarioPageProps) {
     const stack = undoStack();
     if (stack.length === 0) return;
     const previous = stack[stack.length - 1]!;
-    setUndoStack(stack.slice(0, -1));
+    const nextStack = stack.slice(0, -1);
+    setUndoStack(nextStack);
     setWeeks(previous);
-    setIsDirty(true);
+    setIsDirty(nextStack.length > 0);
     setSaveSuccess(null);
   };
 
@@ -324,14 +323,30 @@ export function CalendarioPage(props: CalendarioPageProps) {
     setSaveSuccess(null);
     try {
       if (mode === "create") {
-        const created = await props.adminClient.calendars.create.mutate({
-          fromDate: modalFromDate(),
-          toDate: modalToDate(),
-        });
-        setCalendars((prev) => [created, ...prev].sort((a, b) => b.from - a.from));
-        selectCalendar(created);
-        setDateModalMode(null);
-        setSaveSuccess("Horario creado correctamente.");
+        const current = selectedCalendar();
+        if (current && copyFromCurrent()) {
+          const res = await props.adminClient.calendars.clone.mutate({
+            id: current.id,
+            changeDate: modalFromDate(),
+          });
+          setCalendars((prev) =>
+            [res.created, ...prev.map((c) => (c.id === res.closed.id ? res.closed : c))].sort(
+              (a, b) => b.from - a.from,
+            ),
+          );
+          selectCalendar(res.created);
+          setDateModalMode(null);
+          setSaveSuccess("Nuevo horario creado a partir del actual.");
+        } else {
+          const created = await props.adminClient.calendars.create.mutate({
+            fromDate: modalFromDate(),
+            toDate: modalToDate(),
+          });
+          setCalendars((prev) => [created, ...prev].sort((a, b) => b.from - a.from));
+          selectCalendar(created);
+          setDateModalMode(null);
+          setSaveSuccess("Horario creado correctamente.");
+        }
       } else {
         const cal = selectedCalendar();
         if (!cal) return;
@@ -350,35 +365,6 @@ export function CalendarioPage(props: CalendarioPageProps) {
     } catch (error) {
       setSaveError(
         error instanceof Error ? error.message : "No se pudieron guardar las fechas.",
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleCloneSubmit = async (event: SubmitEvent) => {
-    event.preventDefault();
-    const cal = selectedCalendar();
-    if (!cal) return;
-    setSaving(true);
-    setSaveError(null);
-    setSaveSuccess(null);
-    try {
-      const res = await props.adminClient.calendars.clone.mutate({
-        id: cal.id,
-        changeDate: cloneChangeDate(),
-      });
-      setCalendars((prev) =>
-        [res.created, ...prev.map((c) => (c.id === res.closed.id ? res.closed : c))].sort(
-          (a, b) => b.from - a.from,
-        ),
-      );
-      selectCalendar(res.created);
-      setCloneModalOpen(false);
-      setSaveSuccess("Horario clonado correctamente.");
-    } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "No se pudo clonar el horario.",
       );
     } finally {
       setSaving(false);
@@ -501,11 +487,12 @@ export function CalendarioPage(props: CalendarioPageProps) {
                 const today = todayIsoMadrid();
                 setModalFromDate(today);
                 setModalToDate(today);
+                setCopyFromCurrent(Boolean(selectedCalendar()));
                 setDateModalMode("create");
               }}
               class="cursor-pointer rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 transition hover:bg-stone-50"
             >
-              + Nuevo
+              + Nuevo horario
             </button>
           </div>
 
@@ -529,12 +516,12 @@ export function CalendarioPage(props: CalendarioPageProps) {
 
                 <button
                   type="button"
-                  disabled={saving()}
+                  disabled={saving() || !isDirty()}
                   onClick={() => void handleSaveWeeks()}
-                  class={`cursor-pointer rounded-xl px-4 py-1.5 text-xs font-semibold text-white shadow-xs transition disabled:opacity-50 ${
+                  class={`cursor-pointer rounded-xl px-4 py-1.5 text-xs font-semibold text-white shadow-xs transition disabled:cursor-not-allowed disabled:opacity-40 ${
                     isDirty()
                       ? "bg-[#56ab29] ring-2 ring-[#56ab29]/30 hover:bg-[#499322]"
-                      : "bg-[#56ab29] hover:bg-[#499322]"
+                      : "bg-[#56ab29]"
                   }`}
                 >
                   {saving() ? "Guardando..." : "Guardar cambios"}
@@ -550,17 +537,6 @@ export function CalendarioPage(props: CalendarioPageProps) {
                   class="cursor-pointer rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
                 >
                   Fechas
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCloneChangeDate(todayIsoMadrid());
-                    setCloneModalOpen(true);
-                  }}
-                  class="cursor-pointer rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100"
-                >
-                  Clonar
                 </button>
 
                 <Show
@@ -905,6 +881,14 @@ export function CalendarioPage(props: CalendarioPageProps) {
                         onOpenAddWorker={(center, existingWorkerIndexes) =>
                           setAddWorkerTarget({ center, existingWorkerIndexes })
                         }
+                        onRemoveWorkerFromCenter={(centerIndex, workerIndex) =>
+                          removeSlotForDays(
+                            activeWeekIndex(),
+                            centerIndex,
+                            workerIndex,
+                            [0, 1, 2, 3, 4, 5, 6],
+                          )
+                        }
                       />
                     </Show>
                   </div>
@@ -991,126 +975,147 @@ export function CalendarioPage(props: CalendarioPageProps) {
 
         {/* Create / Edit dates modal */}
         <Show when={dateModalMode()}>
-          {(mode) => (
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label={mode() === "create" ? "Nuevo horario" : "Modificar fechas"}
-              class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-            >
-              <form
-                onSubmit={(e) => void handleDateModalSubmit(e)}
-                class="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-xl"
+          {(mode) => {
+            const isCloningFlow = () =>
+              mode() === "create" && Boolean(selectedCalendar()) && copyFromCurrent();
+            return (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={mode() === "create" ? "Nuevo horario" : "Modificar fechas"}
+                class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) setDateModalMode(null);
+                }}
               >
-                <h3 class="text-base font-bold text-stone-900">
-                  {mode() === "create" ? "Añadir horario" : "Modificar fechas del horario"}
-                </h3>
-                <div class="grid grid-cols-2 gap-3">
+                <form
+                  onSubmit={(e) => void handleDateModalSubmit(e)}
+                  class="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-xl"
+                >
                   <div>
-                    <label
-                      for="cal-modal-from"
-                      class="block text-xs font-semibold text-stone-600 uppercase"
-                    >
-                      Desde
-                    </label>
-                    <input
-                      id="cal-modal-from"
-                      type="date"
-                      required
-                      value={modalFromDate()}
-                      onInput={(e) => setModalFromDate(e.currentTarget.value)}
-                      class="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
-                    />
+                    <h3 class="text-base font-bold text-stone-900">
+                      {mode() === "create" ? "Nuevo horario" : "Modificar fechas del horario"}
+                    </h3>
+                    <Show when={mode() === "create"}>
+                      <p class="mt-1 text-xs leading-relaxed text-stone-600">
+                        <Show
+                          when={isCloningFlow()}
+                          fallback="Se creará un horario vacío sin turnos asignados entre las fechas seleccionadas."
+                        >
+                          El horario actual (
+                          <strong>
+                            {formatIsoDateEs(selectedCalendar()!.fromDate)} –{" "}
+                            {formatIsoDateEs(selectedCalendar()!.toDate)}
+                          </strong>
+                          ) se cerrará automáticamente el día anterior a la fecha de inicio. El
+                          nuevo horario copiará todos los turnos con las semanas rotadas
+                          automáticamente y heredará las excepciones futuras a partir de esa fecha.
+                        </Show>
+                      </p>
+                    </Show>
                   </div>
-                  <div>
-                    <label
-                      for="cal-modal-to"
-                      class="block text-xs font-semibold text-stone-600 uppercase"
-                    >
-                      Hasta
-                    </label>
-                    <input
-                      id="cal-modal-to"
-                      type="date"
-                      required
-                      value={modalToDate()}
-                      onInput={(e) => setModalToDate(e.currentTarget.value)}
-                      class="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
-                    />
-                  </div>
-                </div>
-                <div class="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setDateModalMode(null)}
-                    class="cursor-pointer rounded-xl border border-stone-300 px-4 py-2 text-xs font-medium text-stone-700"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={saving()}
-                    class="cursor-pointer rounded-xl bg-[#56ab29] px-4 py-2 text-xs font-semibold text-white hover:bg-[#499322]"
-                  >
-                    {saving() ? "Guardando..." : "Guardar"}
-                  </button>
-                </div>
-              </form>
-            </div>
-          )}
-        </Show>
 
-        {/* Clone calendar modal */}
-        <Show when={cloneModalOpen()}>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Clonar horario"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          >
-            <form
-              onSubmit={(e) => void handleCloneSubmit(e)}
-              class="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-xl"
-            >
-              <h3 class="text-base font-bold text-stone-900">Clonar horario</h3>
-              <p class="text-xs text-stone-500">
-                El horario actual se cerrará el día anterior a la fecha de cambio y se creará un
-                nuevo horario con las semanas rotadas automáticamente.
-              </p>
-              <div>
-                <label
-                  for="cal-clone-date"
-                  class="block text-xs font-semibold text-stone-600 uppercase"
-                >
-                  Fecha de cambio
-                </label>
-                <input
-                  id="cal-clone-date"
-                  type="date"
-                  required
-                  value={cloneChangeDate()}
-                  onInput={(e) => setCloneChangeDate(e.currentTarget.value)}
-                  class="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
-                />
+                  <Show when={mode() === "create" && selectedCalendar()}>
+                    <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-stone-200 bg-stone-50/70 p-3 text-xs text-stone-800">
+                      <input
+                        type="checkbox"
+                        checked={copyFromCurrent()}
+                        onChange={(e) => setCopyFromCurrent(e.currentTarget.checked)}
+                        class="mt-0.5 h-4 w-4 accent-[#56ab29]"
+                      />
+                      <span>
+                        <strong class="block font-semibold text-stone-900">
+                          Copiar turnos del horario actual (recomendado)
+                        </strong>
+                        <span class="text-stone-500">
+                          Desmárcalo solo si quieres crear un horario completamente vacío desde
+                          cero.
+                        </span>
+                      </span>
+                    </label>
+                  </Show>
+
+                  <Show
+                    when={isCloningFlow()}
+                    fallback={
+                      <div class="grid grid-cols-2 gap-3">
+                        <div>
+                          <label
+                            for="cal-modal-from"
+                            class="block text-xs font-semibold text-stone-600 uppercase"
+                          >
+                            Desde
+                          </label>
+                          <input
+                            id="cal-modal-from"
+                            type="date"
+                            required
+                            value={modalFromDate()}
+                            onInput={(e) => setModalFromDate(e.currentTarget.value)}
+                            class="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label
+                            for="cal-modal-to"
+                            class="block text-xs font-semibold text-stone-600 uppercase"
+                          >
+                            Hasta
+                          </label>
+                          <input
+                            id="cal-modal-to"
+                            type="date"
+                            required
+                            value={modalToDate()}
+                            onInput={(e) => setModalToDate(e.currentTarget.value)}
+                            class="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                          />
+                        </div>
+                      </div>
+                    }
+                  >
+                    <div>
+                      <label
+                        for="cal-modal-from"
+                        class="block text-xs font-semibold text-stone-600 uppercase"
+                      >
+                        Fecha de inicio del nuevo horario
+                      </label>
+                      <input
+                        id="cal-modal-from"
+                        type="date"
+                        required
+                        value={modalFromDate()}
+                        onInput={(e) => setModalFromDate(e.currentTarget.value)}
+                        class="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+                  </Show>
+
+                  <div class="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setDateModalMode(null)}
+                      class="cursor-pointer rounded-xl border border-stone-300 px-4 py-2 text-xs font-medium text-stone-700"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={saving()}
+                      class="cursor-pointer rounded-xl bg-[#56ab29] px-4 py-2 text-xs font-semibold text-white hover:bg-[#499322] disabled:opacity-50"
+                    >
+                      {saving()
+                        ? "Guardando..."
+                        : mode() === "create"
+                          ? "Crear horario"
+                          : "Guardar fechas"}
+                    </button>
+                  </div>
+                </form>
               </div>
-              <div class="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setCloneModalOpen(false)}
-                  class="cursor-pointer rounded-xl border border-stone-300 px-4 py-2 text-xs font-medium text-stone-700"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving()}
-                  class="cursor-pointer rounded-xl bg-[#56ab29] px-4 py-2 text-xs font-semibold text-white hover:bg-[#499322]"
-                >
-                  {saving() ? "Clonando..." : "Clonar"}
-                </button>
-              </div>
-            </form>
-          </div>
+            );
+          }}
         </Show>
       </div>
     </div>
