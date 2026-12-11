@@ -1,7 +1,9 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
 import type {
+  AdminCenterDetail,
   AdminClosureItem,
   AdminHolidaySummaryOutput,
+  AdminSettingsOutput,
   AdminWorkerDetail,
   DesktopAuthMeResponse,
   DesktopUser,
@@ -116,6 +118,49 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
   const centers = [
     { id: "salitre", index: 0, label: "SALITRE", color: "#d3edc4", closed: false, physical: true },
     { id: "teatinos", index: 1, label: "TEATINOS", color: "#fde68a", closed: false, physical: true },
+  ];
+  let adminSettings: AdminSettingsOutput = {
+    bookingOnlineEnabled: true,
+    cashAdjustments: { salitre: 100, buenaventura: 50 },
+    minDaysHolidayRequest: 15,
+    sendingCharge: 4.95,
+    freeChargeLimit: 50,
+    physicalCenters: [
+      { id: "salitre", index: 0, label: "SALITRE", color: "#56ab29" },
+      { id: "buenaventura", index: 1, label: "BUENAVENTURA", color: "#f59e0b" },
+    ],
+  };
+  let adminCenters: AdminCenterDetail[] = [
+    {
+      id: "salitre",
+      index: 0,
+      label: "SALITRE",
+      color: "#56ab29",
+      address: "C/ Salitre 12",
+      phone: "952000001",
+      mobile: "600000001",
+      closed: false,
+      physical: true,
+      billRef: "SAL",
+      bbvaRef: "BBVA-SAL",
+      rooms: ["Cabina 1", "Cabina 2"],
+      roomEquipmentUsage: { "Cabina 1": ["Indiba"] },
+    },
+    {
+      id: "buenaventura",
+      index: 1,
+      label: "BUENAVENTURA",
+      color: "#f59e0b",
+      address: "C/ Buenaventura 8",
+      phone: "952000002",
+      mobile: "600000002",
+      closed: false,
+      physical: true,
+      billRef: "BUE",
+      bbvaRef: null,
+      rooms: ["Cabina A"],
+      roomEquipmentUsage: {},
+    },
   ];
   let workers: AdminWorkerDetail[] = [
     {
@@ -431,6 +476,46 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
         })),
       },
     },
+    settings: {
+      get: {
+        query: vi.fn(async () => adminSettings),
+      },
+      update: {
+        mutate: vi.fn(async (input: Omit<AdminSettingsOutput, "physicalCenters">) => {
+          adminSettings = {
+            ...adminSettings,
+            ...input,
+          };
+          return adminSettings;
+        }),
+      },
+    },
+    centers: {
+      list: {
+        query: vi.fn(async () => ({ centers: adminCenters })),
+      },
+      update: {
+        mutate: vi.fn(
+          async (input: {
+            id: AdminCenterDetail["id"];
+            label: string;
+            address: string;
+            phone: string;
+            mobile: string;
+            color: string;
+            rooms: string[];
+          }) => {
+            const idx = adminCenters.findIndex((c) => c.id === input.id);
+            const updated: AdminCenterDetail = {
+              ...adminCenters[idx]!,
+              ...input,
+            };
+            adminCenters = adminCenters.map((c) => (c.id === input.id ? updated : c));
+            return updated;
+          },
+        ),
+      },
+    },
     workers: {
       list: {
         query: vi.fn(
@@ -699,5 +784,58 @@ describe("AdminApp", () => {
     await expect
       .element(screen.getByRole("tab", { name: "Vacaciones y Bajas", selected: true }))
       .toBeVisible();
+  });
+
+  it("navigates to /ajustes from header and saves global studio settings", async () => {
+    const adminClient = createMockAdminClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[1]!,
+    });
+    const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/" />);
+
+    await expect.element(screen.getByRole("button", { name: "Logout" })).toBeVisible();
+    const menuButton = screen.getByRole("button", { name: "Abrir menú de navegación" });
+    if (menuButton.query()) {
+      await menuButton.click();
+    }
+    await screen.getByRole("link", { name: "Ajustes" }).click();
+    await expect.element(screen.getByRole("heading", { name: "Ajustes Generales" })).toBeVisible();
+
+    await screen.getByLabelText("Días de antelación para pedir vacaciones").fill("20");
+    await screen.getByRole("button", { name: "Guardar cambios" }).click();
+
+    expect(adminClient.settings.update.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ minDaysHolidayRequest: 20 }),
+    );
+    await expect.element(screen.getByText("Ajustes guardados correctamente.")).toBeVisible();
+  });
+
+  it("navigates to /centros from header, displays room equipment usage, adds a room, and saves", async () => {
+    const adminClient = createMockAdminClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[1]!,
+    });
+    const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/" />);
+
+    await expect.element(screen.getByRole("button", { name: "Logout" })).toBeVisible();
+    const menuButton = screen.getByRole("button", { name: "Abrir menú de navegación" });
+    if (menuButton.query()) {
+      await menuButton.click();
+    }
+    await screen.getByRole("link", { name: "Centros" }).click();
+    await expect.element(screen.getByRole("heading", { name: "SALITRE" })).toBeVisible();
+    await expect.element(screen.getByText("En uso por equipos: Indiba")).toBeVisible();
+
+    await screen.getByPlaceholder("Nombre de nueva cabina (ej. Cabina 1)...").fill("Cabina VIP");
+    await screen.getByRole("button", { name: "+ Añadir" }).click();
+    await screen.getByRole("button", { name: "Guardar cambios" }).click();
+
+    expect(adminClient.centers.update.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "salitre",
+        rooms: ["Cabina 1", "Cabina 2", "Cabina VIP"],
+      }),
+    );
+    await expect.element(screen.getByText("Centro actualizado correctamente.")).toBeVisible();
   });
 });

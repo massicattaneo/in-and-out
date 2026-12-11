@@ -17,6 +17,7 @@ import {
   createOrderReceiptTokenService,
   type OrderReceiptTokenService,
 } from "./pdf/orderReceiptToken.js";
+import { registerAdminMediaUploadRoute } from "./routes/adminMediaUpload.js";
 import { registerAdminWorkerDocumentsRoutes } from "./routes/adminWorkerDocuments.js";
 import { registerAdminWorkerHourBookRoute } from "./routes/adminWorkerHourBook.js";
 import { registerAdminWorkerPhotoRoute } from "./routes/adminWorkerPhoto.js";
@@ -132,6 +133,12 @@ export function createApp(options: CreateAppOptions = {}) {
     sabadell: options.sabadell,
     orderReceiptTokens,
     webOrigin,
+    logger,
+  });
+  registerAdminMediaUploadRoute(app, {
+    db: options.db,
+    desktopSessionTokens,
+    webmasterEmail: options.webmasterEmail,
     logger,
   });
   registerAdminWorkerPhotoRoute(app, {

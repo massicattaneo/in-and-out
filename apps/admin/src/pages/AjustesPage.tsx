@@ -1,0 +1,315 @@
+import type { AdminApiClient } from "@in-and-out/api-client";
+import type { AdminSettingsOutput } from "@in-and-out/domain";
+import { createSignal, For, onMount, Show } from "solid-js";
+
+export interface AjustesPageProps {
+  adminClient: AdminApiClient;
+}
+
+export function AjustesPage(props: AjustesPageProps) {
+  const [loading, setLoading] = createSignal(true);
+  const [saving, setSaving] = createSignal(false);
+  const [loadError, setLoadError] = createSignal<string | null>(null);
+  const [saveError, setSaveError] = createSignal<string | null>(null);
+  const [saveSuccess, setSaveSuccess] = createSignal<string | null>(null);
+
+  const [settings, setSettings] = createSignal<AdminSettingsOutput | null>(null);
+  const [bookingOnlineEnabled, setBookingOnlineEnabled] = createSignal(true);
+  const [cashAdjustments, setCashAdjustments] = createSignal<Record<string, number>>({});
+  const [minDaysHolidayRequest, setMinDaysHolidayRequest] = createSignal(0);
+  const [sendingCharge, setSendingCharge] = createSignal(0);
+  const [freeChargeLimit, setFreeChargeLimit] = createSignal(0);
+
+  const hydrate = (data: AdminSettingsOutput) => {
+    setSettings(data);
+    setBookingOnlineEnabled(data.bookingOnlineEnabled);
+    setCashAdjustments({ ...data.cashAdjustments });
+    setMinDaysHolidayRequest(data.minDaysHolidayRequest);
+    setSendingCharge(data.sendingCharge);
+    setFreeChargeLimit(data.freeChargeLimit);
+  };
+
+  const loadSettings = async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const data = await props.adminClient.settings.get.query();
+      hydrate(data);
+    } catch (error) {
+      setLoadError(
+        error instanceof Error ? error.message : "No se pudieron cargar los ajustes generales.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  onMount(() => {
+    void loadSettings();
+  });
+
+  const handleSave = async (event: SubmitEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    setSaveError(null);
+    setSaveSuccess(null);
+
+    try {
+      const updated = await props.adminClient.settings.update.mutate({
+        bookingOnlineEnabled: bookingOnlineEnabled(),
+        cashAdjustments: cashAdjustments(),
+        minDaysHolidayRequest: Math.max(0, Math.round(minDaysHolidayRequest())),
+        sendingCharge: Math.max(0, sendingCharge()),
+        freeChargeLimit: Math.max(0, freeChargeLimit()),
+      });
+      hydrate(updated);
+      setSaveSuccess("Ajustes guardados correctamente.");
+    } catch (error) {
+      setSaveError(
+        error instanceof Error ? error.message : "No se pudieron guardar los cambios.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const updateCashForCenter = (centerId: string, rawValue: string) => {
+    const parsed = rawValue.trim() === "" ? 0 : Number(rawValue);
+    setCashAdjustments((prev) => ({
+      ...prev,
+      [centerId]: Number.isFinite(parsed) ? parsed : 0,
+    }));
+  };
+
+  return (
+    <div class="h-full overflow-y-auto p-4 md:p-6">
+      <div class="mx-auto max-w-3xl space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl font-bold tracking-tight text-stone-900">Ajustes Generales</h1>
+            <p class="mt-0.5 text-xs text-stone-500">
+              Configuración global de reservas online, ajustes de caja, vacaciones y envíos.
+            </p>
+          </div>
+        </div>
+
+        <Show when={loadError()}>
+          {(err) => (
+            <div
+              role="alert"
+              class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+            >
+              <div class="font-semibold">Error al cargar ajustes</div>
+              <div class="mt-1 text-xs">{err()}</div>
+              <button
+                type="button"
+                onClick={() => void loadSettings()}
+                class="mt-3 cursor-pointer rounded-lg bg-rose-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-800"
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
+        </Show>
+
+        <Show
+          when={!loading() && settings()}
+          fallback={
+            <Show when={loading()}>
+              <div class="rounded-2xl border border-stone-200 bg-white p-6 text-sm text-stone-500">
+                Cargando ajustes...
+              </div>
+            </Show>
+          }
+        >
+          {(current) => (
+            <form onSubmit={(e) => void handleSave(e)} class="space-y-4">
+              <section class="rounded-2xl border border-stone-200 bg-white p-5 shadow-2xs">
+                <div class="flex items-center justify-between gap-4">
+                  <div>
+                    <h2 class="text-sm font-semibold text-stone-900">Reservas online</h2>
+                    <p class="mt-0.5 text-xs text-stone-500">
+                      Activa o desactiva temporalmente la reserva de citas desde la web y la app de
+                      clientes.
+                    </p>
+                  </div>
+                  <label class="inline-flex cursor-pointer items-center gap-2.5">
+                    <input
+                      id="settings-booking-online"
+                      type="checkbox"
+                      checked={bookingOnlineEnabled()}
+                      onChange={(e) => setBookingOnlineEnabled(e.currentTarget.checked)}
+                      class="h-4 w-4 rounded border-stone-300 accent-[#56ab29]"
+                    />
+                    <span class="text-xs font-semibold text-stone-800">
+                      {bookingOnlineEnabled() ? "Habilitadas" : "Deshabilitadas"}
+                    </span>
+                  </label>
+                </div>
+              </section>
+
+              <section class="rounded-2xl border border-stone-200 bg-white p-5 shadow-2xs">
+                <h2 class="text-sm font-semibold text-stone-900">Ajustes de caja</h2>
+                <p class="mt-0.5 text-xs text-stone-500">
+                  Importe base de ajuste en efectivo por centro físico activo.
+                </p>
+
+                <div class="mt-4 space-y-3">
+                  <Show
+                    when={current().physicalCenters.length > 0}
+                    fallback={
+                      <p class="text-xs text-stone-400">No hay centros físicos activos.</p>
+                    }
+                  >
+                    <For each={current().physicalCenters}>
+                      {(center) => (
+                        <div class="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+                          <label
+                            for={`cash-adjustment-${center.id}`}
+                            class="flex items-center gap-2 text-sm font-medium text-stone-800"
+                          >
+                            <span
+                              class="h-2.5 w-2.5 rounded-full"
+                              style={{ "background-color": center.color || "#56ab29" }}
+                            />
+                            <span>{center.label}</span>
+                          </label>
+                          <div class="relative w-full sm:w-48">
+                            <input
+                              id={`cash-adjustment-${center.id}`}
+                              type="number"
+                              step="0.01"
+                              value={cashAdjustments()[center.id] ?? 0}
+                              onInput={(e) => updateCashForCenter(center.id, e.currentTarget.value)}
+                              class="w-full rounded-xl border border-stone-300 bg-stone-50/50 py-2 pr-8 pl-3 text-right text-sm text-stone-900 focus:border-[#56ab29] focus:bg-white focus:ring-2 focus:ring-[#56ab29]/20 focus:outline-none"
+                            />
+                            <span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-stone-400">
+                              €
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </For>
+                  </Show>
+                </div>
+              </section>
+
+              <section class="rounded-2xl border border-stone-200 bg-white p-5 shadow-2xs">
+                <h2 class="text-sm font-semibold text-stone-900">Ajustes empleados</h2>
+                <div class="mt-3 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+                  <label
+                    for="settings-min-days-holiday"
+                    class="text-sm text-stone-700"
+                  >
+                    Días de antelación para pedir vacaciones
+                  </label>
+                  <div class="relative w-full sm:w-48">
+                    <input
+                      id="settings-min-days-holiday"
+                      type="number"
+                      min="0"
+                      max="365"
+                      step="1"
+                      value={minDaysHolidayRequest()}
+                      onInput={(e) => {
+                        const num = Number(e.currentTarget.value);
+                        setMinDaysHolidayRequest(Number.isFinite(num) ? num : 0);
+                      }}
+                      class="w-full rounded-xl border border-stone-300 bg-stone-50/50 py-2 pr-12 pl-3 text-right text-sm text-stone-900 focus:border-[#56ab29] focus:bg-white focus:ring-2 focus:ring-[#56ab29]/20 focus:outline-none"
+                    />
+                    <span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-stone-400">
+                      días
+                    </span>
+                  </div>
+                </div>
+              </section>
+
+              <section class="rounded-2xl border border-stone-200 bg-white p-5 shadow-2xs">
+                <h2 class="text-sm font-semibold text-stone-900">Ajustes de compras online</h2>
+                <div class="mt-3 space-y-3">
+                  <div class="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+                    <label for="settings-sending-charge" class="text-sm text-stone-700">
+                      Gastos de envío
+                    </label>
+                    <div class="relative w-full sm:w-48">
+                      <input
+                        id="settings-sending-charge"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={sendingCharge()}
+                        onInput={(e) => {
+                          const num = Number(e.currentTarget.value);
+                          setSendingCharge(Number.isFinite(num) ? num : 0);
+                        }}
+                        class="w-full rounded-xl border border-stone-300 bg-stone-50/50 py-2 pr-8 pl-3 text-right text-sm text-stone-900 focus:border-[#56ab29] focus:bg-white focus:ring-2 focus:ring-[#56ab29]/20 focus:outline-none"
+                      />
+                      <span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-stone-400">
+                        €
+                      </span>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+                    <label for="settings-free-charge-limit" class="text-sm text-stone-700">
+                      Envíos gratis a partir de
+                    </label>
+                    <div class="relative w-full sm:w-48">
+                      <input
+                        id="settings-free-charge-limit"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={freeChargeLimit()}
+                        onInput={(e) => {
+                          const num = Number(e.currentTarget.value);
+                          setFreeChargeLimit(Number.isFinite(num) ? num : 0);
+                        }}
+                        class="w-full rounded-xl border border-stone-300 bg-stone-50/50 py-2 pr-8 pl-3 text-right text-sm text-stone-900 focus:border-[#56ab29] focus:bg-white focus:ring-2 focus:ring-[#56ab29]/20 focus:outline-none"
+                      />
+                      <span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-stone-400">
+                        €
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <Show when={saveError()}>
+                {(err) => (
+                  <div
+                    role="alert"
+                    class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700"
+                  >
+                    {err()}
+                  </div>
+                )}
+              </Show>
+
+              <Show when={saveSuccess()}>
+                {(msg) => (
+                  <div
+                    role="status"
+                    class="rounded-xl border border-[#56ab29]/30 bg-[#f2f9ee] px-4 py-2.5 text-xs font-medium text-[#36671b]"
+                  >
+                    {msg()}
+                  </div>
+                )}
+              </Show>
+
+              <div class="flex justify-end pt-1">
+                <button
+                  type="submit"
+                  disabled={saving()}
+                  class="cursor-pointer rounded-xl bg-[#56ab29] px-5 py-2.5 text-xs font-semibold tracking-wider text-white uppercase shadow-xs transition hover:bg-[#499322] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {saving() ? "Guardando..." : "Guardar cambios"}
+                </button>
+              </div>
+            </form>
+          )}
+        </Show>
+      </div>
+    </div>
+  );
+}

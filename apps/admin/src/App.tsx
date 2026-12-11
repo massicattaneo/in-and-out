@@ -13,6 +13,8 @@ import {
   type RouteSectionProps,
 } from "@solidjs/router";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { AjustesPage } from "./pages/AjustesPage";
+import { CentrosPage } from "./pages/CentrosPage";
 import { CierresPage } from "./pages/CierresPage";
 import { EmpleadosPage } from "./pages/EmpleadosPage";
 import { HomePage } from "./pages/HomePage";
@@ -90,6 +92,28 @@ export function AdminApp(props: AdminAppProps = {}) {
   const [requestingOtp, setRequestingOtp] = createSignal(false);
   const [verifyingOtp, setVerifyingOtp] = createSignal(false);
   const [authError, setAuthError] = createSignal<string | null>(null);
+  const [mobileNavOpen, setMobileNavOpen] = createSignal(false);
+
+  const navGroups: Array<{
+    label: string;
+    items: Array<{ href: string; label: string; end?: boolean }>;
+  }> = [
+    {
+      label: "Operación",
+      items: [
+        { href: "/", label: "Inicio", end: true },
+        { href: "/empleados", label: "Empleados" },
+        { href: "/cierres", label: "Cierres" },
+      ],
+    },
+    {
+      label: "Estudio",
+      items: [
+        { href: "/centros", label: "Centros" },
+        { href: "/ajustes", label: "Ajustes" },
+      ],
+    },
+  ];
 
   const filteredAccounts = createMemo(() => {
     const q = accountQuery().trim().toLowerCase();
@@ -251,9 +275,9 @@ export function AdminApp(props: AdminAppProps = {}) {
 
   const renderShell = (routeProps: RouteSectionProps) => (
     <div class="flex h-screen flex-col overflow-hidden bg-[#eeeeee] text-[#111111]">
-      <header class="flex h-14 shrink-0 items-center justify-between border-b border-white/10 bg-[#111111] px-4 text-white">
+      <header class="relative flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#111111] px-4 text-white">
         <Show when={authState()?.authenticated} fallback={<InOutLogo tone="light" size="sm" />}>
-          <A href="/" aria-label="Inicio" class="inline-flex items-center gap-2.5">
+          <A href="/" aria-label="Inicio" class="inline-flex shrink-0 items-center gap-2.5">
             <InOutLogo tone="light" size="sm" />
             <span class="rounded-md bg-[#56ab29]/20 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-[#d3edc4] uppercase">
               Admin
@@ -262,43 +286,91 @@ export function AdminApp(props: AdminAppProps = {}) {
         </Show>
 
         <Show when={authState()?.authenticated}>
-          <div class="flex items-center gap-3">
-            <nav aria-label="Navegación principal" class="flex items-center gap-1">
-              <A
-                href="/"
-                end
-                activeClass="bg-white/15 text-white"
-                inactiveClass="text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
-                class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
-              >
-                Inicio
-              </A>
-              <A
-                href="/empleados"
-                activeClass="bg-white/15 text-white"
-                inactiveClass="text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
-                class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
-              >
-                Empleados
-              </A>
-              <A
-                href="/cierres"
-                activeClass="bg-white/15 text-white"
-                inactiveClass="text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
-                class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
-              >
-                Cierres
-              </A>
+          <div class="flex min-w-0 flex-1 items-center justify-end gap-2">
+            <nav
+              aria-label="Navegación principal"
+              class="hidden min-w-0 items-center gap-1 overflow-x-auto py-1 md:flex"
+            >
+              <For each={navGroups}>
+                {(group, groupIndex) => (
+                  <>
+                    <Show when={groupIndex() > 0}>
+                      <span
+                        aria-hidden="true"
+                        class="mx-1 h-4 w-px shrink-0 bg-white/15"
+                      />
+                    </Show>
+                    <For each={group.items}>
+                      {(item) => (
+                        <A
+                          href={item.href}
+                          end={item.end}
+                          activeClass="bg-white/15 text-white"
+                          inactiveClass="text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
+                          class="shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap transition"
+                        >
+                          {item.label}
+                        </A>
+                      )}
+                    </For>
+                  </>
+                )}
+              </For>
             </nav>
 
             <button
               type="button"
-              onClick={() => void handleSignOut()}
-              class="cursor-pointer rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-medium text-stone-200 transition hover:border-white/25 hover:bg-white/[0.12] hover:text-white"
+              aria-label="Abrir menú de navegación"
+              aria-expanded={mobileNavOpen()}
+              onClick={() => setMobileNavOpen((prev) => !prev)}
+              class="inline-flex cursor-pointer items-center rounded-lg border border-white/15 bg-white/[0.05] px-2.5 py-1.5 text-xs font-medium text-stone-200 transition hover:bg-white/[0.12] md:hidden"
+            >
+              Menú
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMobileNavOpen(false);
+                void handleSignOut();
+              }}
+              class="shrink-0 cursor-pointer rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-medium text-stone-200 transition hover:border-white/25 hover:bg-white/[0.12] hover:text-white"
             >
               Logout
             </button>
           </div>
+
+          <Show when={mobileNavOpen()}>
+            <div class="absolute top-14 right-0 left-0 z-40 border-b border-white/15 bg-[#111111] px-4 py-3 shadow-xl md:hidden">
+              <div class="space-y-3">
+                <For each={navGroups}>
+                  {(group) => (
+                    <div>
+                      <div class="mb-1.5 px-2 text-[10px] font-semibold tracking-wider text-stone-400 uppercase">
+                        {group.label}
+                      </div>
+                      <div class="flex flex-wrap gap-1.5">
+                        <For each={group.items}>
+                          {(item) => (
+                            <A
+                              href={item.href}
+                              end={item.end}
+                              onClick={() => setMobileNavOpen(false)}
+                              activeClass="bg-white/15 text-white"
+                              inactiveClass="bg-white/[0.04] text-stone-300 hover:bg-white/[0.1]"
+                              class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
+                            >
+                              {item.label}
+                            </A>
+                          )}
+                        </For>
+                      </div>
+                    </div>
+                  )}
+                </For>
+              </div>
+            </div>
+          </Show>
         </Show>
       </header>
 
@@ -573,12 +645,16 @@ export function AdminApp(props: AdminAppProps = {}) {
     />
   );
   const CierresShell = () => <CierresPage adminClient={adminClient()} />;
+  const CentrosShell = () => <CentrosPage adminClient={adminClient()} />;
+  const AjustesShell = () => <AjustesPage adminClient={adminClient()} />;
 
   const renderRoutes = () => (
     <>
       <Route path="/" component={HomeShell} />
       <Route path="/empleados" component={EmpleadosShell} />
       <Route path="/cierres" component={CierresShell} />
+      <Route path="/centros" component={CentrosShell} />
+      <Route path="/ajustes" component={AjustesShell} />
       <Route path="*" component={() => <Navigate href="/" />} />
     </>
   );

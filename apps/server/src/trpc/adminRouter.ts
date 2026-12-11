@@ -18,6 +18,8 @@ import {
   listAdminWorkersInputSchema,
   listWorkerHolidaysInputSchema,
   unwrapOrThrowTRPC,
+  updateAdminCenterInputSchema,
+  updateAdminSettingsInputSchema,
   updateAdminWorkerInputSchema,
   updateHolidayStatusInputSchema,
   updateWorkerHolidayInputSchema,
@@ -25,6 +27,7 @@ import {
 } from "@in-and-out/domain";
 import { errAsync } from "neverthrow";
 import { createDesktopSessionTokenService } from "../auth/desktopSessionToken.js";
+import { listAdminCenters, updateAdminCenter } from "../repositories/adminCenters.js";
 import {
   createCenterClosures,
   createWorkerAbsence,
@@ -37,6 +40,7 @@ import {
   getAdminHourBook,
   getAdminWorktimeSummary,
 } from "../repositories/adminHr.js";
+import { getAdminSettings, updateAdminSettings } from "../repositories/adminSettings.js";
 import {
   createWorkerHoliday,
   deleteWorkerHoliday,
@@ -450,6 +454,60 @@ export const adminRouter = router({
           .map(({ hourBook }) => hourBook),
       );
     }),
+  }),
+  settings: router({
+    get: desktopAdminProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "settings",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(getAdminSettings(mongodb), "Failed to load admin settings"),
+          })
+          .run()
+          .map(({ settings }) => settings),
+      );
+    }),
+    update: desktopAdminProcedure
+      .input(updateAdminSettingsInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "settings",
+              execute: ({ mongodb }) => updateAdminSettings(mongodb, input),
+            })
+            .run()
+            .map(({ settings }) => settings),
+        );
+      }),
+  }),
+  centers: router({
+    list: desktopAdminProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "centers",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(listAdminCenters(mongodb), "Failed to load centers"),
+          })
+          .run()
+          .map(({ centers }) => centers),
+      );
+    }),
+    update: desktopAdminProcedure
+      .input(updateAdminCenterInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "center",
+              execute: ({ mongodb }) => updateAdminCenter(mongodb, input),
+            })
+            .run()
+            .map(({ center }) => center),
+        );
+      }),
   }),
 });
 
