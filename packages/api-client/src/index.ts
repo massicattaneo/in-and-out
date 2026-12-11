@@ -1,4 +1,5 @@
 import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import type { AdminRouter } from "@in-and-out/server/adminRouter";
 import type { DesktopRouter } from "@in-and-out/server/desktopRouter";
 import type { AppRouter } from "@in-and-out/server/router";
 
@@ -41,7 +42,15 @@ export function createDesktopApiClient(options: ApiClientOptions) {
   });
 }
 
+/** Creates a tRPC client connected to the dedicated admin back-office router (`/trpc-admin`). */
+export function createAdminApiClient(options: ApiClientOptions) {
+  return createTRPCClient<AdminRouter>({
+    links: [createBatchLink("/trpc-admin", options)],
+  });
+}
+
 export { createAuthApiClient, type AuthApiClient, type AuthApiClientOptions } from "./auth.js";
 
 export type ApiClient = ReturnType<typeof createApiClient>;
 export type DesktopApiClient = ReturnType<typeof createDesktopApiClient>;
+export type AdminApiClient = ReturnType<typeof createAdminApiClient>;

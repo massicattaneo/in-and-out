@@ -25,6 +25,7 @@ import { registerNewsletterRoutes } from "./routes/newsletter.js";
 import { registerOrderPdfRoutes } from "./routes/orderPdf.js";
 import { registerSabadellCheckoutRoutes } from "./routes/sabadellCheckout.js";
 import { registerWafMiddleware } from "./security/wafMiddleware.js";
+import { adminRouter } from "./trpc/adminRouter.js";
 import { desktopRouter } from "./trpc/desktopRouter.js";
 import { appRouter } from "./trpc/router.js";
 import type { TrpcContext } from "./trpc/trpc.js";
@@ -56,6 +57,8 @@ export function createApp(options: CreateAppOptions = {}) {
     "http://localhost:5173",
     "http://localhost:5174",
     "http://localhost:5175",
+    "http://localhost:5176",
+    "http://localhost:5177",
   ];
   const webOrigin = options.webOrigin ?? corsOrigins[0] ?? "http://localhost:3000";
   const authProviders = options.authProviders ?? { google: false, apple: false };
@@ -162,13 +165,13 @@ export function createApp(options: CreateAppOptions = {}) {
 
   const createContext = async (
     req: Request,
-    mode: "customer" | "desktop",
+    mode: "customer" | "desktop" | "admin",
   ): Promise<TrpcContext> => {
     const session =
       mode === "customer" && options.auth
         ? await options.auth.api.getSession({ headers: req.headers })
         : null;
-    const bearer = mode === "desktop" ? extractBearerToken(req.headers) : null;
+    const bearer = mode === "desktop" || mode === "admin" ? extractBearerToken(req.headers) : null;
     const desktopSession = bearer ? desktopSessionTokens.verifyToken(bearer) : null;
 
     return {
@@ -208,6 +211,15 @@ export function createApp(options: CreateAppOptions = {}) {
       req: c.req.raw,
       router: desktopRouter,
       createContext: () => createContext(c.req.raw, "desktop"),
+    });
+  });
+
+  app.all("/trpc-admin/*", (c) => {
+    return fetchRequestHandler({
+      endpoint: "/trpc-admin",
+      req: c.req.raw,
+      router: adminRouter,
+      createContext: () => createContext(c.req.raw, "admin"),
     });
   });
 

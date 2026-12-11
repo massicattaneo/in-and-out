@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { createApiClient, createAuthApiClient, createDesktopApiClient } from "./index.js";
+import {
+  createAdminApiClient,
+  createApiClient,
+  createAuthApiClient,
+  createDesktopApiClient,
+} from "./index.js";
 
 describe("createApiClient", () => {
   it("normalizes trailing slashes and forwards auth headers", async () => {
@@ -53,6 +58,34 @@ describe("createApiClient", () => {
     expect(String(url)).toMatch(/^https:\/\/api\.example\.com\/trpc-desktop\//);
     expect(init?.credentials).toBe("omit");
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer staff-token");
+  });
+
+  it("connects createAdminApiClient to the dedicated /trpc-admin endpoint", async () => {
+    const mockFetch = vi.fn<typeof fetch>(async () => {
+      return new Response(
+        JSON.stringify([{ result: { data: { ok: true, service: "in-and-out-admin" } } }]),
+        {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        },
+      );
+    });
+
+    const adminClient = createAdminApiClient({
+      baseUrl: "https://api.example.com/",
+      credentials: "omit",
+      fetchImpl: mockFetch,
+      getHeaders: () => ({ Authorization: "Bearer admin-token" }),
+    });
+
+    const res = await adminClient.health.query();
+    expect(res).toEqual({ ok: true, service: "in-and-out-admin" });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+
+    const [url, init] = mockFetch.mock.calls[0]!;
+    expect(String(url)).toMatch(/^https:\/\/api\.example\.com\/trpc-admin\//);
+    expect(init?.credentials).toBe("omit");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer admin-token");
   });
 
   it("creates a Better Auth client with bearer token and set-auth-token capture", async () => {

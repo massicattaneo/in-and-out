@@ -40,6 +40,7 @@ See [docs/architecture.md](./docs/architecture.md) for the full architecture and
    cp apps/mobile/.env.example apps/mobile/.env.local
    cp apps/center/.env.example apps/center/.env.local
    cp apps/worker/.env.example apps/worker/.env.local
+   cp apps/admin/.env.example apps/admin/.env.local
    ```
    > **Note:** `.env.local` files are git-ignored by `.gitignore`. Generate a strong `1` in `apps/server/.env.local` (for example with `openssl rand -base64 32`).
 
@@ -144,6 +145,12 @@ pnpm dev
   pnpm --filter @in-and-out/worker dev
   ```
   In production the unified server serves the worker build (`apps/worker/dist`) as static assets under `/worker/*` (override the location with `WORKER_DIST_DIR`).
+
+- **Admin App (`apps/admin` — client-only Vite SPA for administrators, `http://localhost:5177/admin/`):**
+  ```bash
+  pnpm --filter @in-and-out/admin dev
+  ```
+  In production the unified server serves the admin build (`apps/admin/dist`) as static assets under `/admin/*` (override the location with `ADMIN_DIST_DIR`), backed by the dedicated `/trpc-admin/*` router.
 
 ---
 

@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { ADMIN_BASE_PATH } from "./adminApp.js";
 import { CENTER_BASE_PATH } from "./centerApp.js";
 import { WORKER_BASE_PATH } from "./workerApp.js";
 
@@ -9,14 +10,17 @@ export interface UnifiedAppOptions {
   centerHono?: Hono;
   /** Optional static worker SPA app, mounted under `/worker`. */
   workerHono?: Hono;
+  /** Optional static admin SPA app, mounted under `/admin`. */
+  adminHono?: Hono;
 }
 
-/** Composes the backend API, the center/worker SPAs and the SSR web Hono app behind one process/port dispatcher. */
+/** Composes the backend API, the center/worker/admin SPAs and the SSR web Hono app behind one process/port dispatcher. */
 export function createUnifiedApp({
   apiApp,
   webHono,
   centerHono,
   workerHono,
+  adminHono,
 }: UnifiedAppOptions): Hono {
   const root = new Hono();
 
@@ -26,6 +30,7 @@ export function createUnifiedApp({
 
   root.all("/trpc/*", (c) => apiApp.fetch(c.req.raw));
   root.all("/trpc-desktop/*", (c) => apiApp.fetch(c.req.raw));
+  root.all("/trpc-admin/*", (c) => apiApp.fetch(c.req.raw));
   root.all("/api/*", (c) => apiApp.fetch(c.req.raw));
   root.get("/google/drive/*", (c) => apiApp.fetch(c.req.raw));
   root.get("/uploads/*", (c) => apiApp.fetch(c.req.raw));
@@ -39,6 +44,11 @@ export function createUnifiedApp({
   if (workerHono) {
     root.all(WORKER_BASE_PATH, (c) => workerHono.fetch(c.req.raw));
     root.all(`${WORKER_BASE_PATH}/*`, (c) => workerHono.fetch(c.req.raw));
+  }
+
+  if (adminHono) {
+    root.all(ADMIN_BASE_PATH, (c) => adminHono.fetch(c.req.raw));
+    root.all(`${ADMIN_BASE_PATH}/*`, (c) => adminHono.fetch(c.req.raw));
   }
 
   root.all("*", (c) => webHono.fetch(c.req.raw));

@@ -7,6 +7,7 @@ describe("createUnifiedApp", () => {
     const apiApp = new Hono();
     apiApp.all("/trpc/*", (c) => c.json({ target: "api", path: c.req.path }));
     apiApp.all("/trpc-desktop/*", (c) => c.json({ target: "api", path: c.req.path }));
+    apiApp.all("/trpc-admin/*", (c) => c.json({ target: "api", path: c.req.path }));
     apiApp.all("/api/*", (c) => c.json({ target: "api", path: c.req.path }));
     apiApp.get("/google/drive/*", (c) => c.json({ target: "api", path: c.req.path }));
     apiApp.get("/uploads/*", (c) => c.json({ target: "api", path: c.req.path }));
@@ -20,7 +21,10 @@ describe("createUnifiedApp", () => {
     const workerHono = new Hono();
     workerHono.all("*", (c) => c.json({ target: "worker", path: c.req.path }));
 
-    const unified = createUnifiedApp({ apiApp, webHono, centerHono, workerHono });
+    const adminHono = new Hono();
+    adminHono.all("*", (c) => c.json({ target: "admin", path: c.req.path }));
+
+    const unified = createUnifiedApp({ apiApp, webHono, centerHono, workerHono, adminHono });
 
     const healthRes = await unified.request("http://localhost:3000/health");
     expect(healthRes.status).toBe(200);
@@ -29,6 +33,7 @@ describe("createUnifiedApp", () => {
     for (const apiPath of [
       "/trpc/health.check",
       "/trpc-desktop/auth.me",
+      "/trpc-admin/auth.me",
       "/api/auth/session",
       "/api/careers/apply",
       "/google/drive/treatments/cejas.jpg",
@@ -68,5 +73,14 @@ describe("createUnifiedApp", () => {
 
     const workerLookalike = await unified.request("http://localhost:3000/workers");
     await expect(workerLookalike.json()).resolves.toEqual({ target: "web", path: "/workers" });
+
+    for (const adminPath of ["/admin", "/admin/", "/admin/settings", "/admin/assets/a.js"]) {
+      const res = await unified.request(`http://localhost:3000${adminPath}`);
+      expect(res.status).toBe(200);
+      await expect(res.json()).resolves.toEqual({ target: "admin", path: adminPath });
+    }
+
+    const adminLookalike = await unified.request("http://localhost:3000/admins");
+    await expect(adminLookalike.json()).resolves.toEqual({ target: "web", path: "/admins" });
   });
 });

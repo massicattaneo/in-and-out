@@ -11,6 +11,7 @@
     "./bootstrap": "./src/bootstrap.ts",
     "./router": "./src/trpc/router.ts",
     "./desktopRouter": "./src/trpc/desktopRouter.ts",
+    "./adminRouter": "./src/trpc/adminRouter.ts",
     "./sitemapCatalog": "./src/repositories/sitemapCatalog.ts"
   },
   "scripts": {

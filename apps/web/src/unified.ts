@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getRequestListener } from "@hono/node-server";
 import { createConfiguredServer } from "@in-and-out/server/bootstrap";
+import { createAdminStaticApp } from "./adminApp.js";
 import { createCenterStaticApp } from "./centerApp.js";
 import { createUnifiedApp } from "./unifiedApp.js";
 import { createWebHonoApp } from "./webRoutes.js";
@@ -17,6 +18,9 @@ const centerDistRoot = path.resolve(
 );
 const workerDistRoot = path.resolve(
   process.env.WORKER_DIST_DIR ?? path.resolve(appRoot, "../worker/dist"),
+);
+const adminDistRoot = path.resolve(
+  process.env.ADMIN_DIST_DIR ?? path.resolve(appRoot, "../admin/dist"),
 );
 
 async function startUnifiedServer() {
@@ -47,8 +51,9 @@ async function startUnifiedServer() {
 
   const centerHono = await createCenterStaticApp({ distRoot: centerDistRoot });
   const workerHono = await createWorkerStaticApp({ distRoot: workerDistRoot });
+  const adminHono = await createAdminStaticApp({ distRoot: adminDistRoot });
 
-  const rootApp = createUnifiedApp({ apiApp, webHono, centerHono, workerHono });
+  const rootApp = createUnifiedApp({ apiApp, webHono, centerHono, workerHono, adminHono });
   const listener = getRequestListener(rootApp.fetch);
 
   const server = vite
@@ -60,7 +65,9 @@ async function startUnifiedServer() {
     : http.createServer(listener);
 
   server.listen(resolvedPort, () => {
-    console.info(`Unified server (API + Web SSR + Center + Worker) listening on ${localOrigin}`);
+    console.info(
+      `Unified server (API + Web SSR + Center + Worker + Admin) listening on ${localOrigin}`,
+    );
   });
 
   const shutdown = async () => {

@@ -34,6 +34,7 @@ export default tseslint.config(
       "apps/mobile/**/*.{ts,tsx}",
       "apps/center/**/*.{ts,tsx}",
       "apps/worker/**/*.{ts,tsx}",
+      "apps/admin/**/*.{ts,tsx}",
       "packages/ui/**/*.{ts,tsx}",
       "packages/customer-ui/**/*.{ts,tsx}",
     ],
