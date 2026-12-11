@@ -1936,14 +1936,15 @@ describe("desktopRouter", () => {
     });
     expect(note.processId).toBe(96);
 
-    // Day query returns bookings & metadata; worker only sees own bookings
+    // Day query returns bookings & metadata for center/admin; workers are blocked from /trpc-desktop
     const adminDay = await adminCaller.bookings.day({ date: dateStr });
     expect(adminDay.bookings).toHaveLength(2);
     expect(adminDay.calendarId).toBe("cal-citas-1");
 
-    const workerDay = await workerCaller.bookings.day({ date: dateStr });
-    expect(workerDay.restrictedWorkerId).toBe("w-1");
-    expect(workerDay.bookings).toHaveLength(2);
+    await expect(workerCaller.bookings.day({ date: dateStr })).rejects.toThrow(
+      "Insufficient desktop permissions",
+    );
+    await expect(workerCaller.clients.list()).rejects.toThrow("Insufficient desktop permissions");
 
     // Fetch single booking by id
     const loaded = await adminCaller.bookings.byId({ id: created.id });
@@ -1967,9 +1968,12 @@ describe("desktopRouter", () => {
     expect(updated.workerId).toBe("w-2");
     expect(bookingLogs[2]?.previousStart).toBe(start10);
 
-    // Every logged change for the day bumps the revision; workers may poll it too
-    const revAfterUpdate = await workerCaller.bookings.dayRevision({ date: dateStr });
+    // Every logged change for the day bumps the revision; workers are blocked from desktop polling
+    const revAfterUpdate = await adminCaller.bookings.dayRevision({ date: dateStr });
     expect(revAfterUpdate.revision).toMatch(/^\d+-3$/);
+    await expect(workerCaller.bookings.dayRevision({ date: dateStr })).rejects.toThrow(
+      "Insufficient desktop permissions",
+    );
     await expect(adminCaller.bookings.dayRevision({ date: "2026-12-09" })).resolves.toEqual({
       date: "2026-12-09",
       revision: "0-0",

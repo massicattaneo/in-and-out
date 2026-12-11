@@ -217,3 +217,6 @@ export const desktopCenterProcedure = desktopActorProcedure(["center", "admin"])
 
 /** Restricts access to desktop super-admin accounts (`admin`). */
 export const desktopAdminProcedure = desktopActorProcedure(["admin"]);
+
+/** Restricts access to desktop worker accounts (`worker`). */
+export const desktopWorkerProcedure = desktopActorProcedure(["worker"]);

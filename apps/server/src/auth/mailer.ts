@@ -829,6 +829,52 @@ export function buildWorkerHolidayStatusEmailMessage(params: {
   };
 }
 
+/** Builds a notification email sent to studio management when a worker submits a holiday request. */
+export function buildWorkerHolidayRequestEmailMessage(params: {
+  to: string;
+  workerName: string;
+  fromDate: string;
+  toDate: string;
+  workingDays: number;
+}): SendEmailPayload {
+  const formatDate = (dateStr: string) => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : dateStr;
+  };
+  const fromFormatted = formatDate(params.fromDate);
+  const toFormatted = formatDate(params.toDate);
+  const dateRange =
+    fromFormatted === toFormatted ? fromFormatted : `${fromFormatted} – ${toFormatted}`;
+  const daysLabel = params.workingDays === 1 ? "1 día" : `${params.workingDays} días`;
+
+  const subject = `Solicitud de vacaciones · ${params.workerName}`;
+  const text = `Hola,\n\n${params.workerName} ha solicitado vacaciones para el periodo ${dateRange} (${daysLabel}).\n\nPuedes aprobar o rechazar la solicitud desde el panel de administración.\n\nIn&Out Belleza`;
+  const html = wrapEmailLayout(
+    "Nueva solicitud de vacaciones",
+    `
+      <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Hola,</p>
+      <p style="margin:0 0 16px;font-size:14px;color:#333333;line-height:1.6;">
+        <strong>${escapeHtml(params.workerName)}</strong> ha solicitado vacaciones.
+      </p>
+      <div style="margin:18px 0;padding:14px 16px;border-radius:12px;background:#f5f9f2;border:1px solid #d3edc4;">
+        <div style="font-size:12px;color:#555555;">Periodo solicitado</div>
+        <div style="margin-top:4px;font-size:15px;font-weight:700;color:#36671b;">${escapeHtml(dateRange)}</div>
+        <div style="margin-top:4px;font-size:13px;color:#555555;">Duración estimada: <strong>${escapeHtml(daysLabel)}</strong></div>
+      </div>
+      <p style="margin:0;font-size:13px;color:#555555;line-height:1.5;">
+        Puedes revisar y gestionar esta solicitud desde el panel de administración en <strong>Empleados → Vacaciones y Bajas</strong>.
+      </p>
+    `,
+  );
+
+  return {
+    to: params.to,
+    subject,
+    text,
+    html,
+  };
+}
+
 /** Builds an email sent to a worker with their matched PDF document(s) attached (e.g. payroll / nómina). */
 export function buildWorkerDocumentEmailMessage(params: {
   email: string;

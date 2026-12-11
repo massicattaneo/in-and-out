@@ -2,6 +2,7 @@ import { createTRPCClient, httpBatchLink } from "@trpc/client";
 import type { AdminRouter } from "@in-and-out/server/adminRouter";
 import type { DesktopRouter } from "@in-and-out/server/desktopRouter";
 import type { AppRouter } from "@in-and-out/server/router";
+import type { WorkerRouter } from "@in-and-out/server/workerRouter";
 
 export interface ApiClientOptions {
   baseUrl: string;
@@ -49,8 +50,16 @@ export function createAdminApiClient(options: ApiClientOptions) {
   });
 }
 
+/** Creates a tRPC client connected to the dedicated mobile-first worker router (`/trpc-worker`). */
+export function createWorkerApiClient(options: ApiClientOptions) {
+  return createTRPCClient<WorkerRouter>({
+    links: [createBatchLink("/trpc-worker", options)],
+  });
+}
+
 export { createAuthApiClient, type AuthApiClient, type AuthApiClientOptions } from "./auth.js";
 
 export type ApiClient = ReturnType<typeof createApiClient>;
 export type DesktopApiClient = ReturnType<typeof createDesktopApiClient>;
 export type AdminApiClient = ReturnType<typeof createAdminApiClient>;
+export type WorkerApiClient = ReturnType<typeof createWorkerApiClient>;

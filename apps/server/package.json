@@ -12,6 +12,7 @@
     "./router": "./src/trpc/router.ts",
     "./desktopRouter": "./src/trpc/desktopRouter.ts",
     "./adminRouter": "./src/trpc/adminRouter.ts",
+    "./workerRouter": "./src/trpc/workerRouter.ts",
     "./sitemapCatalog": "./src/repositories/sitemapCatalog.ts"
   },
   "scripts": {

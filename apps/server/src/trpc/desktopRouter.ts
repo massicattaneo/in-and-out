@@ -226,7 +226,7 @@ export const desktopRouter = router({
     }),
   }),
   centers: router({
-    list: desktopStaffProcedure.query(({ ctx }) => {
+    list: desktopCenterProcedure.query(({ ctx }) => {
       return unwrapOrThrowTRPC(
         ctx.orchestrator
           .step({
@@ -261,7 +261,7 @@ export const desktopRouter = router({
     }),
   }),
   workers: router({
-    list: desktopStaffProcedure.query(({ ctx }) => {
+    list: desktopCenterProcedure.query(({ ctx }) => {
       return unwrapOrThrowTRPC(
         ctx.orchestrator
           .step({
@@ -275,7 +275,7 @@ export const desktopRouter = router({
     }),
   }),
   clients: router({
-    list: desktopStaffProcedure
+    list: desktopCenterProcedure
       .input(desktopClientsPageInputSchema.optional())
       .query(({ ctx, input }) => {
         return unwrapOrThrowTRPC(
@@ -296,7 +296,7 @@ export const desktopRouter = router({
             .map(({ clientsPage }) => clientsPage),
         );
       }),
-    byId: desktopStaffProcedure.input(desktopClientDetailInputSchema).query(({ ctx, input }) => {
+    byId: desktopCenterProcedure.input(desktopClientDetailInputSchema).query(({ ctx, input }) => {
       return unwrapOrThrowTRPC(
         ctx.orchestrator
           .step({
@@ -321,7 +321,7 @@ export const desktopRouter = router({
           .map(({ clientDetail }) => clientDetail),
       );
     }),
-    create: desktopStaffProcedure
+    create: desktopCenterProcedure
       .input(desktopClientCreateInputSchema)
       .mutation(({ ctx, input }) => {
         return unwrapOrThrowTRPC(
@@ -335,7 +335,7 @@ export const desktopRouter = router({
             .map(({ createClient }) => createClient),
         );
       }),
-    update: desktopStaffProcedure
+    update: desktopCenterProcedure
       .input(desktopClientUpdateInputSchema)
       .mutation(({ ctx, input }) => {
         return unwrapOrThrowTRPC(
@@ -389,7 +389,7 @@ export const desktopRouter = router({
             .map(({ deleteClient }) => deleteClient),
         );
       }),
-    workspace: desktopStaffProcedure
+    workspace: desktopCenterProcedure
       .input(desktopClientDetailInputSchema)
       .query(({ ctx, input }) => {
         return unwrapOrThrowTRPC(
@@ -416,7 +416,7 @@ export const desktopRouter = router({
             .map(({ clientWorkspace }) => clientWorkspace),
         );
       }),
-    useBonusSession: desktopStaffProcedure
+    useBonusSession: desktopCenterProcedure
       .input(desktopBonusSessionMutationInputSchema)
       .mutation(({ ctx, input }) => {
         return unwrapOrThrowTRPC(
@@ -430,7 +430,7 @@ export const desktopRouter = router({
             .map(({ useBonusSession }) => useBonusSession),
         );
       }),
-    reactivateBonusSession: desktopStaffProcedure
+    reactivateBonusSession: desktopCenterProcedure
       .input(desktopBonusReactivateSessionInputSchema)
       .mutation(({ ctx, input }) => {
         return unwrapOrThrowTRPC(
@@ -443,7 +443,7 @@ export const desktopRouter = router({
             .map(({ reactivateBonusSession }) => reactivateBonusSession),
         );
       }),
-    useBonusCredit: desktopStaffProcedure
+    useBonusCredit: desktopCenterProcedure
       .input(desktopBonusUseCreditInputSchema)
       .mutation(({ ctx, input }) => {
         return unwrapOrThrowTRPC(
@@ -457,7 +457,7 @@ export const desktopRouter = router({
             .map(({ useBonusCredit }) => useBonusCredit),
         );
       }),
-    completeBonusPayment: desktopStaffProcedure
+    completeBonusPayment: desktopCenterProcedure
       .input(desktopBonusCompletePayInputSchema)
       .mutation(({ ctx, input }) => {
         return unwrapOrThrowTRPC(
@@ -471,7 +471,7 @@ export const desktopRouter = router({
             .map(({ completeBonusPayment }) => completeBonusPayment),
         );
       }),
-    deleteBonusWithCash: desktopStaffProcedure
+    deleteBonusWithCash: desktopCenterProcedure
       .input(desktopBonusDeleteInputSchema)
       .mutation(({ ctx, input }) => {
         return unwrapOrThrowTRPC(
@@ -484,7 +484,7 @@ export const desktopRouter = router({
             .map(({ deleteBonusWithCash }) => deleteBonusWithCash),
         );
       }),
-    useOrderTreatment: desktopStaffProcedure
+    useOrderTreatment: desktopCenterProcedure
       .input(desktopOrderTreatmentActionInputSchema)
       .mutation(({ ctx, input }) => {
         return unwrapOrThrowTRPC(
@@ -497,7 +497,7 @@ export const desktopRouter = router({
             .map(({ useOrderTreatment }) => useOrderTreatment),
         );
       }),
-    convertOrderTreatmentBonus: desktopStaffProcedure
+    convertOrderTreatmentBonus: desktopCenterProcedure
       .input(desktopOrderTreatmentActionInputSchema)
       .mutation(({ ctx, input }) => {
         return unwrapOrThrowTRPC(
@@ -510,7 +510,7 @@ export const desktopRouter = router({
             .map(({ convertOrderTreatmentBonus }) => convertOrderTreatmentBonus),
         );
       }),
-    convertOrderBonusCard: desktopStaffProcedure
+    convertOrderBonusCard: desktopCenterProcedure
       .input(desktopOrderCartItemActionInputSchema)
       .mutation(({ ctx, input }) => {
         return unwrapOrThrowTRPC(
@@ -523,7 +523,7 @@ export const desktopRouter = router({
             .map(({ convertOrderBonusCard }) => convertOrderBonusCard),
         );
       }),
-    giftOrderItemToClient: desktopStaffProcedure
+    giftOrderItemToClient: desktopCenterProcedure
       .input(desktopOrderGiftToClientInputSchema)
       .mutation(({ ctx, input }) => {
         return unwrapOrThrowTRPC(
@@ -536,7 +536,7 @@ export const desktopRouter = router({
             .map(({ giftOrderItemToClient }) => giftOrderItemToClient),
         );
       }),
-    markOrderProductSent: desktopStaffProcedure
+    markOrderProductSent: desktopCenterProcedure
       .input(desktopOrderCartItemActionInputSchema)
       .mutation(({ ctx, input }) => {
         return unwrapOrThrowTRPC(
@@ -549,7 +549,7 @@ export const desktopRouter = router({
             .map(({ markOrderProductSent }) => markOrderProductSent),
         );
       }),
-    catalog: desktopStaffProcedure.query(({ ctx }) => {
+    catalog: desktopCenterProcedure.query(({ ctx }) => {
       return unwrapOrThrowTRPC(
         ctx.orchestrator
           .step({
@@ -561,7 +561,7 @@ export const desktopRouter = router({
           .map(({ clientCatalog }) => clientCatalog),
       );
     }),
-    purchaseCart: desktopStaffProcedure
+    purchaseCart: desktopCenterProcedure
       .input(desktopClientPurchaseCartInputSchema)
       .mutation(({ ctx, input }) => {
         return unwrapOrThrowTRPC(
@@ -575,7 +575,7 @@ export const desktopRouter = router({
             .map(({ purchaseCart }) => purchaseCart),
         );
       }),
-    sellBonus: desktopStaffProcedure
+    sellBonus: desktopCenterProcedure
       .input(desktopClientSellBonusInputSchema)
       .mutation(({ ctx, input }) => {
         return unwrapOrThrowTRPC(
@@ -682,7 +682,7 @@ export const desktopRouter = router({
       }),
   }),
   bookings: router({
-    today: desktopStaffProcedure.query(({ ctx }) => {
+    today: desktopCenterProcedure.query(({ ctx }) => {
       return unwrapOrThrowTRPC(
         ctx.orchestrator
           .step({
@@ -699,7 +699,7 @@ export const desktopRouter = router({
           .map(({ todayBookings }) => todayBookings),
       );
     }),
-    day: desktopStaffProcedure
+    day: desktopCenterProcedure
       .input(desktopBookingsDayInputSchema)
       .query(({ ctx, input }) => {
         return unwrapOrThrowTRPC(
@@ -716,7 +716,7 @@ export const desktopRouter = router({
             .map(({ bookingsDay }) => bookingsDay),
         );
       }),
-    dayRevision: desktopStaffProcedure
+    dayRevision: desktopCenterProcedure
       .input(desktopBookingsDayInputSchema)
       .query(({ ctx, input }) => {
         return unwrapOrThrowTRPC(

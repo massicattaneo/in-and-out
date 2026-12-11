@@ -31,6 +31,7 @@ import { registerWafMiddleware } from "./security/wafMiddleware.js";
 import { adminRouter } from "./trpc/adminRouter.js";
 import { desktopRouter } from "./trpc/desktopRouter.js";
 import { appRouter } from "./trpc/router.js";
+import { workerRouter } from "./trpc/workerRouter.js";
 import type { TrpcContext } from "./trpc/trpc.js";
 
 export interface CreateAppOptions {
@@ -187,13 +188,16 @@ export function createApp(options: CreateAppOptions = {}) {
 
   const createContext = async (
     req: Request,
-    mode: "customer" | "desktop" | "admin",
+    mode: "customer" | "desktop" | "admin" | "worker",
   ): Promise<TrpcContext> => {
     const session =
       mode === "customer" && options.auth
         ? await options.auth.api.getSession({ headers: req.headers })
         : null;
-    const bearer = mode === "desktop" || mode === "admin" ? extractBearerToken(req.headers) : null;
+    const bearer =
+      mode === "desktop" || mode === "admin" || mode === "worker"
+        ? extractBearerToken(req.headers)
+        : null;
     const desktopSession = bearer ? desktopSessionTokens.verifyToken(bearer) : null;
 
     return {
@@ -242,6 +246,15 @@ export function createApp(options: CreateAppOptions = {}) {
       req: c.req.raw,
       router: adminRouter,
       createContext: () => createContext(c.req.raw, "admin"),
+    });
+  });
+
+  app.all("/trpc-worker/*", (c) => {
+    return fetchRequestHandler({
+      endpoint: "/trpc-worker",
+      req: c.req.raw,
+      router: workerRouter,
+      createContext: () => createContext(c.req.raw, "worker"),
     });
   });
 
