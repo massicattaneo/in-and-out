@@ -1,0 +1,170 @@
+import { adminBbvaExportInputSchema, type getPinoLogger } from "@in-and-out/domain";
+import type { Context, Hono } from "hono";
+import type { Db } from "mongodb";
+import type { DesktopSessionTokenService } from "../auth/desktopSessionToken.js";
+import {
+  buildAdminBbvaExportFilename,
+  buildAdminBbvaXlsxBuffer,
+  importAdminBbvaCsvFiles,
+  listAdminBbvaEntries,
+} from "../repositories/adminFinance.js";
+import { resolveActiveDesktopSessionUser } from "../repositories/desktopAuth.js";
+
+const MAX_CSV_FILES = 24;
+const MAX_CSV_BYTES = 10 * 1024 * 1024; // 10 MB per file
+
+export interface RegisterAdminFinanceRoutesOptions {
+  db?: Db;
+  desktopSessionTokens: DesktopSessionTokenService;
+  webmasterEmail?: string;
+  logger: ReturnType<typeof getPinoLogger>;
+}
+
+function extractBearerToken(headers: Headers): string | null {
+  const authHeader = headers.get("authorization");
+  if (!authHeader) return null;
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  return match?.[1]?.trim() || null;
+}
+
+async function requireAdminSession(
+  c: Context,
+  options: RegisterAdminFinanceRoutesOptions,
+): Promise<{ db: Db } | Response> {
+  if (!options.db) {
+    return c.json({ error: "Database connection unavailable" }, 503);
+  }
+
+  const bearer = extractBearerToken(c.req.raw.headers);
+  const desktopSession = bearer ? options.desktopSessionTokens.verifyToken(bearer) : null;
+  if (!desktopSession || desktopSession.kind !== "admin") {
+    return c.json({ error: "Admin authentication required" }, 401);
+  }
+
+  const activeUser = await resolveActiveDesktopSessionUser(options.db, desktopSession, {
+    webmasterEmail: options.webmasterEmail,
+  });
+  if (!activeUser || activeUser.kind !== "admin") {
+    return c.json({ error: "Admin session expired or invalid" }, 401);
+  }
+
+  return { db: options.db };
+}
+
+/**
+ * Registers binary admin finance routes:
+ * - `POST /api/admin/finance/bbva-upload` (multipart CSV upload & deduplicated import)
+ * - `POST /api/admin/finance/bbva-export` (server-side `.xlsx` export of BBVA entries)
+ */
+export function registerAdminFinanceRoutes(
+  app: Hono,
+  options: RegisterAdminFinanceRoutesOptions,
+): void {
+  app.post("/api/admin/finance/bbva-upload", async (c) => {
+    const authResult = await requireAdminSession(c, options);
+    if (authResult instanceof Response) return authResult;
+
+    let formData: FormData;
+    try {
+      formData = await c.req.formData();
+    } catch {
+      return c.json({ error: "Expected multipart/form-data payload" }, 400);
+    }
+
+    const uploadedEntries = [
+      ...formData.getAll("files"),
+      ...formData.getAll("file"),
+      ...formData.getAll("fileUpload"),
+    ];
+
+    const files = uploadedEntries.filter((entry): entry is File => entry instanceof File);
+    if (files.length === 0) {
+      return c.json({ error: "Sube al menos un archivo CSV de BBVA." }, 400);
+    }
+
+    if (files.length > MAX_CSV_FILES) {
+      return c.json({ error: `Máximo ${MAX_CSV_FILES} archivos por carga.` }, 400);
+    }
+
+    const buffers: Buffer[] = [];
+    for (const file of files) {
+      const lowerName = file.name.toLowerCase();
+      const isCsvName = lowerName.endsWith(".csv");
+      const isCsvMime =
+        file.type === "" ||
+        file.type === "text/csv" ||
+        file.type === "application/vnd.ms-excel" ||
+        file.type === "text/plain" ||
+        file.type === "application/csv";
+
+      if (!isCsvName && !isCsvMime) {
+        return c.json({ error: `El archivo "${file.name}" no es un CSV válido.` }, 400);
+      }
+
+      if (file.size <= 0 || file.size > MAX_CSV_BYTES) {
+        return c.json(
+          { error: `El archivo "${file.name}" debe pesar entre 1 byte y 10 MB.` },
+          400,
+        );
+      }
+
+      const arrayBuffer = await file.arrayBuffer();
+      buffers.push(Buffer.from(arrayBuffer));
+    }
+
+    const result = await importAdminBbvaCsvFiles(authResult.db, buffers);
+    if (result.isErr()) {
+      options.logger.error({ err: result.error }, "Failed to import BBVA CSV files");
+      return c.json({ error: result.error.message }, 500);
+    }
+
+    return c.json(result.value, 200);
+  });
+
+  app.post("/api/admin/finance/bbva-export", async (c) => {
+    const authResult = await requireAdminSession(c, options);
+    if (authResult instanceof Response) return authResult;
+
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: "Expected JSON payload" }, 400);
+    }
+
+    const parsed = adminBbvaExportInputSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: "Parámetros de exportación no válidos." }, 400);
+    }
+
+    const listResult = await listAdminBbvaEntries(authResult.db, {
+      fromMs: parsed.data.fromMs,
+      toMs: parsed.data.toMs,
+    });
+    if (listResult.isErr()) {
+      options.logger.error({ err: listResult.error }, "Failed to load BBVA entries for export");
+      return c.json({ error: listResult.error.message }, 500);
+    }
+
+    try {
+      const xlsxBuffer = await buildAdminBbvaXlsxBuffer(
+        listResult.value.items,
+        parsed.data.checkedIds,
+      );
+      const filename = buildAdminBbvaExportFilename(parsed.data.periodLabel);
+
+      return new Response(new Uint8Array(xlsxBuffer), {
+        status: 200,
+        headers: {
+          "Content-Type":
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "Content-Disposition": `attachment; filename="${filename.replace(/"/g, "")}"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    } catch (error) {
+      options.logger.error({ err: error }, "Failed to build BBVA XLSX export");
+      return c.json({ error: "No se pudo generar el archivo XLSX." }, 500);
+    }
+  });
+}

@@ -28,6 +28,7 @@ import { NovedadesPage } from "./pages/NovedadesPage";
 import { ProductosPage } from "./pages/ProductosPage";
 import { PromocionesPage } from "./pages/PromocionesPage";
 import { TratamientosPage } from "./pages/TratamientosPage";
+import { TrimestresPage } from "./pages/TrimestresPage";
 
 /** Separate from center and worker keys: all apps share the same origin on the unified server. */
 const ADMIN_TOKEN_KEY = "inout_admin_bearer_token";
@@ -114,6 +115,10 @@ export function AdminApp(props: AdminAppProps = {}) {
     {
       label: "Inicio",
       items: [{ href: "/", label: "Inicio", end: true }],
+    },
+    {
+      label: "Finanzas",
+      items: [{ href: "/trimestres", label: "Trimestres" }],
     },
     {
       label: "Equipo",
@@ -758,6 +763,13 @@ export function AdminApp(props: AdminAppProps = {}) {
   const HomeShell = () => (
     <HomePage user={authState()?.user ?? null} adminClient={adminClient()} />
   );
+  const TrimestresShell = () => (
+    <TrimestresPage
+      adminClient={adminClient()}
+      apiBaseUrl={apiBaseUrl()}
+      getBearerToken={() => bearerToken()}
+    />
+  );
   const EmpleadosShell = () => (
     <EmpleadosPage
       adminClient={adminClient()}
@@ -811,6 +823,7 @@ export function AdminApp(props: AdminAppProps = {}) {
   const renderRoutes = () => (
     <>
       <Route path="/" component={HomeShell} />
+      <Route path="/trimestres" component={TrimestresShell} />
       <Route path="/empleados" component={EmpleadosShell} />
       <Route path="/cierres" component={CierresShell} />
       <Route path="/calendario" component={CalendarioShell} />

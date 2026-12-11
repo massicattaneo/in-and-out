@@ -1,4 +1,5 @@
 import {
+  adminFinancePeriodInputSchema,
   adminHolidaySummaryInputSchema,
   adminHourBookInputSchema,
   adminWorktimeSummaryInputSchema,
@@ -54,6 +55,7 @@ import {
   type DesktopAuthMeResponse,
 } from "@in-and-out/domain";
 import { errAsync } from "neverthrow";
+import { listAdminBbvaEntries } from "../repositories/adminFinance.js";
 import { createDesktopSessionTokenService } from "../auth/desktopSessionToken.js";
 import {
   createAdminBeautyParty,
@@ -1079,6 +1081,21 @@ export const adminRouter = router({
             })
             .run()
             .map(({ deletedNews }) => deletedNews),
+        );
+      }),
+  }),
+  finance: router({
+    bbvaList: desktopAdminProcedure
+      .input(adminFinancePeriodInputSchema)
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "bbvaList",
+              execute: ({ mongodb }) => listAdminBbvaEntries(mongodb, input),
+            })
+            .run()
+            .map(({ bbvaList }) => bbvaList),
         );
       }),
   }),

@@ -17,6 +17,7 @@ import {
   createOrderReceiptTokenService,
   type OrderReceiptTokenService,
 } from "./pdf/orderReceiptToken.js";
+import { registerAdminFinanceRoutes } from "./routes/adminFinanceRoutes.js";
 import { registerAdminMediaUploadRoute } from "./routes/adminMediaUpload.js";
 import { registerAdminWorkerDocumentsRoutes } from "./routes/adminWorkerDocuments.js";
 import { registerAdminWorkerHourBookRoute } from "./routes/adminWorkerHourBook.js";
@@ -136,6 +137,12 @@ export function createApp(options: CreateAppOptions = {}) {
     logger,
   });
   registerAdminMediaUploadRoute(app, {
+    db: options.db,
+    desktopSessionTokens,
+    webmasterEmail: options.webmasterEmail,
+    logger,
+  });
+  registerAdminFinanceRoutes(app, {
     db: options.db,
     desktopSessionTokens,
     webmasterEmail: options.webmasterEmail,

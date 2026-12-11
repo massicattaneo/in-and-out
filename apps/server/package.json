@@ -36,6 +36,7 @@
     "@in-and-out/domain": "workspace:*",
     "@trpc/server": "catalog:",
     "better-auth": "catalog:",
+    "exceljs": "^4.4.0",
     "hono": "catalog:",
     "mongodb": "catalog:",
     "neverthrow": "catalog:",

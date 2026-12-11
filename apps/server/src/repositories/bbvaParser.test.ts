@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest";
+import { classifyBbvaEntry, parseBbvaCsvBuffer } from "./bbvaParser.js";
+
+describe("bbvaParser", () => {
+  it("classifies all 11 BBVA entry types and applies date shifts", () => {
+    // Monday 2026-04-06 -> shifted back 3 days to Friday 2026-04-03
+    const mondayMs = new Date(2026, 3, 6).getTime();
+    const posMonday = classifyBbvaEntry({
+      date: mondayMs,
+      description: "LIQUIDACION REMESA DE COMERCIOS 1234",
+      amount: 850.5,
+    });
+    expect(posMonday.type).toBe("pos-deposit");
+    expect(new Date(posMonday.date).getDate()).toBe(3);
+
+    // Tuesday 2026-04-07 -> shifted back 1 day to Monday 2026-04-06
+    const tuesdayMs = new Date(2026, 3, 7).getTime();
+    const posTuesday = classifyBbvaEntry({
+      date: tuesdayMs,
+      description: "LIQUIDACION REMESA DE COMERCIOS 5678",
+      amount: 400,
+    });
+    expect(posTuesday.type).toBe("pos-deposit");
+    expect(new Date(posTuesday.date).getDate()).toBe(6);
+
+    // Early-month salary (2026-04-03) -> shifted to end of March 2026
+    const salaryEarly = classifyBbvaEntry({
+      date: new Date(2026, 3, 3).getTime(),
+      description: "PAGO NÓMINA EMPLEADA",
+      amount: -1400,
+    });
+    expect(salaryEarly.type).toBe("salary-payment");
+    expect(new Date(salaryEarly.date).getMonth()).toBe(2); // March
+
+    // Late-month salary (2026-04-28) -> stays in April 2026
+    const salaryLate = classifyBbvaEntry({
+      date: new Date(2026, 3, 28).getTime(),
+      description: "PAGO NOMINA ABRIL",
+      amount: -1400,
+    });
+    expect(salaryLate.type).toBe("salary-payment");
+    expect(new Date(salaryLate.date).getMonth()).toBe(3); // April
+
+    expect(
+      classifyBbvaEntry({
+        date: mondayMs,
+        description: "ORDEN PA RECIBIDA EN EUROS STRIPE",
+        amount: 210,
+      }),
+    ).toMatchObject({ type: "stripe-deposit", user: "online" });
+
+    expect(
+      classifyBbvaEntry({
+        date: mondayMs,
+        description: "INGRESO EN EFECTIVO CAJERO",
+        amount: 500,
+      }).type,
+    ).toBe("cash-deposit");
+
+    expect(
+      classifyBbvaEntry({
+        date: mondayMs,
+        description: "ADEUDO SEGURIDAD SOCIAL",
+        amount: -900,
+      }).type,
+    ).toBe("social-security-payment");
+
+    expect(
+      classifyBbvaEntry({
+        date: mondayMs,
+        description: "PAGO DE IMPUESTOS AEAT",
+        amount: -1200,
+      }).type,
+    ).toBe("tax-payment");
+
+    expect(
+      classifyBbvaEntry({
+        date: mondayMs,
+        description: "TRIBUTOS MUNICIPALES",
+        amount: -80,
+      }).type,
+    ).toBe("tax-payment");
+
+    expect(
+      classifyBbvaEntry({
+        date: mondayMs,
+        description: "TRANSFERENCIAS PROVEEDOR",
+        amount: -320,
+      }).type,
+    ).toBe("wire-payment");
+
+    expect(
+      classifyBbvaEntry({
+        date: mondayMs,
+        description: "PA CON TARJETA AMAZON",
+        amount: -45.9,
+      }).type,
+    ).toBe("credit-card-payment");
+
+    expect(
+      classifyBbvaEntry({
+        date: mondayMs,
+        description: "ADEUDO POR DOMICILIAC NOMINA ENDESA",
+        amount: -180,
+      }).type,
+    ).toBe("direct-bank-payment");
+
+    expect(
+      classifyBbvaEntry({
+        date: mondayMs,
+        description: "DEVOLUCION PROVEEDOR",
+        amount: 50,
+      }).type,
+    ).toBe("generic-deposit");
+
+    expect(
+      classifyBbvaEntry({
+        date: mondayMs,
+        description: "COMISION MANTENIMIENTO",
+        amount: -12,
+      }).type,
+    ).toBe("generic-payment");
+  });
+
+  it("parses multi-line BBVA CSV buffers including commas in descriptions and skips invalid rows", () => {
+    const csv = [
+      "F.Valor,Fecha,Concepto,Movimiento,Extra,Importe,Divisa,Saldo",
+      "07/04/2026,07/04/2026,CONCEPTO,PA CON TARJETA, PROVEEDOR S.L.,INFO,-125.50,EUR,5000.00",
+      "08/04/2026,08/04/2026,CONCEPTO,INGRESO EN EFECTIVO SALITRE,INFO,600.00,EUR,5600.00",
+      "",
+      "linha-invalida-sin-fecha",
+    ].join("\r\n");
+
+    const parsed = parseBbvaCsvBuffer(Buffer.from(`\uFEFF${csv}`, "utf-8"));
+    expect(parsed).toHaveLength(2);
+    expect(parsed[0]).toMatchObject({
+      type: "credit-card-payment",
+      description: "PA CON TARJETA, PROVEEDOR S.L.",
+      amount: -125.5,
+      user: null,
+    });
+    expect(parsed[1]).toMatchObject({
+      type: "cash-deposit",
+      description: "INGRESO EN EFECTIVO SALITRE",
+      amount: 600,
+      user: null,
+    });
+  });
+});
