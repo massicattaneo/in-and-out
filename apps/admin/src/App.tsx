@@ -21,6 +21,8 @@ import { CitasRapidasPage } from "./pages/CitasRapidasPage";
 import { EmpleadosPage } from "./pages/EmpleadosPage";
 import { EquiposPage } from "./pages/EquiposPage";
 import { HomePage } from "./pages/HomePage";
+import { ProductosPage } from "./pages/ProductosPage";
+import { TratamientosPage } from "./pages/TratamientosPage";
 
 /** Separate from center and worker keys: all apps share the same origin on the unified server. */
 const ADMIN_TOKEN_KEY = "inout_admin_bearer_token";
@@ -117,6 +119,13 @@ export function AdminApp(props: AdminAppProps = {}) {
         { href: "/equipos", label: "Equipos" },
         { href: "/citas-rapidas", label: "Citas Rápidas" },
         { href: "/ajustes", label: "Ajustes" },
+      ],
+    },
+    {
+      label: "Catálogo",
+      items: [
+        { href: "/tratamientos", label: "Tratamientos" },
+        { href: "/productos", label: "Productos" },
       ],
     },
   ];
@@ -655,6 +664,20 @@ export function AdminApp(props: AdminAppProps = {}) {
   const CentrosShell = () => <CentrosPage adminClient={adminClient()} />;
   const EquiposShell = () => <EquiposPage adminClient={adminClient()} />;
   const CitasRapidasShell = () => <CitasRapidasPage adminClient={adminClient()} />;
+  const TratamientosShell = () => (
+    <TratamientosPage
+      adminClient={adminClient()}
+      apiBaseUrl={apiBaseUrl()}
+      getBearerToken={() => bearerToken()}
+    />
+  );
+  const ProductosShell = () => (
+    <ProductosPage
+      adminClient={adminClient()}
+      apiBaseUrl={apiBaseUrl()}
+      getBearerToken={() => bearerToken()}
+    />
+  );
   const AjustesShell = () => <AjustesPage adminClient={adminClient()} />;
 
   const renderRoutes = () => (
@@ -666,6 +689,8 @@ export function AdminApp(props: AdminAppProps = {}) {
       <Route path="/centros" component={CentrosShell} />
       <Route path="/equipos" component={EquiposShell} />
       <Route path="/citas-rapidas" component={CitasRapidasShell} />
+      <Route path="/tratamientos" component={TratamientosShell} />
+      <Route path="/productos" component={ProductosShell} />
       <Route path="/ajustes" component={AjustesShell} />
       <Route path="*" component={() => <Navigate href="/" />} />
     </>

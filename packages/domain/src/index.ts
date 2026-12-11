@@ -37,6 +37,7 @@ export function canOperateInCenter(
 export * from "./catalogPaths.js";
 export * from "./locale.js";
 export * from "./schemas/auth.js";
+export * from "./schemas/adminCatalog.js";
 export * from "./schemas/adminClosures.js";
 export * from "./schemas/adminHr.js";
 export * from "./schemas/adminStudio.js";

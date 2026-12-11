@@ -6,7 +6,9 @@ import type {
   AdminEquipmentDetail,
   AdminHolidaySummaryOutput,
   AdminProcessDetail,
+  AdminProductDetail,
   AdminSettingsOutput,
+  AdminTreatmentDetail,
   AdminWorkerDetail,
   DesktopAuthMeResponse,
   DesktopUser,
@@ -195,6 +197,39 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
         },
       ],
       exceptions: [],
+    },
+  ];
+  let adminTreatments: AdminTreatmentDetail[] = [
+    {
+      id: "TRT-1",
+      type: "Facial",
+      title: "Indiba Facial",
+      price: 65,
+      position: 1,
+      photo: "",
+      description: "<p>Tratamiento facial</p>",
+      canBookOnline: true,
+      active: true,
+      averageDuration: 60,
+      equipments: ["EQUI-1"],
+      needRoom: true,
+      creation: 1700000000000,
+    },
+  ];
+  let adminProducts: AdminProductDetail[] = [
+    {
+      id: "PRD-1",
+      brand: "Natura Bissé",
+      category: "Facial",
+      title: "Crema Vitamina C",
+      quantity: "50 ml",
+      price: 89,
+      position: 2,
+      photo: "",
+      description: "<p>Antioxidante</p>",
+      online: true,
+      available: true,
+      created: 1700000000000,
     },
   ];
   let workers: AdminWorkerDetail[] = [
@@ -711,6 +746,74 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
         }),
       },
     },
+    treatments: {
+      list: {
+        query: vi.fn(async () => ({
+          treatments: adminTreatments,
+          equipments: [{ id: "EQUI-1" as const, label: "Indiba" }],
+          types: ["Facial"],
+        })),
+      },
+      create: {
+        mutate: vi.fn(async (input: Omit<AdminTreatmentDetail, "id" | "creation">) => {
+          const created: AdminTreatmentDetail = {
+            ...input,
+            id: `TRT-${adminTreatments.length + 1}` as AdminTreatmentDetail["id"],
+            creation: Date.now(),
+          };
+          adminTreatments = [...adminTreatments, created];
+          return created;
+        }),
+      },
+      update: {
+        mutate: vi.fn(async (input: Omit<AdminTreatmentDetail, "creation">) => {
+          const prev = adminTreatments.find((t) => t.id === input.id)!;
+          const updated: AdminTreatmentDetail = { ...prev, ...input };
+          adminTreatments = adminTreatments.map((t) => (t.id === input.id ? updated : t));
+          return updated;
+        }),
+      },
+      delete: {
+        mutate: vi.fn(async (input: { id: AdminTreatmentDetail["id"] }) => {
+          adminTreatments = adminTreatments.filter((t) => t.id !== input.id);
+          return { deleted: true as const, id: input.id };
+        }),
+      },
+    },
+    products: {
+      list: {
+        query: vi.fn(async () => ({
+          products: adminProducts,
+          brands: ["Natura Bissé"],
+          categories: ["Facial"],
+        })),
+      },
+      create: {
+        mutate: vi.fn(async (input: Omit<AdminProductDetail, "id" | "created">) => {
+          const created: AdminProductDetail = {
+            ...input,
+            id: `PRD-${adminProducts.length + 1}` as AdminProductDetail["id"],
+            created: Date.now(),
+          };
+          adminProducts = [...adminProducts, created];
+          return created;
+        }),
+      },
+      update: {
+        mutate: vi.fn(async (input: Omit<AdminProductDetail, "created">) => {
+          const prev = adminProducts.find((p) => p.id === input.id)!;
+          const updated: AdminProductDetail = { ...prev, ...input };
+          adminProducts = adminProducts.map((p) => (p.id === input.id ? updated : p));
+          return updated;
+        }),
+      },
+      delete: {
+        mutate: vi.fn(async (input: { id: AdminProductDetail["id"] }) => {
+          adminProducts = adminProducts.filter((p) => p.id !== input.id);
+          return { deleted: true as const, id: input.id };
+        }),
+      },
+    },
     workers: {
       list: {
         query: vi.fn(
@@ -1088,5 +1191,45 @@ describe("AdminApp", () => {
       expect.objectContaining({ id: "cal-1" }),
     );
     await expect.element(screen.getByText("Cambios guardados correctamente.")).toBeVisible();
+  });
+
+  it("edits a treatment in /tratamientos including EN translation tab", async () => {
+    const adminClient = createMockAdminClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[1]!,
+    });
+    const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/tratamientos" />);
+
+    await expect.element(screen.getByRole("heading", { name: /Indiba Facial/ })).toBeVisible();
+    await screen.getByRole("tab", { name: /EN · English/ }).click();
+    await screen.getByLabelText("Title (EN)").fill("Indiba Facial EN");
+    await screen.getByRole("button", { name: "Guardar cambios" }).click();
+
+    expect(adminClient.treatments.update.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "TRT-1",
+        translations: expect.objectContaining({
+          en: expect.objectContaining({ title: "Indiba Facial EN" }),
+        }),
+      }),
+    );
+    await expect.element(screen.getByText("Tratamiento actualizado correctamente.")).toBeVisible();
+  });
+
+  it("edits a product in /productos and saves price changes", async () => {
+    const adminClient = createMockAdminClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[1]!,
+    });
+    const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/productos" />);
+
+    await expect.element(screen.getByRole("heading", { name: "Crema Vitamina C" })).toBeVisible();
+    await screen.getByLabelText("Precio (€) *").fill("95");
+    await screen.getByRole("button", { name: "Guardar cambios" }).click();
+
+    expect(adminClient.products.update.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "PRD-1", price: 95 }),
+    );
+    await expect.element(screen.getByText("Producto actualizado correctamente.")).toBeVisible();
   });
 });

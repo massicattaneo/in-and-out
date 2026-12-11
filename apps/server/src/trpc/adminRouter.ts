@@ -7,6 +7,8 @@ import {
   createAdminCalendarInputSchema,
   createAdminEquipmentInputSchema,
   createAdminProcessInputSchema,
+  createAdminProductInputSchema,
+  createAdminTreatmentInputSchema,
   createAdminWorkerInputSchema,
   createCenterClosureInputSchema,
   createWorkerAbsenceInputSchema,
@@ -14,6 +16,8 @@ import {
   deleteAdminCalendarInputSchema,
   deleteAdminEquipmentInputSchema,
   deleteAdminProcessInputSchema,
+  deleteAdminProductInputSchema,
+  deleteAdminTreatmentInputSchema,
   deleteAdminWorkerInputSchema,
   deleteClosureInputSchema,
   deleteWorkerHolidayInputSchema,
@@ -29,7 +33,9 @@ import {
   updateAdminCenterInputSchema,
   updateAdminEquipmentInputSchema,
   updateAdminProcessInputSchema,
+  updateAdminProductInputSchema,
   updateAdminSettingsInputSchema,
+  updateAdminTreatmentInputSchema,
   updateAdminWorkerInputSchema,
   updateHolidayStatusInputSchema,
   updateWorkerHolidayInputSchema,
@@ -57,6 +63,18 @@ import {
   softDeleteAdminProcess,
   updateAdminProcess,
 } from "../repositories/adminProcesses.js";
+import {
+  createAdminProduct,
+  listAdminProducts,
+  softDeleteAdminProduct,
+  updateAdminProduct,
+} from "../repositories/adminProducts.js";
+import {
+  createAdminTreatment,
+  listAdminTreatments,
+  softDeleteAdminTreatment,
+  updateAdminTreatment,
+} from "../repositories/adminTreatments.js";
 import {
   createCenterClosures,
   createWorkerAbsence,
@@ -707,6 +725,112 @@ export const adminRouter = router({
             })
             .run()
             .map(({ deletedCalendar }) => deletedCalendar),
+        );
+      }),
+  }),
+  treatments: router({
+    list: desktopAdminProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "treatments",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(listAdminTreatments(mongodb), "Failed to load treatments"),
+          })
+          .run()
+          .map(({ treatments }) => treatments),
+      );
+    }),
+    create: desktopAdminProcedure
+      .input(createAdminTreatmentInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "treatment",
+              execute: ({ mongodb }) => createAdminTreatment(mongodb, input),
+            })
+            .run()
+            .map(({ treatment }) => treatment),
+        );
+      }),
+    update: desktopAdminProcedure
+      .input(updateAdminTreatmentInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "treatment",
+              execute: ({ mongodb }) => updateAdminTreatment(mongodb, input),
+            })
+            .run()
+            .map(({ treatment }) => treatment),
+        );
+      }),
+    delete: desktopAdminProcedure
+      .input(deleteAdminTreatmentInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "deletedTreatment",
+              execute: ({ mongodb }) => softDeleteAdminTreatment(mongodb, input),
+            })
+            .run()
+            .map(({ deletedTreatment }) => deletedTreatment),
+        );
+      }),
+  }),
+  products: router({
+    list: desktopAdminProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "products",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(listAdminProducts(mongodb), "Failed to load products"),
+          })
+          .run()
+          .map(({ products }) => products),
+      );
+    }),
+    create: desktopAdminProcedure
+      .input(createAdminProductInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "product",
+              execute: ({ mongodb }) => createAdminProduct(mongodb, input),
+            })
+            .run()
+            .map(({ product }) => product),
+        );
+      }),
+    update: desktopAdminProcedure
+      .input(updateAdminProductInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "product",
+              execute: ({ mongodb }) => updateAdminProduct(mongodb, input),
+            })
+            .run()
+            .map(({ product }) => product),
+        );
+      }),
+    delete: desktopAdminProcedure
+      .input(deleteAdminProductInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "deletedProduct",
+              execute: ({ mongodb }) => softDeleteAdminProduct(mongodb, input),
+            })
+            .run()
+            .map(({ deletedProduct }) => deletedProduct),
         );
       }),
   }),
