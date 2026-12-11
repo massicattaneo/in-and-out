@@ -2983,4 +2983,77 @@ describe("desktopRouter", () => {
     expect(cashDocs).toHaveLength(1);
     expect(cashDocs[0]?.clientId).toBe("cli-soft-1");
   });
+
+  it("persists cart items and normalizes anonymous clientId on cash.create for walk-in quick sales", async () => {
+    const fakeDb = createDesktopFakeDb();
+    const authSecret = "test-desktop-secret";
+    const sessionTokens = createDesktopSessionTokenService(authSecret);
+
+    const centerSigned = sessionTokens.signSession({
+      sid: "sess-center-quick-sale",
+      userId: "salitre",
+      adminLevel: 0,
+    });
+    await fakeDb.collection("desktop_sessions").insertOne({
+      sid: centerSigned.payload.sid,
+      userId: centerSigned.payload.userId,
+      kind: centerSigned.payload.kind,
+      subject: centerSigned.payload.subject,
+      adminLevel: centerSigned.payload.adminLevel,
+      createdAtMs: centerSigned.payload.iat,
+      expiresAtMs: centerSigned.payload.exp,
+      revokedAtMs: null,
+    });
+
+    const centerCaller = createDesktopCaller(fakeDb, {
+      authSecret,
+      desktopSession: centerSigned.payload,
+    });
+
+    const entryDate = Date.UTC(2026, 11, 7, 15, 0);
+    const createdAnonymous = await centerCaller.cash.create({
+      amount: 25,
+      clientId: "",
+      date: entryDate,
+      description: "Crema Hidratante",
+      type: "efectivo",
+      user: "salitre",
+      cart: ["PRD-1"],
+    });
+
+    expect(createdAnonymous).toMatchObject({
+      amount: 25,
+      clientId: "",
+      clientName: "",
+      description: "Crema Hidratante",
+      type: "efectivo",
+      user: "salitre",
+      cart: ["PRD-1"],
+    });
+
+    const createdUnknown = await centerCaller.cash.create({
+      amount: 50,
+      clientId: "unknown",
+      date: entryDate + 60_000,
+      description: "Lpg Corporal",
+      type: "tarjeta",
+      user: "salitre",
+      cart: ["TRT-101"],
+    });
+
+    expect(createdUnknown).toMatchObject({
+      amount: 50,
+      clientId: "",
+      clientName: "",
+      description: "Lpg Corporal",
+      type: "tarjeta",
+      user: "salitre",
+      cart: ["TRT-101"],
+    });
+
+    const day = await centerCaller.cash.day({ date: "2026-12-07" });
+    const persisted = day.entries.find((e) => e.id === createdAnonymous.id);
+    expect(persisted?.cart).toEqual(["PRD-1"]);
+    expect(persisted?.clientId).toBe("");
+  });
 });

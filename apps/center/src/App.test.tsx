@@ -2158,4 +2158,54 @@ describe("DesktopApp", () => {
     await expect.element(screen.getByRole("button", { name: "Editar" })).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Eliminar" })).not.toBeInTheDocument();
   });
+
+  it("renders quick anonymous sale finder in CashPage for single-center accounts, pre-fills CashEntryModal, and refreshes list", async () => {
+    await page.viewport(1280, 800);
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[0]!,
+    });
+
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/caja?date=2026-12-03" />
+    ));
+
+    const quickFinder = screen.getByRole("region", { name: "Venta rápida" });
+    await expect.element(quickFinder).toBeVisible();
+
+    // Treatments, bonuses, and products appear (promos are filtered out)
+    await expect.element(quickFinder.getByText("Lpg Corporal Corporales")).toBeVisible();
+    await expect.element(quickFinder.getByText("Tarjeta Regalo")).toBeVisible();
+    await expect.element(quickFinder.getByText("Crema Hidratante")).toBeVisible();
+    await expect.element(quickFinder.getByText("Promo Verano Lpg")).not.toBeInTheDocument();
+
+    // Filter by product name and click item
+    await quickFinder.getByLabelText("Busca tratamientos, bonos, productos").fill("crema");
+    await expect.element(quickFinder.getByText("Lpg Corporal Corporales")).not.toBeInTheDocument();
+    await quickFinder.getByRole("button", { name: /Crema Hidratante/i }).click();
+
+    // CashEntryModal opens pre-filled for anonymous walk-in sale
+    const dialog = screen.getByRole("dialog");
+    await expect.element(dialog).toBeVisible();
+    await expect.element(dialog.getByLabelText("Cliente")).toHaveValue("SIN CONTACTO");
+    await expect.element(dialog.getByLabelText("Valor (€) *")).toHaveValue(25);
+    await expect.element(dialog.getByLabelText("Descripción *")).toHaveValue("Crema Hidratante");
+
+    await dialog.getByLabelText("Efectivo").click();
+    await dialog.getByRole("button", { name: "Guardar" }).click();
+
+    expect(desktopClient.cash.create.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: 25,
+        clientId: "",
+        description: "Crema Hidratante",
+        type: "efectivo",
+        user: "salitre",
+        cart: ["PRD-1"],
+      }),
+    );
+
+    const movements = screen.getByRole("region", { name: "Movimientos de caja" });
+    await expect.element(movements.getByText("Crema Hidratante")).toBeVisible();
+  });
 });

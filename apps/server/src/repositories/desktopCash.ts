@@ -356,12 +356,14 @@ export function createDesktopCashEntry(
   ).andThen(({ physicalCenters }) => {
     const editableIds = new Set(physicalCenters.map((c) => c.id));
     return assertEditableCenter(editableIds, input.user).andThen(() => {
-      const cleanClientId = input.clientId.trim();
+      const rawClientId = input.clientId.trim();
+      const cleanClientId = rawClientId.toLowerCase() === "unknown" ? "" : rawClientId;
       const storedClientId = cleanClientId
         ? ObjectId.isValid(cleanClientId)
           ? new ObjectId(cleanClientId)
           : cleanClientId
         : "";
+      const cleanCart = (input.cart ?? []).map((item) => item.trim()).filter(Boolean);
 
       const newDoc: Record<string, unknown> = {
         _id: new ObjectId(),
@@ -371,7 +373,7 @@ export function createDesktopCashEntry(
         description: input.description.trim(),
         type: input.type,
         user: input.user,
-        cart: input.cart ?? [],
+        cart: cleanCart,
       };
 
       return fromMongoPromise(

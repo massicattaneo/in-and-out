@@ -2,6 +2,7 @@ import type { DesktopApiClient } from "@in-and-out/api-client";
 import type {
   DesktopCashDayResponse,
   DesktopCashEntry,
+  DesktopCatalogFinderItem,
   DesktopClientSummary,
 } from "@in-and-out/domain";
 import { useNavigate, useSearchParams } from "@solidjs/router";
@@ -21,6 +22,13 @@ import {
 
 export interface CashPageProps {
   desktopClient: DesktopApiClient;
+}
+
+function foldAccents(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 }
 
 export function CashPage(props: CashPageProps) {
@@ -43,6 +51,9 @@ export function CashPage(props: CashPageProps) {
     mode: "create" | "edit";
     entry: DesktopCashEntry | null;
     client: DesktopClientSummary | null;
+    initialAmount?: number;
+    initialDescription?: string;
+    initialCart?: readonly string[];
   }>({
     open: false,
     mode: "create",
@@ -53,6 +64,11 @@ export function CashPage(props: CashPageProps) {
   const [deleteTarget, setDeleteTarget] = createSignal<DesktopCashEntry | null>(null);
   const [deleting, setDeleting] = createSignal(false);
   const [deleteError, setDeleteError] = createSignal<string | null>(null);
+
+  const [catalogItems, setCatalogItems] = createSignal<DesktopCatalogFinderItem[]>([]);
+  const [catalogLoaded, setCatalogLoaded] = createSignal(false);
+  const [loadingCatalog, setLoadingCatalog] = createSignal(false);
+  const [quickFinderQuery, setQuickFinderQuery] = createSignal("");
 
   let dayRequestSeq = 0;
 
@@ -77,6 +93,54 @@ export function CashPage(props: CashPageProps) {
   createEffect(() => {
     void loadDay(selectedDate());
   });
+
+  const isSingleEditableCenter = createMemo(() => (dayData()?.editableCenters.length ?? 0) === 1);
+
+  createEffect(() => {
+    if (!isSingleEditableCenter() || catalogLoaded() || loadingCatalog()) return;
+    setLoadingCatalog(true);
+    void props.desktopClient.clients.catalog
+      .query()
+      .then((res) => {
+        setCatalogItems(
+          res.items.filter(
+            (item) =>
+              item.type === "treatments" ||
+              item.type === "products" ||
+              item.type === "bonusCards",
+          ),
+        );
+        setCatalogLoaded(true);
+      })
+      .catch(() => {
+        // Non-blocking: quick-sale finder remains optional if catalog fails to load
+      })
+      .finally(() => {
+        setLoadingCatalog(false);
+      });
+  });
+
+  const filteredQuickSaleItems = createMemo(() => {
+    const words = foldAccents(quickFinderQuery()).trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0) return catalogItems();
+    return catalogItems().filter((item) => {
+      const target = foldAccents(item.label);
+      return words.every((word) => target.includes(word));
+    });
+  });
+
+  const handleQuickSaleSelect = (item: DesktopCatalogFinderItem) => {
+    const amount = item.price > 0 ? item.price : item.credit;
+    setEntryModalState({
+      open: true,
+      mode: "create",
+      entry: null,
+      client: null,
+      initialDescription: item.label,
+      initialAmount: amount,
+      initialCart: item.cart.length > 0 ? item.cart : [item.id],
+    });
+  };
 
   const selectDateInUrl = (nextDate: string) => {
     setSearchParams({ date: nextDate });
@@ -135,11 +199,11 @@ export function CashPage(props: CashPageProps) {
       />
 
       {/* Middle + Right panels */}
-      <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-3.5 lg:flex-row">
+      <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5 lg:flex-row lg:overflow-hidden">
         {/* Middle column: Actions bar + Day cash movements list */}
         <section
           aria-label="Movimientos de caja"
-          class="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5"
+          class="flex min-h-64 min-w-0 flex-1 flex-col gap-2.5 lg:min-h-0"
         >
           <Show when={error()}>
             {(err) => (
@@ -357,11 +421,81 @@ export function CashPage(props: CashPageProps) {
           </div>
         </section>
 
-        {/* Right column: Per-center cash summary + total income */}
+        {/* Right column: Quick anonymous sale finder (single-center) + Per-center cash summary + total income */}
         <aside
           aria-label="Resumen de caja"
           class="flex shrink-0 flex-col gap-2.5 overflow-y-auto lg:w-[296px] xl:w-[320px]"
         >
+          <Show when={isSingleEditableCenter()}>
+            <section
+              aria-label="Venta rápida"
+              class="flex max-h-64 shrink-0 flex-col rounded-xl border border-stone-200/80 bg-white p-2.5 shadow-xs"
+            >
+              <input
+                type="text"
+                aria-label="Busca tratamientos, bonos, productos"
+                placeholder="Busca tratamientos, bonos, productos"
+                value={quickFinderQuery()}
+                onFocus={(e) => e.currentTarget.select()}
+                onInput={(e) => setQuickFinderQuery(e.currentTarget.value)}
+                class="w-full shrink-0 rounded-lg border-2 border-[#56ab29]/80 bg-white px-2.5 py-1.5 text-xs text-stone-900 transition placeholder:text-stone-400 focus:border-[#56ab29] focus:outline-none"
+              />
+
+              <div class="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto pr-0.5">
+                <Show
+                  when={!loadingCatalog()}
+                  fallback={<p class="px-2 py-2 text-xs text-stone-500">Cargando catálogo...</p>}
+                >
+                  <Show
+                    when={filteredQuickSaleItems().length > 0}
+                    fallback={
+                      <p class="px-2 py-2 text-xs text-stone-500">
+                        No se encontraron tratamientos, bonos o productos.
+                      </p>
+                    }
+                  >
+                    <For each={filteredQuickSaleItems()}>
+                      {(item) => {
+                        const displayPrice = item.price > 0 ? item.price : item.credit;
+                        return (
+                          <button
+                            type="button"
+                            disabled={item.disabled}
+                            onClick={() => handleQuickSaleSelect(item)}
+                            class="flex w-full cursor-pointer items-center gap-2 rounded-lg bg-stone-100 px-2 py-1.5 text-left transition hover:bg-stone-200/75 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <span
+                              class={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-bold uppercase ${
+                                item.type === "treatments"
+                                  ? "bg-[#56ab29] text-white"
+                                  : item.type === "bonusCards"
+                                    ? "bg-amber-500 text-white"
+                                    : "border border-stone-300 bg-white text-stone-700"
+                              }`}
+                              aria-hidden="true"
+                            >
+                              {item.type === "treatments"
+                                ? "T"
+                                : item.type === "bonusCards"
+                                  ? "B"
+                                  : "P"}
+                            </span>
+                            <span class="min-w-0 flex-1 truncate text-xs font-medium text-stone-900">
+                              {item.label}
+                            </span>
+                            <span class="shrink-0 text-xs font-semibold text-stone-700 tabular-nums">
+                              {formatCurrencyEur(displayPrice)}
+                            </span>
+                          </button>
+                        );
+                      }}
+                    </For>
+                  </Show>
+                </Show>
+              </div>
+            </section>
+          </Show>
+
           <For each={dayData()?.summaries ?? []}>
             {(summary) => (
               <Show
@@ -442,6 +576,9 @@ export function CashPage(props: CashPageProps) {
         selectedDate={selectedDate()}
         entry={entryModalState().entry}
         client={entryModalState().client}
+        initialAmount={entryModalState().initialAmount}
+        initialDescription={entryModalState().initialDescription}
+        initialCart={entryModalState().initialCart}
         editableCenters={dayData()?.editableCenters ?? []}
         desktopClient={props.desktopClient}
         onClose={() =>
