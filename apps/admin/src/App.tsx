@@ -13,6 +13,7 @@ import {
   type RouteSectionProps,
 } from "@solidjs/router";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { CierresPage } from "./pages/CierresPage";
 import { HomePage } from "./pages/HomePage";
 
 /** Separate from center and worker keys: all apps share the same origin on the unified server. */
@@ -270,6 +271,14 @@ export function AdminApp(props: AdminAppProps = {}) {
                 class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
               >
                 Inicio
+              </A>
+              <A
+                href="/cierres"
+                activeClass="bg-white/15 text-white"
+                inactiveClass="text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
+                class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
+              >
+                Cierres
               </A>
             </nav>
 
@@ -545,10 +554,12 @@ export function AdminApp(props: AdminAppProps = {}) {
   );
 
   const HomeShell = () => <HomePage user={authState()?.user ?? null} />;
+  const CierresShell = () => <CierresPage adminClient={adminClient()} />;
 
   const renderRoutes = () => (
     <>
       <Route path="/" component={HomeShell} />
+      <Route path="/cierres" component={CierresShell} />
       <Route path="*" component={() => <Navigate href="/" />} />
     </>
   );

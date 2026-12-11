@@ -132,6 +132,31 @@ export const closureDocSchema = z.object({
 });
 export type ClosureDoc = z.infer<typeof closureDocSchema>;
 
+/** Category for a manual holiday allocation/adjustment entry in `workerHolidays`. */
+export const workerHolidayCategorySchema = z.enum(["annual", "carryover", "extra", "adjustment"]);
+export type WorkerHolidayCategory = z.infer<typeof workerHolidayCategorySchema>;
+
+/** Document schema for the `workerHolidays` collection (annual holiday ledger per worker). */
+export const workerHolidayDocSchema = z.object({
+  _id: mongoIdSchema,
+  workerIndex: z.number().int(),
+  year: z.number().int().min(2000).max(2100),
+  days: z.number().refine((value) => Number.isFinite(value) && value !== 0, {
+    message: "days must be a non-zero finite number",
+  }),
+  category: workerHolidayCategorySchema,
+  description: z.string().trim().min(1).max(200),
+  expiresAt: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD date")
+    .nullable()
+    .optional(),
+  created: z.number().int(),
+  updatedAt: z.number().int().optional(),
+  createdBy: z.string().optional(),
+});
+export type WorkerHolidayDoc = z.infer<typeof workerHolidayDocSchema>;
+
 /** Document schema for the `worktime` collection. */
 export const worktimeDocSchema = z.object({
   _id: mongoIdSchema,

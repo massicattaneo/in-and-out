@@ -9,6 +9,40 @@ import type { TrpcContext } from "./trpc.js";
 
 function createInMemoryAdminDb() {
   const collections = new Map<string, Record<string, unknown>[]>();
+  collections.set("centers", [
+    {
+      _id: "61546afe46050e003668c1b1",
+      id: "salitre",
+      index: 0,
+      label: "SALITRE",
+      color: "#d3edc4",
+      address: "Calle Salitre, Málaga",
+      phone: "952000000",
+      mobile: "600000000",
+      closed: false,
+      physical: true,
+      billRef: "SAL",
+      bbvaRef: null,
+      rooms: ["1"],
+      google: { latitude: "36.7", longitude: "-4.4", placeId: "p1", embedSrc: "e1" },
+    },
+    {
+      _id: "61546afe46050e003668c1b2",
+      id: "buenaventura",
+      index: 1,
+      label: "BUENAVENTURA",
+      color: "#fde68a",
+      address: "Calle Buenaventura, Málaga",
+      phone: "952000001",
+      mobile: "600000001",
+      closed: false,
+      physical: true,
+      billRef: "BUE",
+      bbvaRef: null,
+      rooms: ["1"],
+      google: { latitude: "36.7", longitude: "-4.4", placeId: "p2", embedSrc: "e2" },
+    },
+  ]);
   collections.set("workers", [
     {
       _id: "worker-1",
@@ -41,7 +75,11 @@ function createInMemoryAdminDb() {
       if (expected && typeof expected === "object" && "$gt" in expected) {
         return Number(doc[key]) > Number((expected as { $gt: unknown }).$gt);
       }
-      return doc[key] === expected;
+      if (expected && typeof expected === "object" && "$in" in expected) {
+        const list = (expected as { $in: unknown[] }).$in;
+        return list.some((candidate) => String(candidate) === String(doc[key]));
+      }
+      return String(doc[key]) === String(expected);
     });
 
   const db = {
@@ -217,5 +255,88 @@ describe("adminRouter (/trpc-admin)", () => {
       authenticated: false,
       user: null,
     });
+  });
+
+  it("manages center closures (list, multi-center create, delete) for authenticated admins", async () => {
+    const { db } = createInMemoryAdminDb();
+    const secret = "test-admin-secret-32-characters!!";
+    const tokenService = createDesktopSessionTokenService(secret);
+    const anonCaller = createAdminCaller(db, { authSecret: secret });
+
+    await expect(
+      anonCaller.closures.list({ year: 2026, scope: "centers" }),
+    ).rejects.toThrow();
+
+    // Seed a worker holiday that must be excluded when scope="centers"
+    await db.collection<Record<string, unknown> & { _id: string }>("closures").insertOne({
+      _id: "worker-holiday-1",
+      type: "holiday",
+      description: "Elena",
+      status: "accepted",
+      workerIndex: 1,
+      from: Date.UTC(2026, 4, 4, 0, 0, 0),
+      to: Date.UTC(2026, 4, 8, 21, 59, 59),
+      created: 1700000000000,
+    });
+
+    let sentCode = "";
+    const mailer: AuthMailer = {
+      isConfigured: true,
+      sendEmail: vi.fn(async (payload) => {
+        const match = payload.text.match(/\b(\d{6})\b/);
+        if (match?.[1]) sentCode = match[1];
+      }),
+    };
+    const loginCaller = createAdminCaller(db, {
+      mailer,
+      authSecret: secret,
+      desktopSessionTokens: tokenService,
+    });
+    await loginCaller.auth.requestOtp({ userId: "maxi" });
+    const verifyRes = await loginCaller.auth.verifyOtp({ userId: "maxi", code: sentCode });
+    const sessionPayload = tokenService.verifyToken(verifyRes.token);
+
+    const authedCaller = createAdminCaller(db, {
+      authSecret: secret,
+      desktopSessionTokens: tokenService,
+      desktopSession: sessionPayload,
+    });
+
+    const created = await authedCaller.closures.createCenter({
+      type: "bankHoliday",
+      description: "Día de Andalucía",
+      centerIndexes: [0, 1],
+      fromDate: "2026-02-28",
+      toDate: "2026-02-28",
+    });
+
+    expect(created).toHaveLength(2);
+    expect(created.map((item) => item.centerLabel)).toEqual(["SALITRE", "BUENAVENTURA"]);
+    expect(created[0]?.fromDate).toBe("2026-02-28");
+    expect(created[0]?.toDate).toBe("2026-02-28");
+    expect(created[0]?.daysCount).toBe(1);
+
+    const listed = await authedCaller.closures.list({ year: 2026, scope: "centers" });
+    expect(listed.centers).toHaveLength(2);
+    expect(listed.items).toHaveLength(2);
+    expect(listed.items.every((item) => item.type === "bankHoliday")).toBe(true);
+
+    const filtered = await authedCaller.closures.list({
+      year: 2026,
+      scope: "centers",
+      centerIndex: 1,
+    });
+    expect(filtered.items).toHaveLength(1);
+    expect(filtered.items[0]?.centerLabel).toBe("BUENAVENTURA");
+
+    const deleted = await authedCaller.closures.delete({ id: created[0]!.id });
+    expect(deleted).toEqual({ id: created[0]!.id, deleted: true });
+
+    const afterDelete = await authedCaller.closures.list({ year: 2026, scope: "centers" });
+    expect(afterDelete.items).toHaveLength(1);
+
+    await expect(authedCaller.closures.delete({ id: "non-existent" })).rejects.toThrow(
+      /no encontrado/i,
+    );
   });
 });

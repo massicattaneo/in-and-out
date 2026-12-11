@@ -7,7 +7,7 @@ const fakeObjectId = (hex: string) => ({
 });
 
 describe("COLLECTION_SCHEMAS", () => {
-  it("contains all 24 legacy production collections", () => {
+  it("contains all canonical production collections", () => {
     expect(Object.keys(COLLECTION_SCHEMAS).sort()).toEqual([
       "bbva",
       "beautyParties",
@@ -31,6 +31,7 @@ describe("COLLECTION_SCHEMAS", () => {
       "settings",
       "treatments",
       "users",
+      "workerHolidays",
       "workers",
       "worktime",
     ]);

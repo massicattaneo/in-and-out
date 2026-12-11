@@ -37,6 +37,10 @@ export function canOperateInCenter(
 export * from "./catalogPaths.js";
 export * from "./locale.js";
 export * from "./schemas/auth.js";
+export * from "./schemas/adminClosures.js";
+export * from "./schemas/adminHr.js";
+export * from "./schemas/adminWorkerHolidays.js";
+export * from "./schemas/adminWorkers.js";
 export * from "./schemas/desktopAuth.js";
 export * from "./schemas/desktopBills.js";
 export * from "./schemas/desktopBookings.js";
@@ -59,4 +63,5 @@ export * from "./pricing/bonusPricing.js";
 export * from "./pricing/cartPricing.js";
 export * from "./pricing/productVisibility.js";
 export * from "./scheduling/adminAvailability.js";
+export * from "./scheduling/holidays.js";
 export * from "./security/waf.js";

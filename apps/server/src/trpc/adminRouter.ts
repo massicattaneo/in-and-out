@@ -1,12 +1,20 @@
 import {
   apiError,
+  createCenterClosureInputSchema,
+  deleteClosureInputSchema,
   desktopRequestOtpInputSchema,
   desktopVerifyOtpInputSchema,
+  listAdminClosuresInputSchema,
   unwrapOrThrowTRPC,
   type DesktopAuthMeResponse,
 } from "@in-and-out/domain";
 import { errAsync } from "neverthrow";
 import { createDesktopSessionTokenService } from "../auth/desktopSessionToken.js";
+import {
+  createCenterClosures,
+  deleteAdminClosure,
+  listAdminClosures,
+} from "../repositories/adminClosures.js";
 import {
   findDesktopAdminUserById,
   listDesktopAdminUsers,
@@ -147,6 +155,44 @@ export const adminRouter = router({
           })
           .run()
           .map(({ otpVerify }) => otpVerify),
+      );
+    }),
+  }),
+  closures: router({
+    list: desktopAdminProcedure.input(listAdminClosuresInputSchema).query(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "closuresList",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(listAdminClosures(mongodb, input), "Failed to load closures"),
+          })
+          .run()
+          .map(({ closuresList }) => closuresList),
+      );
+    }),
+    createCenter: desktopAdminProcedure
+      .input(createCenterClosureInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "createdClosures",
+              execute: ({ mongodb }) => createCenterClosures(mongodb, input),
+            })
+            .run()
+            .map(({ createdClosures }) => createdClosures),
+        );
+      }),
+    delete: desktopAdminProcedure.input(deleteClosureInputSchema).mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "deletedClosure",
+            execute: ({ mongodb }) => deleteAdminClosure(mongodb, input.id),
+          })
+          .run()
+          .map(({ deletedClosure }) => deletedClosure),
       );
     }),
   }),

@@ -22,6 +22,7 @@ import {
   bookingLogDocSchema,
   calendarDocSchema,
   closureDocSchema,
+  workerHolidayDocSchema,
   worktimeDocSchema,
 } from "./scheduling.js";
 import {
@@ -50,6 +51,7 @@ export const COLLECTION_SCHEMAS = {
   bookings: bookingDocSchema,
   "bookings-logs": bookingLogDocSchema,
   closures: closureDocSchema,
+  workerHolidays: workerHolidayDocSchema,
   worktime: worktimeDocSchema,
   users: legacyUserDocSchema,
   orders: orderDocSchema,
