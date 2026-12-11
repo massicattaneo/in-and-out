@@ -161,6 +161,53 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
     health: {
       query: vi.fn(async () => ({ ok: true, service: "in-and-out-desktop" })),
     },
+    centers: {
+      list: {
+        query: vi.fn(async () => [
+          {
+            id: "salitre",
+            index: 0,
+            label: "Salitre",
+            color: "#cdfaff",
+            address: "Calle Salitre 11, 29002 Málaga",
+            phone: "952 00 11 22",
+            mobile: "600 11 22 33",
+            rooms: ["Cabina 1"],
+            google: { latitude: "36.71", longitude: "-4.43", placeId: "p-salitre", embedSrc: "" },
+            weeklyHours: [
+              { dayOfWeek: 1, open: "09:30", close: "20:30" },
+              { dayOfWeek: 2, open: "09:30", close: "20:30" },
+              { dayOfWeek: 3, open: "09:30", close: "20:30" },
+              { dayOfWeek: 4, open: "09:30", close: "20:30" },
+              { dayOfWeek: 5, open: "09:30", close: "20:30" },
+              { dayOfWeek: 6, open: "10:00", close: "14:00" },
+            ],
+            billRef: "14",
+            bbvaRef: null,
+          },
+          {
+            id: "buenaventura",
+            index: 1,
+            label: "Buenaventura",
+            color: "#ffe1f0",
+            address: "Plaza San Buenaventura 4, 29008 Málaga",
+            phone: "952 33 44 55",
+            mobile: "600 44 55 66",
+            rooms: ["Cabina 1"],
+            google: { latitude: "36.72", longitude: "-4.42", placeId: "p-bv", embedSrc: "" },
+            weeklyHours: [
+              { dayOfWeek: 1, open: "10:00", close: "20:00" },
+              { dayOfWeek: 2, open: "10:00", close: "20:00" },
+              { dayOfWeek: 3, open: "10:00", close: "20:00" },
+              { dayOfWeek: 4, open: "10:00", close: "20:00" },
+              { dayOfWeek: 5, open: "10:00", close: "20:00" },
+            ],
+            billRef: "15",
+            bbvaRef: null,
+          },
+        ]),
+      },
+    },
     auth: {
       accounts: {
         query: vi.fn(async () => MOCK_ACCOUNTS),
@@ -1668,7 +1715,7 @@ describe("DesktopApp", () => {
     ));
 
     // Nav link and both center columns visible
-    await expect.element(screen.getByRole("link", { name: "Citas" })).toBeVisible();
+    await expect.element(screen.getByRole("link", { name: "Citas", exact: true })).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Elena" })).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Sofia" })).toBeVisible();
     await expect.element(screen.getByText("Lucía Gómez")).toBeVisible();
@@ -2286,9 +2333,69 @@ describe("DesktopApp", () => {
 
     const screen = render(() => <DesktopApp desktopClient={desktopClient} initialUrl="/" />);
 
-    await expect.element(screen.getByRole("link", { name: "Citas" })).toBeVisible();
+    await expect.element(screen.getByRole("link", { name: "Citas", exact: true })).toBeVisible();
     await expect
       .element(screen.getByRole("button", { name: "Escanear QR" }))
       .not.toBeInTheDocument();
+  });
+
+  it("renders Center HomePage with pending shipments, center-only today & yesterday cash, and centers directory", async () => {
+    await page.viewport(1280, 800);
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[0]!,
+    });
+
+    const screen = render(() => <DesktopApp desktopClient={desktopClient} initialUrl="/" />);
+
+    // Greeting
+    await expect.element(screen.getByRole("heading", { name: "Hola, Salitre" })).toBeVisible();
+
+    // Pending shipments section
+    const shipments = screen.getByRole("region", { name: "Envíos pendientes" });
+    await expect.element(shipments).toBeVisible();
+    await expect.element(shipments.getByText("Lucia Garcia")).toBeVisible();
+    await expect.element(shipments.getByText("Sérum Vitamina C")).toBeVisible();
+    await expect.element(shipments.getByRole("link", { name: /Gestionar en Pedidos/i })).toBeVisible();
+
+    // Center-only cash section (today + yesterday)
+    const cashSection = screen.getByRole("region", { name: "Resumen de caja del centro" });
+    await expect.element(cashSection).toBeVisible();
+    await expect.element(cashSection.getByRole("heading", { name: "Caja de hoy" })).toBeVisible();
+    await expect.element(cashSection.getByRole("heading", { name: "Caja de ayer" })).toBeVisible();
+    expect(desktopClient.cash.day.query).toHaveBeenCalledTimes(2);
+    await expect.element(cashSection.getByText("115,00 €").first()).toBeVisible();
+    await expect
+      .element(cashSection.getByRole("button", { name: /Ocultar importes/i }))
+      .not.toBeInTheDocument();
+
+    // Centers directory section
+    const directory = screen.getByRole("region", { name: "Directorio de centros" });
+    await expect.element(directory).toBeVisible();
+    await expect.element(directory.getByText("Calle Salitre 11, 29002 Málaga")).toBeVisible();
+    await expect.element(directory.getByRole("link", { name: "952 00 11 22" })).toBeVisible();
+    await expect.element(directory.getByRole("link", { name: "600 11 22 33" })).toBeVisible();
+    await expect.element(directory.getByRole("heading", { name: "Buenaventura" })).toBeVisible();
+  });
+
+  it("renders simplified HomePage for worker accounts without orders or cash queries", async () => {
+    await page.viewport(1280, 800);
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[2]!,
+    });
+
+    const screen = render(() => <DesktopApp desktopClient={desktopClient} initialUrl="/" />);
+
+    await expect.element(screen.getByRole("heading", { name: "Hola, Elena Ruiz" })).toBeVisible();
+    await expect.element(screen.getByRole("region", { name: "Directorio de centros" })).toBeVisible();
+    await expect
+      .element(screen.getByRole("region", { name: "Envíos pendientes" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("region", { name: "Resumen de caja del centro" }))
+      .not.toBeInTheDocument();
+    expect(desktopClient.orders.pendingProducts.query).not.toHaveBeenCalled();
+    expect(desktopClient.cash.day.query).not.toHaveBeenCalled();
   });
 });

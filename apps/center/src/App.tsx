@@ -680,6 +680,13 @@ export function DesktopApp(props: DesktopAppProps = {}) {
     </div>
   );
 
+  const HomeShell = () => (
+    <HomePage
+      desktopClient={desktopClient()}
+      user={authState()?.user ?? null}
+      onPendingCountChange={(count) => setPendingOrdersCount(count)}
+    />
+  );
   const AppointmentsShell = () => (
     <AppointmentsPage
       desktopClient={desktopClient()}
@@ -728,7 +735,7 @@ export function DesktopApp(props: DesktopAppProps = {}) {
 
   const renderRoutes = () => (
     <>
-      <Route path="/" component={HomePage} />
+      <Route path="/" component={HomeShell} />
       <Route path="/citas" component={AppointmentsShell} />
       <Route path="/citas/:workerId/:eventId" component={AppointmentDetailShell} />
       <Route path="/clientes" component={ClientsShell}>
