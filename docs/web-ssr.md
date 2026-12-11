@@ -7,7 +7,7 @@
 
 ## 1. Scope & Selected SSR Approach
 
-- **SSR Scope:** Server-Side Rendering applies **exclusively to `apps/web`** (the customer-facing web application). `apps/mobile` is a Tauri application rendered purely client-side inside native WebViews; `apps/center` is a client-only Vite SPA served as static assets by the unified server under `/center/*`.
+- **SSR Scope:** Server-Side Rendering applies **exclusively to `apps/web`** (the customer-facing web application). `apps/mobile` is a Tauri application rendered purely client-side inside native WebViews; `apps/center` and `apps/worker` are client-only Vite SPAs served as static assets by the unified server under `/center/*` and `/worker/*`.
 - **Selected SSR Stack (Option A):** **Custom Vite + SolidJS SSR + Hono** (`vite-plugin-solid` with `ssr: true`, `@solidjs/router`, and Solid's `renderToStringAsync` / `renderToStream`), served via a Hono HTTP entry point (`entry-server.tsx` / `entry-client.tsx`).
 
 ### Why Option A Was Chosen

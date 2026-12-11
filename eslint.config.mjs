@@ -33,6 +33,7 @@ export default tseslint.config(
       "apps/web/**/*.{ts,tsx}",
       "apps/mobile/**/*.{ts,tsx}",
       "apps/center/**/*.{ts,tsx}",
+      "apps/worker/**/*.{ts,tsx}",
       "packages/ui/**/*.{ts,tsx}",
       "packages/customer-ui/**/*.{ts,tsx}",
     ],

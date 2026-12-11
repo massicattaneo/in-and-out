@@ -840,7 +840,7 @@ export function ClientDetailPanel(props: ClientDetailPanelProps) {
         }}
       />
 
-      {/* Quick + Caja modal for this client */}
+      {/* Quick cash entry modal for this client */}
       <Show when={client()}>
         {(detail) => (
           <CashEntryModal

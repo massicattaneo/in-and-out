@@ -15,7 +15,7 @@ import {
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { formatClientPhone } from "./ClientSearchRail";
 import { getTodayMadridDateStr } from "./cashDateUtils";
-import { CLOSURE_TYPE_LABELS, normalizeSlotRange, WORKING_HOUR_SLOTS } from "./citasUtils";
+import { CLOSURE_TYPE_LABELS, normalizeSlotRange, WORKING_HOUR_SLOTS } from "./appointmentUtils";
 
 const NOTE_HEIGHT = 22;
 const WORKER_HEADER_HEIGHT = 28;
@@ -237,7 +237,7 @@ export function BookingsGrid(props: BookingsGridProps) {
                     data-worker-column={worker.id}
                     class="relative min-w-[118px] flex-1 border-r border-stone-300 last:border-r-0"
                   >
-                    {/* NOTAS top cell */}
+                    {/* Day notes top cell */}
                     <button
                       type="button"
                       disabled={props.isWorker}

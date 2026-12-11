@@ -60,7 +60,7 @@ in-and-out/
 
 - **ESLint (Flat Config, `eslint.config.mjs`):**
   - TypeScript ESLint rules across all workspaces.
-  - **`eslint-plugin-solid`** enabled for SolidJS apps and packages (`apps/web`, `apps/mobile`, `apps/center`, `packages/ui`, `packages/customer-ui`) to catch Solid reactivity pitfalls (e.g., props destructuring, uncalled signals in JSX).
+  - **`eslint-plugin-solid`** enabled for SolidJS apps and packages (`apps/web`, `apps/mobile`, `apps/center`, `apps/worker`, `packages/ui`, `packages/customer-ui`) to catch Solid reactivity pitfalls (e.g., props destructuring, uncalled signals in JSX).
 - **Prettier (`prettier.config.mjs`):**
   - Consistent formatting across TS, TSX, JSON, CSS, and Markdown, with `prettier-plugin-tailwindcss` for Tailwind class ordering.
 

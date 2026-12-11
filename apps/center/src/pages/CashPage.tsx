@@ -19,11 +19,11 @@ import {
   isValidDateStr,
 } from "./cashDateUtils";
 
-export interface CajaPageProps {
+export interface CashPageProps {
   desktopClient: DesktopApiClient;
 }
 
-export function CajaPage(props: CajaPageProps) {
+export function CashPage(props: CashPageProps) {
   const [searchParams, setSearchParams] = useSearchParams<{ date?: string }>();
   const navigate = useNavigate();
 
@@ -357,7 +357,7 @@ export function CajaPage(props: CajaPageProps) {
           </div>
         </section>
 
-        {/* Right column: Per-center cash summary + total ENTRADAS */}
+        {/* Right column: Per-center cash summary + total income */}
         <aside
           aria-label="Resumen de caja"
           class="flex shrink-0 flex-col gap-2.5 overflow-y-auto lg:w-[296px] xl:w-[320px]"

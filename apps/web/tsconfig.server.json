@@ -11,6 +11,8 @@
     "src/unified.ts",
     "src/unifiedApp.ts",
     "src/centerApp.ts",
+    "src/workerApp.ts",
+    "src/staticSpaApp.ts",
     "src/sitemap.ts"
   ]
 }

@@ -17,7 +17,10 @@ describe("createUnifiedApp", () => {
     const centerHono = new Hono();
     centerHono.all("*", (c) => c.json({ target: "center", path: c.req.path }));
 
-    const unified = createUnifiedApp({ apiApp, webHono, centerHono });
+    const workerHono = new Hono();
+    workerHono.all("*", (c) => c.json({ target: "worker", path: c.req.path }));
+
+    const unified = createUnifiedApp({ apiApp, webHono, centerHono, workerHono });
 
     const healthRes = await unified.request("http://localhost:3000/health");
     expect(healthRes.status).toBe(200);
@@ -56,5 +59,14 @@ describe("createUnifiedApp", () => {
 
     const lookalike = await unified.request("http://localhost:3000/centers");
     await expect(lookalike.json()).resolves.toEqual({ target: "web", path: "/centers" });
+
+    for (const workerPath of ["/worker", "/worker/", "/worker/agenda", "/worker/assets/a.js"]) {
+      const res = await unified.request(`http://localhost:3000${workerPath}`);
+      expect(res.status).toBe(200);
+      await expect(res.json()).resolves.toEqual({ target: "worker", path: workerPath });
+    }
+
+    const workerLookalike = await unified.request("http://localhost:3000/workers");
+    await expect(workerLookalike.json()).resolves.toEqual({ target: "web", path: "/workers" });
   });
 });

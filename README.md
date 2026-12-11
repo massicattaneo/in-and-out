@@ -39,6 +39,7 @@ See [docs/architecture.md](./docs/architecture.md) for the full architecture and
    cp apps/web/.env.example apps/web/.env.local
    cp apps/mobile/.env.example apps/mobile/.env.local
    cp apps/center/.env.example apps/center/.env.local
+   cp apps/worker/.env.example apps/worker/.env.local
    ```
    > **Note:** `.env.local` files are git-ignored by `.gitignore`. Generate a strong `1` in `apps/server/.env.local` (for example with `openssl rand -base64 32`).
 
@@ -91,11 +92,11 @@ MONGODB_URI=mongodb://127.0.0.1:27017/in_and_out
 | `PORT`         | SSR web server port (default `3000`).                        |
 | `VITE_API_URL` | Base URL of `apps/server` (default `http://localhost:4000`). |
 
-### `apps/mobile/.env.local` and `apps/center/.env.local`
+### `apps/mobile/.env.local`, `apps/center/.env.local` and `apps/worker/.env.local`
 
 | Variable       | Description                                                                                                               |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `VITE_API_URL` | Base URL of `apps/server` (mobile default `http://localhost:4000`; use LAN IP / tunnel when testing on physical mobile devices). For `apps/center`, leave it unset in production builds so the app calls the same origin that serves it. |
+| `VITE_API_URL` | Base URL of `apps/server` (mobile default `http://localhost:4000`; use LAN IP / tunnel when testing on physical mobile devices). For `apps/center` and `apps/worker`, leave it unset in production builds so the app calls the same origin that serves it. |
 
 ---
 
@@ -138,13 +139,19 @@ pnpm dev
   ```
   In production the unified server serves the center build (`apps/center/dist`) as static assets under `/center/*` (override the location with `CENTER_DIST_DIR`).
 
+- **Worker App (`apps/worker` — client-only Vite SPA for workers, `http://localhost:5176/worker/`):**
+  ```bash
+  pnpm --filter @in-and-out/worker dev
+  ```
+  In production the unified server serves the worker build (`apps/worker/dist`) as static assets under `/worker/*` (override the location with `WORKER_DIST_DIR`).
+
 ---
 
 ## Building & Running Production Bundles Locally
 
 ### Option A: Single-Process Unified Server (EvenNode / Single Port)
 
-To run both the backend API (`/trpc/*`, `/api/*`, `/google/drive/*`, `/uploads/*`) the static center SPA (`/center/*`), and the SolidJS SSR web server (`/es/*`, `/en/*`, `/assets/*`, `/favicon.ico`) inside **one Node process** on `process.env.PORT` (default `3000`):
+To run both the backend API (`/trpc/*`, `/api/*`, `/google/drive/*`, `/uploads/*`) the static center and worker SPAs (`/center/*`, `/worker/*`), and the SolidJS SSR web server (`/es/*`, `/en/*`, `/assets/*`, `/favicon.ico`) inside **one Node process** on `process.env.PORT` (default `3000`):
 
 1. **Build the workspace bundles:**
 

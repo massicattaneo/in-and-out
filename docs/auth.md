@@ -38,6 +38,7 @@ Because our clients run in different environments, `apps/server` supports a **du
 | `apps/web`     | SolidJS SSR (Browser)                   | **HttpOnly Cookies**                           | Allows the SSR server to read the session on initial request without hydration flicker, with CSRF protection.          |
 | `apps/mobile`  | Tauri Mobile (iOS / Android)            | **Bearer Token** (Better Auth `bearer` plugin) | Avoids cross-origin `WKWebView`/Android WebView cookie issues; token persisted in native secure storage / OS keychain. |
 | `apps/center` | Browser SPA (static, `/center/*`) | **Bearer Token** (Better Auth `bearer` plugin) | Same-origin API calls from the unified server; token persisted in `localStorage`.                             |
+| `apps/worker` | Browser SPA (static, `/worker/*`) | **Bearer Token** (Better Auth `bearer` plugin) | Same-origin API calls from the unified server; token persisted in `localStorage` (separate key from center).  |
 
 ---
 

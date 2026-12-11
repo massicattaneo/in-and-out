@@ -13,11 +13,11 @@ import {
   type RouteSectionProps,
 } from "@solidjs/router";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
-import { CajaPage } from "./pages/CajaPage";
-import { CitasDetailPage } from "./pages/CitasDetailPage";
-import { CitasPage } from "./pages/CitasPage";
-import { ClientesPage } from "./pages/ClientesPage";
-import { InicioPage } from "./pages/InicioPage";
+import { CashPage } from "./pages/CashPage";
+import { AppointmentDetailPage } from "./pages/AppointmentDetailPage";
+import { AppointmentsPage } from "./pages/AppointmentsPage";
+import { ClientsPage } from "./pages/ClientsPage";
+import { HomePage } from "./pages/HomePage";
 
 const DESKTOP_TOKEN_KEY = "inout_desktop_bearer_token";
 const OTP_DIGITS = [0, 1, 2, 3, 4, 5] as const;
@@ -578,34 +578,34 @@ export function DesktopApp(props: DesktopAppProps = {}) {
     </div>
   );
 
-  const CitasShell = () => (
-    <CitasPage
+  const AppointmentsShell = () => (
+    <AppointmentsPage
       desktopClient={desktopClient()}
       isWorker={authState()?.user?.kind === "worker"}
     />
   );
-  const CitasDetailShell = () => (
+  const AppointmentDetailShell = () => (
     <Show when={authState()?.user?.kind !== "worker"} fallback={<Navigate href="/citas" />}>
-      <CitasDetailPage desktopClient={desktopClient()} />
+      <AppointmentDetailPage desktopClient={desktopClient()} />
     </Show>
   );
-  const ClientesShell = () => <ClientesPage desktopClient={desktopClient()} />;
-  const CajaShell = () => (
+  const ClientsShell = () => <ClientsPage desktopClient={desktopClient()} />;
+  const CashShell = () => (
     <Show when={authState()?.user?.kind !== "worker"} fallback={<Navigate href="/" />}>
-      <CajaPage desktopClient={desktopClient()} />
+      <CashPage desktopClient={desktopClient()} />
     </Show>
   );
 
   const renderRoutes = () => (
     <>
-      <Route path="/" component={InicioPage} />
-      <Route path="/citas" component={CitasShell} />
-      <Route path="/citas/:workerId/:eventId" component={CitasDetailShell} />
-      <Route path="/clientes" component={ClientesShell}>
+      <Route path="/" component={HomePage} />
+      <Route path="/citas" component={AppointmentsShell} />
+      <Route path="/citas/:workerId/:eventId" component={AppointmentDetailShell} />
+      <Route path="/clientes" component={ClientsShell}>
         <Route path="/" component={() => null} />
         <Route path="/:id" component={() => null} />
       </Route>
-      <Route path="/caja" component={CajaShell} />
+      <Route path="/caja" component={CashShell} />
       <Route path="*" component={() => <Navigate href="/" />} />
     </>
   );

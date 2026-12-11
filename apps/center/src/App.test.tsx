@@ -549,7 +549,7 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
       const end11 = adminMadridHourToUtcMs(todayStr, 11);
       const start18 = adminMadridHourToUtcMs(todayStr, 18);
       const end19 = adminMadridHourToUtcMs(todayStr, 19);
-      const citasEvents: DesktopBookingEvent[] = [
+      const appointmentEvents: DesktopBookingEvent[] = [
         {
           id: "book-1",
           workerId: "w-1",
@@ -686,8 +686,8 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
               calendarId: "cal-1",
               dayShifts: shifts,
               bookings: isWorker
-                ? citasEvents.filter((b) => b.workerId === "w-1")
-                : [...citasEvents],
+                ? appointmentEvents.filter((b) => b.workerId === "w-1")
+                : [...appointmentEvents],
               editableCenters: isWorker
                 ? []
                 : [
@@ -702,12 +702,12 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
         dayRevision: {
           query: vi.fn(async ({ date }: { date: string }) => ({
             date,
-            revision: citasEvents.map((b) => `${b.id}@${b.start}`).join("|"),
+            revision: appointmentEvents.map((b) => `${b.id}@${b.start}`).join("|"),
           })),
         },
         byId: {
           query: vi.fn(async ({ id }: { id: string }) => {
-            const found = citasEvents.find((b) => b.id === id);
+            const found = appointmentEvents.find((b) => b.id === id);
             if (!found) throw new Error("Cita no encontrada");
             return found;
           }),
@@ -716,7 +716,7 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
           mutate: vi.fn(async (input: DesktopBookingCreateInput) => {
             const client = input.clientId ? detailsStore[input.clientId] : undefined;
             const created: DesktopBookingEvent = {
-              id: `book-${citasEvents.length + 10}`,
+              id: `book-${appointmentEvents.length + 10}`,
               workerId: input.workerId,
               summary: input.summary ?? "",
               start: input.start,
@@ -737,15 +737,15 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
               created: Date.now(),
               source: "admin",
             };
-            citasEvents.push(created);
+            appointmentEvents.push(created);
             return created;
           }),
         },
         update: {
           mutate: vi.fn(async (input: DesktopBookingUpdateInput) => {
-            const idx = citasEvents.findIndex((b) => b.id === input.id);
+            const idx = appointmentEvents.findIndex((b) => b.id === input.id);
             if (idx === -1) throw new Error("Cita no encontrada");
-            const prev = citasEvents[idx]!;
+            const prev = appointmentEvents[idx]!;
             const client = input.clientId ? detailsStore[input.clientId] : undefined;
             const updated: DesktopBookingEvent = {
               ...prev,
@@ -766,14 +766,14 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
               email: input.email ?? "",
               blockedWith: input.blockedWith ?? "",
             };
-            citasEvents[idx] = updated;
+            appointmentEvents[idx] = updated;
             return updated;
           }),
         },
         delete: {
           mutate: vi.fn(async ({ id }: DesktopBookingDeleteInput) => {
-            const idx = citasEvents.findIndex((b) => b.id === id);
-            if (idx !== -1) citasEvents.splice(idx, 1);
+            const idx = appointmentEvents.findIndex((b) => b.id === id);
+            if (idx !== -1) appointmentEvents.splice(idx, 1);
             return { deleted: true as const, id };
           }),
         },
@@ -949,14 +949,14 @@ describe("DesktopApp", () => {
 
     await expect.element(screen.getByRole("region", { name: "Inicio" })).toBeVisible();
     const nav = screen.getByRole("navigation", { name: "Navegación principal" });
-    const inicioLink = nav.getByRole("link", { name: "Inicio" });
-    const clientesLink = nav.getByRole("link", { name: "Clientes" });
-    const cajaLink = nav.getByRole("link", { name: "Caja" });
-    await expect.element(inicioLink).toHaveAttribute("href", "/");
-    await expect.element(clientesLink).toHaveAttribute("href", "/clientes");
-    await expect.element(cajaLink).toHaveAttribute("href", "/caja");
+    const homeLink = nav.getByRole("link", { name: "Inicio" });
+    const clientsLink = nav.getByRole("link", { name: "Clientes" });
+    const cashLink = nav.getByRole("link", { name: "Caja" });
+    await expect.element(homeLink).toHaveAttribute("href", "/");
+    await expect.element(clientsLink).toHaveAttribute("href", "/clientes");
+    await expect.element(cashLink).toHaveAttribute("href", "/caja");
 
-    await clientesLink.click();
+    await clientsLink.click();
     await expect
       .element(
         screen.getByRole("heading", {
@@ -965,7 +965,7 @@ describe("DesktopApp", () => {
       )
       .toBeVisible();
 
-    await inicioLink.click();
+    await homeLink.click();
     await expect.element(screen.getByRole("region", { name: "Inicio" })).toBeVisible();
   });
 
@@ -1196,7 +1196,7 @@ describe("DesktopApp", () => {
       .element(screen.getByRole("button", { name: "2026-12-04" }))
       .toHaveAttribute("aria-pressed", "true");
 
-    // Clicking a client in the left rail opens Nueva caja modal linked to that client
+    // Clicking a client in the left rail opens the new cash entry modal linked to that client
     await screen
       .getByRole("region", { name: "Lista de clientes" })
       .getByRole("button", { name: /lucía gómez/i })
@@ -1211,7 +1211,7 @@ describe("DesktopApp", () => {
     await expect.element(createDialog).not.toBeInTheDocument();
     await expect.element(screen.getByText("Pedicura")).toBeVisible();
 
-    // Clicking + DEPOSITO opens Nuevo depósito modal and creates deposit
+    // Clicking + DEPOSITO opens the new deposit modal and creates deposit
     await screen.getByRole("button", { name: /DEPOSITO/ }).click();
     const depositDialog = screen.getByRole("dialog", { name: "Nuevo depósito" });
     await expect.element(depositDialog).toBeVisible();
@@ -1268,7 +1268,7 @@ describe("DesktopApp", () => {
     await expect.element(tablist.getByRole("tab", { name: "CAJA" })).toBeVisible();
     await expect.element(tablist.getByRole("tab", { name: "HISTORICO CITAS" })).toBeVisible();
 
-    // Tab 1 (BONOS ACTIVOS): shows COMPRADO HOY, COMPRAS ONLINE NO USADAS, and active bonus
+    // Tab 1 (active bonuses): shows purchased today, unused online purchases, and active bonus
     await expect.element(screen.getByText("COMPRADO HOY:")).toBeVisible();
     await expect.element(screen.getByText("Abono Lpg")).toBeVisible();
     await expect.element(screen.getByText("COMPRAS ONLINE NO USADAS")).toBeVisible();
@@ -1285,19 +1285,19 @@ describe("DesktopApp", () => {
       treatmentId: "TRT-101",
     });
 
-    // Switch to BONOS ACABADOS
+    // Switch to the finished bonuses tab
     await tablist.getByRole("tab", { name: "BONOS ACABADOS" }).click();
     await expect.element(screen.getByText("Bono acabado antiguo")).toBeVisible();
 
-    // Switch to ONLINE
+    // Switch to the online tab
     await tablist.getByRole("tab", { name: "ONLINE" }).click();
     await expect.element(screen.getByText("Presoterapia")).toBeVisible();
 
-    // Switch to CAJA
+    // Switch to the cash tab
     await tablist.getByRole("tab", { name: "CAJA" }).click();
     await expect.element(screen.getByText("Abono Lpg")).toBeVisible();
 
-    // Switch to HISTORICO CITAS
+    // Switch to the appointment history tab
     await tablist.getByRole("tab", { name: "HISTORICO CITAS" }).click();
     await expect.element(screen.getByText("Higiene facial completa")).toBeVisible();
     await expect.element(screen.getByText("Salitre - Elena Ruiz")).toBeVisible();
@@ -1325,13 +1325,13 @@ describe("DesktopApp", () => {
     await expect.element(screen.getByText("Crema Hidratante")).not.toBeInTheDocument();
     await finderInput.fill("");
 
-    // Add treatment -> CREA BONO and CONFIRMA COMPRA both appear
+    // Add treatment -> create bonus and confirm purchase buttons both appear
     await screen.getByRole("button", { name: /Lpg Corporal Corporales/i }).click();
     await expect.element(screen.getByText("COMPRAS PENDIENTE:")).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "CREA BONO" })).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "CONFIRMA COMPRA" })).toBeVisible();
 
-    // Add product -> only CONFIRMA COMPRA remains
+    // Add product -> only the confirm purchase button remains
     await screen.getByRole("button", { name: /Crema Hidratante/i }).click();
     await expect.element(screen.getByRole("button", { name: "CREA BONO" })).not.toBeInTheDocument();
 
@@ -1350,7 +1350,7 @@ describe("DesktopApp", () => {
       }),
     );
 
-    // Sell credit bonus card (Tarjeta Regalo)
+    // Sell credit bonus card (gift card)
     await screen.getByRole("button", { name: /Tarjeta Regalo/i }).click();
     const creditDialog = screen.getByRole("dialog", { name: "Tarjeta regalo" });
     await expect.element(creditDialog).toBeVisible();
@@ -1432,13 +1432,13 @@ describe("DesktopApp", () => {
       }),
     );
 
-    // Click existing event -> EventMenu -> Pagar cita pre-fills CashEntryModal
+    // Click existing event -> EventMenu -> pay appointment pre-fills CashEntryModal
     await screen.getByText("Lucía Gómez").click();
     const menuDialog = screen.getByRole("dialog", { name: "Detalle de cita" });
     await expect.element(menuDialog.getByText(/Bloqueada con Elena/)).toBeVisible();
     await expect.element(menuDialog.getByText(/Correo de recordatorio enviado/)).toBeVisible();
 
-    // Verify Detalle de cita modal sits above late-day booking cards (z-index isolation)
+    // Verify the appointment detail modal sits above late-day booking cards (z-index isolation)
     const lateCard = document.querySelector('[data-booking-id="book-late"]') as HTMLElement | null;
     expect(lateCard).not.toBeNull();
     const lateRect = lateCard!.getBoundingClientRect();
@@ -1519,7 +1519,7 @@ describe("DesktopApp", () => {
     expect(screen.getByText("Cargando citas...").query()).toBeNull();
   });
 
-  it("creates a booking via CitasDetailPage with client, treatment, duration, and confirmation email", async () => {
+  it("creates a booking via AppointmentDetailPage with client, treatment, duration, and confirmation email", async () => {
     await page.viewport(1280, 800);
     const desktopClient = createMockDesktopClient({
       authenticated: true,

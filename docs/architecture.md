@@ -50,13 +50,14 @@ The monorepo hosts four primary applications:
 | **Web**     | `apps/web`      | Customers                    | SolidJS (SSR), Vite, Tailwind CSS           | Customer-facing web application with server-side rendering.                             |
 | **Mobile**  | `apps/mobile`   | Customers & Workers          | Tauri Mobile, SolidJS, Vite, Tailwind CSS   | Single native mobile app serving role-based views for both customers and staff/workers. |
 | **Center**  | `apps/center`  | Beauty Center Staff / Admins | Client-only Vite SPA, SolidJS, Tailwind CSS | Browser app (served at `/center/*` by the unified server) for managing the **3 beauty centers**.                              |
+| **Worker**  | `apps/worker`  | Beauty Center Workers        | Client-only Vite SPA, SolidJS, Tailwind CSS | Browser app (served at `/worker/*` by the unified server) for individual workers (OTP login restricted to worker accounts). |
 
 ### Key Application Characteristics
 
 - **Mobile-Friendly Web & Shared Customer UI:** `apps/web` is a mobile-friendly SolidJS SSR app (using custom Vite + SolidJS SSR + Hono, **SSR only for `apps/web`**). Because the customer experience in `apps/mobile` mirrors the mobile web experience, customer UI views, components, and tRPC client logic are shared between `apps/web` and `apps/mobile` via workspace packages — see [Web SSR & Hosting Design](./web-ssr.md).
 - **Unified Mobile App:** `apps/mobile` is a single Tauri Mobile application that dynamically renders shared customer views or worker views based on the authenticated user's role.
 - **Multi-Center Center App:** `apps/center` supports operations across the 3 beauty centers (location/center context and scoping to be designed during domain modeling).
-- **Shared End-to-End Types:** `apps/web`, `apps/mobile`, and `apps/center` consume the tRPC API exported by `apps/server`.
+- **Shared End-to-End Types:** `apps/web`, `apps/mobile`, `apps/center`, and `apps/worker` consume the tRPC API exported by `apps/server`.
 
 ---
 

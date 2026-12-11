@@ -26,10 +26,10 @@ import {
   getPrevWorkingDateStr,
   NEW_EVENT_ID,
   sortBookingWorkers,
-} from "./citasUtils";
+} from "./appointmentUtils";
 
 const VISIBLE_CENTERS_STORAGE_KEY = "in-and-out-desktop.visible-centers";
-/** How often the Citas grid checks whether another center changed the selected day. */
+/** How often the appointments grid checks whether another center changed the selected day. */
 const REVISION_POLL_MS = 5_000;
 
 function readStoredVisibleCenters(): string[] {
@@ -53,12 +53,12 @@ function writeStoredVisibleCenters(centers: readonly string[]) {
   }
 }
 
-export interface CitasPageProps {
+export interface AppointmentsPageProps {
   desktopClient: DesktopApiClient;
   isWorker: boolean;
 }
 
-export function CitasPage(props: CitasPageProps) {
+export function AppointmentsPage(props: AppointmentsPageProps) {
   const [searchParams, setSearchParams] = useSearchParams<{ date?: string }>();
   const navigate = useNavigate();
 
@@ -1040,7 +1040,7 @@ export function CitasPage(props: CitasPageProps) {
         </Show>
       </DesktopModal>
 
-      {/* NOTAS Modal */}
+      {/* Day notes modal */}
       <DesktopModal
         open={Boolean(noteModal())}
         titleId="citas-note-modal-title"
@@ -1187,7 +1187,7 @@ export function CitasPage(props: CitasPageProps) {
         </Show>
       </DesktopModal>
 
-      {/* VACACIONES Modal */}
+      {/* Vacations modal */}
       <DesktopModal
         open={Boolean(holidayModalWorker())}
         titleId="citas-holiday-modal-title"
@@ -1283,7 +1283,7 @@ export function CitasPage(props: CitasPageProps) {
         </form>
       </DesktopModal>
 
-      {/* Pagar cita -> CashEntryModal */}
+      {/* Pay appointment -> CashEntryModal */}
       <CashEntryModal
         open={Boolean(cashModalState()?.open)}
         mode="create"

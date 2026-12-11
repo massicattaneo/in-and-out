@@ -20,7 +20,7 @@ import {
   getTodayMadridDateStr,
   isValidDateStr,
 } from "./cashDateUtils";
-import { formatDurationSpanish, NEW_EVENT_ID } from "./citasUtils";
+import { formatDurationSpanish, NEW_EVENT_ID } from "./appointmentUtils";
 
 function foldAccents(value: string): string {
   return value
@@ -29,11 +29,11 @@ function foldAccents(value: string): string {
     .replace(/[\u0300-\u036f]/g, "");
 }
 
-export interface CitasDetailPageProps {
+export interface AppointmentDetailPageProps {
   desktopClient: DesktopApiClient;
 }
 
-export function CitasDetailPage(props: CitasDetailPageProps) {
+export function AppointmentDetailPage(props: AppointmentDetailPageProps) {
   const params = useParams<{ workerId: string; eventId: string }>();
   const [searchParams] = useSearchParams<{
     date?: string;
@@ -343,7 +343,7 @@ export function CitasDetailPage(props: CitasDetailPageProps) {
                   class="flex min-h-0 w-full shrink-0 flex-col overflow-y-auto rounded-xl border border-stone-200/80 bg-white p-3.5 shadow-xs lg:w-[340px]"
                 >
                   <div class="space-y-2.5 text-xs text-stone-800">
-                    {/* CONTACTO */}
+                    {/* CONTACT */}
                     <div>
                       <div class="text-[11px] font-semibold tracking-wider text-stone-500 uppercase">
                         CONTACTO:
@@ -388,7 +388,7 @@ export function CitasDetailPage(props: CitasDetailPageProps) {
 
                     <hr class="border-stone-200" />
 
-                    {/* FECHA */}
+                    {/* DATE */}
                     <div>
                       <div class="text-[11px] font-semibold tracking-wider text-stone-500 uppercase">
                         FECHA:
@@ -428,7 +428,7 @@ export function CitasDetailPage(props: CitasDetailPageProps) {
 
                     <hr class="border-stone-200" />
 
-                    {/* HORARIO */}
+                    {/* SCHEDULE */}
                     <div>
                       <div class="text-[11px] font-semibold tracking-wider text-stone-500 uppercase">
                         HORARIO:
@@ -485,7 +485,7 @@ export function CitasDetailPage(props: CitasDetailPageProps) {
 
                     <hr class="border-stone-200" />
 
-                    {/* TRATAMIENTOS */}
+                    {/* TREATMENTS */}
                     <Show when={sel().treatments.length > 0}>
                       <div class="space-y-1.5">
                         <div class="text-[11px] font-semibold tracking-wider text-stone-500 uppercase">

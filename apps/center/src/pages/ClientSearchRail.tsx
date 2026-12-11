@@ -20,7 +20,7 @@ export interface ClientSearchRailProps {
   topSlot?: JSX.Element;
 }
 
-/** Shared dark client search + infinite scroll left rail used in Clientes and Caja views. */
+/** Shared dark client search + infinite scroll left rail used in the clients and cash views. */
 export function ClientSearchRail(props: ClientSearchRailProps) {
   const [clients, setClients] = createSignal<DesktopClientSummary[]>([]);
   const [nextOffset, setNextOffset] = createSignal<number | null>(null);

@@ -60,7 +60,7 @@ export function ClientBonusesTab(props: ClientBonusesTabProps) {
 
   return (
     <div class="space-y-2.5">
-      {/* COMPRADO HOY */}
+      {/* Purchased today */}
       <Show when={props.todayCash.length > 0}>
         <div class="rounded-xl border border-stone-200/80 bg-white px-3.5 py-2.5 shadow-xs">
           <h3 class="text-xs font-semibold tracking-wide text-[#56ab29] uppercase">
@@ -109,7 +109,7 @@ export function ClientBonusesTab(props: ClientBonusesTabProps) {
         </div>
       </Show>
 
-      {/* COMPRAS ONLINE NO USADAS */}
+      {/* Unused online purchases */}
       <Show when={props.activeOrders.length > 0}>
         <div class="overflow-hidden rounded-xl border border-stone-200/80 bg-white shadow-xs">
           <button

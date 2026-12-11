@@ -5,11 +5,11 @@ import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-j
 import { ClientDetailPanel } from "./ClientDetailPanel";
 import { ClientSearchRail } from "./ClientSearchRail";
 
-export interface ClientesPageProps {
+export interface ClientsPageProps {
   desktopClient: DesktopApiClient;
 }
 
-export function ClientesPage(props: ClientesPageProps) {
+export function ClientsPage(props: ClientsPageProps) {
   const params = useParams<{ id?: string }>();
   const navigate = useNavigate();
 
