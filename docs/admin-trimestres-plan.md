@@ -118,18 +118,18 @@ Protette con verifica Bearer token admin (`desktopAdminProcedure`-equivalent):
 - [x] Creare `TrimestresPage.tsx`, `QuarterSelectorBar.tsx`, `BbvaExpensesPanel.tsx`, `BbvaUploadTab.tsx` e collegare `/trimestres` nella header in `App.tsx`.
 - [x] Test server (parser, deduplicazione, auth, export xlsx) + test browser Playwright in `apps/admin`.
 
-### Milestone 2 — Facturas, Calcolo IVA, Generazione Batch & PDF Trimestrale
+### Milestone 2 — Facturas, Calcolo IVA, Generazione Batch & PDF Trimestrale ✅ _(Completata)_
 **Obiettivo:** Completare la tab **Facturas** con preview contabile, allineamento *relacionadas*, emissione batch e download del PDF completo.
-- [ ] Implementare `getQuarterPreview` e `generateQuarterBills` in `apps/server/src/repositories/adminFinance.ts` (con unit test completi su `cash-deposit`, round-robin contanti per centro, `preemitted`, `toUpdate` relacionadas, calcolo IVA 21%, numerazione progressiva `billNumber`).
-- [ ] Implementare `apps/server/src/pdf/createQuarterBillsPdf.ts` (copertina riepilogativa per centro + 1 pagina per fattura con stile `pdfTheme.ts`) + unit test PDF.
-- [ ] Esporre `finance.quarterPreview`, `finance.generateBills` in `adminRouter.ts` e `POST /api/admin/finance/bills-pdf` in `adminFinanceRoutes.ts`.
-- [ ] Implementare `QuarterBillsTab.tsx` con:
+- [x] Implementare `getQuarterPreview` e `generateQuarterBills` in `apps/server/src/repositories/adminFinance.ts` (con unit test completi su `cash-deposit`, round-robin contanti per centro, `preemitted`, `toUpdate` relacionadas, calcolo IVA 21%, numerazione progressiva `billNumber`).
+- [x] Implementare `apps/server/src/pdf/createQuarterBillsPdf.ts` (copertina riepilogativa per centro + 1 pagina per fattura con stile `pdfTheme.ts`) + unit test PDF.
+- [x] Esporre `finance.quarterPreview`, `finance.generateBills` in `adminRouter.ts` e `POST /api/admin/finance/bills-pdf` in `adminFinanceRoutes.ts`.
+- [x] Implementare `QuarterBillsTab.tsx` con:
   - Card riepilogo (`Emitidas`, `Pendientes`, `Relacionadas`)
   - Flow guidato per `Generar relacionadas`
   - Tabella per centro (`Tarjetas`, `Efectivo`, `Nuevos clientes`)
   - Riepilogo fiscale (`Seguridad Social`, `Salarios`, `Tributos e Impuestos`, `Gastos deducibles`, `Sujeto a IVA`, `IVA a pagar`)
   - Bottone `Generar facturas` (solo quando 1 trimestre è selezionato, con modale di conferma) e bottone `Descargar facturas (PDF)` quando `toEmit === 0`.
-- [ ] Test server + test browser Playwright per `QuarterBillsTab`.
+- [x] Test server + test browser Playwright per `QuarterBillsTab`.
 
 ### Milestone 3 — Beneficios, Compara YoY & Rifinitura Finale
 **Obiettivo:** Completare le tab **Beneficios** e **Compara**, aggiornare `docs/admin-plan.md` e verificare l'intera suite.

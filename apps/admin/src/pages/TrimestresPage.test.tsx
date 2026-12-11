@@ -1,20 +1,54 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import type { AdminBbvaEntry } from "@in-and-out/domain";
+import type { AdminBbvaEntry, AdminQuarterPreviewResponse } from "@in-and-out/domain";
 import { render } from "vitest-browser-solid";
 import { describe, expect, it, vi } from "vitest";
 import { TrimestresPage } from "./TrimestresPage";
 
-function createMockAdminClient(entries: AdminBbvaEntry[]) {
+const DEFAULT_PREVIEW: AdminQuarterPreviewResponse = {
+  canPreview: true,
+  preemittedCount: 1,
+  relatedToUpdateIds: [],
+  relatedToUpdateCount: 0,
+  toEmitCount: 2,
+  toEmitIds: ["c1", "c2"],
+  allBillsCount: 3,
+  allBillNumbers: ["14000001"],
+  centersBreakdown: [
+    { centerId: "salitre", label: "Salitre", cardEur: 500, cashEur: 130, newClientsCount: 4 },
+  ],
+  totals: { cardEur: 500, cashEur: 130, inputsEur: 630, newClientsCount: 4 },
+  expensesByType: {
+    socialSecurityEur: 300,
+    salariesEur: 1000,
+    taxesEur: 150,
+    deductibleOutputsEur: 530,
+  },
+  vatSubjectEur: 100,
+  vatPayableEur: 21,
+};
+
+function createMockAdminClient(
+  entries: AdminBbvaEntry[],
+  preview: AdminQuarterPreviewResponse = DEFAULT_PREVIEW,
+) {
   const bbvaListQuery = vi.fn(async () => ({ items: entries }));
+  const quarterPreviewQuery = vi.fn(async () => preview);
+  const generateBillsMutate = vi.fn(async () => ({ updatedEntries: 2, generatedBills: 2 }));
   const adminClient = {
     finance: {
       bbvaList: {
         query: bbvaListQuery,
       },
+      quarterPreview: {
+        query: quarterPreviewQuery,
+      },
+      generateBills: {
+        mutate: generateBillsMutate,
+      },
     },
   } as unknown as AdminApiClient;
 
-  return { adminClient, bbvaListQuery };
+  return { adminClient, bbvaListQuery, quarterPreviewQuery, generateBillsMutate };
 }
 
 describe("TrimestresPage (Milestone 1)", () => {
@@ -91,5 +125,29 @@ describe("TrimestresPage (Milestone 1)", () => {
     await quarterButtons.nth(2).click();
     await expect.element(screen.getByText("2 trimestres · Modo consulta")).toBeVisible();
     expect(bbvaListQuery.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("renders Facturas tab with VAT breakdown and confirms batch bill generation", async () => {
+    const { adminClient, generateBillsMutate } = createMockAdminClient([]);
+
+    const screen = render(() => (
+      <TrimestresPage
+        adminClient={adminClient}
+        apiBaseUrl="http://localhost:4000"
+        getBearerToken={() => "test-token"}
+      />
+    ));
+
+    await screen.getByRole("tab", { name: "Facturas" }).click();
+    await expect.element(screen.getByText("Salitre")).toBeVisible();
+    await expect.element(screen.getByText("Facturas pendientes de emitir")).toBeVisible();
+
+    await screen.getByRole("button", { name: "Generar facturas" }).click();
+    await expect
+      .element(screen.getByRole("dialog", { name: "Confirmar generación de facturas" }))
+      .toBeVisible();
+
+    await screen.getByRole("button", { name: "Sí, generar facturas" }).click();
+    expect(generateBillsMutate).toHaveBeenCalledWith({ ids: ["c1", "c2"] });
   });
 });

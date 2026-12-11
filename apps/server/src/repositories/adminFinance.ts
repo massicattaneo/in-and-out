@@ -2,12 +2,17 @@ import {
   adminBbvaEntrySchema,
   adminBbvaListResponseSchema,
   adminBbvaUploadResponseSchema,
+  adminGenerateBillsResponseSchema,
+  adminQuarterPreviewResponseSchema,
   bbvaEntryTypeSchema,
   legacyCenterIdSchema,
   type AdminBbvaEntry,
   type AdminBbvaListResponse,
   type AdminBbvaUploadResponse,
   type AdminFinancePeriodInput,
+  type AdminGenerateBillsInput,
+  type AdminGenerateBillsResponse,
+  type AdminQuarterPreviewResponse,
   type ApiError,
   type BbvaEntryType,
   type LegacyCenterId,
@@ -17,6 +22,49 @@ import { ObjectId, type Db } from "mongodb";
 import { okAsync, ResultAsync } from "neverthrow";
 import { fromMongoPromise } from "../trpc/helpers.js";
 import { buildBbvaEntryKey, parseBbvaCsvBuffer, type ParsedBbvaEntry } from "./bbvaParser.js";
+import { getMadridDateParts, getMadridDayRange } from "./booking.js";
+import { computeNextSequentialBillNumber } from "./desktopBills.js";
+
+const BANK_DEPOSIT_DESCRIPTION = "Deposito en Banco";
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_BILL_REF = "14";
+const CARD_PAYMENT_TYPES = new Set(["tarjeta", "stripe", "sabadell"]);
+const DEDUCTIBLE_BBVA_TYPES = new Set<BbvaEntryType>([
+  "credit-card-payment",
+  "direct-bank-payment",
+  "generic-payment",
+  "wire-payment",
+  "social-security-payment",
+]);
+
+function roundCurrency(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function normalizeBillNumber(value: unknown): string | null {
+  if (typeof value === "string" && value.trim()) return value.trim();
+  if (typeof value === "number" && Number.isFinite(value) && value !== 0) return String(value);
+  return null;
+}
+
+function buildMongoIdFilter(id: string): Record<string, unknown> {
+  const trimmed = id.trim();
+  return ObjectId.isValid(trimmed)
+    ? { $or: [{ _id: new ObjectId(trimmed) }, { _id: trimmed as unknown as ObjectId }] }
+    : { _id: trimmed as unknown as ObjectId };
+}
+
+function buildClientIdMatch(clientId: string): Record<string, unknown> {
+  const trimmed = clientId.trim();
+  if (ObjectId.isValid(trimmed)) {
+    return { $or: [{ clientId: trimmed }, { clientId: new ObjectId(trimmed) }] };
+  }
+  return { clientId: trimmed };
+}
 
 function asIdString(value: unknown): string {
   if (typeof value === "string") return value;
@@ -226,4 +274,682 @@ export function buildAdminBbvaExportFilename(periodLabel?: string): string {
     .replace(/\s+/g, " ")
     .trim();
   return sanitized ? `Gastos BBVA In&Out ${sanitized}.xlsx` : "Gastos BBVA In&Out.xlsx";
+}
+
+export interface FinanceCashRow {
+  id: string;
+  date: number;
+  amount: number;
+  type: "tarjeta" | "efectivo" | "stripe" | "sabadell";
+  user: LegacyCenterId;
+  clientId: string;
+  description: string;
+  billNumber: string | null;
+  billInfo?: {
+    name?: string;
+    nif?: string;
+    address?: string;
+    city?: string;
+    cap?: string;
+  };
+}
+
+export interface FinanceCenterInfo {
+  id: LegacyCenterId;
+  label: string;
+  physical: boolean;
+  closed: boolean;
+  billRef?: string;
+}
+
+export interface FinanceClientRow {
+  created: number;
+  user: LegacyCenterId | null;
+}
+
+function normalizeCashRow(doc: Record<string, unknown>): FinanceCashRow | null {
+  const id = asIdString(doc._id);
+  const date = typeof doc.date === "number" && Number.isFinite(doc.date) ? doc.date : NaN;
+  const amount = typeof doc.amount === "number" && Number.isFinite(doc.amount) ? doc.amount : NaN;
+  if (!id || !Number.isFinite(date) || !Number.isFinite(amount)) return null;
+
+  const rawType = typeof doc.type === "string" ? doc.type : "";
+  if (
+    rawType !== "tarjeta" &&
+    rawType !== "efectivo" &&
+    rawType !== "stripe" &&
+    rawType !== "sabadell"
+  ) {
+    return null;
+  }
+
+  const parsedUser = legacyCenterIdSchema.safeParse(doc.user);
+  const user: LegacyCenterId = parsedUser.success ? parsedUser.data : "salitre";
+
+  const rawBillInfo =
+    doc.billInfo && typeof doc.billInfo === "object"
+      ? (doc.billInfo as Record<string, unknown>)
+      : undefined;
+
+  return {
+    id,
+    date,
+    amount,
+    type: rawType,
+    user,
+    clientId: asIdString(doc.clientId),
+    description: typeof doc.description === "string" ? doc.description : "",
+    billNumber: normalizeBillNumber(doc.billNumber),
+    billInfo: rawBillInfo
+      ? {
+          name: typeof rawBillInfo.name === "string" ? rawBillInfo.name : undefined,
+          nif: typeof rawBillInfo.nif === "string" ? rawBillInfo.nif : undefined,
+          address: typeof rawBillInfo.address === "string" ? rawBillInfo.address : undefined,
+          city: typeof rawBillInfo.city === "string" ? rawBillInfo.city : undefined,
+          cap: typeof rawBillInfo.cap === "string" ? rawBillInfo.cap : undefined,
+        }
+      : undefined,
+  };
+}
+
+function normalizeCenterInfo(doc: Record<string, unknown>): FinanceCenterInfo | null {
+  const parsedId = legacyCenterIdSchema.safeParse(doc.id);
+  if (!parsedId.success) return null;
+  return {
+    id: parsedId.data,
+    label: typeof doc.label === "string" && doc.label.trim() ? doc.label.trim() : parsedId.data,
+    physical: doc.physical !== false,
+    closed: doc.closed === true,
+    billRef: typeof doc.billRef === "string" ? doc.billRef.trim() : undefined,
+  };
+}
+
+function selectCashEntriesToDeclare(
+  candidates: readonly FinanceCashRow[],
+  centers: readonly FinanceCenterInfo[],
+  maxCashAmount: number,
+  fromMs: number,
+  toMs: number,
+): FinanceCashRow[] {
+  if (maxCashAmount < 0) return [];
+
+  const positive = candidates.filter(
+    (item) =>
+      item.type === "efectivo" &&
+      item.description !== BANK_DEPOSIT_DESCRIPTION &&
+      item.amount > 0,
+  );
+  if (positive.length === 0) return [];
+
+  const activeCenters = centers.filter((c) => !c.closed);
+  const collected: FinanceCashRow[] = [];
+  let amount = 0;
+
+  while (amount <= maxCashAmount && positive.length > 0) {
+    let collectedInPass = 0;
+    let timestamp = fromMs;
+
+    while (timestamp <= toMs && amount <= maxCashAmount && positive.length > 0) {
+      const dayKey = getMadridDateParts(timestamp).dateStr;
+
+      for (const center of activeCenters) {
+        if (amount > maxCashAmount) break;
+        const cashItem = positive.find(
+          (item) => item.user === center.id && getMadridDateParts(item.date).dateStr === dayKey,
+        );
+        if (!cashItem) continue;
+
+        const matchingItems = positive.filter((item) => {
+          if (!cashItem.clientId) return item.id === cashItem.id;
+          return (
+            item.clientId === cashItem.clientId &&
+            getMadridDateParts(item.date).dateStr === dayKey
+          );
+        });
+
+        for (const match of matchingItems) {
+          const idx = positive.findIndex((sub) => sub.id === match.id);
+          if (idx !== -1) {
+            const [removed] = positive.splice(idx, 1);
+            if (removed) {
+              amount += removed.amount;
+              collected.push(removed);
+              collectedInPass += 1;
+            }
+          }
+        }
+      }
+
+      timestamp += ONE_DAY_MS;
+    }
+
+    if (collectedInPass === 0) break;
+  }
+
+  return collected;
+}
+
+/**
+ * Pure server-side port of legacy `useQuarterFinance` preserving 100% of the accounting & VAT
+ * formulas while running deterministically in `Europe/Madrid` time.
+ */
+export function computeQuarterPreviewData(params: {
+  fromMs: number;
+  toMs: number;
+  centers: readonly FinanceCenterInfo[];
+  bbva: readonly AdminBbvaEntry[];
+  cash: readonly FinanceCashRow[];
+  clients: readonly FinanceClientRow[];
+}): AdminQuarterPreviewResponse {
+  const { fromMs, toMs, centers, bbva, cash, clients } = params;
+
+  const validCash = cash.filter((item) => item.description !== BANK_DEPOSIT_DESCRIPTION);
+  const preemitted = validCash.filter((item) => Boolean(item.billNumber));
+  const preemittedIds = new Set(preemitted.map((item) => item.id));
+
+  const bbvaCashAmount = bbva
+    .filter((item) => item.type === "cash-deposit")
+    .reduce((tot, item) => tot + item.amount, 0);
+
+  const preemittedCashEur = preemitted
+    .filter((item) => item.type === "efectivo")
+    .reduce((tot, item) => tot + item.amount, 0);
+
+  // Related to emitted: unemitted rows sharing same clientId + same Madrid day with a preemitted row
+  const preemittedClientDayKeys = new Set<string>();
+  for (const item of preemitted) {
+    if (item.clientId) {
+      preemittedClientDayKeys.add(`${item.clientId}|${getMadridDateParts(item.date).dateStr}`);
+    }
+  }
+
+  const relatedToUpdate: FinanceCashRow[] = [];
+  const seenRelatedIds = new Set<string>();
+  for (const item of validCash) {
+    if (preemittedIds.has(item.id) || seenRelatedIds.has(item.id)) continue;
+    if (!item.clientId) continue;
+    const key = `${item.clientId}|${getMadridDateParts(item.date).dateStr}`;
+    if (preemittedClientDayKeys.has(key)) {
+      seenRelatedIds.add(item.id);
+      relatedToUpdate.push(item);
+    }
+  }
+
+  const toCash = validCash
+    .filter((item) => !preemittedIds.has(item.id))
+    .sort((first, second) => {
+      if (first.clientId && !second.clientId) return -1;
+      if (!first.clientId && second.clientId) return 1;
+      return 0;
+    });
+
+  const maxCashAmount = bbvaCashAmount - preemittedCashEur;
+  const cashPreview = selectCashEntriesToDeclare(toCash, centers, maxCashAmount, fromMs, toMs);
+  const cardPreview = toCash.filter(
+    (item) => CARD_PAYMENT_TYPES.has(item.type) && item.amount > 0,
+  );
+
+  const allBills = [...preemitted, ...cashPreview, ...cardPreview];
+  const inputsEur = roundCurrency(allBills.reduce((tot, item) => tot + item.amount, 0));
+
+  const activeCenters = centers.filter((c) => !c.closed);
+  const centersBreakdown = activeCenters.map((center) => {
+    const cardEur = roundCurrency(
+      allBills
+        .filter((item) => item.user === center.id && CARD_PAYMENT_TYPES.has(item.type))
+        .reduce((tot, item) => tot + item.amount, 0),
+    );
+    const cashEur = roundCurrency(
+      allBills
+        .filter((item) => item.user === center.id && item.type === "efectivo")
+        .reduce((tot, item) => tot + item.amount, 0),
+    );
+    const newClientsCount = clients.filter(
+      (cli) => cli.created >= fromMs && cli.created <= toMs && cli.user === center.id,
+    ).length;
+
+    return {
+      centerId: center.id,
+      label: center.label,
+      cardEur,
+      cashEur,
+      newClientsCount,
+    };
+  });
+
+  const totalCardEur = roundCurrency(
+    allBills
+      .filter((item) => CARD_PAYMENT_TYPES.has(item.type))
+      .reduce((tot, item) => tot + item.amount, 0),
+  );
+  const totalCashEur = roundCurrency(
+    allBills
+      .filter((item) => item.type === "efectivo")
+      .reduce((tot, item) => tot + item.amount, 0),
+  );
+  const totalNewClients = clients.filter(
+    (cli) => cli.created >= fromMs && cli.created <= toMs,
+  ).length;
+
+  const negativeBbva = bbva.filter((item) => item.amount < 0);
+  const socialSecurityEur = roundCurrency(
+    negativeBbva
+      .filter((item) => item.type === "social-security-payment")
+      .reduce((tot, item) => tot - item.amount, 0),
+  );
+  const salariesNegativeSum = negativeBbva
+    .filter((item) => item.type === "salary-payment")
+    .reduce((tot, item) => tot + item.amount, 0);
+  const salariesEur = roundCurrency(-salariesNegativeSum);
+  const taxesEur = roundCurrency(
+    negativeBbva
+      .filter((item) => item.type === "tax-payment")
+      .reduce((tot, item) => tot - item.amount, 0),
+  );
+
+  const salariesAdjustment = salariesNegativeSum * 0.23;
+  const ivaOutputs =
+    negativeBbva
+      .filter((item) => DEDUCTIBLE_BBVA_TYPES.has(item.type))
+      .reduce((tot, item) => tot + item.amount, 0) + salariesAdjustment;
+
+  const deductibleOutputsEur = roundCurrency(-ivaOutputs);
+  const vatSubjectEur = roundCurrency(inputsEur + ivaOutputs);
+  const vatPayableEur = roundCurrency(vatSubjectEur * 0.21);
+
+  const uniqueBillNumbers: string[] = [];
+  const seenBillNumbers = new Set<string>();
+  const sortedBills = [...allBills].sort((a, b) => a.date - b.date);
+  for (const bill of sortedBills) {
+    if (bill.billNumber && !seenBillNumbers.has(bill.billNumber)) {
+      seenBillNumbers.add(bill.billNumber);
+      uniqueBillNumbers.push(bill.billNumber);
+    }
+  }
+
+  const toEmitIds = [...cashPreview, ...cardPreview].map((item) => item.id);
+
+  return adminQuarterPreviewResponseSchema.parse({
+    canPreview: relatedToUpdate.length === 0,
+    preemittedCount: preemitted.length,
+    relatedToUpdateIds: relatedToUpdate.map((item) => item.id),
+    relatedToUpdateCount: relatedToUpdate.length,
+    toEmitCount: toEmitIds.length,
+    toEmitIds,
+    allBillsCount: allBills.length,
+    allBillNumbers: uniqueBillNumbers,
+    centersBreakdown,
+    totals: {
+      cardEur: totalCardEur,
+      cashEur: totalCashEur,
+      inputsEur,
+      newClientsCount: totalNewClients,
+    },
+    expensesByType: {
+      socialSecurityEur,
+      salariesEur,
+      taxesEur,
+      deductibleOutputsEur,
+    },
+    vatSubjectEur,
+    vatPayableEur,
+  });
+}
+
+export function getAdminQuarterPreview(
+  db: Db,
+  input: AdminFinancePeriodInput,
+): ResultAsync<AdminQuarterPreviewResponse, ApiError> {
+  return fromMongoPromise(
+    Promise.all([
+      db.collection<Record<string, unknown>>("centers").find({}).toArray(),
+      db
+        .collection<Record<string, unknown>>("bbva")
+        .find({ date: { $gte: input.fromMs, $lte: input.toMs } })
+        .sort({ date: 1 })
+        .toArray(),
+      db
+        .collection<Record<string, unknown>>("cash")
+        .find({ date: { $gte: input.fromMs, $lte: input.toMs } })
+        .sort({ date: 1 })
+        .toArray(),
+      db
+        .collection<Record<string, unknown>>("users")
+        .find(
+          { created: { $gte: input.fromMs, $lte: input.toMs } },
+          { projection: { created: 1, user: 1 } },
+        )
+        .toArray(),
+    ]),
+    "Failed to compute quarter billing preview",
+  ).map(([centerDocs, bbvaDocs, cashDocs, clientDocs]) => {
+    const centers: FinanceCenterInfo[] = [];
+    for (const doc of centerDocs) {
+      const c = normalizeCenterInfo(doc);
+      if (c) centers.push(c);
+    }
+
+    const bbva: AdminBbvaEntry[] = [];
+    for (const doc of bbvaDocs) {
+      const b = normalizeBbvaDoc(doc);
+      if (b) bbva.push(b);
+    }
+
+    const cash: FinanceCashRow[] = [];
+    for (const doc of cashDocs) {
+      const row = normalizeCashRow(doc);
+      if (row) cash.push(row);
+    }
+
+    const clients: FinanceClientRow[] = [];
+    for (const doc of clientDocs) {
+      const created =
+        typeof doc.created === "number" && Number.isFinite(doc.created) ? doc.created : NaN;
+      if (!Number.isFinite(created)) continue;
+      clients.push({
+        created,
+        user: normalizeUser(doc.user),
+      });
+    }
+
+    return computeQuarterPreviewData({
+      fromMs: input.fromMs,
+      toMs: input.toMs,
+      centers,
+      bbva,
+      cash,
+      clients,
+    });
+  });
+}
+
+/**
+ * Batch-generates sequential `billNumber`s for the provided `cash` entry IDs, grouping
+ * same-client same-day entries (`Europe/Madrid`) under a single `billNumber` and resolving
+ * missing `billInfo` from `users`.
+ */
+export function generateAdminQuarterBills(
+  db: Db,
+  input: AdminGenerateBillsInput,
+): ResultAsync<AdminGenerateBillsResponse, ApiError> {
+  return fromMongoPromise(
+    (async () => {
+      const uniqueIds = Array.from(new Set(input.ids.map((id) => id.trim()).filter(Boolean)));
+      const objectIds = uniqueIds
+        .filter((id) => ObjectId.isValid(id))
+        .map((id) => new ObjectId(id));
+
+      const rawTargetDocs = await db
+        .collection<Record<string, unknown>>("cash")
+        .find({
+          $or: [
+            ...(objectIds.length > 0 ? [{ _id: { $in: objectIds } }] : []),
+            { _id: { $in: uniqueIds as unknown as ObjectId[] } },
+          ],
+        })
+        .toArray();
+
+      const cashItems: FinanceCashRow[] = [];
+      for (const doc of rawTargetDocs) {
+        const parsed = normalizeCashRow(doc);
+        if (parsed) cashItems.push(parsed);
+      }
+      cashItems.sort((a, b) => a.date - b.date);
+
+      // Cache per-center billRef & existing billNumbers for fast batch numbering
+      const centerDocs = await db
+        .collection<Record<string, unknown>>("centers")
+        .find({}, { projection: { id: 1, billRef: 1 } })
+        .toArray();
+      const billRefByCenter = new Map<string, string>();
+      for (const c of centerDocs) {
+        if (typeof c.id === "string") {
+          const ref =
+            typeof c.billRef === "string" && c.billRef.trim() ? c.billRef.trim() : DEFAULT_BILL_REF;
+          billRefByCenter.set(c.id, ref);
+        }
+      }
+
+      const existingNumbersByRef = new Map<string, string[]>();
+      const allocateNextBillNumber = async (centerId: LegacyCenterId): Promise<string> => {
+        const billRef = billRefByCenter.get(centerId) ?? DEFAULT_BILL_REF;
+        let existing = existingNumbersByRef.get(billRef);
+        if (!existing) {
+          const prefixRegex = new RegExp(`^${escapeRegex(billRef)}\\d+$`);
+          const [cashNums, orderNums] = await Promise.all([
+            db
+              .collection("cash")
+              .find({ billNumber: prefixRegex }, { projection: { billNumber: 1 } })
+              .toArray(),
+            db
+              .collection("orders")
+              .find({ billNumber: prefixRegex }, { projection: { billNumber: 1 } })
+              .toArray(),
+          ]);
+          existing = [];
+          for (const doc of cashNums) {
+            const num = normalizeBillNumber((doc as Record<string, unknown>).billNumber);
+            if (num) existing.push(num);
+          }
+          for (const doc of orderNums) {
+            const num = normalizeBillNumber((doc as Record<string, unknown>).billNumber);
+            if (num) existing.push(num);
+          }
+          existingNumbersByRef.set(billRef, existing);
+        }
+
+        const nextNumber = computeNextSequentialBillNumber(billRef, existing);
+        existing.push(nextNumber);
+        return nextNumber;
+      };
+
+      const processedCashIds = new Set<string>();
+      const generatedBillNumbers = new Set<string>();
+      let updatedEntries = 0;
+
+      for (const cashItem of cashItems) {
+        if (processedCashIds.has(cashItem.id)) continue;
+
+        let groupEntries: FinanceCashRow[] = [cashItem];
+        if (cashItem.clientId) {
+          const { dateStr } = getMadridDateParts(cashItem.date);
+          const { dayStartMs, dayEndMs } = getMadridDayRange(dateStr);
+          const sameDayDocs = await db
+            .collection<Record<string, unknown>>("cash")
+            .find({
+              ...buildClientIdMatch(cashItem.clientId),
+              date: { $gte: dayStartMs, $lte: dayEndMs },
+              description: { $ne: BANK_DEPOSIT_DESCRIPTION },
+            })
+            .toArray();
+
+          const parsedSameDay: FinanceCashRow[] = [];
+          for (const doc of sameDayDocs) {
+            const parsed = normalizeCashRow(doc);
+            if (parsed) parsedSameDay.push(parsed);
+          }
+          if (parsedSameDay.length > 0) {
+            groupEntries = parsedSameDay;
+          }
+        }
+
+        let clientName = "Sin contacto";
+        if (cashItem.clientId) {
+          const clientDoc = await db
+            .collection<Record<string, unknown>>("users")
+            .findOne(buildMongoIdFilter(cashItem.clientId), {
+              projection: { name: 1, surname: 1 },
+            });
+          if (clientDoc) {
+            const full = `${typeof clientDoc.name === "string" ? clientDoc.name : ""} ${
+              typeof clientDoc.surname === "string" ? clientDoc.surname : ""
+            }`.trim();
+            if (full) clientName = full;
+          }
+        }
+
+        const existingBillInfo =
+          groupEntries.find((entry) => entry.billInfo)?.billInfo ?? cashItem.billInfo;
+        const billInfo = {
+          name: clientName,
+          ...existingBillInfo,
+        };
+
+        let billNumber = groupEntries.find((entry) => entry.billNumber)?.billNumber ?? null;
+        if (!billNumber) {
+          billNumber = await allocateNextBillNumber(groupEntries[0]!.user);
+          generatedBillNumbers.add(billNumber);
+        }
+
+        for (const entry of groupEntries) {
+          processedCashIds.add(entry.id);
+          await db
+            .collection("cash")
+            .updateOne(buildMongoIdFilter(entry.id), { $set: { billNumber, billInfo } });
+          updatedEntries += 1;
+        }
+      }
+
+      return adminGenerateBillsResponseSchema.parse({
+        updatedEntries,
+        generatedBills: generatedBillNumbers.size,
+      });
+    })(),
+    "Failed to generate quarterly bills",
+  );
+}
+
+export interface QuarterBillPdfGroup {
+  billNumber: string;
+  dateStr: string;
+  timestampMs: number;
+  centerId: LegacyCenterId;
+  billInfo: {
+    name: string;
+    nif: string;
+    address: string;
+    city: string;
+    cap: string;
+  };
+  items: Array<{
+    description: string;
+    amountEur: number;
+    paymentType: "tarjeta" | "efectivo" | "stripe" | "sabadell";
+  }>;
+}
+
+export interface QuarterBillPdfSummaryCenter {
+  centerId: LegacyCenterId;
+  label: string;
+  fromMs: number;
+  toMs: number;
+  cardEur: number;
+  cashEur: number;
+  onlineEur: number;
+  totalEur: number;
+}
+
+export function loadQuarterBillsForPdf(
+  db: Db,
+  billNumbers: readonly string[],
+): ResultAsync<
+  { bills: QuarterBillPdfGroup[]; summary: QuarterBillPdfSummaryCenter[] },
+  ApiError
+> {
+  return fromMongoPromise(
+    (async () => {
+      const cleaned = Array.from(new Set(billNumbers.map((n) => n.trim()).filter(Boolean)));
+      const numericMatches = cleaned
+        .map((n) => Number(n))
+        .filter((n) => Number.isFinite(n));
+
+      const [centerDocs, cashDocs] = await Promise.all([
+        db.collection<Record<string, unknown>>("centers").find({}).toArray(),
+        db
+          .collection<Record<string, unknown>>("cash")
+          .find({
+            billNumber: {
+              $in: [...cleaned, ...numericMatches],
+            },
+          })
+          .sort({ date: 1 })
+          .toArray(),
+      ]);
+
+      const centerLabelMap = new Map<LegacyCenterId, string>();
+      for (const doc of centerDocs) {
+        const c = normalizeCenterInfo(doc);
+        if (c) centerLabelMap.set(c.id, c.label);
+      }
+
+      const byBillNumber = new Map<string, FinanceCashRow[]>();
+      const allRows: FinanceCashRow[] = [];
+      for (const doc of cashDocs) {
+        const row = normalizeCashRow(doc);
+        if (!row || !row.billNumber) continue;
+        allRows.push(row);
+        const list = byBillNumber.get(row.billNumber) ?? [];
+        list.push(row);
+        byBillNumber.set(row.billNumber, list);
+      }
+
+      const bills: QuarterBillPdfGroup[] = [];
+      for (const billNumber of cleaned) {
+        const rows = byBillNumber.get(billNumber);
+        if (!rows || rows.length === 0) continue;
+        rows.sort((a, b) => a.date - b.date);
+        const first = rows[0]!;
+        const info = rows.find((r) => r.billInfo)?.billInfo;
+
+        bills.push({
+          billNumber,
+          dateStr: getMadridDateParts(first.date).dateStr,
+          timestampMs: first.date,
+          centerId: first.user,
+          billInfo: {
+            name: info?.name?.trim() || "Sin contacto",
+            nif: info?.nif?.trim() || "",
+            address: info?.address?.trim() || "",
+            city: info?.city?.trim() || "",
+            cap: info?.cap?.trim() || "",
+          },
+          items: rows.map((r) => ({
+            description: r.description || "Servicio de belleza",
+            amountEur: roundCurrency(r.amount),
+            paymentType: r.type,
+          })),
+        });
+      }
+
+      bills.sort((a, b) => a.timestampMs - b.timestampMs);
+
+      const summaryMap = new Map<LegacyCenterId, QuarterBillPdfSummaryCenter>();
+      for (const row of allRows) {
+        const existing = summaryMap.get(row.user) ?? {
+          centerId: row.user,
+          label: centerLabelMap.get(row.user) ?? row.user,
+          fromMs: row.date,
+          toMs: row.date,
+          cardEur: 0,
+          cashEur: 0,
+          onlineEur: 0,
+          totalEur: 0,
+        };
+        if (row.date < existing.fromMs) existing.fromMs = row.date;
+        if (row.date > existing.toMs) existing.toMs = row.date;
+        if (row.type === "tarjeta") existing.cardEur = roundCurrency(existing.cardEur + row.amount);
+        else if (row.type === "efectivo")
+          existing.cashEur = roundCurrency(existing.cashEur + row.amount);
+        else existing.onlineEur = roundCurrency(existing.onlineEur + row.amount);
+        existing.totalEur = roundCurrency(
+          existing.cardEur + existing.cashEur + existing.onlineEur,
+        );
+        summaryMap.set(row.user, existing);
+      }
+
+      const summary = Array.from(summaryMap.values()).filter((s) => s.totalEur !== 0);
+      return { bills, summary };
+    })(),
+    "Failed to load bills for quarterly PDF export",
+  );
 }

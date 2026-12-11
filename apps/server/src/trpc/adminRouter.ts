@@ -1,5 +1,6 @@
 import {
   adminFinancePeriodInputSchema,
+  adminGenerateBillsInputSchema,
   adminHolidaySummaryInputSchema,
   adminHourBookInputSchema,
   adminWorktimeSummaryInputSchema,
@@ -55,7 +56,11 @@ import {
   type DesktopAuthMeResponse,
 } from "@in-and-out/domain";
 import { errAsync } from "neverthrow";
-import { listAdminBbvaEntries } from "../repositories/adminFinance.js";
+import {
+  generateAdminQuarterBills,
+  getAdminQuarterPreview,
+  listAdminBbvaEntries,
+} from "../repositories/adminFinance.js";
 import { createDesktopSessionTokenService } from "../auth/desktopSessionToken.js";
 import {
   createAdminBeautyParty,
@@ -1096,6 +1101,32 @@ export const adminRouter = router({
             })
             .run()
             .map(({ bbvaList }) => bbvaList),
+        );
+      }),
+    quarterPreview: desktopAdminProcedure
+      .input(adminFinancePeriodInputSchema)
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "quarterPreview",
+              execute: ({ mongodb }) => getAdminQuarterPreview(mongodb, input),
+            })
+            .run()
+            .map(({ quarterPreview }) => quarterPreview),
+        );
+      }),
+    generateBills: desktopAdminProcedure
+      .input(adminGenerateBillsInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "generatedBills",
+              execute: ({ mongodb }) => generateAdminQuarterBills(mongodb, input),
+            })
+            .run()
+            .map(({ generatedBills }) => generatedBills),
         );
       }),
   }),

@@ -1,12 +1,18 @@
-import { adminBbvaExportInputSchema, type getPinoLogger } from "@in-and-out/domain";
+import {
+  adminBbvaExportInputSchema,
+  adminQuarterBillsPdfInputSchema,
+  type getPinoLogger,
+} from "@in-and-out/domain";
 import type { Context, Hono } from "hono";
 import type { Db } from "mongodb";
 import type { DesktopSessionTokenService } from "../auth/desktopSessionToken.js";
+import { createQuarterBillsPdfBuffer } from "../pdf/createQuarterBillsPdf.js";
 import {
   buildAdminBbvaExportFilename,
   buildAdminBbvaXlsxBuffer,
   importAdminBbvaCsvFiles,
   listAdminBbvaEntries,
+  loadQuarterBillsForPdf,
 } from "../repositories/adminFinance.js";
 import { resolveActiveDesktopSessionUser } from "../repositories/desktopAuth.js";
 
@@ -165,6 +171,59 @@ export function registerAdminFinanceRoutes(
     } catch (error) {
       options.logger.error({ err: error }, "Failed to build BBVA XLSX export");
       return c.json({ error: "No se pudo generar el archivo XLSX." }, 500);
+    }
+  });
+
+  app.post("/api/admin/finance/bills-pdf", async (c) => {
+    const authResult = await requireAdminSession(c, options);
+    if (authResult instanceof Response) return authResult;
+
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: "Expected JSON payload" }, 400);
+    }
+
+    const parsed = adminQuarterBillsPdfInputSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: "Debes indicar al menos un número de factura." }, 400);
+    }
+
+    const loaded = await loadQuarterBillsForPdf(authResult.db, parsed.data.billNumbers);
+    if (loaded.isErr()) {
+      options.logger.error({ err: loaded.error }, "Failed to load quarterly bills for PDF");
+      return c.json({ error: loaded.error.message }, 500);
+    }
+
+    if (loaded.value.bills.length === 0) {
+      return c.json({ error: "No se encontraron facturas para exportar." }, 404);
+    }
+
+    try {
+      const pdfBuffer = await createQuarterBillsPdfBuffer({
+        bills: loaded.value.bills,
+        summary: loaded.value.summary,
+        periodLabel: parsed.data.periodLabel,
+      });
+
+      const safePeriod = (parsed.data.periodLabel ?? "")
+        .replace(/[^a-zA-Z0-9._-]/g, "-")
+        .replace(/-+/g, "-")
+        .replace(/^-|-$/g, "");
+      const filename = safePeriod ? `facturas-${safePeriod}.pdf` : "facturas.pdf";
+
+      return new Response(new Uint8Array(pdfBuffer), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `attachment; filename="${filename}"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    } catch (error) {
+      options.logger.error({ err: error }, "Failed to render quarterly bills PDF");
+      return c.json({ error: "No se pudo generar el PDF de facturas." }, 500);
     }
   });
 }

@@ -3,6 +3,7 @@ import type { AdminBbvaEntry } from "@in-and-out/domain";
 import { createEffect, createMemo, createSignal, For, Match, Switch } from "solid-js";
 import { BbvaExpensesPanel } from "../components/trimestres/BbvaExpensesPanel";
 import { BbvaUploadTab } from "../components/trimestres/BbvaUploadTab";
+import { QuarterBillsTab } from "../components/trimestres/QuarterBillsTab";
 import { QuarterSelectorBar } from "../components/trimestres/QuarterSelectorBar";
 import {
   buildQuarterOptions,
@@ -156,10 +157,17 @@ export function TrimestresPage(props: TrimestresPageProps) {
                   />
                 </Match>
                 <Match when={activeTab() === "facturas"}>
-                  <div class="rounded-xl border border-dashed border-stone-200 bg-stone-50 p-6 text-center text-xs text-stone-500">
-                    Resumen de IVA, emisión de facturas y descarga PDF disponibles en la Milestone
-                    2.
-                  </div>
+                  <QuarterBillsTab
+                    adminClient={props.adminClient}
+                    apiBaseUrl={props.apiBaseUrl}
+                    getBearerToken={props.getBearerToken}
+                    fromMs={period().fromMs}
+                    toMs={period().toMs}
+                    periodLabel={period().periodLabel}
+                    canEmit={selectedIds().length === 1}
+                    refreshNonce={refreshNonce()}
+                    onBillsUpdated={() => setRefreshNonce((n) => n + 1)}
+                  />
                 </Match>
                 <Match when={activeTab() === "beneficios"}>
                   <div class="rounded-xl border border-dashed border-stone-200 bg-stone-50 p-6 text-center text-xs text-stone-500">
