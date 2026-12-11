@@ -3056,4 +3056,92 @@ describe("desktopRouter", () => {
     expect(persisted?.cart).toEqual(["PRD-1"]);
     expect(persisted?.clientId).toBe("");
   });
+
+  it("resolves gift URLs, order IDs, client IDs, raw gift IDs, and unknown codes via orders.resolveQr", async () => {
+    const fakeDb = createDesktopFakeDb();
+    const authSecret = "test-desktop-secret";
+    const sessionTokens = createDesktopSessionTokenService(authSecret);
+
+    const centerSigned = sessionTokens.signSession({
+      sid: "sess-center-qr",
+      userId: "salitre",
+      adminLevel: 0,
+    });
+    await fakeDb.collection("desktop_sessions").insertOne({
+      sid: centerSigned.payload.sid,
+      userId: centerSigned.payload.userId,
+      kind: centerSigned.payload.kind,
+      subject: centerSigned.payload.subject,
+      adminLevel: centerSigned.payload.adminLevel,
+      createdAtMs: centerSigned.payload.iat,
+      expiresAtMs: centerSigned.payload.exp,
+      revokedAtMs: null,
+    });
+
+    const workerSigned = sessionTokens.signSession({
+      sid: "sess-worker-qr",
+      userId: "worker-1",
+      adminLevel: 1,
+    });
+    await fakeDb.collection("desktop_sessions").insertOne({
+      sid: workerSigned.payload.sid,
+      userId: workerSigned.payload.userId,
+      kind: workerSigned.payload.kind,
+      subject: workerSigned.payload.subject,
+      adminLevel: workerSigned.payload.adminLevel,
+      createdAtMs: workerSigned.payload.iat,
+      expiresAtMs: workerSigned.payload.exp,
+      revokedAtMs: null,
+    });
+
+    const centerCaller = createDesktopCaller(fakeDb, {
+      authSecret,
+      desktopSession: centerSigned.payload,
+    });
+    const workerCaller = createDesktopCaller(fakeDb, {
+      authSecret,
+      desktopSession: workerSigned.payload,
+    });
+
+    // Gift URLs (Spanish, English, and center route variants)
+    await expect(
+      centerCaller.orders.resolveQr({
+        code: "https://inandoutbelleza.es/es/mi-tarjeta-regalo/gift-abc-123?ref=pdf",
+      }),
+    ).resolves.toEqual({ kind: "gift", giftId: "gift-abc-123" });
+
+    await expect(
+      centerCaller.orders.resolveQr({
+        code: "https://inandoutbelleza.es/en/my-gift-card/gift-en-456",
+      }),
+    ).resolves.toEqual({ kind: "gift", giftId: "gift-en-456" });
+
+    await expect(
+      centerCaller.orders.resolveQr({
+        code: "https://inandoutbelleza.es/regalos/gift-direct-789",
+      }),
+    ).resolves.toEqual({ kind: "gift", giftId: "gift-direct-789" });
+
+    // Order ID -> resolves to the order's buyer clientId
+    await expect(centerCaller.orders.resolveQr({ code: "order-1" })).resolves.toEqual({
+      kind: "client",
+      clientId: "cli-2",
+    });
+
+    // Client ID -> resolves directly to the client
+    await expect(centerCaller.orders.resolveQr({ code: "cli-1" })).resolves.toEqual({
+      kind: "client",
+      clientId: "cli-1",
+    });
+
+    // Unknown code -> not_found
+    await expect(centerCaller.orders.resolveQr({ code: "unknown-qr-xyz" })).resolves.toEqual({
+      kind: "not_found",
+    });
+
+    // Worker account is forbidden from orders.resolveQr
+    await expect(workerCaller.orders.resolveQr({ code: "cli-1" })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+  });
 });

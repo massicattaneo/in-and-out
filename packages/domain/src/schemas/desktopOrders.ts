@@ -97,3 +97,25 @@ export const desktopConvertOnlineGiftResultSchema = z.object({
   createdBonusIds: z.array(z.string()),
 });
 export type DesktopConvertOnlineGiftResult = z.infer<typeof desktopConvertOnlineGiftResultSchema>;
+
+/** Input for resolving a scanned or manually entered QR code in the center header. */
+export const desktopResolveQrInputSchema = z.object({
+  code: z.string().trim().min(1).max(500),
+});
+export type DesktopResolveQrInput = z.infer<typeof desktopResolveQrInputSchema>;
+
+/** Resolution target for a scanned QR code (online gift, client record, or unrecognized). */
+export const desktopResolveQrResponseSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("gift"),
+    giftId: z.string().min(1),
+  }),
+  z.object({
+    kind: z.literal("client"),
+    clientId: z.string().min(1),
+  }),
+  z.object({
+    kind: z.literal("not_found"),
+  }),
+]);
+export type DesktopResolveQrResponse = z.infer<typeof desktopResolveQrResponseSchema>;

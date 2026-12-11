@@ -15,6 +15,7 @@
     "@in-and-out/domain": "workspace:*",
     "@in-and-out/ui": "workspace:*",
     "@solidjs/router": "catalog:",
+    "jsqr": "^1.4.0",
     "neverthrow": "catalog:",
     "solid-js": "catalog:"
   },

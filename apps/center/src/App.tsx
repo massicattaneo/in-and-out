@@ -10,6 +10,7 @@ import {
   Navigate,
   Route,
   Router,
+  useNavigate,
   type RouteSectionProps,
 } from "@solidjs/router";
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
@@ -22,6 +23,7 @@ import { ClientsPage } from "./pages/ClientsPage";
 import { HomePage } from "./pages/HomePage";
 import { OnlineGiftsPage } from "./pages/OnlineGiftsPage";
 import { OnlineOrdersPage } from "./pages/OnlineOrdersPage";
+import { QrScannerModal } from "./pages/QrScannerModal";
 
 const DESKTOP_TOKEN_KEY = "inout_desktop_bearer_token";
 const OTP_DIGITS = [0, 1, 2, 3, 4, 5] as const;
@@ -270,6 +272,7 @@ export function DesktopApp(props: DesktopAppProps = {}) {
     writeStoredToken(null);
     setAuthState({ authenticated: false, user: null });
     setPendingOrdersCount(0);
+    setQrModalOpen(false);
     setSelectedAccount(null);
     setOtpTargetAccount(null);
     setOtpDigits(["", "", "", "", "", ""]);
@@ -282,6 +285,46 @@ export function DesktopApp(props: DesktopAppProps = {}) {
         error instanceof Error ? error.message : "No se pudo conectar con el servidor desktop",
       );
     }
+  };
+
+  const [qrModalOpen, setQrModalOpen] = createSignal(false);
+
+  const HeaderQrControl = () => {
+    const navigate = useNavigate();
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => setQrModalOpen(true)}
+          aria-label="Escanear QR"
+          title="Escanear código QR"
+          class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.05] px-2.5 py-1.5 text-xs font-medium text-stone-200 transition hover:border-white/25 hover:bg-white/[0.12] hover:text-white"
+        >
+          <svg
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            aria-hidden="true"
+            class="h-3.5 w-3.5"
+          >
+            <path d="M3 3h5v5H3V3Zm1.5 1.5v2h2v-2h-2ZM12 3h5v5h-5V3Zm1.5 1.5v2h2v-2h-2ZM3 12h5v5H3v-5Zm1.5 1.5v2h2v-2h-2ZM12 12h2v2h-2v-2Zm3 0h2v2h-2v-2Zm-3 3h2v2h-2v-2Zm3 0h2v2h-2v-2Z" />
+          </svg>
+          <span>QR</span>
+        </button>
+
+        <QrScannerModal
+          open={qrModalOpen()}
+          desktopClient={desktopClient()}
+          onClose={() => setQrModalOpen(false)}
+          onResolved={(result) => {
+            if (result.kind === "gift") {
+              navigate(`/regalos/${encodeURIComponent(result.giftId)}`);
+            } else {
+              navigate(`/clientes/${encodeURIComponent(result.clientId)}`);
+            }
+          }}
+        />
+      </>
+    );
   };
 
   const renderShell = (routeProps: RouteSectionProps) => (
@@ -357,6 +400,10 @@ export function DesktopApp(props: DesktopAppProps = {}) {
                 </A>
               </Show>
             </nav>
+
+            <Show when={authState()?.user?.kind !== "worker"}>
+              <HeaderQrControl />
+            </Show>
 
             <button
               type="button"

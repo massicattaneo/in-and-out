@@ -31,6 +31,7 @@ import {
   desktopOrderGiftToClientInputSchema,
   desktopOrderTreatmentActionInputSchema,
   desktopPreviewCommunicationInputSchema,
+  desktopResolveQrInputSchema,
   desktopSaveClientBillInputSchema,
   desktopSendClientBillEmailInputSchema,
   desktopSendCommunicationInputSchema,
@@ -113,6 +114,7 @@ import {
   fetchDesktopPendingProductOrders,
   markDesktopOnlineGiftUsed,
   markDesktopOrderProductsSent,
+  resolveDesktopQrCode,
 } from "../repositories/desktopOrders.js";
 import { buildDesktopWorkers, fetchActiveWorkers } from "../repositories/workers.js";
 import { fromMongoPromise } from "./helpers.js";
@@ -935,6 +937,19 @@ export const desktopRouter = router({
             })
             .run()
             .map(({ convertOnlineGiftToBonus }) => convertOnlineGiftToBonus),
+        );
+      }),
+    resolveQr: desktopCenterProcedure
+      .input(desktopResolveQrInputSchema)
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "resolveQr",
+              execute: ({ mongodb }) => resolveDesktopQrCode(mongodb, input),
+            })
+            .run()
+            .map(({ resolveQr }) => resolveQr),
         );
       }),
   }),

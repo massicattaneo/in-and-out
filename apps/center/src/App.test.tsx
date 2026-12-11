@@ -1190,6 +1190,24 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
             },
           ),
         },
+        resolveQr: {
+          query: vi.fn(async ({ code }: { code: string }) => {
+            const trimmed = code.trim();
+            const giftMatch = trimmed.match(
+              /(?:mi-tarjeta-regalo|my-gift-card|regalos)\/([^/?#]+)/i,
+            );
+            if (giftMatch?.[1]) {
+              return { kind: "gift" as const, giftId: giftMatch[1] };
+            }
+            if (trimmed === "ord-1" || trimmed === "cli-2") {
+              return { kind: "client" as const, clientId: "cli-2" };
+            }
+            if (trimmed === "cli-1") {
+              return { kind: "client" as const, clientId: "cli-1" };
+            }
+            return { kind: "not_found" as const };
+          }),
+        },
       };
     })(),
   } as unknown as DesktopApiClient;
@@ -2207,5 +2225,70 @@ describe("DesktopApp", () => {
 
     const movements = screen.getByRole("region", { name: "Movimientos de caja" });
     await expect.element(movements.getByText("Crema Hidratante")).toBeVisible();
+  });
+
+  it("opens QrScannerModal from header, shows error on unknown code, and navigates on gift and client codes", async () => {
+    await page.viewport(1280, 800);
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[0]!,
+    });
+
+    const screen = render(() => <DesktopApp desktopClient={desktopClient} initialUrl="/" />);
+
+    const qrButton = screen.getByRole("button", { name: "Escanear QR" });
+    await expect.element(qrButton).toBeVisible();
+    await qrButton.click();
+
+    const dialog = screen.getByRole("dialog");
+    await expect.element(dialog).toBeVisible();
+    await expect.element(dialog.getByText("Escanear código QR")).toBeVisible();
+
+    const input = dialog.getByLabelText("O pega / escanea el código aquí");
+
+    // 1. Unknown code displays inline error without closing the modal
+    await input.fill("codigo-invalido-999");
+    await dialog.getByRole("button", { name: "Buscar" }).click();
+    await expect.element(dialog.getByRole("alert")).toHaveTextContent("Código QR no reconocido");
+    expect(desktopClient.orders.resolveQr.query).toHaveBeenCalledWith({
+      code: "codigo-invalido-999",
+    });
+
+    // 2. Gift URL resolves and navigates to /regalos/:giftId
+    await input.fill("https://inandoutbelleza.es/es/mi-tarjeta-regalo/ord-gift-1-0");
+    await dialog.getByRole("button", { name: "Buscar" }).click();
+
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("heading", { name: "Regalo para Paula Sánchez" }))
+      .toBeVisible();
+
+    // 3. Order ID resolves and navigates to /clientes/:clientId
+    await qrButton.click();
+    const secondDialog = screen.getByRole("dialog");
+    await expect.element(secondDialog).toBeVisible();
+    await secondDialog.getByLabelText("O pega / escanea el código aquí").fill("ord-1");
+    await secondDialog.getByRole("button", { name: "Buscar" }).click();
+
+    await expect.element(secondDialog).not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("region", { name: "Información básica del cliente" }))
+      .toBeVisible();
+    await expect.element(screen.getByText("lucia@example.com")).toBeVisible();
+  });
+
+  it("hides header QR button for worker accounts", async () => {
+    await page.viewport(1280, 800);
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[2]!,
+    });
+
+    const screen = render(() => <DesktopApp desktopClient={desktopClient} initialUrl="/" />);
+
+    await expect.element(screen.getByRole("link", { name: "Citas" })).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Escanear QR" }))
+      .not.toBeInTheDocument();
   });
 });
