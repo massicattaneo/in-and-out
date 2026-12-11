@@ -1,10 +1,12 @@
 import {
   adminBenefitsInputSchema,
+  adminDemandHeatmapInputSchema,
   adminFinancePeriodInputSchema,
   adminGenerateBillsInputSchema,
   adminHolidaySummaryInputSchema,
   adminHourBookInputSchema,
   adminQuarterComparisonInputSchema,
+  adminStatisticsOverviewInputSchema,
   adminWorktimeSummaryInputSchema,
   apiError,
   cloneAdminCalendarInputSchema,
@@ -134,6 +136,10 @@ import {
   getAdminHourBook,
   getAdminWorktimeSummary,
 } from "../repositories/adminHr.js";
+import {
+  getAdminDemandHeatmap,
+  getAdminStatisticsOverview,
+} from "../repositories/adminStatistics.js";
 import { getAdminSettings, updateAdminSettings } from "../repositories/adminSettings.js";
 import {
   createWorkerHoliday,
@@ -1157,6 +1163,42 @@ export const adminRouter = router({
             })
             .run()
             .map(({ quarterComparison }) => quarterComparison),
+        );
+      }),
+  }),
+  statistics: router({
+    overview: desktopAdminProcedure
+      .input(adminStatisticsOverviewInputSchema)
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "statisticsOverview",
+              execute: ({ mongodb }) =>
+                fromMongoPromise(
+                  getAdminStatisticsOverview(mongodb, input),
+                  "Failed to load statistics overview",
+                ),
+            })
+            .run()
+            .map(({ statisticsOverview }) => statisticsOverview),
+        );
+      }),
+    demandHeatmap: desktopAdminProcedure
+      .input(adminDemandHeatmapInputSchema)
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "demandHeatmap",
+              execute: ({ mongodb }) =>
+                fromMongoPromise(
+                  getAdminDemandHeatmap(mongodb, input),
+                  "Failed to load demand heatmap",
+                ),
+            })
+            .run()
+            .map(({ demandHeatmap }) => demandHeatmap),
         );
       }),
   }),

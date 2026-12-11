@@ -23,6 +23,7 @@ import { CierresPage } from "./pages/CierresPage";
 import { CitasRapidasPage } from "./pages/CitasRapidasPage";
 import { EmpleadosPage } from "./pages/EmpleadosPage";
 import { EquiposPage } from "./pages/EquiposPage";
+import { EstadisticasPage } from "./pages/EstadisticasPage";
 import { HomePage } from "./pages/HomePage";
 import { NovedadesPage } from "./pages/NovedadesPage";
 import { ProductosPage } from "./pages/ProductosPage";
@@ -118,7 +119,10 @@ export function AdminApp(props: AdminAppProps = {}) {
     },
     {
       label: "Finanzas",
-      items: [{ href: "/trimestres", label: "Trimestres" }],
+      items: [
+        { href: "/trimestres", label: "Trimestres" },
+        { href: "/estadisticas", label: "Estadísticas" },
+      ],
     },
     {
       label: "Equipo",
@@ -770,6 +774,7 @@ export function AdminApp(props: AdminAppProps = {}) {
       getBearerToken={() => bearerToken()}
     />
   );
+  const EstadisticasShell = () => <EstadisticasPage adminClient={adminClient()} />;
   const EmpleadosShell = () => (
     <EmpleadosPage
       adminClient={adminClient()}
@@ -824,6 +829,7 @@ export function AdminApp(props: AdminAppProps = {}) {
     <>
       <Route path="/" component={HomeShell} />
       <Route path="/trimestres" component={TrimestresShell} />
+      <Route path="/estadisticas" component={EstadisticasShell} />
       <Route path="/empleados" component={EmpleadosShell} />
       <Route path="/cierres" component={CierresShell} />
       <Route path="/calendario" component={CalendarioShell} />

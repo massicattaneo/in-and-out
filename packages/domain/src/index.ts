@@ -41,6 +41,7 @@ export * from "./schemas/adminCatalog.js";
 export * from "./schemas/adminClosures.js";
 export * from "./schemas/adminFinance.js";
 export * from "./schemas/adminHr.js";
+export * from "./schemas/adminStatistics.js";
 export * from "./schemas/adminStudio.js";
 export * from "./schemas/adminWorkerHolidays.js";
 export * from "./schemas/adminWorkers.js";

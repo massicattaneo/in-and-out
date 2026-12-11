@@ -34,7 +34,7 @@ Audit of all `adminLevel: 2` (`maxi`, `carmen`) pages and capabilities in the le
 | `/es/adjustes/` | `SettingsPage` — migrato in 11 pagine separate con voce nella header (`/ajustes`, `/centros`, `/calendario`, `/equipos`, `/citas-rapidas`, `/tratamientos`, `/productos`, `/bonos`, `/beauty-parties`, `/promociones`, `/novedades`; `Empleados` in `/empleados`). Vedi [admin-ajustes-plan.md](./admin-ajustes-plan.md) | ✅ Completed | **Phase 2 & 3** |
 | `/es/empleados/` | `AdminWorkersPage` — split into **`/empleados`** (Worker CRUD from legacy Settings, `workerHolidays` ledger & Holidays/Sick Leave, Horas y Rendimiento KPIs + real Libro Firmas PDF, Multi-PDF Split & Email) and **`/cierres`** (Center Bank Holidays & Closures) | ✅ Completed | **Phase 4** |
 | `/es/trimestres/` | `QuarterBillingPage` — Multi-quarter selector, BBVA CSV upload, BBVA expense review + `.xlsx` export, Quarterly VAT/Bills preview & batch emission, Benefits per center, Quarter-over-quarter comparison. Vedi [admin-trimestres-plan.md](./admin-trimestres-plan.md) | ✅ Completed | **Phase 5** |
-| `/es/estaditicas/` | `StatisticsPage` — Treatments by day-of-week & hour bar chart (filtered by treatment & worker) | Pending | **Phase 6** |
+| `/es/estaditicas/` | `StatisticsPage` — Reimagined as full Business Intelligence dashboard (`/estadisticas`): Executive KPIs & YoY/period trends, Day×Hour Demand Heatmap with smart insights, Services `€/h` profitability & retail/bonuses ranking, Client retention & at-risk win-back list | ✅ Completed | **Phase 6** |
 | `/es/gestoria/` | `ManagementPage` — Read/export subset of `QuarterBillingPage` (`BillsReview` + `QuarterPreview`) for external accountant | Optional / TBD | **Phase 7 (TBD)** |
 | `/es/nube/` | `CloudPage` — Storage/FTP file manager (`StorageModule.ts`) | Optional / TBD | **Phase 7 (TBD)** |
 | `/es/whatsapp/` | `WhatsappPage` — Legacy WhatsApp Web integration (`WhatsappModule.ts`) | Optional / TBD | **Phase 7 (TBD)** |
@@ -198,17 +198,17 @@ _(Note: legacy `SettingsWorkers` tab is consolidated into `/empleados` in Phase 
 
 ---
 
-### Phase 6 — Statistics (`/estadisticas`)
-**Goal:** Port `StatisticsPage` and establish a clean charting foundation in `apps/admin`.
+### Phase 6 — Statistics (`/estadisticas`) ✅ _(Completed)_
+**Goal:** Reimagine legacy `StatisticsPage` into an executive Business Intelligence dashboard with interactive SVG visualizations and actionable insights.
 
 #### Features
-1. **Tratamientos por Fecha (`TreatmentChart`):**
-   - MongoDB aggregation of completed/booked treatments grouped by day of week (Mon–Fri) and hour of day.
-   - Multi-select filters for **Treatments** and **Workers**.
-   - Interactive bar chart (lightweight SolidJS-compatible chart library or clean SVG/Canvas chart).
+1. **Resumen y Tendencias:** 6 KPI hero cards with previous-period deltas (Ingresos, Ticket Medio, Citas, Reserva Online %, Clientas Únicas, Antelación Media), interactive SVG area/line trend chart (auto daily/weekly/monthly), Rendimiento por Centro, and Payment Mix SVG donut chart.
+2. **Mapa de Demanda:** Interactive Day-of-Week × Hour thermal heatmap matrix with multi-select Empleadas & Tratamientos filters, `Citas` / `Horas` toggle, row/column totals, and auto-detected insights (Hora Punta, Franja Valle / Oportunidad Promo, Día Más Fuerte).
+3. **Servicios y Catálogo:** Categories & sortable treatments ranking with cabin profitability (`€/hora`), plus Top Productos & Top Bonos vendidos.
+4. **Clientas y Fidelización:** Retention KPIs, client segmentation bar (VIP / Recurrentes / 1ª visita / En riesgo), Top 15 clientas, and actionable win-back list of habitual clients absent 60–180 days.
 
 #### Backend (`/trpc-admin`)
-- `statistics.dailyTreatments` (porting `apps/server/src/app/statistics/daily-treatments.ts`).
+- `statistics.overview` & `statistics.demandHeatmap` (`apps/server/src/repositories/adminStatistics.ts`).
 
 ---
 
