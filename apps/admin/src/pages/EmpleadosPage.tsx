@@ -2,6 +2,7 @@ import type { AdminApiClient } from "@in-and-out/api-client";
 import { createSignal, For, Match, Switch } from "solid-js";
 import { HolidaysTab } from "../components/empleados/HolidaysTab";
 import { WorkersTab } from "../components/empleados/WorkersTab";
+import { WorktimeTab } from "../components/empleados/WorktimeTab";
 
 export interface EmpleadosPageProps {
   adminClient: AdminApiClient;
@@ -91,13 +92,11 @@ export function EmpleadosPage(props: EmpleadosPageProps) {
           </Match>
 
           <Match when={activeTab() === "horas"}>
-            <div class="rounded-2xl border border-stone-200/90 bg-white p-8 text-center shadow-xs">
-              <h2 class="text-sm font-semibold text-stone-900">Horas y Rendimiento</h2>
-              <p class="mt-1 text-xs text-stone-500">
-                Próximamente: contribución por trabajador, rendimiento por centro y Libro Firmas
-                PDF.
-              </p>
-            </div>
+            <WorktimeTab
+              adminClient={props.adminClient}
+              apiBaseUrl={props.apiBaseUrl}
+              getBearerToken={props.getBearerToken}
+            />
           </Match>
 
           <Match when={activeTab() === "documentos"}>

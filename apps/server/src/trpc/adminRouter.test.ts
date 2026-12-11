@@ -72,6 +72,12 @@ function createInMemoryAdminDb() {
       if (expected && typeof expected === "object" && "$ne" in expected) {
         return doc[key] !== (expected as { $ne: unknown }).$ne;
       }
+      if (expected && typeof expected === "object" && ("$gte" in expected || "$lte" in expected)) {
+        const num = Number(doc[key]);
+        if ("$gte" in expected && num < Number((expected as { $gte: unknown }).$gte)) return false;
+        if ("$lte" in expected && num > Number((expected as { $lte: unknown }).$lte)) return false;
+        return true;
+      }
       if (expected && typeof expected === "object" && "$gt" in expected) {
         return Number(doc[key]) > Number((expected as { $gt: unknown }).$gt);
       }
@@ -554,5 +560,155 @@ describe("adminRouter (/trpc-admin)", () => {
       asOfDate: "2027-01-10",
     });
     expect(summary2027.workers[0]?.allocatedDays).toBe(44); // 22 annual + 22 remaining from 2026
+  });
+
+  it("computes worktimeSummary KPIs, hourBook entries, and generates Libro Firmas PDF over HTTP", async () => {
+    const { db } = createInMemoryAdminDb();
+    const secret = "test-admin-secret-32-characters!!";
+    const tokenService = createDesktopSessionTokenService(secret);
+    let sentCode = "";
+    const mailer: AuthMailer = {
+      isConfigured: true,
+      sendEmail: vi.fn(async (payload) => {
+        const match = payload.text.match(/\b(\d{6})\b/);
+        if (match?.[1]) sentCode = match[1];
+      }),
+    };
+
+    // Seed worktime: 9h worked on 2026-05-04 (overtime > 8h) and 1 pending on 2026-05-05
+    await db.collection<Record<string, unknown> & { _id: string }>("worktime").insertOne({
+      _id: "wt-1",
+      status: "worked",
+      created: Date.UTC(2026, 4, 4, 8, 0, 0),
+      from: Date.UTC(2026, 4, 4, 8, 0, 0), // 10:00 Madrid
+      to: Date.UTC(2026, 4, 4, 17, 0, 0), // 19:00 Madrid (9h)
+      workerIndex: 1,
+      centerIndex: 0,
+    });
+    await db.collection<Record<string, unknown> & { _id: string }>("worktime").insertOne({
+      _id: "wt-2",
+      status: "pending",
+      created: Date.UTC(2026, 4, 5, 8, 0, 0),
+      from: Date.UTC(2026, 4, 5, 8, 0, 0),
+      to: Date.UTC(2026, 4, 5, 14, 0, 0),
+      workerIndex: 1,
+      centerIndex: 0,
+    });
+
+    // Seed 2 bookings totaling 4.5h -> 50% occupancy over 9h worked
+    await db.collection<Record<string, unknown> & { _id: string }>("bookings").insertOne({
+      _id: "bk-1",
+      workerId: "WRK-1",
+      summary: "Facial",
+      start: Date.UTC(2026, 4, 4, 9, 0, 0),
+      end: Date.UTC(2026, 4, 4, 11, 30, 0), // 2.5h
+      duration: 150,
+      label: "Ana",
+      processId: 1,
+      clientId: "cli-1",
+      treatments: ["TRT-1"],
+      email: "ana@example.com",
+      blockedWith: 0,
+      reminderSent: "",
+      created: Date.UTC(2026, 4, 1),
+    });
+    await db.collection<Record<string, unknown> & { _id: string }>("bookings").insertOne({
+      _id: "bk-2",
+      workerId: "WRK-1",
+      summary: "Manicura",
+      start: Date.UTC(2026, 4, 4, 12, 0, 0),
+      end: Date.UTC(2026, 4, 4, 14, 0, 0), // 2.0h
+      duration: 120,
+      label: "Lucía",
+      processId: 1,
+      clientId: "cli-2",
+      treatments: ["TRT-2"],
+      email: "lucia@example.com",
+      blockedWith: 0,
+      reminderSent: "",
+      created: Date.UTC(2026, 4, 1),
+    });
+
+    // Seed cash revenue: 450€ at salitre -> 50€/h worked
+    await db.collection<Record<string, unknown> & { _id: string }>("cash").insertOne({
+      _id: "cash-1",
+      amount: 450,
+      clientId: "cli-1",
+      date: Date.UTC(2026, 4, 4, 11, 30, 0),
+      description: "Facial",
+      type: "tarjeta",
+      user: "salitre",
+      cart: ["TRT-1"],
+    });
+
+    const loginCaller = createAdminCaller(db, {
+      mailer,
+      authSecret: secret,
+      desktopSessionTokens: tokenService,
+    });
+    await loginCaller.auth.requestOtp({ userId: "maxi" });
+    const verifyRes = await loginCaller.auth.verifyOtp({ userId: "maxi", code: sentCode });
+    const sessionPayload = tokenService.verifyToken(verifyRes.token);
+
+    const authedCaller = createAdminCaller(db, {
+      authSecret: secret,
+      desktopSessionTokens: tokenService,
+      desktopSession: sessionPayload,
+    });
+
+    const summary = await authedCaller.hr.worktimeSummary({
+      fromDate: "2026-05-01",
+      toDate: "2026-05-31",
+    });
+
+    expect(summary.kpis.totalWorkedHours).toBe(9);
+    // 4.5h booked / (9h worked + 6h pending) = 30%
+    expect(summary.kpis.occupancyRate).toBe(30);
+    expect(summary.kpis.revenueEur).toBe(450);
+    // 450€ / (9h worked + 6h pending) = 30€/h
+    expect(summary.kpis.eurPerWorkerHour).toBe(30);
+    expect(summary.kpis.overtimeDays).toBe(1);
+    expect(summary.kpis.pendingDays).toBe(1);
+    expect(summary.kpis.totalAppointments).toBe(2);
+    expect(summary.kpis.uniqueClients).toBe(2);
+
+    const elena = summary.workers.find((w) => w.workerIndex === 1)!;
+    expect(elena.hours).toBe(9);
+    expect(elena.bookedHours).toBe(4.5);
+    expect(elena.occupancyRate).toBe(30);
+    expect(elena.overtimeDays).toBe(1);
+    expect(elena.overtimeHours).toBe(1);
+    expect(elena.pendingDays).toBe(1);
+
+    const salitre = summary.centers.find((c) => c.centerIndex === 0)!;
+    expect(salitre.revenueEur).toBe(450);
+    expect(salitre.eurPerWorkerHour).toBe(30);
+    expect(salitre.eurPerOpenHour).toBe(30);
+
+    const hourBook = await authedCaller.hr.hourBook({
+      fromDate: "2026-05-01",
+      toDate: "2026-05-31",
+    });
+    expect(hourBook.workers).toHaveLength(1);
+    expect(hourBook.workers[0]?.totalHours).toBe(9);
+    expect(hourBook.workers[0]?.pendingDays).toBe(1);
+    expect(hourBook.workers[0]?.entries).toHaveLength(2);
+    expect(hourBook.workers[0]?.entries[0]?.overtime).toBe(true);
+
+    // HTTP PDF route checks
+    const app = createApp({ db, authSecret: secret, desktopSessionTokens: tokenService });
+    const unauthPdf = await app.request(
+      "http://localhost:4000/api/admin/worker-hour-book?from=2026-05-01&to=2026-05-31",
+    );
+    expect(unauthPdf.status).toBe(401);
+
+    const pdfRes = await app.request(
+      "http://localhost:4000/api/admin/worker-hour-book?from=2026-05-01&to=2026-05-31",
+      { headers: { Authorization: `Bearer ${verifyRes.token}` } },
+    );
+    expect(pdfRes.status).toBe(200);
+    expect(pdfRes.headers.get("content-type")).toBe("application/pdf");
+    const pdfBytes = new Uint8Array(await pdfRes.arrayBuffer());
+    expect(Buffer.from(pdfBytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
   });
 });

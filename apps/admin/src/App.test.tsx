@@ -336,6 +336,100 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
       holidaySummary: {
         query: vi.fn(async () => holidaySummary),
       },
+      worktimeSummary: {
+        query: vi.fn(async (input: { fromDate: string; toDate: string }) => ({
+          fromDate: input.fromDate,
+          toDate: input.toDate,
+          previousFromDate: "2026-04-01",
+          previousToDate: "2026-04-30",
+          totalWorkerHours: 160,
+          kpis: {
+            occupancyRate: 81.5,
+            occupancyDeltaPts: 4.2,
+            revenueEur: 8400,
+            eurPerWorkerHour: 52.5,
+            eurPerWorkerHourDeltaPct: 6.1,
+            totalWorkedHours: 160,
+            totalPlannedHours: 162,
+            pendingDays: 1,
+            overtimeDays: 2,
+            totalAppointments: 190,
+            uniqueClients: 142,
+            avgAppointmentMinutes: 41,
+            appointmentsDeltaPct: 5.5,
+          },
+          centersList: [
+            { id: "salitre", index: 0, label: "SALITRE" },
+            { id: "teatinos", index: 1, label: "TEATINOS" },
+          ],
+          workers: [
+            {
+              workerId: "1",
+              workerIndex: 1,
+              workerLabel: "Elena",
+              workerFullName: "Elena Ruiz",
+              deleted: false,
+              hours: 160,
+              plannedHours: 162,
+              hoursDelta: -2,
+              percentage: 100,
+              bookedHours: 130.4,
+              occupancyRate: 81.5,
+              appointmentsCount: 190,
+              uniqueClientsCount: 142,
+              avgAppointmentMinutes: 41,
+              overtimeDays: 2,
+              overtimeHours: 1.5,
+              pendingDays: 1,
+              sickLeaveDays: 0,
+            },
+          ],
+          centers: [
+            {
+              centerId: "salitre",
+              centerIndex: 0,
+              centerLabel: "SALITRE",
+              revenueEur: 8400,
+              openHours: 180,
+              workerHours: 160,
+              bookedHours: 130.4,
+              occupancyRate: 81.5,
+              eurPerOpenHour: 46.67,
+              eurPerWorkerHour: 52.5,
+              appointmentsCount: 190,
+            },
+          ],
+        })),
+      },
+      hourBook: {
+        query: vi.fn(async (input: { fromDate: string; toDate: string }) => ({
+          fromDate: input.fromDate,
+          toDate: input.toDate,
+          workers: [
+            {
+              workerIndex: 1,
+              workerLabel: "Elena",
+              workerFullName: "Elena Ruiz",
+              totalHours: 9,
+              pendingDays: 1,
+              entries: [
+                {
+                  date: "2026-05-04",
+                  workerIndex: 1,
+                  centerIndex: 0,
+                  centerLabel: "SALITRE",
+                  fromLabel: "10:00",
+                  toLabel: "19:00",
+                  hours: 9,
+                  status: "worked" as const,
+                  overtime: true,
+                  note: null,
+                },
+              ],
+            },
+          ],
+        })),
+      },
     },
     workers: {
       list: {
@@ -541,5 +635,35 @@ describe("AdminApp", () => {
       .element(screen.getByRole("dialog", { name: "Calendario de Vacaciones" }))
       .toBeVisible();
     await screen.getByRole("button", { name: "Cerrar" }).click();
+  });
+
+  it("displays KPIs, worker performance, center stats, and Libro de Firmas in Horas y Rendimiento tab", async () => {
+    const adminClient = createMockAdminClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[1]!,
+    });
+    const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/empleados" />);
+
+    await screen.getByRole("tab", { name: "Horas y Rendimiento" }).click();
+    await expect.element(screen.getByText("Ocupación en cabina").first()).toBeVisible();
+    await expect.element(screen.getByText("81.5%")).toBeVisible();
+    await expect.element(screen.getByText("Rendimiento por empleada")).toBeVisible();
+    await expect.element(screen.getByText("Rendimiento por centro")).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Descargar PDF Libro Firmas" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "PDF", exact: true }))
+      .toBeVisible();
+
+    // Switching center and preset preserves selection and triggers filtered queries
+    const centerSelect = screen.getByLabelText("Filtrar por centro");
+    await centerSelect.selectOptions("0");
+    await expect.element(centerSelect).toHaveValue("0");
+    await screen.getByRole("button", { name: "Mes anterior" }).click();
+    await expect.element(centerSelect).toHaveValue("0");
+    expect(adminClient.hr.worktimeSummary.query).toHaveBeenCalledWith(
+      expect.objectContaining({ centerIndex: 0 }),
+    );
   });
 });

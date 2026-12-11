@@ -1,5 +1,7 @@
 import {
   adminHolidaySummaryInputSchema,
+  adminHourBookInputSchema,
+  adminWorktimeSummaryInputSchema,
   apiError,
   createAdminWorkerInputSchema,
   createCenterClosureInputSchema,
@@ -30,7 +32,11 @@ import {
   listAdminClosures,
   updateHolidayStatus,
 } from "../repositories/adminClosures.js";
-import { getAdminHolidaySummary } from "../repositories/adminHr.js";
+import {
+  getAdminHolidaySummary,
+  getAdminHourBook,
+  getAdminWorktimeSummary,
+} from "../repositories/adminHr.js";
 import {
   createWorkerHoliday,
   deleteWorkerHoliday,
@@ -415,6 +421,35 @@ export const adminRouter = router({
             .map(({ holidaySummary }) => holidaySummary),
         );
       }),
+    worktimeSummary: desktopAdminProcedure
+      .input(adminWorktimeSummaryInputSchema)
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "worktimeSummary",
+              execute: ({ mongodb }) =>
+                fromMongoPromise(
+                  getAdminWorktimeSummary(mongodb, input),
+                  "Failed to load worktime summary",
+                ),
+            })
+            .run()
+            .map(({ worktimeSummary }) => worktimeSummary),
+        );
+      }),
+    hourBook: desktopAdminProcedure.input(adminHourBookInputSchema).query(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "hourBook",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(getAdminHourBook(mongodb, input), "Failed to load hour book"),
+          })
+          .run()
+          .map(({ hourBook }) => hourBook),
+      );
+    }),
   }),
 });
 

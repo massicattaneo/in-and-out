@@ -60,6 +60,7 @@ export const adminWorktimeSummaryInputSchema = z
   .object({
     fromDate: isoDateSchema,
     toDate: isoDateSchema,
+    centerIndex: z.number().int().optional(),
   })
   .refine((data) => data.toDate >= data.fromDate, {
     message: "La fecha final debe ser igual o posterior a la fecha inicial",
@@ -67,30 +68,75 @@ export const adminWorktimeSummaryInputSchema = z
   });
 export type AdminWorktimeSummaryInput = z.infer<typeof adminWorktimeSummaryInputSchema>;
 
+export const adminWorktimeCenterOptionSchema = z.object({
+  id: z.string().min(1),
+  index: z.number().int(),
+  label: z.string(),
+});
+export type AdminWorktimeCenterOption = z.infer<typeof adminWorktimeCenterOptionSchema>;
+
+export const adminWorktimeKpisSchema = z.object({
+  occupancyRate: z.number(),
+  occupancyDeltaPts: z.number().nullable(),
+  revenueEur: z.number(),
+  eurPerWorkerHour: z.number(),
+  eurPerWorkerHourDeltaPct: z.number().nullable(),
+  totalWorkedHours: z.number(),
+  totalPlannedHours: z.number(),
+  pendingDays: z.number().int(),
+  overtimeDays: z.number().int(),
+  totalAppointments: z.number().int(),
+  uniqueClients: z.number().int(),
+  avgAppointmentMinutes: z.number(),
+  appointmentsDeltaPct: z.number().nullable(),
+});
+export type AdminWorktimeKpis = z.infer<typeof adminWorktimeKpisSchema>;
+
 export const adminWorktimeWorkerContributionSchema = z.object({
+  workerId: z.string(),
   workerIndex: z.number().int(),
   workerLabel: z.string(),
+  workerFullName: z.string(),
   deleted: z.boolean(),
   hours: z.number(),
+  plannedHours: z.number(),
+  hoursDelta: z.number(),
   percentage: z.number(),
+  bookedHours: z.number(),
+  occupancyRate: z.number(),
+  appointmentsCount: z.number().int(),
+  uniqueClientsCount: z.number().int(),
+  avgAppointmentMinutes: z.number(),
+  overtimeDays: z.number().int(),
+  overtimeHours: z.number(),
+  pendingDays: z.number().int(),
+  sickLeaveDays: z.number().int(),
 });
 export type AdminWorktimeWorkerContribution = z.infer<typeof adminWorktimeWorkerContributionSchema>;
 
 export const adminWorktimeCenterPerformanceSchema = z.object({
+  centerId: z.string(),
   centerIndex: z.number().int(),
   centerLabel: z.string(),
   revenueEur: z.number(),
   openHours: z.number(),
   workerHours: z.number(),
+  bookedHours: z.number(),
+  occupancyRate: z.number(),
   eurPerOpenHour: z.number(),
   eurPerWorkerHour: z.number(),
+  appointmentsCount: z.number().int(),
 });
 export type AdminWorktimeCenterPerformance = z.infer<typeof adminWorktimeCenterPerformanceSchema>;
 
 export const adminWorktimeSummaryOutputSchema = z.object({
   fromDate: isoDateSchema,
   toDate: isoDateSchema,
+  previousFromDate: isoDateSchema,
+  previousToDate: isoDateSchema,
   totalWorkerHours: z.number(),
+  kpis: adminWorktimeKpisSchema,
+  centersList: z.array(adminWorktimeCenterOptionSchema),
   workers: z.array(adminWorktimeWorkerContributionSchema),
   centers: z.array(adminWorktimeCenterPerformanceSchema),
 });
