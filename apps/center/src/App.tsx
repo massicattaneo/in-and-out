@@ -18,6 +18,7 @@ import { AppointmentDetailPage } from "./pages/AppointmentDetailPage";
 import { AppointmentsPage } from "./pages/AppointmentsPage";
 import { ClientsPage } from "./pages/ClientsPage";
 import { HomePage } from "./pages/HomePage";
+import { OnlineOrdersPage } from "./pages/OnlineOrdersPage";
 
 const DESKTOP_TOKEN_KEY = "inout_desktop_bearer_token";
 const OTP_DIGITS = [0, 1, 2, 3, 4, 5] as const;
@@ -299,6 +300,14 @@ export function DesktopApp(props: DesktopAppProps = {}) {
                   class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
                 >
                   Caja
+                </A>
+                <A
+                  href="/pedidos"
+                  activeClass="bg-white/15 text-white"
+                  inactiveClass="text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
+                  class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
+                >
+                  Pedidos
                 </A>
               </Show>
             </nav>
@@ -595,6 +604,11 @@ export function DesktopApp(props: DesktopAppProps = {}) {
       <CashPage desktopClient={desktopClient()} />
     </Show>
   );
+  const OnlineOrdersShell = () => (
+    <Show when={authState()?.user?.kind !== "worker"} fallback={<Navigate href="/" />}>
+      <OnlineOrdersPage desktopClient={desktopClient()} />
+    </Show>
+  );
 
   const renderRoutes = () => (
     <>
@@ -606,6 +620,7 @@ export function DesktopApp(props: DesktopAppProps = {}) {
         <Route path="/:id" component={() => null} />
       </Route>
       <Route path="/caja" component={CashShell} />
+      <Route path="/pedidos" component={OnlineOrdersShell} />
       <Route path="*" component={() => <Navigate href="/" />} />
     </>
   );

@@ -22,6 +22,7 @@ import {
   desktopClientSellBonusInputSchema,
   desktopClientUpdateInputSchema,
   desktopClientsPageInputSchema,
+  desktopMarkOrderProductsSentInputSchema,
   desktopOrderCartItemActionInputSchema,
   desktopOrderGiftToClientInputSchema,
   desktopOrderTreatmentActionInputSchema,
@@ -85,6 +86,10 @@ import {
   updateDesktopBooking,
   upsertDesktopCalendarException,
 } from "../repositories/desktopBookings.js";
+import {
+  fetchDesktopPendingProductOrders,
+  markDesktopOrderProductsSent,
+} from "../repositories/desktopOrders.js";
 import { buildDesktopWorkers, fetchActiveWorkers } from "../repositories/workers.js";
 import { fromMongoPromise } from "./helpers.js";
 import { desktopCenterProcedure, desktopStaffProcedure, publicProcedure, router } from "./trpc.js";
@@ -725,6 +730,32 @@ export const desktopRouter = router({
             })
             .run()
             .map(({ deleteCash }) => deleteCash),
+        );
+      }),
+  }),
+  orders: router({
+    pendingProducts: desktopCenterProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "pendingProductOrders",
+            execute: ({ mongodb }) => fetchDesktopPendingProductOrders(mongodb),
+          })
+          .run()
+          .map(({ pendingProductOrders }) => pendingProductOrders),
+      );
+    }),
+    markProductsSent: desktopCenterProcedure
+      .input(desktopMarkOrderProductsSentInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "markOrderProductsSent",
+              execute: ({ mongodb }) => markDesktopOrderProductsSent(mongodb, input),
+            })
+            .run()
+            .map(({ markOrderProductsSent }) => markOrderProductsSent),
         );
       }),
   }),

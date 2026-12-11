@@ -19,6 +19,7 @@ import {
   type DesktopClientSummary,
   type DesktopClientUpdateInput,
   type DesktopClientWorkspaceResponse,
+  type DesktopPendingProductOrder,
   type DesktopTodayBookingsResponse,
   type DesktopUser,
 } from "@in-and-out/domain";
@@ -935,6 +936,51 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
         },
       };
     })(),
+    orders: (() => {
+      let pendingOrders: DesktopPendingProductOrder[] = [
+        {
+          orderId: "ord-1",
+          timestamp: Date.UTC(2026, 11, 1, 10, 0, 0),
+          amountEur: 89.5,
+          pendingProductCount: 2,
+          client: {
+            id: "cli-2",
+            name: "Lucia",
+            surname: "Garcia",
+            email: "lucia@example.com",
+          },
+          products: [
+            {
+              productId: "PRD-10",
+              title: "Sérum Vitamina C",
+              productQuantity: "30ml",
+              count: 2,
+            },
+          ],
+          sendTo: {
+            name: "Marta Ruiz",
+            address: "Calle Larios 4",
+            cap: "29005",
+            city: "Málaga",
+            tel: "600222333",
+            isGift: true,
+          },
+        },
+      ];
+
+      return {
+        pendingProducts: {
+          query: vi.fn(async () => pendingOrders.map((o) => ({ ...o }))),
+        },
+        markProductsSent: {
+          mutate: vi.fn(async ({ orderId }: { orderId: string }) => {
+            const target = pendingOrders.find((o) => o.orderId === orderId);
+            pendingOrders = pendingOrders.filter((o) => o.orderId !== orderId);
+            return { ok: true as const, markedCount: target?.pendingProductCount ?? 1 };
+          }),
+        },
+      };
+    })(),
   } as unknown as DesktopApiClient;
 }
 
@@ -1587,5 +1633,56 @@ describe("DesktopApp", () => {
     await expect.element(screen.getByRole("button", { name: "Sofia" })).not.toBeInTheDocument();
     await expect.element(screen.getByLabelText("Procesos")).not.toBeInTheDocument();
     await expect.element(screen.getByText("GUARDAR CITA")).not.toBeInTheDocument();
+  });
+
+  it("renders pending online product orders, filters by search, and marks products as sent", async () => {
+    await page.viewport(1280, 800);
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[0]!,
+    });
+
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/pedidos" />
+    ));
+
+    await expect.element(screen.getByRole("link", { name: "Pedidos" })).toBeVisible();
+    await expect.element(screen.getByRole("heading", { name: "Envíos pendientes" })).toBeVisible();
+    await expect.element(screen.getByRole("link", { name: "Lucia Garcia" })).toBeVisible();
+    await expect.element(screen.getByText("Sérum Vitamina C")).toBeVisible();
+    await expect.element(screen.getByText("Es un regalo")).toBeVisible();
+    await expect.element(screen.getByText("Marta Ruiz")).toBeVisible();
+
+    // Filter with a non-matching query, then clear
+    const search = screen.getByLabelText("Buscar envíos pendientes");
+    await search.fill("madrid");
+    await expect
+      .element(screen.getByText("No hay pedidos que coincidan con la búsqueda"))
+      .toBeVisible();
+    await search.fill("");
+
+    // Confirm shipment dialog marks products as sent and updates list
+    await screen.getByRole("button", { name: "Enviar los productos" }).click();
+    await expect.element(screen.getByText("¿Has enviado los productos del pedido?")).toBeVisible();
+    await screen.getByRole("button", { name: "Sí, enviados" }).click();
+
+    expect(desktopClient.orders.markProductsSent.mutate).toHaveBeenCalledWith({
+      orderId: "ord-1",
+    });
+    await expect.element(screen.getByText("Ningún envío pendiente")).toBeVisible();
+  });
+
+  it("hides Pedidos navigation and redirects worker accounts away from /pedidos", async () => {
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[2]!,
+    });
+
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/pedidos" />
+    ));
+
+    await expect.element(screen.getByRole("region", { name: "Inicio" })).toBeVisible();
+    await expect.element(screen.getByRole("link", { name: "Pedidos" })).not.toBeInTheDocument();
   });
 });
