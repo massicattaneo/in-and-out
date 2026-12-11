@@ -12,10 +12,12 @@ import {
 import type { AuthMailer } from "./auth/mailer.js";
 import type { SabadellClient } from "./payments/sabadell.js";
 import { createNewsletterTokenService, type NewsletterTokenService } from "./newsletter/tokens.js";
+import { createBillTokenService, type BillTokenService } from "./pdf/billToken.js";
 import {
   createOrderReceiptTokenService,
   type OrderReceiptTokenService,
 } from "./pdf/orderReceiptToken.js";
+import { registerBillPdfRoutes } from "./routes/billPdf.js";
 import { registerCareersApplyRoute } from "./routes/careersApply.js";
 import { registerGiftPdfRoute } from "./routes/giftPdf.js";
 import { registerMediaProxyRoutes } from "./routes/mediaProxy.js";
@@ -36,6 +38,7 @@ export interface CreateAppOptions {
   authSecret?: string;
   newsletterTokens?: NewsletterTokenService;
   orderReceiptTokens?: OrderReceiptTokenService;
+  billTokens?: BillTokenService;
   desktopSessionTokens?: DesktopSessionTokenService;
   careersEmail?: string;
   webmasterEmail?: string;
@@ -60,6 +63,7 @@ export function createApp(options: CreateAppOptions = {}) {
     options.newsletterTokens ?? createNewsletterTokenService(options.authSecret);
   const orderReceiptTokens =
     options.orderReceiptTokens ?? createOrderReceiptTokenService(options.authSecret);
+  const billTokens = options.billTokens ?? createBillTokenService(options.authSecret);
   const desktopSessionTokens =
     options.desktopSessionTokens ?? createDesktopSessionTokenService(options.authSecret);
   const isProduction = options.isProduction ?? process.env.NODE_ENV === "production";
@@ -108,6 +112,13 @@ export function createApp(options: CreateAppOptions = {}) {
     logger,
   });
   registerGiftPdfRoute(app, { db: options.db, webOrigin, logger });
+  registerBillPdfRoutes(app, {
+    db: options.db,
+    billTokens,
+    desktopSessionTokens,
+    webmasterEmail: options.webmasterEmail,
+    logger,
+  });
   registerOrderPdfRoutes(app, {
     db: options.db,
     auth: options.auth,
@@ -170,6 +181,7 @@ export function createApp(options: CreateAppOptions = {}) {
       sabadell: options.sabadell,
       newsletterTokens,
       orderReceiptTokens,
+      billTokens,
       desktopSessionTokens,
       authSecret: options.authSecret,
       webmasterEmail: options.webmasterEmail,

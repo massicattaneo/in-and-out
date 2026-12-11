@@ -2038,4 +2038,410 @@ describe("desktopRouter", () => {
     ]);
     expect(bookingLogs[4]?.motivation).toBe("Carmen - cancelada por cliente");
   });
+
+  it("groups client bill days, assigns sequential billNumber, sends dayBill email, and enforces PDF route access control", async () => {
+    const authSecret = "test-bills-secret";
+    const sessionTokens = createDesktopSessionTokenService(authSecret);
+    const adminSigned = sessionTokens.signSession({
+      sid: "sess-admin-bills",
+      userId: "maxi",
+      adminLevel: 2,
+    });
+    const workerSigned = sessionTokens.signSession({
+      sid: "sess-worker-bills",
+      userId: "w-1",
+      adminLevel: 1,
+    });
+    const activeSessions = new Map<string, Record<string, unknown>>([
+      [
+        adminSigned.payload.sid,
+        {
+          sid: adminSigned.payload.sid,
+          userId: adminSigned.payload.userId,
+          kind: adminSigned.payload.kind,
+          subject: adminSigned.payload.subject,
+          adminLevel: adminSigned.payload.adminLevel,
+          createdAtMs: adminSigned.payload.iat,
+          expiresAtMs: adminSigned.payload.exp,
+          revokedAtMs: null,
+        },
+      ],
+      [
+        workerSigned.payload.sid,
+        {
+          sid: workerSigned.payload.sid,
+          userId: workerSigned.payload.userId,
+          kind: workerSigned.payload.kind,
+          subject: workerSigned.payload.subject,
+          adminLevel: workerSigned.payload.adminLevel,
+          createdAtMs: workerSigned.payload.iat,
+          expiresAtMs: workerSigned.payload.exp,
+          revokedAtMs: null,
+        },
+      ],
+    ]);
+
+    const centers = [
+      {
+        _id: "c-1",
+        id: "salitre",
+        index: 0,
+        label: "Salitre",
+        color: "#56ab29",
+        address: "C/ Salitre 11",
+        phone: "951 131 460",
+        mobile: "600 000 001",
+        closed: false,
+        physical: true,
+        billRef: "14",
+        bbvaRef: null,
+        rooms: ["1"],
+        google: { latitude: "0", longitude: "0", placeId: "", embedSrc: "" },
+      },
+    ];
+
+    const workers = [
+      {
+        _id: "w-doc-1",
+        id: "w-1",
+        index: 0,
+        label: "Ana",
+        fullName: "Ana López",
+        email: "ana@example.com",
+        photo: "",
+        breakTimeDuration: 15,
+        isWaitingList: false,
+        treatments: [],
+      },
+    ];
+
+    const users = [
+      {
+        _id: "cli-bills-1",
+        name: "Lucía",
+        surname: "Gómez",
+        tel: "600111222",
+        email: "lucia@example.com",
+      },
+      {
+        _id: "cli-no-email",
+        name: "Marta",
+        surname: "Sin Email",
+        tel: "600222333",
+        email: "",
+      },
+    ];
+
+    const day1 = "2026-12-10";
+    const day2 = "2026-12-11";
+    const cashDocs: Array<Record<string, unknown>> = [
+      {
+        _id: "cash-existing-other",
+        amount: 40,
+        clientId: "other-cli",
+        date: madridLocalToUtcMs("2026-12-01", 10),
+        description: "Factura previa",
+        type: "tarjeta",
+        user: "salitre",
+        billNumber: "14000010",
+        cart: [],
+      },
+      {
+        _id: "cash-b-1",
+        amount: 60.5,
+        clientId: "cli-bills-1",
+        date: madridLocalToUtcMs(day1, 11),
+        description: "Higiene Facial",
+        type: "tarjeta",
+        user: "salitre",
+        cart: ["TRT-101"],
+      },
+      {
+        _id: "cash-b-2",
+        amount: 60.5,
+        clientId: "cli-bills-1",
+        date: madridLocalToUtcMs(day1, 16),
+        description: "Crema Facial",
+        type: "efectivo",
+        user: "salitre",
+        cart: ["PRD-1"],
+      },
+      {
+        _id: "cash-b-3",
+        amount: 50,
+        clientId: "cli-no-email",
+        date: madridLocalToUtcMs(day2, 12),
+        description: "Manicura",
+        type: "efectivo",
+        user: "salitre",
+        billNumber: "14000011",
+        billInfo: {
+          name: "Marta",
+          nif: "87654321B",
+          address: "Calle Sol 2",
+          city: "Málaga",
+          cap: "29001",
+        },
+        cart: [],
+      },
+    ];
+
+    const ordersDocs: Array<Record<string, unknown>> = [
+      { _id: "ord-1", billNumber: "14000012" },
+    ];
+    const communications: Array<Record<string, unknown>> = [];
+    const sentEmails: SendEmailPayload[] = [];
+
+    const mailer: AuthMailer = {
+      isConfigured: true,
+      async sendEmail(payload) {
+        sentEmails.push(payload);
+      },
+    };
+
+    const matchesCashFilter = (doc: Record<string, unknown>, filter: Record<string, unknown>) => {
+      for (const [key, cond] of Object.entries(filter)) {
+        if (key === "$or" && Array.isArray(cond)) {
+          if (!cond.some((sub) => matchesCashFilter(doc, sub as Record<string, unknown>))) {
+            return false;
+          }
+          continue;
+        }
+        const val = doc[key];
+        if (cond instanceof RegExp) {
+          if (typeof val !== "string" || !cond.test(val)) return false;
+          continue;
+        }
+        if (cond && typeof cond === "object" && !Array.isArray(cond)) {
+          const ops = cond as Record<string, unknown>;
+          if ("$ne" in ops && val === ops.$ne) return false;
+          if ("$gte" in ops && !(typeof val === "number" && val >= (ops.$gte as number))) return false;
+          if ("$lte" in ops && !(typeof val === "number" && val <= (ops.$lte as number))) return false;
+          if ("$lt" in ops && !(typeof val === "number" && val < (ops.$lt as number))) return false;
+          if ("$in" in ops && Array.isArray(ops.$in) && !ops.$in.includes(val)) return false;
+          continue;
+        }
+        if (val !== cond) return false;
+      }
+      return true;
+    };
+
+    const fakeDb = {
+      collection(name: string) {
+        if (name === "desktop_sessions") {
+          return {
+            findOne: async (filter: { sid?: string }) =>
+              filter.sid ? (activeSessions.get(filter.sid) ?? null) : null,
+          };
+        }
+        if (name === "centers") {
+          return {
+            find: () => ({
+              sort: () => ({ toArray: async () => centers }),
+              toArray: async () => centers,
+            }),
+            findOne: async (filter: { id?: string }) =>
+              centers.find((c) => c.id === filter.id) ?? null,
+          };
+        }
+        if (name === "workers") {
+          return {
+            find: () => ({
+              sort: () => ({ toArray: async () => workers }),
+              toArray: async () => workers,
+            }),
+          };
+        }
+        if (name === "users") {
+          return {
+            findOne: async (filter: { _id?: unknown; $or?: Array<{ _id?: unknown }> }) => {
+              const ids = filter.$or
+                ? filter.$or.map((e) => String(e._id))
+                : filter._id
+                  ? [String(filter._id)]
+                  : [];
+              return users.find((u) => ids.includes(u._id)) ?? null;
+            },
+          };
+        }
+        if (name === "cash") {
+          return {
+            find: (filter: Record<string, unknown> = {}) => {
+              const matched = cashDocs.filter((d) => matchesCashFilter(d, filter));
+              return {
+                sort: (sortSpec: { date?: number }) => ({
+                  toArray: async () =>
+                    [...matched].sort((a, b) =>
+                      sortSpec.date === -1
+                        ? Number(b.date) - Number(a.date)
+                        : Number(a.date) - Number(b.date),
+                    ),
+                }),
+                toArray: async () => matched,
+              };
+            },
+            updateMany: async (
+              filter: Record<string, unknown>,
+              update: { $set?: Record<string, unknown> },
+            ) => {
+              let modifiedCount = 0;
+              for (let i = 0; i < cashDocs.length; i += 1) {
+                if (matchesCashFilter(cashDocs[i]!, filter)) {
+                  cashDocs[i] = { ...cashDocs[i]!, ...(update.$set ?? {}) };
+                  modifiedCount += 1;
+                }
+              }
+              return { matchedCount: modifiedCount, modifiedCount };
+            },
+          };
+        }
+        if (name === "orders") {
+          return {
+            find: (filter: Record<string, unknown> = {}) => ({
+              toArray: async () => ordersDocs.filter((d) => matchesCashFilter(d, filter)),
+            }),
+          };
+        }
+        if (name === "communications") {
+          return {
+            insertOne: async (doc: Record<string, unknown>) => {
+              communications.push(doc);
+              return { insertedId: doc._id };
+            },
+          };
+        }
+        return {
+          find: () => ({ toArray: async () => [] }),
+          findOne: async () => null,
+        };
+      },
+    } as unknown as Db;
+
+    const adminCaller = createDesktopCaller(fakeDb, {
+      authSecret,
+      mailer,
+      webmasterEmail: "admin@example.com",
+      desktopSession: adminSigned.payload,
+    });
+    const workerCaller = createDesktopCaller(fakeDb, {
+      authSecret,
+      mailer,
+      webmasterEmail: "admin@example.com",
+      desktopSession: workerSigned.payload,
+    });
+
+    // Workers cannot access billing procedures
+    await expect(workerCaller.clients.billDays({ clientId: "cli-bills-1" })).rejects.toThrow(
+      "Insufficient desktop permissions",
+    );
+
+    // 1. List billable days
+    const daysRes = await adminCaller.clients.billDays({ clientId: "cli-bills-1" });
+    expect(daysRes.days).toHaveLength(1);
+    expect(daysRes.days[0]).toMatchObject({
+      dateStr: day1,
+      totalAmountEur: 121,
+      entriesCount: 2,
+      billNumber: null,
+      previewPath: null,
+    });
+
+    // 2. Save bill info -> computes next sequential billNumber across cash + orders ("14000013")
+    const saved = await adminCaller.clients.saveBillInfo({
+      clientId: "cli-bills-1",
+      dateStr: day1,
+      billInfo: {
+        name: "Lucía Gómez",
+        nif: "12345678A",
+        address: "Calle Larios 10",
+        city: "Málaga",
+        cap: "29005",
+      },
+    });
+    expect(saved.day.billNumber).toBe("14000013");
+    expect(saved.previewPath).toContain(`/api/pdf/bill/cli-bills-1/${day1}?token=`);
+    expect(cashDocs.find((d) => d._id === "cash-b-1")?.billNumber).toBe("14000013");
+    expect(cashDocs.find((d) => d._id === "cash-b-2")?.billNumber).toBe("14000013");
+
+    // Updating bill info preserves existing billNumber
+    const updated = await adminCaller.clients.saveBillInfo({
+      clientId: "cli-bills-1",
+      dateStr: day1,
+      billInfo: {
+        name: "Lucía Gómez S.L.",
+        nif: "B12345678",
+        address: "Calle Larios 12",
+        city: "Málaga",
+        cap: "29005",
+      },
+    });
+    expect(updated.day.billNumber).toBe("14000013");
+
+    // 3. Send bill email -> sends email and records communications doc
+    const emailRes = await adminCaller.clients.sendBillEmail({
+      clientId: "cli-bills-1",
+      dateStr: day1,
+    });
+    expect(emailRes).toMatchObject({
+      sent: true,
+      email: "lucia@example.com",
+      billNumber: "14000013",
+    });
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0]?.to).toBe("lucia@example.com");
+    expect(sentEmails[0]?.text).toContain(emailRes.pdfUrl);
+    expect(sentEmails[0]?.html).toContain(emailRes.pdfUrl.replace(/&/g, "&amp;"));
+    expect(communications).toHaveLength(1);
+    expect(communications[0]).toMatchObject({
+      type: "email",
+      action: "dayBill",
+      clientId: "cli-bills-1",
+      sent: true,
+    });
+
+    // Rejects client without email
+    await expect(
+      adminCaller.clients.sendBillEmail({ clientId: "cli-no-email", dateStr: day2 }),
+    ).rejects.toThrow("correo electrónico");
+
+    // 4. Signed & authenticated HTTP PDF routes
+    const app = createApp({
+      db: fakeDb,
+      authSecret,
+      webmasterEmail: "admin@example.com",
+      desktopSessionTokens: sessionTokens,
+    });
+
+    // Missing auth -> 401
+    const unauthRes = await app.request(`/api/pdf/bill/cli-bills-1/${day1}`);
+    expect(unauthRes.status).toBe(401);
+
+    // Invalid signed token -> 403
+    const badTokenRes = await app.request(
+      `/api/pdf/bill/cli-bills-1/${day1}?token=${"a".repeat(32)}`,
+    );
+    expect(badTokenRes.status).toBe(403);
+
+    // Valid signed token -> 200 PDF
+    const signedRes = await app.request(saved.previewPath);
+    expect(signedRes.status).toBe(200);
+    expect(signedRes.headers.get("content-type")).toBe("application/pdf");
+    const pdfBytes = Buffer.from(await signedRes.arrayBuffer());
+    expect(pdfBytes.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+
+    // Worker bearer token -> 403
+    const workerPdfRes = await app.request(`/api/bills/cash/cli-bills-1/${day1}`, {
+      headers: { Authorization: `Bearer ${workerSigned.token}` },
+    });
+    expect(workerPdfRes.status).toBe(403);
+
+    // Admin bearer token -> 200 PDF
+    const adminPdfRes = await app.request(`/api/bills/cash/cli-bills-1/${day1}?download=1`, {
+      headers: { Authorization: `Bearer ${adminSigned.token}` },
+    });
+    expect(adminPdfRes.status).toBe(200);
+    expect(adminPdfRes.headers.get("content-disposition")).toContain(
+      'attachment; filename="factura-14000013.pdf"',
+    );
+  });
 });

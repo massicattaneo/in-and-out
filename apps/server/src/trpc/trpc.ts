@@ -18,6 +18,7 @@ import type {
 } from "../auth/desktopSessionToken.js";
 import type { AuthMailer } from "../auth/mailer.js";
 import type { NewsletterTokenService } from "../newsletter/tokens.js";
+import type { BillTokenService } from "../pdf/billToken.js";
 import type { OrderReceiptTokenService } from "../pdf/orderReceiptToken.js";
 import type { SabadellClient } from "../payments/sabadell.js";
 import { resolveAuthenticatedCustomer } from "../repositories/customerAccount.js";
@@ -33,6 +34,7 @@ export interface TrpcContext {
   sabadell?: SabadellClient;
   newsletterTokens?: NewsletterTokenService;
   orderReceiptTokens?: OrderReceiptTokenService;
+  billTokens?: BillTokenService;
   desktopSessionTokens?: DesktopSessionTokenService;
   authSecret?: string;
   webmasterEmail?: string;

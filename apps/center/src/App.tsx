@@ -16,6 +16,7 @@ import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-j
 import { CashPage } from "./pages/CashPage";
 import { AppointmentDetailPage } from "./pages/AppointmentDetailPage";
 import { AppointmentsPage } from "./pages/AppointmentsPage";
+import { ClientBillsPage } from "./pages/ClientBillsPage";
 import { ClientsPage } from "./pages/ClientsPage";
 import { HomePage } from "./pages/HomePage";
 import { OnlineGiftsPage } from "./pages/OnlineGiftsPage";
@@ -642,7 +643,17 @@ export function DesktopApp(props: DesktopAppProps = {}) {
       <AppointmentDetailPage desktopClient={desktopClient()} />
     </Show>
   );
-  const ClientsShell = () => <ClientsPage desktopClient={desktopClient()} />;
+  const ClientsShell = () => (
+    <ClientsPage
+      desktopClient={desktopClient()}
+      isWorker={authState()?.user?.kind === "worker"}
+    />
+  );
+  const ClientBillsShell = () => (
+    <Show when={authState()?.user?.kind !== "worker"} fallback={<Navigate href="/" />}>
+      <ClientBillsPage desktopClient={desktopClient()} apiBaseUrl={apiBaseUrl()} />
+    </Show>
+  );
   const CashShell = () => (
     <Show when={authState()?.user?.kind !== "worker"} fallback={<Navigate href="/" />}>
       <CashPage desktopClient={desktopClient()} />
@@ -671,6 +682,7 @@ export function DesktopApp(props: DesktopAppProps = {}) {
         <Route path="/" component={() => null} />
         <Route path="/:id" component={() => null} />
       </Route>
+      <Route path="/clientes/:id/facturas" component={ClientBillsShell} />
       <Route path="/caja" component={CashShell} />
       <Route path="/pedidos" component={OnlineOrdersShell} />
       <Route path="/regalos" component={OnlineGiftsShell}>

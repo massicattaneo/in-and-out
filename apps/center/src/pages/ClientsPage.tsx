@@ -7,6 +7,7 @@ import { ClientSearchRail } from "./ClientSearchRail";
 
 export interface ClientsPageProps {
   desktopClient: DesktopApiClient;
+  isWorker?: boolean;
 }
 
 export function ClientsPage(props: ClientsPageProps) {
@@ -251,6 +252,7 @@ export function ClientsPage(props: ClientsPageProps) {
             <ClientDetailPanel
               clientId={id()}
               desktopClient={props.desktopClient}
+              isWorker={props.isWorker}
               onBack={() => navigate("/clientes")}
               onClientUpdated={handleClientUpdated}
             />

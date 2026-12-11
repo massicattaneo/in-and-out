@@ -75,6 +75,7 @@ function formatBookingFutureWhen(startMs: number, endMs: number): string {
 export interface ClientDetailPanelProps {
   clientId: string;
   desktopClient: DesktopApiClient;
+  isWorker?: boolean;
   onBack: () => void;
   onClientUpdated?: (updated: DesktopClientDetail) => void;
 }
@@ -376,6 +377,27 @@ export function ClientDetailPanel(props: ClientDetailPanelProps) {
               class="inline-flex cursor-pointer items-center gap-1 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 transition hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900"
             >
               <span>+ Caja</span>
+            </button>
+          </Show>
+          <Show when={client() && !props.isWorker}>
+            <button
+              type="button"
+              onClick={() => navigate(`/clientes/${encodeURIComponent(props.clientId)}/facturas`)}
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 transition hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900"
+            >
+              <svg
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                aria-hidden="true"
+                class="h-3.5 w-3.5 text-stone-500"
+              >
+                <path
+                  fill-rule="evenodd"
+                  d="M4.5 2A1.5 1.5 0 0 0 3 3.5v13A1.5 1.5 0 0 0 4.5 18h11a1.5 1.5 0 0 0 1.5-1.5V7.621a1.5 1.5 0 0 0-.44-1.06l-4.12-4.122A1.5 1.5 0 0 0 11.378 2H4.5Zm2.25 8.5a.75.75 0 0 0 0 1.5h6.5a.75.75 0 0 0 0-1.5h-6.5Zm0 3a.75.75 0 0 0 0 1.5h6.5a.75.75 0 0 0 0-1.5h-6.5Z"
+                  clip-rule="evenodd"
+                />
+              </svg>
+              <span>Facturas</span>
             </button>
           </Show>
           <Show when={client()}>

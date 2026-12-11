@@ -733,3 +733,51 @@ export function buildAccountDeletedEmailMessage(params: {
     html,
   };
 }
+
+/** Builds the `dayBill` email sent to a client with a signed download link to their invoice PDF. */
+export function buildDayBillEmailMessage(params: {
+  email: string;
+  name?: string | null;
+  billNumber: string;
+  dateStr: string;
+  totalAmountEur: number;
+  pdfUrl: string;
+}): SendEmailPayload {
+  const greetingName = params.name?.trim();
+  const greeting = greetingName ? `Hola ${greetingName}` : "Hola";
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(params.dateStr.trim());
+  const formattedDate = match ? `${match[3]}/${match[2]}/${match[1]}` : params.dateStr;
+  const formattedAmount = `${params.totalAmountEur.toFixed(2).replace(".", ",")} €`;
+  const safeUrl = escapeHtml(params.pdfUrl);
+  const safeBillNumber = escapeHtml(params.billNumber);
+
+  const subject = `Tu factura ${params.billNumber} · In&Out Belleza`;
+  const text = `${greeting},\n\nYa tienes disponible tu factura Nº ${params.billNumber} correspondiente al ${formattedDate} por importe de ${formattedAmount}.\n\nDescarga tu factura en PDF aquí:\n${params.pdfUrl}\n\nMuchas gracias por confiar en In&Out Belleza.`;
+  const html = wrapEmailLayout(
+    `Factura Nº ${params.billNumber}`,
+    `
+      <p style="margin:0 0 14px;font-size:15px;line-height:1.6;">${escapeHtml(greeting)},</p>
+      <p style="margin:0 0 14px;font-size:14px;color:#333333;line-height:1.6;">
+        Ya tienes disponible tu factura <strong>Nº ${safeBillNumber}</strong> correspondiente al
+        <strong>${escapeHtml(formattedDate)}</strong> por un importe total de
+        <strong>${escapeHtml(formattedAmount)}</strong>.
+      </p>
+      <div style="text-align:center;margin:24px 0;">
+        <a href="${safeUrl}" style="display:inline-block;background:#56ab29;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 24px;border-radius:12px;">
+          Descargar factura (PDF)
+        </a>
+      </div>
+      <p style="margin:0;font-size:12px;color:#7d7d7d;line-height:1.5;">
+        Si el botón no funciona, copia y pega este enlace en tu navegador:<br />
+        <a href="${safeUrl}" style="color:#36671b;word-break:break-all;">${safeUrl}</a>
+      </p>
+    `,
+  );
+
+  return {
+    to: params.email,
+    subject,
+    text,
+    html,
+  };
+}

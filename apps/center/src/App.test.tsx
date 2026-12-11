@@ -542,6 +542,68 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
           sellBonus: {
             mutate: vi.fn(async () => ({ ok: true as const })),
           },
+          billDays: {
+            query: vi.fn(async ({ clientId }: { clientId: string }) => ({
+              clientId,
+              days: [
+                {
+                  dateStr: "2026-12-10",
+                  timestampMs: Date.UTC(2026, 11, 10, 10, 0),
+                  totalAmountEur: 121,
+                  billNumber: null,
+                  billInfo: null,
+                  entriesCount: 2,
+                  centerId: "salitre" as const,
+                  previewPath: null,
+                },
+              ],
+              lastBillInfo: null,
+            })),
+          },
+          saveBillInfo: {
+            mutate: vi.fn(
+              async ({
+                clientId,
+                dateStr,
+                billInfo,
+              }: {
+                clientId: string;
+                dateStr: string;
+                billInfo: {
+                  name: string;
+                  nif: string;
+                  address: string;
+                  city: string;
+                  cap: string;
+                };
+              }) => {
+                const previewPath = `/api/pdf/bill/${clientId}/${dateStr}?token=mocktoken12345678901234567890123`;
+                return {
+                  day: {
+                    dateStr,
+                    timestampMs: Date.UTC(2026, 11, 10, 10, 0),
+                    totalAmountEur: 121,
+                    billNumber: "14000025",
+                    billInfo,
+                    entriesCount: 2,
+                    centerId: "salitre" as const,
+                    previewPath,
+                  },
+                  previewPath,
+                  downloadPath: `${previewPath}&download=1`,
+                };
+              },
+            ),
+          },
+          sendBillEmail: {
+            mutate: vi.fn(async ({ clientId, dateStr }: { clientId: string; dateStr: string }) => ({
+              sent: true as const,
+              email: "lucia@example.com",
+              billNumber: "14000025",
+              pdfUrl: `http://localhost:4000/api/pdf/bill/${clientId}/${dateStr}?token=mocktoken12345678901234567890123&download=1`,
+              communicationId: "comm-bill-1",
+            })),
+          },
         };
       })(),
     },
@@ -1806,5 +1868,79 @@ describe("DesktopApp", () => {
       giftId: "ord-gift-1-0",
     });
     await expect.element(screen.getByText("Ningún regalo online pendiente.")).toBeVisible();
+  });
+
+  it("navigates from ClientDetailPanel to /clientes/:id/facturas, saves fiscal details, previews PDF, and sends invoice email", async () => {
+    await page.viewport(1280, 800);
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[0]!,
+    });
+
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/clientes/cli-2" />
+    ));
+
+    await expect
+      .element(screen.getByRole("region", { name: "Información básica del cliente" }))
+      .toBeVisible();
+
+    await screen.getByRole("button", { name: "Facturas" }).click();
+
+    await expect
+      .element(screen.getByRole("region", { name: "Facturas del cliente" }))
+      .toBeVisible();
+    await expect.element(screen.getByText("2 movimientos")).toBeVisible();
+
+    await screen.getByLabelText("Nombre / Razón social *").fill("Lucía Gómez");
+    await screen.getByLabelText("NIF / CIF *").fill("12345678A");
+    await screen.getByLabelText("Dirección *").fill("Calle Larios 10");
+    await screen.getByLabelText("Ciudad *").fill("Málaga");
+    await screen.getByLabelText("Código postal *").fill("29005");
+
+    await screen.getByRole("button", { name: "Guardar / Vista previa" }).click();
+
+    expect(desktopClient.clients.saveBillInfo.mutate).toHaveBeenCalledWith({
+      clientId: "cli-2",
+      dateStr: "2026-12-10",
+      billInfo: {
+        name: "Lucía Gómez",
+        nif: "12345678A",
+        address: "Calle Larios 10",
+        city: "Málaga",
+        cap: "29005",
+      },
+    });
+
+    await expect.element(screen.getByText("Factura Nº 14000025 guardada.")).toBeVisible();
+    await expect.element(screen.getByTitle("Vista previa factura 14000025")).toBeVisible();
+    await expect.element(screen.getByRole("link", { name: "Descargar PDF" })).toBeVisible();
+
+    await screen.getByRole("button", { name: "Enviar por correo" }).click();
+    await expect
+      .element(screen.getByText("¿Enviar la factura Nº 14000025 a lucia@example.com?"))
+      .toBeVisible();
+    await screen.getByRole("button", { name: "Sí, enviar factura" }).click();
+
+    expect(desktopClient.clients.sendBillEmail.mutate).toHaveBeenCalledWith({
+      clientId: "cli-2",
+      dateStr: "2026-12-10",
+    });
+    await expect
+      .element(screen.getByText("Factura 14000025 enviada a lucia@example.com."))
+      .toBeVisible();
+  });
+
+  it("hides Facturas action and redirects worker accounts away from /clientes/:id/facturas", async () => {
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[2]!,
+    });
+
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/clientes/cli-2/facturas" />
+    ));
+
+    await expect.element(screen.getByRole("region", { name: "Inicio" })).toBeVisible();
   });
 });
