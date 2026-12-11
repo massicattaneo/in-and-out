@@ -1,6 +1,8 @@
 import type { AdminBbvaEntry } from "@in-and-out/domain";
 import { describe, expect, it } from "vitest";
 import {
+  computeBenefitsPreviewData,
+  computeQuarterComparisonData,
   computeQuarterPreviewData,
   type FinanceCashRow,
   type FinanceCenterInfo,
@@ -198,5 +200,155 @@ describe("computeQuarterPreviewData", () => {
     expect(preview.vatPayableEur).toBe(21);
     expect(preview.toEmitCount).toBe(3); // c-cash-1, c-cash-2, c-card
     expect(preview.allBillNumbers).toEqual(["16000010"]);
+  });
+});
+
+describe("computeBenefitsPreviewData", () => {
+  const centers: FinanceCenterInfo[] = [
+    { id: "salitre", label: "Salitre", physical: true, closed: false },
+    { id: "buenaventura", label: "Buenaventura", physical: true, closed: false },
+    { id: "online", label: "Online", physical: false, closed: false },
+  ];
+
+  it("allocates online revenue and BBVA expenses proportionally and supports onlyEmitted", () => {
+    const day = new Date(2026, 3, 10, 12, 0, 0).getTime();
+    const cash: FinanceCashRow[] = [
+      {
+        id: "1",
+        date: day,
+        amount: 600,
+        type: "tarjeta",
+        user: "salitre",
+        clientId: "c1",
+        description: "Facial",
+        billNumber: "14000001",
+      },
+      {
+        id: "2",
+        date: day,
+        amount: 400,
+        type: "efectivo",
+        user: "buenaventura",
+        clientId: "c2",
+        description: "Manicura",
+        billNumber: null,
+      },
+      {
+        id: "3",
+        date: day,
+        amount: 200,
+        type: "sabadell",
+        user: "online",
+        clientId: "c3",
+        description: "Bono",
+        billNumber: "16000001",
+      },
+    ];
+    const bbva: AdminBbvaEntry[] = [
+      {
+        id: "b1",
+        date: day,
+        description: "ALQUILER",
+        amount: -500,
+        type: "direct-bank-payment",
+        user: null,
+      },
+    ];
+
+    const allRes = computeBenefitsPreviewData({ centers, bbva, cash, onlyEmitted: false });
+    expect(allRes.totalPhysicalRevenueEur).toBe(1000);
+    expect(allRes.totalOnlineRevenueEur).toBe(200);
+    expect(allRes.totalExpensesEur).toBe(500);
+    expect(allRes.totalNetProfitEur).toBe(700);
+    expect(allRes.centers[0]).toMatchObject({
+      centerId: "salitre",
+      sharePct: 60,
+      allocatedOnlineEur: 120,
+      allocatedExpensesEur: -300,
+      netProfitEur: 420,
+    });
+
+    const emittedRes = computeBenefitsPreviewData({ centers, bbva, cash, onlyEmitted: true });
+    expect(emittedRes.totalPhysicalRevenueEur).toBe(600);
+    expect(emittedRes.centers[0]?.sharePct).toBe(100);
+    expect(emittedRes.centers[1]?.netProfitEur).toBe(0);
+  });
+
+  it("handles zero physical revenue without NaN", () => {
+    const res = computeBenefitsPreviewData({
+      centers,
+      bbva: [
+        {
+          id: "b1",
+          date: Date.now(),
+          description: "Gasto",
+          amount: -100,
+          type: "generic-payment",
+          user: null,
+        },
+      ],
+      cash: [],
+      onlyEmitted: false,
+    });
+    expect(res.centers.every((c) => Number.isFinite(c.netProfitEur))).toBe(true);
+    expect(res.totalNetProfitEur).toBe(-100);
+  });
+});
+
+describe("computeQuarterComparisonData", () => {
+  const centers: FinanceCenterInfo[] = [
+    { id: "salitre", label: "Salitre", physical: true, closed: false },
+    { id: "online", label: "Online", physical: false, closed: false },
+  ];
+
+  it("compares 3 months and quarter total YoY in Europe/Madrid timezone", () => {
+    const cash: FinanceCashRow[] = [
+      {
+        id: "c-2026-apr",
+        date: new Date(2026, 3, 15, 12, 0, 0).getTime(),
+        amount: 1200,
+        type: "tarjeta",
+        user: "salitre",
+        clientId: "",
+        description: "Ventas",
+        billNumber: null,
+      },
+      {
+        id: "c-2025-apr",
+        date: new Date(2025, 3, 15, 12, 0, 0).getTime(),
+        amount: 1000,
+        type: "tarjeta",
+        user: "salitre",
+        clientId: "",
+        description: "Ventas",
+        billNumber: null,
+      },
+      {
+        id: "c-2026-may",
+        date: new Date(2026, 4, 10, 12, 0, 0).getTime(),
+        amount: 300,
+        type: "sabadell",
+        user: "online",
+        clientId: "",
+        description: "Online",
+        billNumber: null,
+      },
+    ];
+
+    const comparison = computeQuarterComparisonData({
+      year: 2026,
+      quarter: 2,
+      centers,
+      cash,
+    });
+
+    expect(comparison.months.map((m) => m.title)).toEqual(["Abril", "Mayo", "Junio"]);
+    expect(comparison.months[0]?.totalCurrentEur).toBe(1200);
+    expect(comparison.months[0]?.totalPreviousEur).toBe(1000);
+    expect(comparison.months[0]?.totalDeltaPct).toBe(20);
+    expect(comparison.quarterTotal.totalCurrentEur).toBe(1500);
+    expect(comparison.quarterTotal.totalPreviousEur).toBe(1000);
+    expect(comparison.quarterTotal.totalDeltaEur).toBe(500);
+    expect(comparison.quarterTotal.totalDeltaPct).toBe(50);
   });
 });

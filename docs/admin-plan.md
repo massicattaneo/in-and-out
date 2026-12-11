@@ -33,7 +33,7 @@ Audit of all `adminLevel: 2` (`maxi`, `carmen`) pages and capabilities in the le
 | `/es/` (`adminLevel: 2`) | `AdminHomePage` (KPIs, cash per center, quarterly VAT, unused gifts/bonuses, today cash, period comparisons, pending holidays, Libro Firmas & Holiday Timeline shortcuts) | Pending | **Phase 1** |
 | `/es/adjustes/` | `SettingsPage` — migrato in 11 pagine separate con voce nella header (`/ajustes`, `/centros`, `/calendario`, `/equipos`, `/citas-rapidas`, `/tratamientos`, `/productos`, `/bonos`, `/beauty-parties`, `/promociones`, `/novedades`; `Empleados` in `/empleados`). Vedi [admin-ajustes-plan.md](./admin-ajustes-plan.md) | ✅ Completed | **Phase 2 & 3** |
 | `/es/empleados/` | `AdminWorkersPage` — split into **`/empleados`** (Worker CRUD from legacy Settings, `workerHolidays` ledger & Holidays/Sick Leave, Horas y Rendimiento KPIs + real Libro Firmas PDF, Multi-PDF Split & Email) and **`/cierres`** (Center Bank Holidays & Closures) | ✅ Completed | **Phase 4** |
-| `/es/trimestres/` | `QuarterBillingPage` — Multi-quarter selector, BBVA CSV upload, BBVA expense review + `.xlsx` export, Quarterly VAT/Bills preview & batch emission, Benefits per center, Quarter-over-quarter comparison. Vedi [admin-trimestres-plan.md](./admin-trimestres-plan.md) | Planned | **Phase 5** |
+| `/es/trimestres/` | `QuarterBillingPage` — Multi-quarter selector, BBVA CSV upload, BBVA expense review + `.xlsx` export, Quarterly VAT/Bills preview & batch emission, Benefits per center, Quarter-over-quarter comparison. Vedi [admin-trimestres-plan.md](./admin-trimestres-plan.md) | ✅ Completed | **Phase 5** |
 | `/es/estaditicas/` | `StatisticsPage` — Treatments by day-of-week & hour bar chart (filtered by treatment & worker) | Pending | **Phase 6** |
 | `/es/gestoria/` | `ManagementPage` — Read/export subset of `QuarterBillingPage` (`BillsReview` + `QuarterPreview`) for external accountant | Optional / TBD | **Phase 7 (TBD)** |
 | `/es/nube/` | `CloudPage` — Storage/FTP file manager (`StorageModule.ts`) | Optional / TBD | **Phase 7 (TBD)** |
@@ -170,7 +170,7 @@ _(Note: legacy `SettingsWorkers` tab is consolidated into `/empleados` in Phase 
 
 ---
 
-### Phase 5 — Quarterly Billing & BBVA Finance (`/trimestres`)
+### Phase 5 — Quarterly Billing & BBVA Finance (`/trimestres`) ✅ _(Completed)_
 **Goal:** Port `QuarterBillingPage` for full accounting, BBVA bank statement reconciliation, VAT calculation, and batch invoicing.
 
 #### Features

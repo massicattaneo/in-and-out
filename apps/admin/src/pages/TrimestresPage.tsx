@@ -3,7 +3,9 @@ import type { AdminBbvaEntry } from "@in-and-out/domain";
 import { createEffect, createMemo, createSignal, For, Match, Switch } from "solid-js";
 import { BbvaExpensesPanel } from "../components/trimestres/BbvaExpensesPanel";
 import { BbvaUploadTab } from "../components/trimestres/BbvaUploadTab";
+import { BenefitsTab } from "../components/trimestres/BenefitsTab";
 import { QuarterBillsTab } from "../components/trimestres/QuarterBillsTab";
+import { QuarterCompareTab } from "../components/trimestres/QuarterCompareTab";
 import { QuarterSelectorBar } from "../components/trimestres/QuarterSelectorBar";
 import {
   buildQuarterOptions,
@@ -170,14 +172,18 @@ export function TrimestresPage(props: TrimestresPageProps) {
                   />
                 </Match>
                 <Match when={activeTab() === "beneficios"}>
-                  <div class="rounded-xl border border-dashed border-stone-200 bg-stone-50 p-6 text-center text-xs text-stone-500">
-                    Cálculo de beneficios por centro disponible en la Milestone 3.
-                  </div>
+                  <BenefitsTab
+                    adminClient={props.adminClient}
+                    fromMs={period().fromMs}
+                    toMs={period().toMs}
+                    refreshNonce={refreshNonce()}
+                  />
                 </Match>
                 <Match when={activeTab() === "compara"}>
-                  <div class="rounded-xl border border-dashed border-stone-200 bg-stone-50 p-6 text-center text-xs text-stone-500">
-                    Comparativa interanual de trimestres disponible en la Milestone 3.
-                  </div>
+                  <QuarterCompareTab
+                    adminClient={props.adminClient}
+                    refreshNonce={refreshNonce()}
+                  />
                 </Match>
               </Switch>
             </div>

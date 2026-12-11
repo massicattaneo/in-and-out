@@ -1,6 +1,6 @@
 # Piano di Migrazione `/trimestres` (`apps/admin`)
 
-> **Stato:** Bozza — Pronto per revisione  
+> **Stato:** ✅ Completato  
 > **Scope:** Migrazione completa della route legacy `/es/trimestres/` (`QuarterBillingPage`) da `../in-and-out-belleza` in `apps/admin` (`/trimestres`), `apps/server` (`/trpc-admin/*` + rotte HTTP binarie) e `packages/domain`.  
 > **Correlati:** [Admin Plan](./admin-plan.md) · [Admin Ajustes Plan](./admin-ajustes-plan.md)
 
@@ -131,13 +131,13 @@ Protette con verifica Bearer token admin (`desktopAdminProcedure`-equivalent):
   - Bottone `Generar facturas` (solo quando 1 trimestre è selezionato, con modale di conferma) e bottone `Descargar facturas (PDF)` quando `toEmit === 0`.
 - [x] Test server + test browser Playwright per `QuarterBillsTab`.
 
-### Milestone 3 — Beneficios, Compara YoY & Rifinitura Finale
+### Milestone 3 — Beneficios, Compara YoY & Rifinitura Finale ✅ _(Completata)_
 **Obiettivo:** Completare le tab **Beneficios** e **Compara**, aggiornare `docs/admin-plan.md` e verificare l'intera suite.
-- [ ] Implementare `getBenefitsPreview` e `getQuarterComparison` in `apps/server/src/repositories/adminFinance.ts` + unit test (inclusi edge case `totalPhysical === 0`, toggle `onlyEmitted`, confini mese `Europe/Madrid`).
-- [ ] Esporre `finance.benefitsPreview` e `finance.quarterComparison` in `adminRouter.ts`.
-- [ ] Implementare `BenefitsTab.tsx` e `QuarterCompareTab.tsx` in `apps/admin/src/components/trimestres/`.
-- [ ] Aggiornare `docs/admin-plan.md` (Phase 5 → `✅ Completed`) e marcare questo piano come completato.
-- [ ] Verifica finale: Vitest server + Vitest browser (`--project admin`), `pnpm lint`, `typecheck`, `build`.
+- [x] Implementare `getBenefitsPreview` e `getQuarterComparison` in `apps/server/src/repositories/adminFinance.ts` + unit test (inclusi edge case `totalPhysical === 0`, toggle `onlyEmitted`, confini mese `Europe/Madrid`).
+- [x] Esporre `finance.benefitsPreview` e `finance.quarterComparison` in `adminRouter.ts`.
+- [x] Implementare `BenefitsTab.tsx` e `QuarterCompareTab.tsx` in `apps/admin/src/components/trimestres/`.
+- [x] Aggiornare `docs/admin-plan.md` (Phase 5 → `✅ Completed`) e marcare questo piano come completato.
+- [x] Verifica finale: Vitest server + Vitest browser (`--project admin`), `pnpm lint`, `typecheck`, `build`.
 
 ---
 

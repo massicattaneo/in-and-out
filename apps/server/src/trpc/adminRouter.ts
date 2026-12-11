@@ -1,8 +1,10 @@
 import {
+  adminBenefitsInputSchema,
   adminFinancePeriodInputSchema,
   adminGenerateBillsInputSchema,
   adminHolidaySummaryInputSchema,
   adminHourBookInputSchema,
+  adminQuarterComparisonInputSchema,
   adminWorktimeSummaryInputSchema,
   apiError,
   cloneAdminCalendarInputSchema,
@@ -58,6 +60,8 @@ import {
 import { errAsync } from "neverthrow";
 import {
   generateAdminQuarterBills,
+  getAdminBenefitsPreview,
+  getAdminQuarterComparison,
   getAdminQuarterPreview,
   listAdminBbvaEntries,
 } from "../repositories/adminFinance.js";
@@ -1127,6 +1131,32 @@ export const adminRouter = router({
             })
             .run()
             .map(({ generatedBills }) => generatedBills),
+        );
+      }),
+    benefitsPreview: desktopAdminProcedure
+      .input(adminBenefitsInputSchema)
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "benefitsPreview",
+              execute: ({ mongodb }) => getAdminBenefitsPreview(mongodb, input),
+            })
+            .run()
+            .map(({ benefitsPreview }) => benefitsPreview),
+        );
+      }),
+    quarterComparison: desktopAdminProcedure
+      .input(adminQuarterComparisonInputSchema)
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "quarterComparison",
+              execute: ({ mongodb }) => getAdminQuarterComparison(mongodb, input),
+            })
+            .run()
+            .map(({ quarterComparison }) => quarterComparison),
         );
       }),
   }),
