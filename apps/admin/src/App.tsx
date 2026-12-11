@@ -103,23 +103,21 @@ export function AdminApp(props: AdminAppProps = {}) {
   const [verifyingOtp, setVerifyingOtp] = createSignal(false);
   const [authError, setAuthError] = createSignal<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = createSignal(false);
-  const [catalogMenuOpen, setCatalogMenuOpen] = createSignal(false);
+  const [openDropdown, setOpenDropdown] = createSignal<string | null>(null);
 
-  const catalogItems: Array<{ href: string; label: string }> = [
-    { href: "/tratamientos", label: "Tratamientos" },
-    { href: "/productos", label: "Productos" },
-    { href: "/bonos", label: "Bonos" },
-    { href: "/beauty-parties", label: "Beauty Parties" },
-  ];
+  const dropdownGroupLabels = new Set(["Equipo", "Estudio", "Catálogo", "Marketing"]);
 
   const navGroups: Array<{
     label: string;
     items: Array<{ href: string; label: string; end?: boolean }>;
   }> = [
     {
-      label: "Operación",
+      label: "Inicio",
+      items: [{ href: "/", label: "Inicio", end: true }],
+    },
+    {
+      label: "Equipo",
       items: [
-        { href: "/", label: "Inicio", end: true },
         { href: "/empleados", label: "Empleados" },
         { href: "/cierres", label: "Cierres" },
         { href: "/calendario", label: "Calendario" },
@@ -135,7 +133,12 @@ export function AdminApp(props: AdminAppProps = {}) {
     },
     {
       label: "Catálogo",
-      items: catalogItems,
+      items: [
+        { href: "/tratamientos", label: "Tratamientos" },
+        { href: "/productos", label: "Productos" },
+        { href: "/bonos", label: "Bonos" },
+        { href: "/beauty-parties", label: "Beauty Parties" },
+      ],
     },
     {
       label: "Marketing",
@@ -310,26 +313,22 @@ export function AdminApp(props: AdminAppProps = {}) {
 
   const renderShell = (routeProps: RouteSectionProps) => {
     const location = useLocation();
-    let catalogDropdownRef: HTMLDivElement | undefined;
+    let navRef: HTMLElement | undefined;
 
-    const isCatalogActive = createMemo(() => {
+    const isGroupActive = (items: Array<{ href: string }>) => {
       const path = location.pathname;
-      return catalogItems.some((item) => path === item.href || path.endsWith(item.href));
-    });
+      return items.some((item) => path === item.href || path.endsWith(item.href));
+    };
 
     onMount(() => {
       const handleDocumentClick = (event: MouseEvent) => {
-        if (
-          catalogMenuOpen() &&
-          catalogDropdownRef &&
-          !catalogDropdownRef.contains(event.target as Node)
-        ) {
-          setCatalogMenuOpen(false);
+        if (openDropdown() && navRef && !navRef.contains(event.target as Node)) {
+          setOpenDropdown(null);
         }
       };
       const handleKeyDown = (event: KeyboardEvent) => {
         if (event.key === "Escape") {
-          setCatalogMenuOpen(false);
+          setOpenDropdown(null);
           setMobileNavOpen(false);
         }
       };
@@ -356,6 +355,7 @@ export function AdminApp(props: AdminAppProps = {}) {
           <Show when={authState()?.authenticated}>
             <div class="flex min-w-0 flex-1 items-center justify-end gap-2">
               <nav
+                ref={navRef}
                 aria-label="Navegación principal"
                 class="hidden items-center gap-1 py-1 md:flex"
               >
@@ -370,14 +370,14 @@ export function AdminApp(props: AdminAppProps = {}) {
                       </Show>
 
                       <Show
-                        when={group.label === "Catálogo"}
+                        when={dropdownGroupLabels.has(group.label)}
                         fallback={
                           <For each={group.items}>
                             {(item) => (
                               <A
                                 href={item.href}
                                 end={item.end}
-                                onClick={() => setCatalogMenuOpen(false)}
+                                onClick={() => setOpenDropdown(null)}
                                 activeClass="bg-white/15 text-white"
                                 inactiveClass="text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
                                 class="shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap transition"
@@ -388,36 +388,38 @@ export function AdminApp(props: AdminAppProps = {}) {
                           </For>
                         }
                       >
-                        <div ref={catalogDropdownRef} class="relative shrink-0">
+                        <div class="relative shrink-0">
                           <button
                             type="button"
                             aria-haspopup="menu"
-                            aria-expanded={catalogMenuOpen()}
-                            onClick={() => setCatalogMenuOpen((prev) => !prev)}
+                            aria-expanded={openDropdown() === group.label}
+                            onClick={() =>
+                              setOpenDropdown((prev) => (prev === group.label ? null : group.label))
+                            }
                             class={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap transition ${
-                              isCatalogActive() || catalogMenuOpen()
+                              isGroupActive(group.items) || openDropdown() === group.label
                                 ? "bg-white/15 text-white"
                                 : "text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
                             }`}
                           >
-                            <span>Catálogo</span>
+                            <span>{group.label}</span>
                             <span aria-hidden="true" class="text-[10px] opacity-80">
                               ▾
                             </span>
                           </button>
 
-                          <Show when={catalogMenuOpen()}>
+                          <Show when={openDropdown() === group.label}>
                             <div
                               role="menu"
-                              aria-label="Catálogo"
+                              aria-label={group.label}
                               class="absolute top-full left-0 z-50 mt-2 w-48 overflow-hidden rounded-xl border border-white/15 bg-[#1a1a1a] p-1.5 shadow-2xl"
                             >
-                              <For each={catalogItems}>
+                              <For each={group.items}>
                                 {(item) => (
                                   <A
                                     href={item.href}
                                     role="menuitem"
-                                    onClick={() => setCatalogMenuOpen(false)}
+                                    onClick={() => setOpenDropdown(null)}
                                     activeClass="bg-[#56ab29]/25 text-white"
                                     inactiveClass="text-stone-300 hover:bg-white/[0.08] hover:text-white"
                                     class="block rounded-lg px-3 py-2 text-xs font-medium transition"
@@ -449,7 +451,7 @@ export function AdminApp(props: AdminAppProps = {}) {
                 type="button"
                 onClick={() => {
                   setMobileNavOpen(false);
-                  setCatalogMenuOpen(false);
+                  setOpenDropdown(null);
                   void handleSignOut();
                 }}
                 class="shrink-0 cursor-pointer rounded-lg border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-medium text-stone-200 transition hover:border-white/25 hover:bg-white/[0.12] hover:text-white"
