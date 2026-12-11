@@ -781,3 +781,50 @@ export function buildDayBillEmailMessage(params: {
     html,
   };
 }
+
+/** Builds a notification email sent to a worker when their holiday request is approved or rejected. */
+export function buildWorkerHolidayStatusEmailMessage(params: {
+  email: string;
+  workerName: string;
+  status: "accepted" | "rejected";
+  fromDate: string;
+  toDate: string;
+}): SendEmailPayload {
+  const formatDate = (dateStr: string) => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : dateStr;
+  };
+  const fromFormatted = formatDate(params.fromDate);
+  const toFormatted = formatDate(params.toDate);
+  const dateRange =
+    fromFormatted === toFormatted ? fromFormatted : `${fromFormatted} – ${toFormatted}`;
+  const approved = params.status === "accepted";
+
+  const subject = approved
+    ? "Vacaciones aprobadas · In&Out Belleza"
+    : "Vacaciones rechazadas · In&Out Belleza";
+
+  const statusText = approved
+    ? `Tus vacaciones solicitadas para el periodo ${dateRange} han sido aprobadas.`
+    : `Tu solicitud de vacaciones para el periodo ${dateRange} ha sido rechazada.`;
+
+  const text = `Hola ${params.workerName},\n\n${statusText}\n\nUn saludo,\nIn&Out Belleza`;
+  const html = wrapEmailLayout(
+    approved ? "Vacaciones aprobadas" : "Vacaciones rechazadas",
+    `
+      <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Hola <strong>${escapeHtml(params.workerName)}</strong>,</p>
+      <p style="margin:0 0 16px;font-size:14px;color:#333333;line-height:1.6;">${escapeHtml(statusText)}</p>
+      <div style="margin:18px 0;padding:14px 16px;border-radius:12px;background:${approved ? "#f5f9f2" : "#fef2f2"};border:1px solid ${approved ? "#d3edc4" : "#fecaca"};">
+        <div style="font-size:12px;color:#555555;">Periodo</div>
+        <div style="margin-top:4px;font-size:15px;font-weight:700;color:${approved ? "#36671b" : "#b91c1c"};">${escapeHtml(dateRange)}</div>
+      </div>
+    `,
+  );
+
+  return {
+    to: params.email,
+    subject,
+    text,
+    html,
+  };
+}

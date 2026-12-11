@@ -1,5 +1,6 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
 import { createSignal, For, Match, Switch } from "solid-js";
+import { HolidaysTab } from "../components/empleados/HolidaysTab";
 import { WorkersTab } from "../components/empleados/WorkersTab";
 
 export interface EmpleadosPageProps {
@@ -82,15 +83,11 @@ export function EmpleadosPage(props: EmpleadosPageProps) {
             </Match>
 
           <Match when={activeTab() === "vacaciones"}>
-            <div class="rounded-2xl border border-stone-200/90 bg-white p-8 text-center shadow-xs">
-              <h2 class="text-sm font-semibold text-stone-900">Vacaciones y Bajas</h2>
-              <p class="mt-1 text-xs text-stone-500">
-                Próximamente en el siguiente paso: gestión de cuotas y movimientos{" "}
-                <code class="rounded bg-stone-100 px-1 py-0.5">workerHolidays</code>, solicitudes y
-                calendario
-                {focusedWorkerIndex() !== null ? ` (empleado #${focusedWorkerIndex()})` : ""}.
-              </p>
-            </div>
+            <HolidaysTab
+              adminClient={props.adminClient}
+              focusedWorkerIndex={focusedWorkerIndex()}
+              onClearFocusedWorker={() => setFocusedWorkerIndex(null)}
+            />
           </Match>
 
           <Match when={activeTab() === "horas"}>

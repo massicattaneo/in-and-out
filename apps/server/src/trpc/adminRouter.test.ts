@@ -412,4 +412,147 @@ describe("adminRouter (/trpc-admin)", () => {
     expect(deletedDoc?.deleted).toBe(true);
     expect(deletedDoc?.email).toBe("");
   });
+
+  it("manages workerHolidays ledger, legacy import, year init with carryover, absences, and approval email", async () => {
+    const { db } = createInMemoryAdminDb();
+    // Add legacy totalHolidays on worker 1 to verify idempotent import
+    await db
+      .collection<{ _id: string; totalHolidays?: number }>("workers")
+      .updateOne({ _id: "worker-1" }, { $set: { totalHolidays: 22 } });
+
+    const secret = "test-admin-secret-32-characters!!";
+    const tokenService = createDesktopSessionTokenService(secret);
+    let sentCode = "";
+    const sentEmails: Array<{ to: string; subject: string; text: string }> = [];
+    const mailer: AuthMailer = {
+      isConfigured: true,
+      sendEmail: vi.fn(async (payload) => {
+        sentEmails.push({ to: payload.to, subject: payload.subject, text: payload.text });
+        const match = payload.text.match(/\b(\d{6})\b/);
+        if (match?.[1]) sentCode = match[1];
+      }),
+    };
+
+    const loginCaller = createAdminCaller(db, {
+      mailer,
+      authSecret: secret,
+      desktopSessionTokens: tokenService,
+    });
+    await loginCaller.auth.requestOtp({ userId: "maxi" });
+    const verifyRes = await loginCaller.auth.verifyOtp({ userId: "maxi", code: sentCode });
+    const sessionPayload = tokenService.verifyToken(verifyRes.token);
+
+    const authedCaller = createAdminCaller(db, {
+      mailer,
+      authSecret: secret,
+      desktopSessionTokens: tokenService,
+      desktopSession: sessionPayload,
+    });
+
+    // 1. Summary before import detects legacy candidate
+    const beforeImport = await authedCaller.hr.holidaySummary({
+      year: 2026,
+      asOfDate: "2026-02-01",
+    });
+    expect(beforeImport.hasLegacyImportCandidates).toBe(true);
+    expect(beforeImport.workers[0]?.allocatedDays).toBe(0);
+
+    // 2. Import legacy is idempotent
+    const firstImport = await authedCaller.workerHolidays.importLegacy({ year: 2026 });
+    expect(firstImport).toEqual({ year: 2026, insertedCount: 1, skippedCount: 0 });
+    const secondImport = await authedCaller.workerHolidays.importLegacy({ year: 2026 });
+    expect(secondImport).toEqual({ year: 2026, insertedCount: 0, skippedCount: 1 });
+
+    // 3. Create extra entry, update it, list it, and delete a temporary entry
+    const createdExtras = await authedCaller.workerHolidays.create({
+      workerIndexes: [1],
+      year: 2026,
+      days: 3,
+      category: "carryover",
+      description: "Remanente 2025",
+      expiresAt: "2026-03-31",
+    });
+    expect(createdExtras).toHaveLength(1);
+    const updatedExtra = await authedCaller.workerHolidays.update({
+      id: createdExtras[0]!.id,
+      days: 4,
+      category: "carryover",
+      description: "Remanente 2025 ajustado",
+      expiresAt: "2026-03-31",
+    });
+    expect(updatedExtra.days).toBe(4);
+
+    const tempEntry = await authedCaller.workerHolidays.create({
+      workerIndexes: [1],
+      year: 2026,
+      days: -1,
+      category: "adjustment",
+      description: "Temp",
+      expiresAt: null,
+    });
+    await authedCaller.workerHolidays.delete({ id: tempEntry[0]!.id });
+
+    const listedEntries = await authedCaller.workerHolidays.list({ year: 2026, workerIndex: 1 });
+    expect(listedEntries).toHaveLength(2);
+
+    // 4. Create worker holiday & pending request, approve pending request (triggers email)
+    const absence = await authedCaller.closures.createWorkerAbsence({
+      type: "holiday",
+      workerIndex: 1,
+      fromDate: "2026-02-02",
+      toDate: "2026-02-03",
+      description: "Vacaciones febrero",
+    });
+    expect(absence.type).toBe("holiday");
+    expect(absence.status).toBe("accepted");
+
+    await db.collection<Record<string, unknown> & { _id: string }>("closures").insertOne({
+      _id: "pending-holiday-1",
+      type: "holiday",
+      description: "Elena",
+      status: "pending",
+      workerIndex: 1,
+      from: Date.UTC(2026, 2, 2, 0, 0, 0),
+      to: Date.UTC(2026, 2, 3, 21, 59, 59),
+      created: 1700000001000,
+    });
+
+    const summaryBeforeApprove = await authedCaller.hr.holidaySummary({
+      year: 2026,
+      asOfDate: "2026-03-10",
+    });
+    const elenaBefore = summaryBeforeApprove.workers[0]!;
+    expect(elenaBefore.allocatedDays).toBe(26);
+    expect(elenaBefore.usedDays).toBe(2);
+    expect(elenaBefore.pendingDays).toBe(2);
+    expect(elenaBefore.availableDays).toBe(22);
+
+    const approved = await authedCaller.closures.updateStatus({
+      id: "pending-holiday-1",
+      status: "accepted",
+    });
+    expect(approved.status).toBe("accepted");
+    expect(approved.emailSent).toBe(true);
+    expect(
+      sentEmails.some(
+        (m) => m.to === "elena@inandoutbelleza.es" && /Vacaciones aprobadas/i.test(m.subject),
+      ),
+    ).toBe(true);
+
+    // 5. Initialize next year (2027) copying annual + carryover
+    const initRes = await authedCaller.workerHolidays.initializeYear({
+      fromYear: 2026,
+      toYear: 2027,
+      includeCarryover: true,
+      carryoverExpiresAt: "2027-03-31",
+    });
+    expect(initRes.annualInsertedCount).toBe(1);
+    expect(initRes.carryoverInsertedCount).toBe(1);
+
+    const summary2027 = await authedCaller.hr.holidaySummary({
+      year: 2027,
+      asOfDate: "2027-01-10",
+    });
+    expect(summary2027.workers[0]?.allocatedDays).toBe(44); // 22 annual + 22 remaining from 2026
+  });
 });

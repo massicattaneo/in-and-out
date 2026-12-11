@@ -1,24 +1,44 @@
 import {
+  adminHolidaySummaryInputSchema,
   apiError,
   createAdminWorkerInputSchema,
   createCenterClosureInputSchema,
+  createWorkerAbsenceInputSchema,
+  createWorkerHolidayInputSchema,
   deleteAdminWorkerInputSchema,
   deleteClosureInputSchema,
+  deleteWorkerHolidayInputSchema,
   desktopRequestOtpInputSchema,
   desktopVerifyOtpInputSchema,
+  importLegacyWorkerHolidaysInputSchema,
+  initializeYearHolidaysInputSchema,
   listAdminClosuresInputSchema,
   listAdminWorkersInputSchema,
+  listWorkerHolidaysInputSchema,
   unwrapOrThrowTRPC,
   updateAdminWorkerInputSchema,
+  updateHolidayStatusInputSchema,
+  updateWorkerHolidayInputSchema,
   type DesktopAuthMeResponse,
 } from "@in-and-out/domain";
 import { errAsync } from "neverthrow";
 import { createDesktopSessionTokenService } from "../auth/desktopSessionToken.js";
 import {
   createCenterClosures,
+  createWorkerAbsence,
   deleteAdminClosure,
   listAdminClosures,
+  updateHolidayStatus,
 } from "../repositories/adminClosures.js";
+import { getAdminHolidaySummary } from "../repositories/adminHr.js";
+import {
+  createWorkerHoliday,
+  deleteWorkerHoliday,
+  importLegacyWorkerHolidays,
+  initializeYearHolidays,
+  listWorkerHolidays,
+  updateWorkerHoliday,
+} from "../repositories/adminWorkerHolidays.js";
 import {
   createAdminWorker,
   listAdminWorkers,
@@ -194,6 +214,33 @@ export const adminRouter = router({
             .map(({ createdClosures }) => createdClosures),
         );
       }),
+    createWorkerAbsence: desktopAdminProcedure
+      .input(createWorkerAbsenceInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "createdAbsence",
+              execute: ({ mongodb }) => createWorkerAbsence(mongodb, input),
+            })
+            .run()
+            .map(({ createdAbsence }) => createdAbsence),
+        );
+      }),
+    updateStatus: desktopAdminProcedure
+      .input(updateHolidayStatusInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "updatedClosure",
+              execute: ({ mongodb }) =>
+                updateHolidayStatus(mongodb, input, { mailer: ctx.mailer }),
+            })
+            .run()
+            .map(({ updatedClosure }) => updatedClosure),
+        );
+      }),
     delete: desktopAdminProcedure.input(deleteClosureInputSchema).mutation(({ ctx, input }) => {
       return unwrapOrThrowTRPC(
         ctx.orchestrator
@@ -256,6 +303,116 @@ export const adminRouter = router({
             })
             .run()
             .map(({ deletedWorker }) => deletedWorker),
+        );
+      }),
+  }),
+  workerHolidays: router({
+    list: desktopAdminProcedure.input(listWorkerHolidaysInputSchema).query(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "workerHolidaysList",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                listWorkerHolidays(mongodb, input),
+                "Failed to load worker holiday entries",
+              ),
+          })
+          .run()
+          .map(({ workerHolidaysList }) => workerHolidaysList),
+      );
+    }),
+    create: desktopAdminProcedure
+      .input(createWorkerHolidayInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "createdWorkerHolidays",
+              execute: ({ mongodb, desktopUser }) =>
+                createWorkerHoliday(mongodb, input, { createdBy: desktopUser.id }),
+            })
+            .run()
+            .map(({ createdWorkerHolidays }) => createdWorkerHolidays),
+        );
+      }),
+    update: desktopAdminProcedure
+      .input(updateWorkerHolidayInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "updatedWorkerHoliday",
+              execute: ({ mongodb }) => updateWorkerHoliday(mongodb, input),
+            })
+            .run()
+            .map(({ updatedWorkerHoliday }) => updatedWorkerHoliday),
+        );
+      }),
+    delete: desktopAdminProcedure
+      .input(deleteWorkerHolidayInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "deletedWorkerHoliday",
+              execute: ({ mongodb }) => deleteWorkerHoliday(mongodb, input.id),
+            })
+            .run()
+            .map(({ deletedWorkerHoliday }) => deletedWorkerHoliday),
+        );
+      }),
+    importLegacy: desktopAdminProcedure
+      .input(importLegacyWorkerHolidaysInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "importedLegacy",
+              execute: ({ mongodb, desktopUser }) =>
+                fromMongoPromise(
+                  importLegacyWorkerHolidays(mongodb, {
+                    year: input.year,
+                    createdBy: desktopUser.id,
+                  }),
+                  "Failed to import legacy worker holidays",
+                ),
+            })
+            .run()
+            .map(({ importedLegacy }) => importedLegacy),
+        );
+      }),
+    initializeYear: desktopAdminProcedure
+      .input(initializeYearHolidaysInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "initializedYear",
+              execute: ({ mongodb, desktopUser }) =>
+                initializeYearHolidays(mongodb, input, { createdBy: desktopUser.id }),
+            })
+            .run()
+            .map(({ initializedYear }) => initializedYear),
+        );
+      }),
+  }),
+  hr: router({
+    holidaySummary: desktopAdminProcedure
+      .input(adminHolidaySummaryInputSchema)
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "holidaySummary",
+              execute: ({ mongodb }) =>
+                fromMongoPromise(
+                  getAdminHolidaySummary(mongodb, input),
+                  "Failed to load holiday summary",
+                ),
+            })
+            .run()
+            .map(({ holidaySummary }) => holidaySummary),
         );
       }),
   }),

@@ -1,6 +1,7 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
 import type {
   AdminClosureItem,
+  AdminHolidaySummaryOutput,
   AdminWorkerDetail,
   DesktopAuthMeResponse,
   DesktopUser,
@@ -60,7 +61,58 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
       daysCount: 1,
       created: 1700000000000,
     },
+    {
+      id: "hol-pending-1",
+      type: "holiday",
+      description: "Elena",
+      status: "pending",
+      centerIndex: null,
+      centerLabel: null,
+      workerIndex: 1,
+      workerLabel: "Elena",
+      from: Date.UTC(2026, 6, 6, 0, 0, 0),
+      to: Date.UTC(2026, 6, 10, 21, 59, 59),
+      fromDate: "2026-07-06",
+      toDate: "2026-07-10",
+      daysCount: 5,
+      created: 1700000001000,
+    },
   ];
+  let holidaySummary: AdminHolidaySummaryOutput = {
+    year: 2026,
+    asOfDate: "2026-02-01",
+    hasLegacyImportCandidates: false,
+    workers: [
+      {
+        workerId: "1",
+        workerIndex: 1,
+        workerLabel: "Elena",
+        workerFullName: "Elena Ruiz",
+        allocatedDays: 22,
+        usedDays: 0,
+        pendingDays: 7,
+        expiredDays: 0,
+        availableDays: 15,
+        expiringSoonDays: 0,
+        nextExpiryDate: null,
+        entries: [
+          {
+            id: "wh-1",
+            year: 2026,
+            days: 22,
+            category: "annual",
+            description: "Cuota anual 2026",
+            expiresAt: null,
+            consumedDays: 7,
+            remainingDays: 15,
+            expiredDays: 0,
+            status: "active",
+            created: 1700000000000,
+          },
+        ],
+      },
+    ],
+  };
   const centers = [
     { id: "salitre", index: 0, label: "SALITRE", color: "#d3edc4", closed: false, physical: true },
     { id: "teatinos", index: 1, label: "TEATINOS", color: "#fde68a", closed: false, physical: true },
@@ -114,6 +166,7 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
         query: vi.fn(
           async (input: {
             year: number;
+            scope?: "centers" | "workers" | "all";
             centerIndex?: number;
             type?: string;
           }): Promise<ListAdminClosuresOutput> => ({
@@ -121,6 +174,20 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
             availableYears: [2027, 2026],
             centers,
             items: closures.filter((item) => {
+              if (
+                input.scope === "centers" &&
+                item.type !== "bankHoliday" &&
+                item.type !== "closure"
+              ) {
+                return false;
+              }
+              if (
+                input.scope === "workers" &&
+                item.type !== "holiday" &&
+                item.type !== "exception"
+              ) {
+                return false;
+              }
               if (input.centerIndex !== undefined && item.centerIndex !== input.centerIndex) {
                 return false;
               }
@@ -160,11 +227,114 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
           },
         ),
       },
+      createWorkerAbsence: {
+        mutate: vi.fn(
+          async (input: {
+            type: "holiday" | "exception";
+            workerIndex: number;
+            fromDate: string;
+            toDate: string;
+            description?: string;
+          }) => {
+            const created: AdminClosureItem = {
+              id: `abs-${closures.length + 1}`,
+              type: input.type,
+              description: input.description ?? "Elena",
+              status: "accepted",
+              centerIndex: null,
+              centerLabel: null,
+              workerIndex: input.workerIndex,
+              workerLabel: "Elena",
+              from: Date.now(),
+              to: Date.now(),
+              fromDate: input.fromDate,
+              toDate: input.toDate,
+              daysCount: 1,
+              created: Date.now(),
+            };
+            closures = [...closures, created];
+            return created;
+          },
+        ),
+      },
+      updateStatus: {
+        mutate: vi.fn(async ({ id, status }: { id: string; status: "accepted" | "rejected" }) => {
+          closures = closures.map((c) => (c.id === id ? { ...c, status } : c));
+          const updated = closures.find((c) => c.id === id)!;
+          return { ...updated, emailSent: true };
+        }),
+      },
       delete: {
         mutate: vi.fn(async ({ id }: { id: string }) => {
           closures = closures.filter((item) => item.id !== id);
           return { id, deleted: true as const };
         }),
+      },
+    },
+    workerHolidays: {
+      list: { query: vi.fn(async () => []) },
+      create: {
+        mutate: vi.fn(
+          async (input: {
+            workerIndexes: number[];
+            year: number;
+            days: number;
+            category: "annual" | "carryover" | "extra" | "adjustment";
+            description: string;
+            expiresAt?: string | null;
+          }) => {
+            const newEntry = {
+              id: `wh-new-${Date.now()}`,
+              year: input.year,
+              days: input.days,
+              category: input.category,
+              description: input.description,
+              expiresAt: input.expiresAt ?? null,
+              consumedDays: 0,
+              remainingDays: input.days,
+              expiredDays: 0,
+              status: "active" as const,
+              created: Date.now(),
+            };
+            holidaySummary = {
+              ...holidaySummary,
+              workers: holidaySummary.workers.map((w) =>
+                input.workerIndexes.includes(w.workerIndex)
+                  ? {
+                      ...w,
+                      allocatedDays: w.allocatedDays + input.days,
+                      availableDays: w.availableDays + input.days,
+                      entries: [...w.entries, newEntry],
+                    }
+                  : w,
+              ),
+            };
+            return [newEntry];
+          },
+        ),
+      },
+      update: { mutate: vi.fn(async () => ({})) },
+      delete: { mutate: vi.fn(async ({ id }: { id: string }) => ({ id, deleted: true as const })) },
+      importLegacy: {
+        mutate: vi.fn(async ({ year }: { year: number }) => ({
+          year,
+          insertedCount: 1,
+          skippedCount: 0,
+        })),
+      },
+      initializeYear: {
+        mutate: vi.fn(async ({ fromYear, toYear }: { fromYear: number; toYear: number }) => ({
+          fromYear,
+          toYear,
+          annualInsertedCount: 1,
+          carryoverInsertedCount: 0,
+          skippedWorkersCount: 0,
+        })),
+      },
+    },
+    hr: {
+      holidaySummary: {
+        query: vi.fn(async () => holidaySummary),
       },
     },
     workers: {
@@ -328,5 +498,48 @@ describe("AdminApp", () => {
     await screen.getByRole("button", { name: "Confirmar baja" }).click();
 
     expect(adminClient.workers.delete.mutate).toHaveBeenCalledWith({ id: "2" });
+  });
+
+  it("manages worker holidays, approvals, and calendar timeline in /empleados Vacaciones y Bajas tab", async () => {
+    const adminClient = createMockAdminClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[1]!,
+    });
+    const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/empleados" />);
+
+    await screen.getByRole("tab", { name: "Vacaciones y Bajas" }).click();
+    await expect.element(screen.getByText(/Pendientes de aprobar \(1\)/)).toBeVisible();
+
+    // Approve pending holiday request
+    await screen.getByRole("button", { name: "Aprobar" }).first().click();
+    await expect.element(screen.getByRole("dialog", { name: "Confirmar acción" })).toBeVisible();
+    await screen.getByRole("button", { name: "Confirmar" }).click();
+    expect(adminClient.closures.updateStatus.mutate).toHaveBeenCalledWith({
+      id: "hol-pending-1",
+      status: "accepted",
+    });
+
+    // Add extra days to worker ledger
+    await screen.getByRole("button", { name: "+ Añadir días" }).click();
+    await expect
+      .element(screen.getByRole("dialog", { name: "Añadir días de vacaciones" }))
+      .toBeVisible();
+    await screen.getByRole("spinbutton", { name: "Días" }).fill("2");
+    await screen.getByLabelText("Descripción del movimiento").fill("Bonus antigüedad");
+    await screen.getByRole("button", { name: "Guardar" }).click();
+    expect(adminClient.workerHolidays.create.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workerIndexes: [1],
+        days: 2,
+        description: "Bonus antigüedad",
+      }),
+    );
+
+    // Open timeline modal
+    await screen.getByRole("button", { name: "Calendario Vacaciones" }).click();
+    await expect
+      .element(screen.getByRole("dialog", { name: "Calendario de Vacaciones" }))
+      .toBeVisible();
+    await screen.getByRole("button", { name: "Cerrar" }).click();
   });
 });
