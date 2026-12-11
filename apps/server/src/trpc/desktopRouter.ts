@@ -22,10 +22,12 @@ import {
   desktopClientSellBonusInputSchema,
   desktopClientUpdateInputSchema,
   desktopClientsPageInputSchema,
+  desktopConvertOnlineGiftInputSchema,
   desktopMarkOrderProductsSentInputSchema,
   desktopOrderCartItemActionInputSchema,
   desktopOrderGiftToClientInputSchema,
   desktopOrderTreatmentActionInputSchema,
+  desktopUseOnlineGiftInputSchema,
   desktopRequestOtpInputSchema,
   desktopVerifyOtpInputSchema,
   unwrapOrThrowTRPC,
@@ -87,7 +89,10 @@ import {
   upsertDesktopCalendarException,
 } from "../repositories/desktopBookings.js";
 import {
+  convertDesktopOnlineGiftToClientBonus,
+  fetchDesktopPendingOnlineGifts,
   fetchDesktopPendingProductOrders,
+  markDesktopOnlineGiftUsed,
   markDesktopOrderProductsSent,
 } from "../repositories/desktopOrders.js";
 import { buildDesktopWorkers, fetchActiveWorkers } from "../repositories/workers.js";
@@ -756,6 +761,43 @@ export const desktopRouter = router({
             })
             .run()
             .map(({ markOrderProductsSent }) => markOrderProductsSent),
+        );
+      }),
+    pendingGifts: desktopCenterProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "pendingOnlineGifts",
+            execute: ({ mongodb }) => fetchDesktopPendingOnlineGifts(mongodb),
+          })
+          .run()
+          .map(({ pendingOnlineGifts }) => pendingOnlineGifts),
+      );
+    }),
+    markGiftUsed: desktopCenterProcedure
+      .input(desktopUseOnlineGiftInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "markOnlineGiftUsed",
+              execute: ({ mongodb }) => markDesktopOnlineGiftUsed(mongodb, input),
+            })
+            .run()
+            .map(({ markOnlineGiftUsed }) => markOnlineGiftUsed),
+        );
+      }),
+    convertGiftToBonus: desktopCenterProcedure
+      .input(desktopConvertOnlineGiftInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "convertOnlineGiftToBonus",
+              execute: ({ mongodb }) => convertDesktopOnlineGiftToClientBonus(mongodb, input),
+            })
+            .run()
+            .map(({ convertOnlineGiftToBonus }) => convertOnlineGiftToBonus),
         );
       }),
   }),

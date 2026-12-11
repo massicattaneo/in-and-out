@@ -49,3 +49,51 @@ export const desktopMarkOrderProductsSentResultSchema = z.object({
 export type DesktopMarkOrderProductsSentResult = z.infer<
   typeof desktopMarkOrderProductsSentResultSchema
 >;
+
+/** Grouped treatment or bonus card item inside an online gift. */
+export const desktopPendingGiftItemSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  type: z.string(),
+  kind: z.enum(["treatment", "bonusCard", "unknown"]),
+  count: z.number().int().positive(),
+});
+export type DesktopPendingGiftItem = z.infer<typeof desktopPendingGiftItemSchema>;
+
+/** Unused online gift belonging to a paid order. */
+export const desktopPendingOnlineGiftSchema = z.object({
+  giftId: z.string(),
+  orderId: z.string(),
+  timestamp: z.number(),
+  expired: z.boolean(),
+  recipientName: z.string(),
+  amountEur: z.number(),
+  creditAmountEur: z.number(),
+  buyer: desktopPendingProductOrderClientSchema.nullable(),
+  cartIds: z.array(z.string()),
+  items: z.array(desktopPendingGiftItemSchema),
+});
+export type DesktopPendingOnlineGift = z.infer<typeof desktopPendingOnlineGiftSchema>;
+
+/** Input for marking an online gift as completely used. */
+export const desktopUseOnlineGiftInputSchema = z.object({
+  orderId: z.string().min(1),
+  giftId: z.string().min(1),
+});
+export type DesktopUseOnlineGiftInput = z.infer<typeof desktopUseOnlineGiftInputSchema>;
+
+/** Input for converting an online gift into one or more bonuses for a client. */
+export const desktopConvertOnlineGiftInputSchema = z.object({
+  orderId: z.string().min(1),
+  giftId: z.string().min(1),
+  targetClientId: z.string().min(1),
+});
+export type DesktopConvertOnlineGiftInput = z.infer<typeof desktopConvertOnlineGiftInputSchema>;
+
+/** Result returned after converting an online gift into client bonus(es). */
+export const desktopConvertOnlineGiftResultSchema = z.object({
+  ok: z.literal(true),
+  targetClientId: z.string(),
+  createdBonusIds: z.array(z.string()),
+});
+export type DesktopConvertOnlineGiftResult = z.infer<typeof desktopConvertOnlineGiftResultSchema>;

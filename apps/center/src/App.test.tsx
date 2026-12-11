@@ -19,6 +19,7 @@ import {
   type DesktopClientSummary,
   type DesktopClientUpdateInput,
   type DesktopClientWorkspaceResponse,
+  type DesktopPendingOnlineGift,
   type DesktopPendingProductOrder,
   type DesktopTodayBookingsResponse,
   type DesktopUser,
@@ -968,6 +969,34 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
         },
       ];
 
+      let pendingGifts: DesktopPendingOnlineGift[] = [
+        {
+          giftId: "ord-gift-1-0",
+          orderId: "ord-gift-1",
+          timestamp: Date.UTC(2026, 11, 2, 11, 0, 0),
+          expired: false,
+          recipientName: "Paula Sánchez",
+          amountEur: 120,
+          creditAmountEur: 50,
+          buyer: {
+            id: "cli-1",
+            name: "Ana",
+            surname: "Perez",
+            email: "ana@example.com",
+          },
+          cartIds: ["TRT-101"],
+          items: [
+            {
+              id: "TRT-101",
+              title: "Higiene Facial",
+              type: "Faciales",
+              kind: "treatment",
+              count: 1,
+            },
+          ],
+        },
+      ];
+
       return {
         pendingProducts: {
           query: vi.fn(async () => pendingOrders.map((o) => ({ ...o }))),
@@ -978,6 +1007,30 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
             pendingOrders = pendingOrders.filter((o) => o.orderId !== orderId);
             return { ok: true as const, markedCount: target?.pendingProductCount ?? 1 };
           }),
+        },
+        pendingGifts: {
+          query: vi.fn(async () => pendingGifts.map((g) => ({ ...g }))),
+        },
+        markGiftUsed: {
+          mutate: vi.fn(async ({ giftId }: { orderId: string; giftId: string }) => {
+            pendingGifts = pendingGifts.filter((g) => g.giftId !== giftId);
+            return { ok: true as const };
+          }),
+        },
+        convertGiftToBonus: {
+          mutate: vi.fn(
+            async ({
+              giftId,
+              targetClientId,
+            }: {
+              orderId: string;
+              giftId: string;
+              targetClientId: string;
+            }) => {
+              pendingGifts = pendingGifts.filter((g) => g.giftId !== giftId);
+              return { ok: true as const, targetClientId, createdBonusIds: ["b-new-1"] };
+            },
+          ),
         },
       };
     })(),
@@ -1686,5 +1739,72 @@ describe("DesktopApp", () => {
 
     await expect.element(screen.getByRole("region", { name: "Inicio" })).toBeVisible();
     await expect.element(screen.getByRole("link", { name: "Pedidos" })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("link", { name: "Regalos" })).not.toBeInTheDocument();
+  });
+
+  it("renders pending online gifts, previews PDF, marks gift used, and converts gift to client bonus", async () => {
+    await page.viewport(1280, 800);
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[0]!,
+    });
+
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/regalos" />
+    ));
+
+    await expect.element(screen.getByRole("link", { name: "Regalos" })).toBeVisible();
+    await expect.element(screen.getByText("Paula Sánchez")).toBeVisible();
+
+    // Selecting the gift opens detail panel with PDF preview and action buttons
+    await screen.getByText("Paula Sánchez").click();
+    await expect
+      .element(screen.getByRole("heading", { name: "Regalo para Paula Sánchez" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByTitle("Vista previa del regalo para Paula Sánchez"))
+      .toBeVisible();
+    await expect.element(screen.getByRole("link", { name: "Descargar PDF" })).toBeVisible();
+
+    // Open Convert to bonus modal, pick an existing client, and convert
+    await screen.getByRole("button", { name: "Convertir en bono" }).click();
+    await expect
+      .element(screen.getByRole("heading", { name: "Convertir en bono para cliente" }))
+      .toBeVisible();
+    await screen.getByRole("button", { name: /Lucía Gómez/ }).click();
+    await screen.getByRole("button", { name: "Confirmar" }).click();
+
+    expect(desktopClient.orders.convertGiftToBonus.mutate).toHaveBeenCalledWith({
+      orderId: "ord-gift-1",
+      giftId: "ord-gift-1-0",
+      targetClientId: "cli-2",
+    });
+  });
+
+  it("marks a selected online gift as used via confirmation dialog", async () => {
+    await page.viewport(1280, 800);
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[0]!,
+    });
+
+    const screen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/regalos/ord-gift-1-0" />
+    ));
+
+    await expect
+      .element(screen.getByRole("heading", { name: "Regalo para Paula Sánchez" }))
+      .toBeVisible();
+    await screen.getByRole("button", { name: "Usar" }).click();
+    await expect
+      .element(screen.getByText("¿Has usado todos los tratamientos de este regalo?"))
+      .toBeVisible();
+    await screen.getByRole("button", { name: "Sí, marcar como usado" }).click();
+
+    expect(desktopClient.orders.markGiftUsed.mutate).toHaveBeenCalledWith({
+      orderId: "ord-gift-1",
+      giftId: "ord-gift-1-0",
+    });
+    await expect.element(screen.getByText("Ningún regalo online pendiente.")).toBeVisible();
   });
 });

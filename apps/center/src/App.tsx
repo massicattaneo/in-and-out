@@ -18,6 +18,7 @@ import { AppointmentDetailPage } from "./pages/AppointmentDetailPage";
 import { AppointmentsPage } from "./pages/AppointmentsPage";
 import { ClientsPage } from "./pages/ClientsPage";
 import { HomePage } from "./pages/HomePage";
+import { OnlineGiftsPage } from "./pages/OnlineGiftsPage";
 import { OnlineOrdersPage } from "./pages/OnlineOrdersPage";
 
 const DESKTOP_TOKEN_KEY = "inout_desktop_bearer_token";
@@ -344,6 +345,14 @@ export function DesktopApp(props: DesktopAppProps = {}) {
                     </span>
                   </Show>
                 </A>
+                <A
+                  href="/regalos"
+                  activeClass="bg-white/15 text-white"
+                  inactiveClass="text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
+                  class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
+                >
+                  Regalos
+                </A>
               </Show>
             </nav>
 
@@ -647,6 +656,11 @@ export function DesktopApp(props: DesktopAppProps = {}) {
       />
     </Show>
   );
+  const OnlineGiftsShell = () => (
+    <Show when={authState()?.user?.kind !== "worker"} fallback={<Navigate href="/" />}>
+      <OnlineGiftsPage desktopClient={desktopClient()} apiBaseUrl={apiBaseUrl()} />
+    </Show>
+  );
 
   const renderRoutes = () => (
     <>
@@ -659,6 +673,10 @@ export function DesktopApp(props: DesktopAppProps = {}) {
       </Route>
       <Route path="/caja" component={CashShell} />
       <Route path="/pedidos" component={OnlineOrdersShell} />
+      <Route path="/regalos" component={OnlineGiftsShell}>
+        <Route path="/" component={() => null} />
+        <Route path="/:giftId" component={() => null} />
+      </Route>
       <Route path="*" component={() => <Navigate href="/" />} />
     </>
   );

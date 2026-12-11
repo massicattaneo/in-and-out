@@ -1,19 +1,28 @@
 import {
   apiError,
+  DESKTOP_BUY_EXPIRATION_MS,
+  desktopPendingOnlineGiftSchema,
   desktopPendingProductOrderSchema,
   type ApiError,
   type DesktopClientOrderSendTo,
+  type DesktopConvertOnlineGiftInput,
+  type DesktopConvertOnlineGiftResult,
   type DesktopMarkOrderProductsSentInput,
   type DesktopMarkOrderProductsSentResult,
+  type DesktopPendingGiftItem,
+  type DesktopPendingOnlineGift,
   type DesktopPendingProductOrder,
   type DesktopPendingProductOrderClient,
   type DesktopPendingProductOrderItem,
+  type DesktopUseOnlineGiftInput,
 } from "@in-and-out/domain";
 import { ObjectId, type Db } from "mongodb";
 import { errAsync, ResultAsync } from "neverthrow";
 import { fromMongoPromise } from "../trpc/helpers.js";
 
 const PRODUCT_ID_PREFIX = "PRD-";
+const TREATMENT_ID_PREFIX = "TRT-";
+const BONUS_CARD_ID_PREFIX = "BNS-";
 
 function roundCurrency(value: number): number {
   return Math.round(value * 100) / 100;
@@ -110,7 +119,7 @@ export function fetchDesktopPendingProductOrders(
       const [rawClients, rawProducts] = await Promise.all([
         clientIdFilters.length > 0
           ? db
-              .collection("clients")
+              .collection("users")
               .find(
                 { _id: { $in: clientIdFilters as ObjectId[] } },
                 { projection: { _id: 1, name: 1, surname: 1, email: 1 } },
@@ -262,6 +271,563 @@ export function markDesktopOrderProductsSent(
         .updateOne(buildMongoIdFilter(input.orderId), { $set: { cart } })
         .then(() => ({ ok: true as const, markedCount })),
       "Failed to mark order products as sent",
+    );
+  });
+}
+
+function isGiftUnused(gift: Record<string, unknown>): boolean {
+  const credit =
+    gift.credit && typeof gift.credit === "object"
+      ? (gift.credit as Record<string, unknown>)
+      : null;
+  const creditAmount =
+    credit && typeof credit.amount === "number" && Number.isFinite(credit.amount)
+      ? credit.amount
+      : 0;
+  const creditUnused = creditAmount > 0 && !credit?.used;
+
+  const cart = Array.isArray(gift.cart) ? gift.cart : [];
+  const hasUnusedCartItem = cart.some(
+    (entry) => entry && typeof entry === "object" && !(entry as Record<string, unknown>).used,
+  );
+
+  return creditUnused || hasUnusedCartItem;
+}
+
+/**
+ * Fetches unused online gifts from paid orders, sorted from newest to oldest.
+ */
+export function fetchDesktopPendingOnlineGifts(
+  db: Db,
+  nowMs = Date.now(),
+): ResultAsync<DesktopPendingOnlineGift[], ApiError> {
+  return fromMongoPromise(
+    (async (): Promise<DesktopPendingOnlineGift[]> => {
+      const rawOrders = await db
+        .collection("orders")
+        .find({
+          payed: true,
+          "gifts.0": { $exists: true },
+        })
+        .sort({ timestamp: -1 })
+        .toArray();
+
+      if (rawOrders.length === 0) return [];
+
+      const buyerIdSet = new Set<string>();
+      const treatmentIdSet = new Set<string>();
+      const bonusCardIdSet = new Set<string>();
+
+      const candidateGifts: Array<{
+        orderId: string;
+        buyerId: string;
+        timestamp: number;
+        gift: Record<string, unknown>;
+      }> = [];
+
+      for (const rawOrder of rawOrders) {
+        const orderRow = rawOrder as Record<string, unknown>;
+        const orderId = asIdString(orderRow._id);
+        if (!orderId) continue;
+        const buyerId = asIdString(orderRow.userId).trim();
+        const timestamp =
+          typeof orderRow.timestamp === "number" && Number.isFinite(orderRow.timestamp)
+            ? orderRow.timestamp
+            : 0;
+        const gifts = Array.isArray(orderRow.gifts) ? orderRow.gifts : [];
+
+        for (const rawGift of gifts) {
+          if (!rawGift || typeof rawGift !== "object") continue;
+          const gift = rawGift as Record<string, unknown>;
+          if (typeof gift.id !== "string" || !gift.id.trim()) continue;
+          if (!isGiftUnused(gift)) continue;
+
+          if (buyerId) buyerIdSet.add(buyerId);
+          const cart = Array.isArray(gift.cart) ? gift.cart : [];
+          for (const entry of cart) {
+            if (!entry || typeof entry !== "object") continue;
+            const itemId = (entry as Record<string, unknown>).id;
+            if (typeof itemId !== "string") continue;
+            if (itemId.startsWith(TREATMENT_ID_PREFIX)) treatmentIdSet.add(itemId);
+            if (itemId.startsWith(BONUS_CARD_ID_PREFIX)) bonusCardIdSet.add(itemId);
+          }
+
+          candidateGifts.push({ orderId, buyerId, timestamp, gift });
+        }
+      }
+
+      if (candidateGifts.length === 0) return [];
+
+      const buyerFilters: unknown[] = [];
+      for (const id of buyerIdSet) {
+        buyerFilters.push(id);
+        if (ObjectId.isValid(id)) buyerFilters.push(new ObjectId(id));
+      }
+
+      const [rawUsers, rawTreatments, rawBonusCards] = await Promise.all([
+        buyerFilters.length > 0
+          ? db
+              .collection("users")
+              .find(
+                { _id: { $in: buyerFilters as ObjectId[] } },
+                { projection: { _id: 1, name: 1, surname: 1, email: 1 } },
+              )
+              .toArray()
+          : Promise.resolve([]),
+        treatmentIdSet.size > 0
+          ? db
+              .collection("treatments")
+              .find(
+                { id: { $in: Array.from(treatmentIdSet) } },
+                { projection: { id: 1, title: 1, type: 1 } },
+              )
+              .toArray()
+          : Promise.resolve([]),
+        bonusCardIdSet.size > 0
+          ? db
+              .collection("bonusCards")
+              .find(
+                { id: { $in: Array.from(bonusCardIdSet) } },
+                { projection: { id: 1, title: 1 } },
+              )
+              .toArray()
+          : Promise.resolve([]),
+      ]);
+
+      const buyerById = new Map<string, DesktopPendingProductOrderClient>();
+      for (const raw of rawUsers) {
+        const row = raw as Record<string, unknown>;
+        const id = asIdString(row._id);
+        if (!id) continue;
+        buyerById.set(id, {
+          id,
+          name: typeof row.name === "string" ? row.name : "",
+          surname: typeof row.surname === "string" ? row.surname : "",
+          email: typeof row.email === "string" ? row.email : "",
+        });
+      }
+
+      const treatmentById = new Map<string, { title: string; type: string }>();
+      for (const raw of rawTreatments) {
+        const row = raw as Record<string, unknown>;
+        if (typeof row.id !== "string") continue;
+        treatmentById.set(row.id, {
+          title: typeof row.title === "string" ? row.title : row.id,
+          type: typeof row.type === "string" ? row.type : "",
+        });
+      }
+
+      const bonusCardTitleById = new Map<string, string>();
+      for (const raw of rawBonusCards) {
+        const row = raw as Record<string, unknown>;
+        if (typeof row.id !== "string") continue;
+        bonusCardTitleById.set(row.id, typeof row.title === "string" ? row.title : row.id);
+      }
+
+      return candidateGifts.map(({ orderId, buyerId, timestamp, gift }) => {
+        const giftId = String(gift.id);
+        const recipientName = typeof gift.name === "string" ? gift.name : "";
+        const amountEur =
+          typeof gift.amount === "number" && Number.isFinite(gift.amount)
+            ? roundCurrency(gift.amount)
+            : 0;
+        const creditObj =
+          gift.credit && typeof gift.credit === "object"
+            ? (gift.credit as Record<string, unknown>)
+            : null;
+        const creditAmountEur =
+          creditObj &&
+          !creditObj.used &&
+          typeof creditObj.amount === "number" &&
+          Number.isFinite(creditObj.amount)
+            ? roundCurrency(creditObj.amount)
+            : 0;
+
+        const cart = Array.isArray(gift.cart) ? gift.cart : [];
+        const cartIds: string[] = [];
+        const groupedCounts = new Map<string, number>();
+
+        for (const entry of cart) {
+          if (!entry || typeof entry !== "object") continue;
+          const item = entry as Record<string, unknown>;
+          if (typeof item.id !== "string" || !item.id.trim()) continue;
+          cartIds.push(item.id);
+          if (!item.used) {
+            groupedCounts.set(item.id, (groupedCounts.get(item.id) ?? 0) + 1);
+          }
+        }
+
+        const items: DesktopPendingGiftItem[] = Array.from(groupedCounts.entries()).map(
+          ([itemId, count]) => {
+            const treatment = treatmentById.get(itemId);
+            if (treatment) {
+              return {
+                id: itemId,
+                title: treatment.title,
+                type: treatment.type,
+                kind: "treatment" as const,
+                count,
+              };
+            }
+            const bonusTitle = bonusCardTitleById.get(itemId);
+            if (bonusTitle !== undefined) {
+              return {
+                id: itemId,
+                title: bonusTitle,
+                type: "",
+                kind: "bonusCard" as const,
+                count,
+              };
+            }
+            return {
+              id: itemId,
+              title: itemId,
+              type: "",
+              kind: "unknown" as const,
+              count,
+            };
+          },
+        );
+
+        const expired = timestamp > 0 && nowMs - timestamp > DESKTOP_BUY_EXPIRATION_MS;
+
+        return desktopPendingOnlineGiftSchema.parse({
+          giftId,
+          orderId,
+          timestamp,
+          expired,
+          recipientName,
+          amountEur,
+          creditAmountEur,
+          buyer: buyerId ? (buyerById.get(buyerId) ?? null) : null,
+          cartIds,
+          items,
+        });
+      });
+    })(),
+    "Failed to load pending online gifts",
+  );
+}
+
+/** Marks an online gift (all cart items and credit) as used. */
+export function markDesktopOnlineGiftUsed(
+  db: Db,
+  input: DesktopUseOnlineGiftInput,
+  nowMs = Date.now(),
+): ResultAsync<{ ok: true }, ApiError> {
+  return fromMongoPromise(
+    db.collection("orders").findOne(buildMongoIdFilter(input.orderId)),
+    "Failed to load online order",
+  ).andThen((doc) => {
+    if (!doc) {
+      return errAsync(
+        apiError({
+          code: "NOT_FOUND",
+          message: "Pedido no encontrado",
+          service: "desktop-orders",
+        }),
+      );
+    }
+
+    const row = doc as Record<string, unknown>;
+    const gifts = Array.isArray(row.gifts)
+      ? row.gifts.map((g) =>
+          g && typeof g === "object" ? { ...(g as Record<string, unknown>) } : g,
+        )
+      : [];
+
+    const target = gifts.find(
+      (g) => g && typeof g === "object" && (g as Record<string, unknown>).id === input.giftId,
+    ) as Record<string, unknown> | undefined;
+
+    if (!target) {
+      return errAsync(
+        apiError({
+          code: "NOT_FOUND",
+          message: "Regalo no encontrado",
+          service: "desktop-orders",
+        }),
+      );
+    }
+
+    if (!isGiftUnused(target)) {
+      return errAsync(
+        apiError({
+          code: "BAD_REQUEST",
+          message: "Este regalo online ya fue utilizado",
+          service: "desktop-orders",
+        }),
+      );
+    }
+
+    const cart = Array.isArray(target.cart)
+      ? target.cart.map((entry) =>
+          entry && typeof entry === "object"
+            ? { ...(entry as Record<string, unknown>), used: true, timestamp: nowMs }
+            : entry,
+        )
+      : [];
+    const credit =
+      target.credit && typeof target.credit === "object"
+        ? { ...(target.credit as Record<string, unknown>), used: true, timestamp: nowMs }
+        : { amount: 0, used: true, timestamp: nowMs };
+
+    target.cart = cart;
+    target.credit = credit;
+
+    return fromMongoPromise(
+      db
+        .collection("orders")
+        .updateOne(buildMongoIdFilter(input.orderId), { $set: { gifts } })
+        .then(() => ({ ok: true as const })),
+      "Failed to mark online gift as used",
+    );
+  });
+}
+
+/**
+ * Converts an unused online gift into active bonus(es) for a target client and marks the gift used.
+ * Mirrors legacy `ConvertForClientButton`: creates a credit bonus card if `gift.credit.amount > 0`
+ * and a treatment/bundle bonus if `gift.cart` contains treatments or bonus cards.
+ */
+export function convertDesktopOnlineGiftToClientBonus(
+  db: Db,
+  input: DesktopConvertOnlineGiftInput,
+  nowMs = Date.now(),
+): ResultAsync<DesktopConvertOnlineGiftResult, ApiError> {
+  return fromMongoPromise(
+    Promise.all([
+      db.collection("orders").findOne(buildMongoIdFilter(input.orderId)),
+      db.collection("users").findOne(buildMongoIdFilter(input.targetClientId)),
+    ]),
+    "Failed to load online gift or target client",
+  ).andThen(([orderDoc, targetClientDoc]) => {
+    if (!orderDoc) {
+      return errAsync(
+        apiError({
+          code: "NOT_FOUND",
+          message: "Pedido no encontrado",
+          service: "desktop-orders",
+        }),
+      );
+    }
+    if (!targetClientDoc) {
+      return errAsync(
+        apiError({
+          code: "NOT_FOUND",
+          message: "Cliente destinatario no encontrado",
+          service: "desktop-orders",
+        }),
+      );
+    }
+
+    const orderRow = orderDoc as Record<string, unknown>;
+    const orderId = asIdString(orderRow._id);
+    const targetClientId = asIdString((targetClientDoc as Record<string, unknown>)._id);
+    const orderTimestamp =
+      typeof orderRow.timestamp === "number" && Number.isFinite(orderRow.timestamp)
+        ? orderRow.timestamp
+        : nowMs;
+
+    const gifts = Array.isArray(orderRow.gifts)
+      ? orderRow.gifts.map((g) =>
+          g && typeof g === "object" ? { ...(g as Record<string, unknown>) } : g,
+        )
+      : [];
+
+    const targetGift = gifts.find(
+      (g) => g && typeof g === "object" && (g as Record<string, unknown>).id === input.giftId,
+    ) as Record<string, unknown> | undefined;
+
+    if (!targetGift) {
+      return errAsync(
+        apiError({
+          code: "NOT_FOUND",
+          message: "Regalo no encontrado",
+          service: "desktop-orders",
+        }),
+      );
+    }
+
+    if (!isGiftUnused(targetGift)) {
+      return errAsync(
+        apiError({
+          code: "BAD_REQUEST",
+          message: "Este regalo online ya fue utilizado",
+          service: "desktop-orders",
+        }),
+      );
+    }
+
+    const buyerId = asIdString(orderRow.userId).trim();
+    const rawCart = Array.isArray(targetGift.cart) ? targetGift.cart : [];
+    const unusedCartIds = rawCart
+      .filter(
+        (entry) => entry && typeof entry === "object" && !(entry as Record<string, unknown>).used,
+      )
+      .map((entry) => (entry as Record<string, unknown>).id)
+      .filter((id): id is string => typeof id === "string" && id.trim().length > 0);
+
+    const creditObj =
+      targetGift.credit && typeof targetGift.credit === "object"
+        ? (targetGift.credit as Record<string, unknown>)
+        : null;
+    const creditAmount =
+      creditObj &&
+      !creditObj.used &&
+      typeof creditObj.amount === "number" &&
+      Number.isFinite(creditObj.amount) &&
+      creditObj.amount > 0
+        ? roundCurrency(creditObj.amount)
+        : 0;
+
+    return fromMongoPromise(
+      (async (): Promise<DesktopConvertOnlineGiftResult> => {
+        const [buyerDoc, rawTreatments, rawBonusCards] = await Promise.all([
+          buyerId
+            ? db
+                .collection("users")
+                .findOne(buildMongoIdFilter(buyerId), { projection: { name: 1, surname: 1 } })
+            : Promise.resolve(null),
+          unusedCartIds.some((id) => id.startsWith(TREATMENT_ID_PREFIX))
+            ? db
+                .collection("treatments")
+                .find(
+                  { id: { $in: unusedCartIds.filter((id) => id.startsWith(TREATMENT_ID_PREFIX)) } },
+                  { projection: { id: 1, price: 1 } },
+                )
+                .toArray()
+            : Promise.resolve([]),
+          unusedCartIds.some((id) => id.startsWith(BONUS_CARD_ID_PREFIX))
+            ? db
+                .collection("bonusCards")
+                .find(
+                  {
+                    id: { $in: unusedCartIds.filter((id) => id.startsWith(BONUS_CARD_ID_PREFIX)) },
+                  },
+                  { projection: { id: 1, price: 1, credit: 1, treatments: 1 } },
+                )
+                .toArray()
+            : Promise.resolve([]),
+        ]);
+
+        const buyerRow = buyerDoc as Record<string, unknown> | null;
+        const buyerName = buyerRow
+          ? `${typeof buyerRow.name === "string" ? buyerRow.name : ""} ${typeof buyerRow.surname === "string" ? buyerRow.surname : ""}`.trim()
+          : "";
+        const bonusTitle = buyerName ? `REGALO DESDE ${buyerName}` : "REGALO ONLINE";
+
+        const treatmentPriceById = new Map<string, number>();
+        for (const raw of rawTreatments) {
+          const r = raw as Record<string, unknown>;
+          if (typeof r.id === "string" && typeof r.price === "number" && Number.isFinite(r.price)) {
+            treatmentPriceById.set(r.id, r.price);
+          }
+        }
+
+        const bonusCardById = new Map<
+          string,
+          { price: number; credit: number; treatments: Array<{ id: string; quantity: number }> }
+        >();
+        for (const raw of rawBonusCards) {
+          const r = raw as Record<string, unknown>;
+          if (typeof r.id !== "string") continue;
+          const cardTreatments = Array.isArray(r.treatments)
+            ? r.treatments
+                .map((entry) => {
+                  if (!entry || typeof entry !== "object") return null;
+                  const e = entry as Record<string, unknown>;
+                  if (typeof e.id !== "string") return null;
+                  const qty = typeof e.quantity === "number" && e.quantity > 0 ? e.quantity : 1;
+                  return { id: e.id, quantity: qty };
+                })
+                .filter((x): x is { id: string; quantity: number } => x !== null)
+            : [];
+          bonusCardById.set(r.id, {
+            price: typeof r.price === "number" && Number.isFinite(r.price) ? r.price : 0,
+            credit: typeof r.credit === "number" && Number.isFinite(r.credit) ? r.credit : 0,
+            treatments: cardTreatments,
+          });
+        }
+
+        const directTreatments: string[] = [];
+        const expandedBonusTreatments: string[] = [];
+        let bonusCredit = 0;
+        let cartPrice = 0;
+
+        for (const itemId of unusedCartIds) {
+          if (itemId.startsWith(TREATMENT_ID_PREFIX)) {
+            directTreatments.push(itemId);
+            cartPrice += treatmentPriceById.get(itemId) ?? 0;
+          } else if (itemId.startsWith(BONUS_CARD_ID_PREFIX)) {
+            const card = bonusCardById.get(itemId);
+            if (card) {
+              cartPrice += card.price;
+              bonusCredit += card.credit;
+              for (const t of card.treatments) {
+                if (!t.id.startsWith(TREATMENT_ID_PREFIX)) continue;
+                for (let i = 0; i < t.quantity; i += 1) {
+                  expandedBonusTreatments.push(t.id);
+                }
+              }
+            }
+          }
+        }
+
+        cartPrice = roundCurrency(cartPrice);
+        bonusCredit = roundCurrency(bonusCredit);
+        const allTreatments = [...directTreatments, ...expandedBonusTreatments];
+
+        const createdBonusIds: string[] = [];
+
+        if (creditAmount > 0) {
+          const inserted = await db.collection("bonus").insertOne({
+            clientId: targetClientId,
+            created: orderTimestamp,
+            credit: creditAmount,
+            payed: creditAmount,
+            price: creditAmount,
+            finished: false,
+            title: `TARJETA ${bonusTitle}`,
+            transactionId: orderId,
+            transactions: [],
+            treatments: [],
+          });
+          createdBonusIds.push(asIdString(inserted.insertedId));
+        }
+
+        if (allTreatments.length > 0 || bonusCredit > 0 || cartPrice > 0) {
+          const inserted = await db.collection("bonus").insertOne({
+            clientId: targetClientId,
+            created: orderTimestamp,
+            credit: bonusCredit,
+            payed: cartPrice,
+            price: cartPrice,
+            finished: false,
+            title: bonusTitle,
+            transactionId: orderId,
+            transactions: [],
+            treatments: allTreatments,
+          });
+          createdBonusIds.push(asIdString(inserted.insertedId));
+        }
+
+        targetGift.cart = rawCart.map((entry) =>
+          entry && typeof entry === "object"
+            ? { ...(entry as Record<string, unknown>), used: true, timestamp: nowMs }
+            : entry,
+        );
+        targetGift.credit = creditObj
+          ? { ...creditObj, used: true, timestamp: nowMs }
+          : { amount: 0, used: true, timestamp: nowMs };
+
+        await db
+          .collection("orders")
+          .updateOne(buildMongoIdFilter(input.orderId), { $set: { gifts } });
+
+        return { ok: true as const, targetClientId, createdBonusIds };
+      })(),
+      "Failed to convert online gift into client bonus",
     );
   });
 }
