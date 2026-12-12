@@ -151,6 +151,7 @@ export async function buildGestoriaSummaryWorkbookBuffer(args: {
     { header: "IRPF", key: "irpf", width: 12 },
     { header: "Total", key: "total", width: 13 },
     { header: "Perfil IVA", key: "vatProfile", width: 20 },
+    { header: "Desglose IVA", key: "vatLines", width: 38 },
     { header: "Estado", key: "status", width: 16 },
     { header: "Casilla", key: "mailbox", width: 12 },
     { header: "Vinculada BBVA", key: "linked", width: 14 },
@@ -170,6 +171,15 @@ export async function buildGestoriaSummaryWorkbookBuffer(args: {
       irpf: inv.irpfEur ?? "",
       total: inv.totalEur ?? "",
       vatProfile: inv.vatProfile,
+      vatLines:
+        inv.vatLines.length > 0
+          ? inv.vatLines
+              .map(
+                (l) =>
+                  `${l.rate}%: ${l.baseEur.toFixed(2)} € (IVA ${l.vatEur.toFixed(2)} €)`,
+              )
+              .join(" | ")
+          : "",
       status: inv.status,
       mailbox: inv.mailbox,
       linked: inv.linkedBbvaId ? "Sí" : "No",

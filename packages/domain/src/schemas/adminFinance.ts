@@ -90,6 +90,13 @@ export const adminQuarterPreviewInputSchema = z
   });
 export type AdminQuarterPreviewInput = z.infer<typeof adminQuarterPreviewInputSchema>;
 
+export const supplierInvoiceVatLineSchema = z.object({
+  rate: z.number().min(0).max(100),
+  baseEur: z.number().nonnegative(),
+  vatEur: z.number().nonnegative(),
+});
+export type SupplierInvoiceVatLine = z.infer<typeof supplierInvoiceVatLineSchema>;
+
 export const adminBbvaEntrySchema = z.object({
   id: z.string().min(1),
   date: z.number(),
@@ -108,6 +115,7 @@ export const adminBbvaEntrySchema = z.object({
   supplierNote: z.string().nullable().default(null),
   matchedRuleId: z.string().nullable().default(null),
   linkedInvoiceId: z.string().nullable().default(null),
+  vatLines: z.array(supplierInvoiceVatLineSchema).default([]),
   expenseCategory: bbvaExpenseCategorySchema.default("otros"),
   expenseCategorySource: bbvaExpenseCategorySourceSchema.default("default"),
   supplierName: z.string().default(""),
@@ -418,6 +426,7 @@ export const supplierInvoiceSchema = z.object({
   irpfEur: z.number().nullable().default(null),
   totalEur: z.number().nullable().default(null),
   vatProfile: bbvaVatProfileSchema.default("standard_21"),
+  vatLines: z.array(supplierInvoiceVatLineSchema).default([]),
   linkedBbvaId: z.string().nullable().default(null),
   suggestedBbvaMatches: z.array(supplierInvoiceSuggestedBbvaSchema).default([]),
   quarterKey: quarterKeySchema.nullable().default(null),
@@ -455,6 +464,7 @@ export type EmailMailboxStatus = z.infer<typeof emailMailboxStatusSchema>;
 export const adminEmailSyncStatusResponseSchema = z.object({
   mailboxes: z.array(emailMailboxStatusSchema),
   aiFallbackEnabled: z.boolean(),
+  aiAvailable: z.boolean().default(false),
 });
 export type AdminEmailSyncStatusResponse = z.infer<typeof adminEmailSyncStatusResponseSchema>;
 
@@ -520,11 +530,19 @@ export const adminUpdateSupplierInvoiceInputSchema = z.object({
   irpfEur: z.number().nonnegative().nullable().optional(),
   totalEur: z.number().nonnegative().nullable().optional(),
   vatProfile: bbvaVatProfileSchema.optional(),
+  vatLines: z.array(supplierInvoiceVatLineSchema).optional(),
   linkedBbvaId: z.string().min(1).nullable().optional(),
   notes: z.string().trim().max(500).nullable().optional(),
 });
 export type AdminUpdateSupplierInvoiceInput = z.infer<
   typeof adminUpdateSupplierInvoiceInputSchema
+>;
+
+export const adminExtractSupplierInvoiceAiInputSchema = z.object({
+  id: z.string().min(1),
+});
+export type AdminExtractSupplierInvoiceAiInput = z.infer<
+  typeof adminExtractSupplierInvoiceAiInputSchema
 >;
 
 export const adminGestoriaExportInputSchema = z

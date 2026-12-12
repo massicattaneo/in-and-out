@@ -1,6 +1,7 @@
 import type {
   BbvaVatProfile,
   SupplierInvoiceExtractionStatus,
+  SupplierInvoiceVatLine,
 } from "@in-and-out/domain";
 import { extractText, getDocumentProxy } from "unpdf";
 import { z } from "zod";
@@ -32,6 +33,7 @@ export interface ParsedSupplierInvoiceData {
   irpfEur: number | null;
   totalEur: number | null;
   vatProfile: BbvaVatProfile;
+  vatLines: SupplierInvoiceVatLine[];
   pageCount: number | null;
   rawTextLength: number;
   usedAiFallback: boolean;
@@ -332,6 +334,71 @@ function inferVatProfile(args: {
   return "standard_21";
 }
 
+function extractMultiVatLines(text: string): SupplierInvoiceVatLine[] {
+  const byRate = new Map<number, { baseEur: number; vatEur: number }>();
+
+  const registerLine = (rate: number, baseEur: number, vatEur: number) => {
+    if (![0, 4, 10, 21].includes(rate)) return;
+    if (baseEur <= 0 || baseEur > 500_000) return;
+    const expectedVat = round2(baseEur * (rate / 100));
+    // Verify arithmetic coherence (allow small rounding tolerance)
+    if (Math.abs(vatEur - expectedVat) > Math.max(0.15, baseEur * 0.005)) return;
+    const prev = byRate.get(rate);
+    if (!prev || baseEur > prev.baseEur) {
+      byRate.set(rate, { baseEur: round2(baseEur), vatEur: round2(vatEur) });
+    }
+  };
+
+  // Pattern A: "Base 21%: 100,00 € IVA: 21,00 €" or "Base Imponible 10% 50,00 Cuota 5,00"
+  const baseFirstRe =
+    /(?:base(?:\s*imponible)?|b\.?\s*imp\.?)\s*(?:al\s*)?(21|10|4|0)(?:[.,]00)?\s*%\s*[:.]?\s*(?:€|eur)?\s*(\d[\d.,]*)\s*(?:€|eur)?[^\n]{0,40}?(?:i\.?v\.?a\.?|cuota)?\s*[:.]?\s*(?:€|eur)?\s*(\d[\d.,]*)/gi;
+  let m: RegExpExecArray | null;
+  while ((m = baseFirstRe.exec(text)) !== null) {
+    const rate = Number(m[1]);
+    const base = m[2] ? parseLocalizedAmount(m[2]) : null;
+    const vat = m[3] ? parseLocalizedAmount(m[3]) : null;
+    if (base !== null && vat !== null) registerLine(rate, base, vat);
+  }
+
+  // Pattern B: tabular Spanish invoice summary lines, e.g. "21,00%   100,00 €   21,00 €" or "100,00 €   21%   21,00 €"
+  const lines = text.split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.length > 140) continue;
+
+    // Case B1: "21%  100,00  21,00" or "IVA 21%  100,00  21,00"
+    const rateFirst = line.match(
+      /(?:^|\b)(?:i\.?v\.?a\.?\s*)?(21|10|4|0)(?:[.,]00)?\s*%\s+(?:€|eur)?\s*(\d[\d.,]*)\s*(?:€|eur)?\s+(?:€|eur)?\s*(\d[\d.,]*)/i,
+    );
+    if (rateFirst && rateFirst[1] && rateFirst[2] && rateFirst[3]) {
+      const rate = Number(rateFirst[1]);
+      const a = parseLocalizedAmount(rateFirst[2]);
+      const b = parseLocalizedAmount(rateFirst[3]);
+      if (a !== null && b !== null) {
+        registerLine(rate, a, b);
+        continue;
+      }
+    }
+
+    // Case B2: "100,00 €   21%   21,00 €"
+    const baseMidRate = line.match(
+      /(?:€|eur)?\s*(\d[\d.,]*)\s*(?:€|eur)?\s+(21|10|4|0)(?:[.,]00)?\s*%\s+(?:€|eur)?\s*(\d[\d.,]*)/i,
+    );
+    if (baseMidRate && baseMidRate[1] && baseMidRate[2] && baseMidRate[3]) {
+      const base = parseLocalizedAmount(baseMidRate[1]);
+      const rate = Number(baseMidRate[2]);
+      const vat = parseLocalizedAmount(baseMidRate[3]);
+      if (base !== null && vat !== null) {
+        registerLine(rate, base, vat);
+      }
+    }
+  }
+
+  return Array.from(byRate.entries())
+    .map(([rate, vals]) => ({ rate, baseEur: vals.baseEur, vatEur: vals.vatEur }))
+    .sort((a, b) => b.rate - a.rate);
+}
+
 /**
  * Deterministic parser for Spanish and EU supplier invoices extracted as plain text.
  */
@@ -345,6 +412,7 @@ export function parseSpanishInvoiceText(
   const invoiceNumber = extractInvoiceNumber(trimmed);
   const { nif: supplierNif, isIntraEu } = extractSupplierNif(trimmed);
   const supplierName = extractSupplierName(trimmed, meta);
+  const detectedVatLines = extractMultiVatLines(trimmed);
 
   let baseEur = extractLabeledAmount(trimmed, [
     /(?:base\s*imponible|b\.?\s*imponible|subtotal|importe\s*neto|total\s*neto|total\s*base)\s*[:.]?\s*(?:eur|€)?\s*(-?\d[\d.,]*\d|\d)/i,
@@ -361,8 +429,17 @@ export function parseSpanishInvoiceText(
     /\btotal\s*[:.]?\s*(?:eur|€)?\s*(-?\d[\d.,]*\d)\s*(?:€|eur)?\b/i,
   ]);
 
-  // Arithmetic reconciliation & filling missing pieces
   const irpfVal = irpfEur ?? 0;
+
+  // When multiple distinct VAT lines are parsed from the invoice summary table, use their exact sum
+  if (detectedVatLines.length >= 2) {
+    baseEur = round2(detectedVatLines.reduce((acc, l) => acc + l.baseEur, 0));
+    vatEur = round2(detectedVatLines.reduce((acc, l) => acc + l.vatEur, 0));
+    vatRate = null;
+    if (totalEur === null) {
+      totalEur = round2(baseEur + vatEur - irpfVal);
+    }
+  }
 
   if (baseEur !== null && vatEur !== null && totalEur === null) {
     totalEur = round2(baseEur + vatEur - irpfVal);
@@ -425,6 +502,13 @@ export function parseSpanishInvoiceText(
     extractionStatus = "partial";
   }
 
+  const vatLines: SupplierInvoiceVatLine[] =
+    detectedVatLines.length >= 2
+      ? detectedVatLines
+      : baseEur !== null && vatEur !== null && vatRate !== null
+        ? [{ rate: vatRate, baseEur, vatEur }]
+        : [];
+
   return {
     extractionStatus,
     invoiceDateMs,
@@ -437,6 +521,7 @@ export function parseSpanishInvoiceText(
     irpfEur,
     totalEur,
     vatProfile,
+    vatLines,
     pageCount,
     rawTextLength: trimmed.length,
     usedAiFallback: false,
@@ -463,44 +548,68 @@ export async function extractTextFromPdfBuffer(
   }
 }
 
-const aiFallbackResponseSchema = z.object({
-  invoiceDate: z.string().nullable().optional(),
-  invoiceNumber: z.string().nullable().optional(),
-  supplierName: z.string().nullable().optional(),
-  supplierNif: z.string().nullable().optional(),
-  baseEur: z.number().nullable().optional(),
-  vatRate: z.number().nullable().optional(),
-  vatEur: z.number().nullable().optional(),
-  irpfEur: z.number().nullable().optional(),
-  totalEur: z.number().nullable().optional(),
+const numericLikeSchema = z
+  .union([z.number(), z.string()])
+  .nullable()
+  .optional()
+  .transform((val) => {
+    if (typeof val === "number") return Number.isFinite(val) ? val : null;
+    if (typeof val === "string") return parseLocalizedAmount(val);
+    return null;
+  });
+
+const aiFallbackVatLineSchema = z.object({
+  rate: numericLikeSchema,
+  baseEur: numericLikeSchema,
+  vatEur: numericLikeSchema,
 });
 
+const aiFallbackResponseSchema = z.object({
+  invoiceDate: z.string().nullable().optional(),
+  invoiceNumber: z.union([z.string(), z.number()]).nullable().optional(),
+  supplierName: z.string().nullable().optional(),
+  supplierNif: z.string().nullable().optional(),
+  baseEur: numericLikeSchema,
+  vatRate: numericLikeSchema,
+  vatEur: numericLikeSchema,
+  irpfEur: numericLikeSchema,
+  totalEur: numericLikeSchema,
+  vatLines: z.array(aiFallbackVatLineSchema).nullable().optional(),
+});
+
+export type InvoiceAiFallbackResult =
+  | { ok: true; data: Partial<ParsedSupplierInvoiceData> }
+  | { ok: false; error: string };
+
 /**
- * Optional ENV-gated Gemini multimodal fallback for scanned/image PDFs where `unpdf` finds
- * insufficient text. Disabled by default (`INVOICE_AI_FALLBACK_ENABLED !== "true"`).
+ * Detailed Gemini multimodal extraction returning either parsed fields or a human-readable error.
  */
-export async function runInvoiceAiFallback(
+export async function runInvoiceAiFallbackDetailed(
   pdfBuffer: Buffer,
   mimeType: string,
   config: InvoiceAiFallbackConfig,
-): Promise<Partial<ParsedSupplierInvoiceData> | null> {
-  if (!config.enabled || !config.apiKey) return null;
-  // Cap payload at 8 MB for REST inline_data
-  if (pdfBuffer.byteLength === 0 || pdfBuffer.byteLength > 8 * 1024 * 1024) return null;
+): Promise<InvoiceAiFallbackResult> {
+  if (!config.enabled || !config.apiKey) {
+    return { ok: false, error: "IA desactivada o GEMINI_API_KEY no configurada." };
+  }
+  if (pdfBuffer.byteLength === 0 || pdfBuffer.byteLength > 15 * 1024 * 1024) {
+    return { ok: false, error: "El PDF está vacío o supera el límite de 15 MB para IA." };
+  }
 
-  const model = config.model || "gemini-2.5-flash";
+  const model = config.model || "gemini-3.5-flash-lite";
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(config.apiKey)}`;
 
   const prompt = [
-    "Extract Spanish/EU supplier invoice fields as strict JSON.",
+    "Extract Spanish/EU supplier invoice fields as a single JSON object (not an array).",
     `Ignore buyer NIF ${OUR_COMPANY_NIF} (HIDIME BELLEZA S.L.).`,
     "Return JSON with keys: invoiceDate (YYYY-MM-DD or null), invoiceNumber (string or null),",
     "supplierName (string or null), supplierNif (string or null), baseEur (number or null),",
-    "vatRate (number 0/4/10/21 or null), vatEur (number or null), irpfEur (positive number or null), totalEur (number or null).",
+    "vatRate (number 0/4/10/21 or null), vatEur (number or null), irpfEur (positive number or null), totalEur (number or null),",
+    "vatLines (array of {rate, baseEur, vatEur}, or empty array [] if single/no VAT).",
   ].join(" ");
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20_000);
+  const timeout = setTimeout(() => controller.abort(), 45_000);
   try {
     const response = await fetch(url, {
       method: "POST",
@@ -523,42 +632,119 @@ export async function runInvoiceAiFallback(
         generationConfig: {
           temperature: 0,
           responseMimeType: "application/json",
+          ...(model.includes("2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
         },
       }),
     });
 
-    if (!response.ok) return null;
-    const payload = (await response.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const rawJson = payload.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawJson) return null;
+    if (!response.ok) {
+      const errBody = (await response.json().catch(() => null)) as {
+        error?: { message?: string; status?: string };
+      } | null;
+      const detail = errBody?.error?.message || response.statusText || `HTTP ${response.status}`;
+      return { ok: false, error: `Gemini (${response.status}): ${detail}` };
+    }
 
-    const parsed = aiFallbackResponseSchema.safeParse(JSON.parse(rawJson));
-    if (!parsed.success) return null;
+    const payload = (await response.json()) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string }> };
+        finishReason?: string;
+      }>;
+    };
+    const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    if (!rawText) {
+      const reason = payload.candidates?.[0]?.finishReason ?? "empty";
+      return { ok: false, error: `Gemini devolvió una respuesta vacía (${reason}).` };
+    }
+
+    const cleanedJson = rawText
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/i, "")
+      .trim();
+
+    let rawObj: unknown;
+    try {
+      rawObj = JSON.parse(cleanedJson);
+    } catch {
+      return { ok: false, error: "Gemini devolvió un JSON no válido." };
+    }
+    if (Array.isArray(rawObj)) {
+      rawObj = rawObj[0] ?? {};
+    }
+
+    const parsed = aiFallbackResponseSchema.safeParse(rawObj);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: `Formato inesperado de Gemini: ${parsed.error.issues[0]?.message ?? "invalid schema"}`,
+      };
+    }
+
     const d = parsed.data;
     const supplierNif =
       d.supplierNif && d.supplierNif.toUpperCase().replace(/[^A-Z0-9]/g, "") !== OUR_COMPANY_NIF
         ? d.supplierNif.trim().toUpperCase()
         : null;
+    const invoiceNumber =
+      d.invoiceNumber !== null && d.invoiceNumber !== undefined
+        ? String(d.invoiceNumber).trim() || null
+        : null;
+
+    const vatLines = Array.isArray(d.vatLines)
+      ? d.vatLines
+          .filter(
+            (l): l is { rate: number; baseEur: number; vatEur: number } =>
+              typeof l.rate === "number" &&
+              typeof l.baseEur === "number" &&
+              typeof l.vatEur === "number",
+          )
+          .map((l) => ({
+            rate: Math.max(0, Math.min(100, l.rate)),
+            baseEur: round2(Math.abs(l.baseEur)),
+            vatEur: round2(Math.abs(l.vatEur)),
+          }))
+      : undefined;
 
     return {
-      invoiceDateMs: d.invoiceDate ? parseDateSnippet(d.invoiceDate) : null,
-      invoiceNumber: d.invoiceNumber?.trim() || null,
-      supplierName: d.supplierName?.trim() || null,
-      supplierNif,
-      baseEur: typeof d.baseEur === "number" ? round2(Math.abs(d.baseEur)) : null,
-      vatRate: typeof d.vatRate === "number" ? d.vatRate : null,
-      vatEur: typeof d.vatEur === "number" ? round2(Math.abs(d.vatEur)) : null,
-      irpfEur: typeof d.irpfEur === "number" ? round2(Math.abs(d.irpfEur)) : null,
-      totalEur: typeof d.totalEur === "number" ? round2(Math.abs(d.totalEur)) : null,
-      usedAiFallback: true,
+      ok: true,
+      data: {
+        invoiceDateMs: d.invoiceDate ? parseDateSnippet(d.invoiceDate) : null,
+        invoiceNumber,
+        supplierName: d.supplierName?.trim() || null,
+        supplierNif,
+        baseEur: typeof d.baseEur === "number" ? round2(Math.abs(d.baseEur)) : null,
+        vatRate: typeof d.vatRate === "number" ? d.vatRate : null,
+        vatEur: typeof d.vatEur === "number" ? round2(Math.abs(d.vatEur)) : null,
+        irpfEur: typeof d.irpfEur === "number" ? round2(Math.abs(d.irpfEur)) : null,
+        totalEur: typeof d.totalEur === "number" ? round2(Math.abs(d.totalEur)) : null,
+        vatLines,
+        usedAiFallback: true,
+      },
     };
-  } catch {
-    return null;
+  } catch (err) {
+    const msg =
+      err instanceof Error && err.name === "AbortError"
+        ? "Tiempo de espera agotado al llamar a Gemini (45s)."
+        : err instanceof Error
+          ? err.message
+          : "Error de red al conectar con Gemini.";
+    return { ok: false, error: msg };
   } finally {
     clearTimeout(timeout);
   }
+}
+
+/**
+ * Optional ENV-gated Gemini multimodal fallback for scanned/image PDFs where `unpdf` finds
+ * insufficient text. Disabled by default (`INVOICE_AI_FALLBACK_ENABLED !== "true"`).
+ */
+export async function runInvoiceAiFallback(
+  pdfBuffer: Buffer,
+  mimeType: string,
+  config: InvoiceAiFallbackConfig,
+): Promise<Partial<ParsedSupplierInvoiceData> | null> {
+  const res = await runInvoiceAiFallbackDetailed(pdfBuffer, mimeType, config);
+  return res.ok ? res.data : null;
 }
 
 /**
@@ -587,9 +773,17 @@ export async function extractSupplierInvoiceData(
   const aiData = await runInvoiceAiFallback(pdfBuffer, "application/pdf", options.aiFallback);
   if (!aiData) return parsed;
 
-  const mergedBase = aiData.baseEur ?? parsed.baseEur;
-  const mergedVatRate = aiData.vatRate ?? parsed.vatRate;
-  const mergedVat = aiData.vatEur ?? parsed.vatEur;
+  const mergedVatLines =
+    aiData.vatLines && aiData.vatLines.length > 0 ? aiData.vatLines : parsed.vatLines;
+  const mergedBase =
+    mergedVatLines.length >= 2
+      ? round2(mergedVatLines.reduce((acc, l) => acc + l.baseEur, 0))
+      : (aiData.baseEur ?? parsed.baseEur);
+  const mergedVatRate = mergedVatLines.length >= 2 ? null : (aiData.vatRate ?? parsed.vatRate);
+  const mergedVat =
+    mergedVatLines.length >= 2
+      ? round2(mergedVatLines.reduce((acc, l) => acc + l.vatEur, 0))
+      : (aiData.vatEur ?? parsed.vatEur);
   const mergedIrpf = aiData.irpfEur ?? parsed.irpfEur;
   const mergedTotal = aiData.totalEur ?? parsed.totalEur;
   const mergedDate = aiData.invoiceDateMs ?? parsed.invoiceDateMs;
@@ -626,6 +820,7 @@ export async function extractSupplierInvoiceData(
     irpfEur: mergedIrpf,
     totalEur: mergedTotal,
     vatProfile,
+    vatLines: mergedVatLines,
     usedAiFallback: true,
   };
 }

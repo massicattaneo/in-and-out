@@ -20,6 +20,7 @@ import {
   type SupplierInvoice,
   type SupplierInvoiceStatus,
   type SupplierInvoiceSuggestedBbva,
+  type SupplierInvoiceVatLine,
 } from "@in-and-out/domain";
 import { createHash } from "crypto";
 import { ImapFlow } from "imapflow";
@@ -31,6 +32,7 @@ import { Readable } from "stream";
 import type { EmailInvoicesEnvConfig, ImapMailboxConfig } from "../config/env.js";
 import {
   extractSupplierInvoiceData,
+  runInvoiceAiFallbackDetailed,
   type InvoiceAiFallbackConfig,
 } from "./supplierInvoiceParser.js";
 import type { LinkedSupplierInvoiceTax } from "./vatCalculator.js";
@@ -547,6 +549,7 @@ function normalizeSupplierInvoiceDoc(
     irpfEur: typeof doc.irpfEur === "number" ? doc.irpfEur : null,
     totalEur: typeof doc.totalEur === "number" ? doc.totalEur : null,
     vatProfile: doc.vatProfile ?? "standard_21",
+    vatLines: Array.isArray(doc.vatLines) ? doc.vatLines : [],
     linkedBbvaId: typeof doc.linkedBbvaId === "string" ? doc.linkedBbvaId : null,
     suggestedBbvaMatches,
     quarterKey: typeof doc.quarterKey === "string" ? doc.quarterKey : null,
@@ -596,6 +599,7 @@ export function getEmailSyncStatus(
     return adminEmailSyncStatusResponseSchema.parse({
       mailboxes,
       aiFallbackEnabled: Boolean(config?.aiFallbackEnabled && config?.geminiApiKey),
+      aiAvailable: Boolean(config?.geminiApiKey),
     });
   });
 }
@@ -707,6 +711,7 @@ export function syncEmailInvoices(
                   irpfEur: null,
                   totalEur: null,
                   vatProfile: "standard_21",
+                  vatLines: [],
                   linkedBbvaId: null,
                   quarterKey: computeQuarterKeyFromMs(email.dateMs),
                   notes: null,
@@ -790,6 +795,7 @@ export function syncEmailInvoices(
                   irpfEur: extracted.irpfEur,
                   totalEur: extracted.totalEur,
                   vatProfile: extracted.vatProfile,
+                  vatLines: extracted.vatLines,
                   linkedBbvaId: null,
                   quarterKey: computeQuarterKeyFromMs(effectiveDateMs),
                   notes: null,
@@ -988,6 +994,32 @@ export function updateSupplierInvoice(
       if (input.irpfEur !== undefined) setFields.irpfEur = input.irpfEur;
       if (input.totalEur !== undefined) setFields.totalEur = input.totalEur;
       if (input.vatProfile !== undefined) setFields.vatProfile = input.vatProfile;
+      if (input.vatLines !== undefined) {
+        const cleanLines: SupplierInvoiceVatLine[] = input.vatLines
+          .filter((l) => l.baseEur > 0 || l.vatEur > 0)
+          .map((l) => ({
+            rate: l.rate,
+            baseEur: Math.round(l.baseEur * 100) / 100,
+            vatEur: Math.round(l.vatEur * 100) / 100,
+          }));
+        setFields.vatLines = cleanLines;
+        if (cleanLines.length > 0) {
+          const sumBase = Math.round(cleanLines.reduce((acc, l) => acc + l.baseEur, 0) * 100) / 100;
+          const sumVat = Math.round(cleanLines.reduce((acc, l) => acc + l.vatEur, 0) * 100) / 100;
+          setFields.baseEur = sumBase;
+          setFields.vatEur = sumVat;
+          setFields.vatRate = cleanLines.length === 1 ? cleanLines[0]!.rate : null;
+          if (input.totalEur === undefined) {
+            const irpfVal =
+              typeof input.irpfEur === "number"
+                ? input.irpfEur
+                : typeof existing.irpfEur === "number"
+                  ? existing.irpfEur
+                  : 0;
+            setFields.totalEur = Math.round((sumBase + sumVat - irpfVal) * 100) / 100;
+          }
+        }
+      }
       if (input.notes !== undefined) setFields.notes = input.notes;
 
       const nextBase = input.baseEur !== undefined ? input.baseEur : existing.baseEur;
@@ -1114,6 +1146,12 @@ export function uploadSupplierInvoiceManual(
                 irpfEur: extracted.irpfEur ?? existing.irpfEur ?? null,
                 totalEur: extracted.totalEur ?? existing.totalEur ?? null,
                 vatProfile: extracted.vatProfile,
+                vatLines:
+                  extracted.vatLines.length > 0
+                    ? extracted.vatLines
+                    : Array.isArray(existing.vatLines)
+                      ? existing.vatLines
+                      : [],
                 quarterKey: computeQuarterKeyFromMs(effectiveDate),
                 updatedAt: now,
               },
@@ -1153,6 +1191,7 @@ export function uploadSupplierInvoiceManual(
         irpfEur: extracted.irpfEur,
         totalEur: extracted.totalEur,
         vatProfile: extracted.vatProfile,
+        vatLines: extracted.vatLines,
         linkedBbvaId: null,
         quarterKey: computeQuarterKeyFromMs(effectiveDateMs),
         notes: null,
@@ -1167,6 +1206,155 @@ export function uploadSupplierInvoiceManual(
       return normalized;
     })(),
     "Failed to upload supplier invoice",
+  );
+}
+
+/**
+ * Manually triggers Gemini multimodal extraction on a single supplier invoice PDF stored in GridFS,
+ * updating its fiscal metadata and multi-VAT breakdown (`vatLines`).
+ */
+export function extractSupplierInvoiceWithAi(
+  db: Db,
+  invoiceId: string,
+  config?: EmailInvoicesEnvConfig,
+): ResultAsync<SupplierInvoice, ApiError> {
+  if (!ObjectId.isValid(invoiceId)) {
+    return errAsync(
+      apiError({
+        code: "BAD_REQUEST",
+        service: "adminFinance",
+        message: "Identificador de factura no válido.",
+      }),
+    );
+  }
+  if (!config?.geminiApiKey) {
+    return errAsync(
+      apiError({
+        code: "BAD_REQUEST",
+        service: "adminFinance",
+        message: "Configura GEMINI_API_KEY en el servidor para usar la extracción con IA.",
+      }),
+    );
+  }
+
+  return fromMongoPromise(
+    (async () => {
+      const invoicesCol = db.collection<Record<string, unknown>>(SUPPLIER_INVOICES_COLLECTION);
+      const oid = new ObjectId(invoiceId);
+      const existing = await invoicesCol.findOne({ _id: oid });
+      if (!existing) return { error: "Factura recibida no encontrada." as const };
+      if (!existing.fileId) return { error: "Esta factura no tiene un PDF adjunto para leer con IA." as const };
+
+      const fileId = asIdString(existing.fileId);
+      const pdfBuffer = await readPdfFromGridFs(db, fileId);
+      if (!pdfBuffer) return { error: "No se encontró el archivo PDF en el almacenamiento." as const };
+
+      const aiResult = await runInvoiceAiFallbackDetailed(pdfBuffer, "application/pdf", {
+        enabled: true,
+        apiKey: config.geminiApiKey,
+        model: config.geminiModel,
+      });
+      if (!aiResult.ok) {
+        return {
+          error: aiResult.error,
+        };
+      }
+      const aiData = aiResult.data;
+
+      const vatLines: SupplierInvoiceVatLine[] =
+        aiData.vatLines && aiData.vatLines.length > 0
+          ? aiData.vatLines.filter((l) => l.baseEur > 0 || l.vatEur > 0)
+          : [];
+      const sumBase =
+        vatLines.length >= 2
+          ? Math.round(vatLines.reduce((acc, l) => acc + l.baseEur, 0) * 100) / 100
+          : (aiData.baseEur ?? (typeof existing.baseEur === "number" ? existing.baseEur : null));
+      const sumVat =
+        vatLines.length >= 2
+          ? Math.round(vatLines.reduce((acc, l) => acc + l.vatEur, 0) * 100) / 100
+          : (aiData.vatEur ?? (typeof existing.vatEur === "number" ? existing.vatEur : null));
+      const nextIrpf =
+        aiData.irpfEur ?? (typeof existing.irpfEur === "number" ? existing.irpfEur : null);
+      const nextTotal =
+        aiData.totalEur ??
+        (sumBase !== null && sumVat !== null
+          ? Math.round(Math.max(0, sumBase + sumVat - (nextIrpf ?? 0)) * 100) / 100
+          : typeof existing.totalEur === "number"
+            ? existing.totalEur
+            : null);
+      const nextVatRate =
+        vatLines.length >= 2
+          ? null
+          : (aiData.vatRate ?? (typeof existing.vatRate === "number" ? existing.vatRate : null));
+      const nextDateMs =
+        aiData.invoiceDateMs ??
+        (typeof existing.invoiceDateMs === "number" ? existing.invoiceDateMs : null);
+      const effectiveDateMs =
+        nextDateMs ?? (typeof existing.emailDateMs === "number" ? existing.emailDateMs : Date.now());
+
+      let nextProfile: BbvaVatProfile = (typeof existing.vatProfile === "string"
+        ? existing.vatProfile
+        : "standard_21") as BbvaVatProfile;
+      if (nextIrpf && nextIrpf > 0 && sumBase && sumBase > 0) {
+        const ratio = nextIrpf / sumBase;
+        nextProfile = ratio >= 0.175 ? "rent_21_irpf_19" : "professional_21_irpf_15";
+      } else if (nextVatRate === 0) {
+        nextProfile = "exempt_0";
+      } else if (nextVatRate === 4) {
+        nextProfile = "super_reduced_4";
+      } else if (nextVatRate === 10) {
+        nextProfile = "reduced_10";
+      } else if (nextVatRate === 21) {
+        nextProfile = "standard_21";
+      }
+
+      const nextExtractionStatus =
+        nextTotal !== null && nextTotal > 0 && (sumBase !== null || sumVat !== null)
+          ? "parsed"
+          : "partial";
+
+      await invoicesCol.updateOne(
+        { _id: oid },
+        {
+          $set: {
+            invoiceDateMs: nextDateMs,
+            invoiceNumber: aiData.invoiceNumber ?? existing.invoiceNumber ?? null,
+            supplierName: aiData.supplierName ?? existing.supplierName ?? null,
+            supplierNif: aiData.supplierNif ?? existing.supplierNif ?? null,
+            baseEur: sumBase,
+            vatRate: nextVatRate,
+            vatEur: sumVat,
+            irpfEur: nextIrpf,
+            totalEur: nextTotal,
+            vatProfile: nextProfile,
+            vatLines:
+              vatLines.length > 0
+                ? vatLines
+                : sumBase !== null && sumVat !== null && nextVatRate !== null
+                  ? [{ rate: nextVatRate, baseEur: sumBase, vatEur: sumVat }]
+                  : [],
+            extractionStatus: nextExtractionStatus,
+            quarterKey: computeQuarterKeyFromMs(effectiveDateMs),
+            updatedAt: Date.now(),
+          },
+        },
+      );
+
+      const updated = await invoicesCol.findOne({ _id: oid });
+      const normalized = updated ? normalizeSupplierInvoiceDoc(updated) : null;
+      return normalized ? { invoice: normalized } : { error: "Error al normalizar la factura." as const };
+    })(),
+    "Failed to extract supplier invoice with AI",
+  ).andThen((res) =>
+    "invoice" in res && res.invoice
+      ? ResultAsync.fromSafePromise(Promise.resolve(res.invoice))
+      : errAsync(
+          apiError({
+            code: "BAD_REQUEST",
+            service: "adminFinance",
+            message: "error" in res ? res.error : "Error al normalizar la factura.",
+          }),
+        ),
   );
 }
 
@@ -1189,7 +1377,7 @@ export async function loadLinkedSupplierInvoicesMap(
     .collection<Record<string, unknown>>(SUPPLIER_INVOICES_COLLECTION)
     .find(
       { _id: { $in: validObjectIds }, status: { $ne: "discarded" } },
-      { projection: { _id: 1, vatProfile: 1, baseEur: 1, vatEur: 1, irpfEur: 1 } },
+      { projection: { _id: 1, vatProfile: 1, baseEur: 1, vatEur: 1, irpfEur: 1, vatLines: 1 } },
     )
     .toArray();
 
@@ -1205,6 +1393,7 @@ export async function loadLinkedSupplierInvoicesMap(
         baseEur: doc.baseEur,
         vatEur: doc.vatEur,
         irpfEur: typeof doc.irpfEur === "number" ? doc.irpfEur : 0,
+        vatLines: Array.isArray(doc.vatLines) ? (doc.vatLines as SupplierInvoiceVatLine[]) : [],
       });
     }
   }

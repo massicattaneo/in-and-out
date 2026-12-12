@@ -159,6 +159,7 @@ function makeBbvaFixture(
     supplierNote: null,
     matchedRuleId: null,
     linkedInvoiceId: null,
+    vatLines: [],
     expenseCategory: partial.type === "salary-payment" ? "personal" : "otros",
     expenseCategorySource: partial.type === "salary-payment" ? "rule" : "default",
     supplierName: partial.description.replace(/^(PA CON TARJETA|TRANSFERENCIAS?,?)\s*/i, ""),
@@ -221,6 +222,7 @@ function createMockAdminClient(
         },
       ],
       aiFallbackEnabled: false,
+      aiAvailable: true,
     }),
   );
   const syncEmailInvoicesMutate = vi.fn(async () => ({
@@ -260,6 +262,7 @@ function createMockAdminClient(
           irpfEur: 0,
           totalEur: 121,
           vatProfile: "standard_21",
+          vatLines: [{ rate: 21, baseEur: 100, vatEur: 21 }],
           linkedBbvaId: null,
           suggestedBbvaMatches: [
             {
@@ -289,6 +292,7 @@ function createMockAdminClient(
     }),
   );
   const updateSupplierInvoiceMutate = vi.fn(async () => ({}));
+  const extractSupplierInvoiceWithAiMutate = vi.fn(async () => ({}));
 
   const adminClient = {
     finance: {
@@ -334,6 +338,9 @@ function createMockAdminClient(
       updateSupplierInvoice: {
         mutate: updateSupplierInvoiceMutate,
       },
+      extractSupplierInvoiceWithAi: {
+        mutate: extractSupplierInvoiceWithAiMutate,
+      },
     },
   } as unknown as AdminApiClient;
 
@@ -350,6 +357,7 @@ function createMockAdminClient(
     updateQuarterTaxSettingsMutate,
     syncEmailInvoicesMutate,
     updateSupplierInvoiceMutate,
+    extractSupplierInvoiceWithAiMutate,
   };
 }
 

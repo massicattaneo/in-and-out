@@ -6,6 +6,7 @@ import type {
   BbvaEntryType,
   BbvaVatProfile,
   BbvaVatSource,
+  SupplierInvoiceVatLine,
 } from "@in-and-out/domain";
 
 export const STANDARD_VAT_RATE = 0.21;
@@ -215,6 +216,7 @@ export interface LinkedSupplierInvoiceTax {
   baseEur: number;
   vatEur: number;
   irpfEur: number;
+  vatLines?: SupplierInvoiceVatLine[];
 }
 
 export interface ComputedBbvaTax {
@@ -229,6 +231,7 @@ export interface ComputedBbvaTax {
   supplierNote: string | null;
   matchedRuleId: string | null;
   linkedInvoiceId: string | null;
+  vatLines: SupplierInvoiceVatLine[];
 }
 
 /**
@@ -272,6 +275,7 @@ export function computeBbvaEntryTax(
       supplierNote,
       matchedRuleId: null,
       linkedInvoiceId,
+      vatLines: [],
     };
   }
 
@@ -291,6 +295,7 @@ export function computeBbvaEntryTax(
       supplierNote,
       matchedRuleId: null,
       linkedInvoiceId: linkedInvoice.id,
+      vatLines: linkedInvoice.vatLines ?? [],
     };
   }
 
@@ -311,6 +316,7 @@ export function computeBbvaEntryTax(
       supplierNote,
       matchedRuleId: null,
       linkedInvoiceId,
+      vatLines: [],
     };
   }
 
@@ -328,6 +334,7 @@ export function computeBbvaEntryTax(
       supplierNote,
       matchedRuleId: null,
       linkedInvoiceId,
+      vatLines: [],
     };
   }
 
@@ -345,6 +352,7 @@ export function computeBbvaEntryTax(
       supplierNote,
       matchedRuleId: null,
       linkedInvoiceId,
+      vatLines: [],
     };
   }
 
@@ -365,6 +373,7 @@ export function computeBbvaEntryTax(
         supplierNote,
         matchedRuleId: rule.id,
         linkedInvoiceId,
+        vatLines: [],
       };
     }
   }
@@ -383,6 +392,7 @@ export function computeBbvaEntryTax(
     supplierNote,
     matchedRuleId: null,
     linkedInvoiceId,
+    vatLines: [],
   };
 }
 
@@ -458,20 +468,50 @@ export function computeQuarterVatSummary(params: {
     const vat = roundCurrency(entry.vatAmountEur);
     const irpf = roundCurrency(entry.irpfAmountEur);
 
-    const bucket = profileBuckets.get(profile) ?? {
-      profile,
-      count: 0,
-      grossEur: 0,
-      baseEur: 0,
-      vatEur: 0,
-      irpfEur: 0,
+    const addBucket = (
+      targetProfile: BbvaVatProfile,
+      lineGross: number,
+      lineBase: number,
+      lineVat: number,
+      lineIrpf: number,
+    ) => {
+      const bucket = profileBuckets.get(targetProfile) ?? {
+        profile: targetProfile,
+        count: 0,
+        grossEur: 0,
+        baseEur: 0,
+        vatEur: 0,
+        irpfEur: 0,
+      };
+      bucket.count += 1;
+      bucket.grossEur = roundCurrency(bucket.grossEur + lineGross);
+      bucket.baseEur = roundCurrency(bucket.baseEur + lineBase);
+      bucket.vatEur = roundCurrency(bucket.vatEur + lineVat);
+      bucket.irpfEur = roundCurrency(bucket.irpfEur + lineIrpf);
+      profileBuckets.set(targetProfile, bucket);
     };
-    bucket.count += 1;
-    bucket.grossEur = roundCurrency(bucket.grossEur + gross);
-    bucket.baseEur = roundCurrency(bucket.baseEur + base);
-    bucket.vatEur = roundCurrency(bucket.vatEur + vat);
-    bucket.irpfEur = roundCurrency(bucket.irpfEur + irpf);
-    profileBuckets.set(profile, bucket);
+
+    if (entry.vatLines && entry.vatLines.length >= 2) {
+      for (const line of entry.vatLines) {
+        const lineProfile: BbvaVatProfile =
+          line.rate === 0
+            ? "exempt_0"
+            : line.rate === 4
+              ? "super_reduced_4"
+              : line.rate === 10
+                ? "reduced_10"
+                : "standard_21";
+        addBucket(
+          lineProfile,
+          roundCurrency(line.baseEur + line.vatEur),
+          roundCurrency(line.baseEur),
+          roundCurrency(line.vatEur),
+          0,
+        );
+      }
+    } else {
+      addBucket(profile, gross, base, vat, irpf);
+    }
 
     if (profile === "intra_eu_isp") {
       ispCount += 1;

@@ -7,6 +7,7 @@ import {
   type BbvaVatProfile,
   type SupplierInvoice,
   type SupplierInvoiceMailbox,
+  type SupplierInvoiceVatLine,
 } from "@in-and-out/domain";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 
@@ -103,6 +104,7 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
   const [uploading, setUploading] = createSignal(false);
   const [exportingZip, setExportingZip] = createSignal(false);
   const [savingId, setSavingId] = createSignal<string | null>(null);
+  const [extractingAiId, setExtractingAiId] = createSignal<string | null>(null);
 
   // Detail form state
   const [formSupplier, setFormSupplier] = createSignal("");
@@ -114,6 +116,9 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
   const [formVat, setFormVat] = createSignal("");
   const [formIrpf, setFormIrpf] = createSignal("");
   const [formTotal, setFormTotal] = createSignal("");
+  const [formVatLines, setFormVatLines] = createSignal<
+    Array<{ rate: number; baseEur: string; vatEur: string }>
+  >([]);
 
   // Authenticated PDF preview blob URL
   const [pdfBlobUrl, setPdfBlobUrl] = createSignal<string | null>(null);
@@ -214,6 +219,13 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
     setFormVat(inv.vatEur !== null ? String(inv.vatEur) : "");
     setFormIrpf(inv.irpfEur !== null ? String(inv.irpfEur) : "");
     setFormTotal(inv.totalEur !== null ? String(inv.totalEur) : "");
+    setFormVatLines(
+      inv.vatLines.map((l) => ({
+        rate: l.rate,
+        baseEur: String(l.baseEur),
+        vatEur: String(l.vatEur),
+      })),
+    );
 
     if (!inv.fileId) {
       setPdfBlobUrl((prev) => {
@@ -350,6 +362,82 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
     }
   };
 
+  const syncTotalsFromVatLines = (
+    lines: Array<{ rate: number; baseEur: string; vatEur: string }>,
+  ) => {
+    setFormVatLines(lines);
+    if (lines.length === 0) return;
+    const sumBase =
+      Math.round(lines.reduce((acc, l) => acc + (parseOptionalNumber(l.baseEur) ?? 0), 0) * 100) /
+      100;
+    const sumVat =
+      Math.round(lines.reduce((acc, l) => acc + (parseOptionalNumber(l.vatEur) ?? 0), 0) * 100) /
+      100;
+    const irpf = parseOptionalNumber(formIrpf()) ?? 0;
+    const total = Math.round(Math.max(0, sumBase + sumVat - irpf) * 100) / 100;
+    setFormBase(String(sumBase));
+    setFormVat(String(sumVat));
+    setFormTotal(String(total));
+  };
+
+  const handleAddVatLine = () => {
+    const current = formVatLines();
+    const preferredOrder = [21, 10, 4, 0];
+    if (current.length === 0) {
+      const existingBase = parseOptionalNumber(formBase());
+      const existingVat = parseOptionalNumber(formVat());
+      if (existingBase !== null && existingBase > 0) {
+        const inferredRate =
+          existingVat !== null
+            ? ([21, 10, 4, 0].find(
+                (r) => Math.abs(Math.round((existingVat / existingBase) * 100) - r) <= 1,
+              ) ?? 21)
+            : 21;
+        const nextRate = preferredOrder.find((r) => r !== inferredRate) ?? 10;
+        syncTotalsFromVatLines([
+          {
+            rate: inferredRate,
+            baseEur: String(existingBase),
+            vatEur: String(existingVat ?? Math.round(existingBase * inferredRate) / 100),
+          },
+          { rate: nextRate, baseEur: "0", vatEur: "0" },
+        ]);
+        return;
+      }
+      syncTotalsFromVatLines([
+        { rate: 21, baseEur: "0", vatEur: "0" },
+        { rate: 10, baseEur: "0", vatEur: "0" },
+      ]);
+      return;
+    }
+
+    const used = new Set(current.map((l) => l.rate));
+    const nextRate = preferredOrder.find((r) => !used.has(r)) ?? 0;
+    syncTotalsFromVatLines([...current, { rate: nextRate, baseEur: "0", vatEur: "0" }]);
+  };
+
+  const handleUpdateVatLine = (
+    idx: number,
+    patch: Partial<{ rate: number; baseEur: string; vatEur: string }>,
+    autoCalcVat = false,
+  ) => {
+    const next = formVatLines().map((line, i) => {
+      if (i !== idx) return line;
+      const merged = { ...line, ...patch };
+      if (autoCalcVat) {
+        const base = parseOptionalNumber(merged.baseEur) ?? 0;
+        merged.vatEur = String(Math.round(base * (merged.rate / 100) * 100) / 100);
+      }
+      return merged;
+    });
+    syncTotalsFromVatLines(next);
+  };
+
+  const handleRemoveVatLine = (idx: number) => {
+    const next = formVatLines().filter((_, i) => i !== idx);
+    syncTotalsFromVatLines(next);
+  };
+
   const handleSaveSelected = async (
     overrideStatus?: SupplierInvoice["status"],
     advanceToNextPending = false,
@@ -359,6 +447,14 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
     setSavingId(inv.id);
     setError(null);
     try {
+      const parsedVatLines: SupplierInvoiceVatLine[] = formVatLines()
+        .map((l) => ({
+          rate: l.rate,
+          baseEur: parseOptionalNumber(l.baseEur) ?? 0,
+          vatEur: parseOptionalNumber(l.vatEur) ?? 0,
+        }))
+        .filter((l) => l.baseEur > 0 || l.vatEur > 0);
+
       await props.adminClient.finance.updateSupplierInvoice.mutate({
         id: inv.id,
         status: overrideStatus ?? inv.status,
@@ -371,6 +467,7 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
         vatEur: parseOptionalNumber(formVat()),
         irpfEur: parseOptionalNumber(formIrpf()),
         totalEur: parseOptionalNumber(formTotal()),
+        vatLines: parsedVatLines,
       });
       setLocalNonce((n) => n + 1);
       props.onInvoicesChanged();
@@ -384,6 +481,23 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
       setError(err instanceof Error ? err.message : "No se pudo guardar la factura.");
     } finally {
       setSavingId(null);
+    }
+  };
+
+  const handleExtractWithAi = async (invoiceId: string) => {
+    if (extractingAiId()) return;
+    setExtractingAiId(invoiceId);
+    setError(null);
+    try {
+      await props.adminClient.finance.extractSupplierInvoiceWithAi.mutate({ id: invoiceId });
+      setLocalNonce((n) => n + 1);
+      props.onInvoicesChanged();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "No se pudieron extraer los datos con IA.",
+      );
+    } finally {
+      setExtractingAiId(null);
     }
   };
 
@@ -618,6 +732,11 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
                                   BBVA ✓
                                 </span>
                               </Show>
+                              <Show when={inv.vatLines.length > 1}>
+                                <span class="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800">
+                                  {inv.vatLines.map((l) => `${l.rate}%`).join("+")}
+                                </span>
+                              </Show>
                               <Show when={inv.status === "missing_attachment"}>
                                 <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
                                   Falta PDF
@@ -842,6 +961,96 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
                   </label>
                 </div>
 
+                {/* Multi-VAT Breakdown Section */}
+                <div class="rounded-lg border border-stone-200 bg-white p-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold text-stone-800">
+                      Desglose IVA (varios tipos)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleAddVatLine}
+                      class="cursor-pointer rounded-md border border-stone-200 bg-stone-50 px-2 py-0.5 text-[10px] font-semibold text-stone-700 hover:bg-stone-100"
+                    >
+                      + Añadir tipo IVA
+                    </button>
+                  </div>
+
+                  <Show
+                    when={formVatLines().length > 0}
+                    fallback={
+                      <p class="mt-1 text-[10px] text-stone-400">
+                        Usa "+ Añadir tipo IVA" si la factura combina distintos tipos (ej. 21% +
+                        10% + 0%).
+                      </p>
+                    }
+                  >
+                    <div class="mt-2 space-y-1.5">
+                      <For each={formVatLines()}>
+                        {(line, idx) => (
+                          <div class="grid grid-cols-12 items-center gap-1.5 text-xs">
+                            <select
+                              aria-label={`Tipo IVA línea ${idx() + 1}`}
+                              value={line.rate}
+                              onChange={(e) =>
+                                handleUpdateVatLine(
+                                  idx(),
+                                  { rate: Number(e.currentTarget.value) },
+                                  true,
+                                )
+                              }
+                              class="col-span-3 rounded-md border border-stone-200 bg-white px-1.5 py-1 text-[11px] font-semibold"
+                            >
+                              <option value={21}>21%</option>
+                              <option value={10}>10%</option>
+                              <option value={4}>4%</option>
+                              <option value={0}>0% (Exento)</option>
+                            </select>
+                            <input
+                              type="number"
+                              step="0.01"
+                              aria-label={`Base línea ${idx() + 1}`}
+                              placeholder="Base €"
+                              value={line.baseEur}
+                              onInput={(e) =>
+                                handleUpdateVatLine(
+                                  idx(),
+                                  { baseEur: e.currentTarget.value },
+                                  true,
+                                )
+                              }
+                              class="col-span-4 rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px]"
+                            />
+                            <input
+                              type="number"
+                              step="0.01"
+                              aria-label={`Cuota IVA línea ${idx() + 1}`}
+                              placeholder="IVA €"
+                              value={line.vatEur}
+                              onInput={(e) =>
+                                handleUpdateVatLine(
+                                  idx(),
+                                  { vatEur: e.currentTarget.value },
+                                  false,
+                                )
+                              }
+                              class="col-span-4 rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px]"
+                            />
+                            <button
+                              type="button"
+                              aria-label={`Eliminar línea ${idx() + 1}`}
+                              onClick={() => handleRemoveVatLine(idx())}
+                              class="col-span-1 cursor-pointer rounded-md py-1 text-center text-xs font-bold text-stone-400 hover:bg-rose-50 hover:text-rose-600"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        )}
+                      </For>
+                    </div>
+                  </Show>
+                </div>
+
                 {/* BBVA Matching Section */}
                 <div class="rounded-lg border border-stone-200 bg-white p-2.5">
                   <div class="flex items-center justify-between gap-2">
@@ -918,7 +1127,7 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
                     Descartar
                   </button>
 
-                  <div class="flex items-center gap-1.5">
+                  <div class="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       disabled={Boolean(savingId())}
@@ -927,6 +1136,23 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
                     >
                       Guardar
                     </button>
+                    <Show when={inv().fileId}>
+                      <button
+                        type="button"
+                        disabled={
+                          Boolean(extractingAiId()) || syncStatus()?.aiAvailable === false
+                        }
+                        title={
+                          syncStatus()?.aiAvailable === false
+                            ? "Configura GEMINI_API_KEY en el servidor para activar la lectura con IA"
+                            : "Extraer proveedor, fechas, importes y desglose IVA con Gemini IA"
+                        }
+                        onClick={() => void handleExtractWithAi(inv().id)}
+                        class="cursor-pointer rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {extractingAiId() === inv().id ? "Leyendo con IA..." : "Leer con IA"}
+                      </button>
+                    </Show>
                     <button
                       type="button"
                       disabled={Boolean(savingId())}

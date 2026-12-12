@@ -2,6 +2,7 @@ import {
   adminBenefitsInputSchema,
   adminDeleteVatRuleInputSchema,
   adminDemandHeatmapInputSchema,
+  adminExtractSupplierInvoiceAiInputSchema,
   adminFinancePeriodInputSchema,
   adminGenerateBillsInputSchema,
   adminHolidaySummaryInputSchema,
@@ -80,6 +81,7 @@ import {
   upsertAdminVatRule,
 } from "../repositories/adminFinance.js";
 import {
+  extractSupplierInvoiceWithAi,
   getEmailSyncStatus,
   listSupplierInvoices,
   syncEmailInvoices,
@@ -1295,6 +1297,20 @@ export const adminRouter = router({
             })
             .run()
             .map(({ updatedSupplierInvoice }) => updatedSupplierInvoice),
+        );
+      }),
+    extractSupplierInvoiceWithAi: desktopAdminProcedure
+      .input(adminExtractSupplierInvoiceAiInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "extractedSupplierInvoice",
+              execute: ({ mongodb }) =>
+                extractSupplierInvoiceWithAi(mongodb, input.id, ctx.emailInvoices),
+            })
+            .run()
+            .map(({ extractedSupplierInvoice }) => extractedSupplierInvoice),
         );
       }),
   }),

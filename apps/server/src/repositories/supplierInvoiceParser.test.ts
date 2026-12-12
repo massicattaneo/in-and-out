@@ -91,4 +91,30 @@ describe("supplierInvoiceParser", () => {
     expect(result.supplierName).toBe("Estetica Proveedor");
     expect(result.totalEur).toBeNull();
   });
+
+  it("extracts multi-rate VAT breakdown (21% + 10% + 0%) and sums totals", () => {
+    const sample = `
+      DISTRIBUIDORA MIXTA S.L.
+      CIF: B29998877
+      Factura Nº: MIX-2026-109
+      Fecha factura: 18/02/2026
+      Cliente: HIDIME BELLEZA S.L. (B93140986)
+      Resumen de IVA:
+      21,00%   100,00 €   21,00 €
+      10,00%    50,00 €    5,00 €
+      0,00%     20,00 €    0,00 €
+      Total Factura: 196,00 €
+    `;
+
+    const result = parseSpanishInvoiceText(sample);
+    expect(result.extractionStatus).toBe("parsed");
+    expect(result.vatLines).toEqual([
+      { rate: 21, baseEur: 100, vatEur: 21 },
+      { rate: 10, baseEur: 50, vatEur: 5 },
+      { rate: 0, baseEur: 20, vatEur: 0 },
+    ]);
+    expect(result.baseEur).toBe(170);
+    expect(result.vatEur).toBe(26);
+    expect(result.totalEur).toBe(196);
+  });
 });

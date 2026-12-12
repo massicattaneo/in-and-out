@@ -152,7 +152,7 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
       info: loadImapMailbox(env, "IMAP_INFO"),
       aiFallbackEnabled: env.INVOICE_AI_FALLBACK_ENABLED === "true",
       geminiApiKey: optionalEnv(env.GEMINI_API_KEY),
-      geminiModel: optionalEnv(env.GEMINI_MODEL) ?? "gemini-2.5-flash",
+      geminiModel: optionalEnv(env.GEMINI_MODEL) ?? "gemini-3.5-flash-lite",
     },
   };
 }
