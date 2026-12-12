@@ -121,6 +121,51 @@ export function TrimestresPage(props: TrimestresPageProps) {
   const [bbvaError, setBbvaError] = createSignal<string | null>(null);
   const [rulesModalOpen, setRulesModalOpen] = createSignal(false);
   const [rulesModalPattern, setRulesModalPattern] = createSignal<string | undefined>(undefined);
+  const [reportYear, setReportYear] = createSignal(defaultQuarter.year);
+  const [downloadingReport, setDownloadingReport] = createSignal(false);
+  const [reportError, setReportError] = createSignal<string | null>(null);
+
+  const reportYearOptions = createMemo(() => {
+    const currentYear = new Date().getFullYear();
+    return Array.from({ length: 6 }, (_, i) => currentYear - i);
+  });
+
+  const handleDownloadAnnualReport = async () => {
+    if (downloadingReport()) return;
+    setDownloadingReport(true);
+    setReportError(null);
+    try {
+      const year = reportYear();
+      const token = props.getBearerToken();
+      const response = await fetch(`${props.apiBaseUrl}/api/admin/finance/annual-report-pdf`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ year }),
+      });
+
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error ?? "No se pudo generar el informe anual PDF.");
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `Informe-Anual-InAndOut-${year}.pdf`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 500);
+    } catch (err) {
+      setReportError(
+        err instanceof Error ? err.message : "Error al descargar el informe anual PDF.",
+      );
+    } finally {
+      setDownloadingReport(false);
+    }
+  };
 
   const selectedQuarters = createMemo(() =>
     quarterOptions.filter((q) => selectedIds().includes(q.id)),
@@ -256,8 +301,39 @@ export function TrimestresPage(props: TrimestresPageProps) {
                   ? "1 trimestre · Emisión habilitada"
                   : `${selectedIds().length} trimestres · Modo consulta`}
               </span>
+              <div class="flex items-center gap-1 rounded-xl border border-stone-200 bg-stone-50 p-1">
+                <select
+                  aria-label="Año del informe anual"
+                  value={reportYear()}
+                  onChange={(e) => setReportYear(Number(e.currentTarget.value))}
+                  class="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-stone-800 focus:outline-none"
+                >
+                  <For each={reportYearOptions()}>
+                    {(yr) => <option value={yr}>{yr}</option>}
+                  </For>
+                </select>
+                <button
+                  type="button"
+                  disabled={downloadingReport()}
+                  onClick={() => void handleDownloadAnnualReport()}
+                  class="cursor-pointer rounded-lg bg-stone-900 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-stone-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {downloadingReport() ? "Generando PDF..." : "Informe anual (PDF)"}
+                </button>
+              </div>
             </div>
           </div>
+
+          <Show when={reportError()}>
+            {(msg) => (
+              <p
+                role="alert"
+                class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+              >
+                {msg()}
+              </p>
+            )}
+          </Show>
 
           <div class="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-3">
             <QuarterSelectorBar

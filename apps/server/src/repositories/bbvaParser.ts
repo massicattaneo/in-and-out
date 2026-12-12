@@ -129,6 +129,8 @@ export function classifyBbvaEntry(
     /AGENCIA TRIBUTARIA/i.test(description) ||
     /\bAEAT\b/i.test(description) ||
     /\bP2906700F\b/i.test(description) ||
+    /\bP7900001D\b/i.test(description) ||
+    /PATRONATO DE MAL/i.test(description) ||
     /\bAPREMIO\b/i.test(description) ||
     /RECAUDACION MUNICIPAL/i.test(description) ||
     /EMBARGO.*AYUNTAMIENTO/i.test(description) ||
@@ -199,6 +201,8 @@ export function classifyBbvaEntry(
   if (
     /N[oó]MINA(.*)/i.test(description) ||
     /FINIQUITO/i.test(description) ||
+    /PAGA EXTRA/i.test(description) ||
+    (amount < 0 && /TRANSFERENCIAS?,?\s*ADELANTO\b/i.test(description)) ||
     (amount < 0 &&
       /TRANSFERENCIAS?/i.test(description) &&
       matchesWorkerSalaryName(description, context?.workerFullNames))

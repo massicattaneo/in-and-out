@@ -52,6 +52,7 @@ export const BBVA_EXPENSE_CATEGORIES = [
   "software_it",
   "asesoria_servicios",
   "seguros_banca",
+  "prestamos",
   "impuestos",
   "equipamiento",
   "viajes_personal",
@@ -311,6 +312,11 @@ export const adminQuarterBillsPdfInputSchema = z.object({
   periodLabel: z.string().trim().max(120).optional(),
 });
 export type AdminQuarterBillsPdfInput = z.infer<typeof adminQuarterBillsPdfInputSchema>;
+
+export const adminAnnualReportInputSchema = z.object({
+  year: z.number().int().min(2015).max(2100),
+});
+export type AdminAnnualReportInput = z.infer<typeof adminAnnualReportInputSchema>;
 
 export const adminBenefitsInputSchema = z
   .object({

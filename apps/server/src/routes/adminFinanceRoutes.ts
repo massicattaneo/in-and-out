@@ -1,4 +1,5 @@
 import {
+  adminAnnualReportInputSchema,
   adminBbvaExportInputSchema,
   adminQuarterBillsPdfInputSchema,
   type getPinoLogger,
@@ -6,7 +7,9 @@ import {
 import type { Context, Hono } from "hono";
 import type { Db } from "mongodb";
 import type { DesktopSessionTokenService } from "../auth/desktopSessionToken.js";
+import { createAnnualReportPdfBuffer } from "../pdf/createAnnualReportPdf.js";
 import { createQuarterBillsPdfBuffer } from "../pdf/createQuarterBillsPdf.js";
+import { loadAnnualFinancialReportData } from "../repositories/adminAnnualReport.js";
 import {
   buildAdminBbvaExportFilename,
   buildAdminBbvaXlsxBuffer,
@@ -224,6 +227,45 @@ export function registerAdminFinanceRoutes(
     } catch (error) {
       options.logger.error({ err: error }, "Failed to render quarterly bills PDF");
       return c.json({ error: "No se pudo generar el PDF de facturas." }, 500);
+    }
+  });
+
+  app.post("/api/admin/finance/annual-report-pdf", async (c) => {
+    const authResult = await requireAdminSession(c, options);
+    if (authResult instanceof Response) return authResult;
+
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: "Expected JSON payload" }, 400);
+    }
+
+    const parsed = adminAnnualReportInputSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: "Año no válido para el informe anual." }, 400);
+    }
+
+    const loaded = await loadAnnualFinancialReportData(authResult.db, parsed.data.year);
+    if (loaded.isErr()) {
+      options.logger.error({ err: loaded.error }, "Failed to load annual financial report data");
+      return c.json({ error: loaded.error.message }, 500);
+    }
+
+    try {
+      const pdfBuffer = await createAnnualReportPdfBuffer(loaded.value);
+      const filename = `Informe-Anual-InAndOut-${parsed.data.year}.pdf`;
+      return new Response(new Uint8Array(pdfBuffer), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `attachment; filename="${filename}"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    } catch (error) {
+      options.logger.error({ err: error }, "Failed to render annual financial report PDF");
+      return c.json({ error: "No se pudo generar el informe anual PDF." }, 500);
     }
   });
 }

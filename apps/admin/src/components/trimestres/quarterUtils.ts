@@ -272,6 +272,12 @@ export const EXPENSE_CATEGORY_META: Record<
     badgeClass: "bg-slate-100 text-slate-800 border-slate-200",
     barClass: "bg-slate-500",
   },
+  prestamos: {
+    label: "Préstamos y Financiación",
+    shortLabel: "Préstamos",
+    badgeClass: "bg-zinc-100 text-zinc-900 border-zinc-300",
+    barClass: "bg-zinc-700",
+  },
   impuestos: {
     label: "Impuestos y Tributos",
     shortLabel: "Impuestos",
