@@ -10,6 +10,7 @@ import {
   newsletterRequestUnsubscribeInputSchema,
   newsletterSubscribeInputSchema,
   newsletterTokenInputSchema,
+  requestCustomerOrderInvoiceInputSchema,
   reviewsPageInputSchema,
   sabadellCheckoutConfigSchema,
   submitReviewInputSchema,
@@ -45,11 +46,13 @@ import {
   computeAuthoritativeOrderQuote,
   fetchCheckoutSettings,
 } from "../repositories/checkout.js";
+import { createBillTokenService } from "../pdf/billToken.js";
 import { PAYCOMET_JET_IFRAME_BASE_URL } from "../payments/sabadell.js";
 import { createNewsletterTokenService } from "../newsletter/tokens.js";
 import {
   deleteCustomerAccount,
   fetchCustomerAccountOverview,
+  requestCustomerOrderInvoice,
   resolveAuthenticatedCustomer,
   updateCustomerProfile,
 } from "../repositories/customerAccount.js";
@@ -97,6 +100,7 @@ export const appRouter = router({
               fromMongoPromise(
                 fetchCustomerAccountOverview(mongodb, customer, {
                   orderReceiptTokens: ctx.orderReceiptTokens,
+                  billTokens: ctx.billTokens ?? createBillTokenService(),
                 }),
                 "Failed to load customer account overview",
               ),
@@ -120,6 +124,25 @@ export const appRouter = router({
             })
             .run()
             .map(({ profile }) => profile),
+        );
+      }),
+    requestOrderInvoice: protectedProcedure
+      .input(requestCustomerOrderInvoiceInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "invoice",
+              execute: ({ mongodb, customer }) =>
+                requestCustomerOrderInvoice(mongodb, customer, input, {
+                  billTokens: ctx.billTokens ?? createBillTokenService(),
+                  mailer: ctx.mailer,
+                  apiOrigin: ctx.apiOrigin,
+                  webOrigin: ctx.webOrigin,
+                }),
+            })
+            .run()
+            .map(({ invoice }) => invoice),
         );
       }),
     deleteAccount: protectedProcedure

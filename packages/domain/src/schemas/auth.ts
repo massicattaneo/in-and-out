@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { legacyUserNotificationsSchema } from "./commerce.js";
+import { desktopBillInfoSchema } from "./desktopBills.js";
 
 export const authProvidersSchema = z.object({
   google: z.boolean(),
@@ -72,6 +73,10 @@ export const customerOrderSummarySchema = z.object({
   itemsCount: z.number(),
   gifts: z.array(customerOrderGiftSummarySchema),
   receiptToken: z.string().optional(),
+  canRequestInvoice: z.boolean().optional(),
+  invoiceDateStr: z.string().optional(),
+  invoiceNumber: z.string().nullable().optional(),
+  invoiceDownloadPath: z.string().nullable().optional(),
 });
 export type CustomerOrderSummary = z.infer<typeof customerOrderSummarySchema>;
 
@@ -80,8 +85,29 @@ export const customerAccountOverviewSchema = z.object({
   bonuses: z.array(customerBonusSummarySchema),
   orders: z.array(customerOrderSummarySchema),
   qrToken: z.string().optional(),
+  lastBillInfo: desktopBillInfoSchema.nullable().optional(),
 });
 export type CustomerAccountOverview = z.infer<typeof customerAccountOverviewSchema>;
+
+export const requestCustomerOrderInvoiceInputSchema = z.object({
+  orderId: z.string().trim().min(1),
+  billInfo: desktopBillInfoSchema,
+});
+export type RequestCustomerOrderInvoiceInput = z.infer<
+  typeof requestCustomerOrderInvoiceInputSchema
+>;
+
+export const requestCustomerOrderInvoiceResponseSchema = z.object({
+  billNumber: z.string().min(1),
+  dateStr: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  email: z.string().email(),
+  pdfUrl: z.string().min(1),
+  downloadPath: z.string().min(1),
+  sent: z.literal(true),
+});
+export type RequestCustomerOrderInvoiceResponse = z.infer<
+  typeof requestCustomerOrderInvoiceResponseSchema
+>;
 
 export const updateCustomerProfileInputSchema = z.object({
   name: z.string().trim().min(1).max(120),

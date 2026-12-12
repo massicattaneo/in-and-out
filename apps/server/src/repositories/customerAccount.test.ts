@@ -6,10 +6,12 @@ import {
   deleteCustomerAccount,
   fetchCustomerAccountOverview,
   findLegacyUserByEmail,
+  requestCustomerOrderInvoice,
   resolveAuthenticatedCustomer,
   updateCustomerProfile,
 } from "./customerAccount.js";
 import type { AuthMailer, SendEmailPayload } from "../auth/mailer.js";
+import { createBillTokenService } from "../pdf/billToken.js";
 
 function createAccountFakeDb() {
   const userUpdates: Array<{ filter: unknown; update: unknown }> = [];
@@ -649,5 +651,173 @@ describe("customerAccount repository", () => {
 
     expect(enOverview.bookings[0]?.summary).toBe("Brow lamination");
     expect(enOverview.bookings[1]?.summary).toBe("Brow lamination, Eyelash tint");
+  });
+});
+
+describe("requestCustomerOrderInvoice", () => {
+  it("generates a sequential day invoice, sends the signed PDF email, and rejects unpaid or foreign orders", async () => {
+    const clientId = "641f447ae6e56816dae57001";
+    const orderTs = Date.UTC(2026, 11, 11, 15, 44, 0); // 2026-12-11 16:44 Europe/Madrid
+    const cashRow: Record<string, unknown> = {
+      _id: "cash-1",
+      clientId,
+      date: orderTs,
+      amount: 60.99,
+      description: "Pedido online #DBBB02A0",
+      user: "online",
+      isDeposit: false,
+    };
+    const orders: Array<Record<string, unknown>> = [
+      {
+        _id: "693a1234567890abcdef02a0",
+        clientId,
+        amount: 6099,
+        timestamp: orderTs,
+        payed: true,
+        cart: [{ id: "p1" }],
+      },
+      {
+        _id: "693a1234567890abcdef02b1",
+        clientId,
+        amount: 2500,
+        timestamp: orderTs,
+        payed: false,
+        cart: [{ id: "p2" }],
+      },
+    ];
+    const communications: Array<Record<string, unknown>> = [];
+    const sentEmails: SendEmailPayload[] = [];
+
+    const db = {
+      collection(name: string) {
+        if (name === "orders") {
+          return {
+            findOne: async (filter: { $and?: Array<{ $or?: Array<{ _id?: unknown }> }> }) => {
+              const idCandidate = filter.$and?.[0]?.$or?.[0]?._id;
+              const targetId = idCandidate ? String(idCandidate) : "";
+              return orders.find((o) => String(o._id) === targetId) ?? null;
+            },
+            find: () => ({
+              toArray: async () => [],
+            }),
+          };
+        }
+        if (name === "users") {
+          return {
+            findOne: async () => ({
+              _id: clientId,
+              name: "Lucia",
+              surname: "Gomez",
+              email: "lucia@example.com",
+            }),
+          };
+        }
+        if (name === "centers") {
+          return {
+            findOne: async () => ({ id: "salitre", billRef: "14" }),
+          };
+        }
+        if (name === "cash") {
+          return {
+            find: () => ({
+              sort: () => ({ toArray: async () => [cashRow] }),
+              toArray: async () => [cashRow],
+            }),
+            updateMany: async (_filter: unknown, update: { $set?: Record<string, unknown> }) => {
+              Object.assign(cashRow, update.$set ?? {});
+              return { matchedCount: 1, modifiedCount: 1 };
+            },
+          };
+        }
+        if (name === "communications") {
+          return {
+            insertOne: async (doc: Record<string, unknown>) => {
+              communications.push(doc);
+              return { insertedId: doc._id };
+            },
+          };
+        }
+        return {
+          find: () => ({ sort: () => ({ limit: () => ({ toArray: async () => [] }) }) }),
+        };
+      },
+    } as unknown as Db;
+
+    const customer = {
+      id: "auth-u1",
+      email: "lucia@example.com",
+      name: "Lucia",
+      surname: "Gomez",
+      phone: "611223344",
+      emailVerified: true,
+      role: "customer" as const,
+      legacyUserId: clientId,
+      preferredLocale: "es" as const,
+      notifications: { bookReminder: "email" as const, promotions: "email" as const },
+    };
+
+    const billTokens = createBillTokenService("test-secret-key-for-bills");
+    const mailer: AuthMailer = {
+      isConfigured: true,
+      sendEmail: async (payload) => {
+        sentEmails.push(payload);
+      },
+    };
+
+    const result = await requestCustomerOrderInvoice(
+      db,
+      customer,
+      {
+        orderId: "693a1234567890abcdef02a0",
+        billInfo: {
+          name: "Lucia Gomez SL",
+          nif: "B12345678",
+          address: "Calle Larios 10",
+          city: "Malaga",
+          cap: "29005",
+        },
+      },
+      {
+        billTokens,
+        mailer,
+        apiOrigin: "https://api.inoutbelleza.es",
+      },
+    );
+
+    expect(result.isOk()).toBe(true);
+    if (result.isOk()) {
+      expect(result.value.sent).toBe(true);
+      expect(result.value.dateStr).toBe("2026-12-11");
+      expect(result.value.billNumber).toBe("14000001");
+      expect(result.value.email).toBe("lucia@example.com");
+      expect(result.value.downloadPath).toContain("/api/pdf/bill/");
+      expect(result.value.pdfUrl).toContain("https://api.inoutbelleza.es/api/pdf/bill/");
+    }
+
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0]?.to).toBe("lucia@example.com");
+    expect(communications).toHaveLength(1);
+    expect(communications[0]?.action).toBe("dayBill");
+
+    // Unpaid order should be rejected
+    const unpaidResult = await requestCustomerOrderInvoice(
+      db,
+      customer,
+      {
+        orderId: "693a1234567890abcdef02b1",
+        billInfo: {
+          name: "Lucia Gomez SL",
+          nif: "B12345678",
+          address: "Calle Larios 10",
+          city: "Malaga",
+          cap: "29005",
+        },
+      },
+      { billTokens, mailer },
+    );
+    expect(unpaidResult.isErr()).toBe(true);
+    if (unpaidResult.isErr()) {
+      expect(unpaidResult.error.code).toBe("BAD_REQUEST");
+    }
   });
 });

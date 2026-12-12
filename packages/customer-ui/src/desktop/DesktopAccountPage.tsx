@@ -4,8 +4,11 @@ import type {
   CancelBookingResponse,
   CustomerAccountOverview,
   CustomerBookingSummary,
+  CustomerOrderSummary,
   DeleteCustomerAccountInput,
   DeleteCustomerAccountResponse,
+  RequestCustomerOrderInvoiceInput,
+  RequestCustomerOrderInvoiceResponse,
 } from "@in-and-out/domain";
 import { Button } from "@in-and-out/ui";
 import { RouterContext } from "@solidjs/router";
@@ -46,6 +49,9 @@ export interface DesktopAccountPageProps {
   fetchOverview?: () => Promise<CustomerAccountOverview>;
   cancelBooking?: (input: CancelBookingInput) => Promise<CancelBookingResponse>;
   deleteAccount?: (input: DeleteCustomerAccountInput) => Promise<DeleteCustomerAccountResponse>;
+  requestOrderInvoice?: (
+    input: RequestCustomerOrderInvoiceInput,
+  ) => Promise<RequestCustomerOrderInvoiceResponse>;
 }
 
 const EMPTY_OVERVIEW: CustomerAccountOverview = {
@@ -53,6 +59,52 @@ const EMPTY_OVERVIEW: CustomerAccountOverview = {
   bonuses: [],
   orders: [],
 };
+
+function formatTimeOnly(timestamp: number, locale: "es" | "en"): string {
+  if (!timestamp) return "—";
+  try {
+    return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "es-ES", {
+      timeStyle: "short",
+      timeZone: "Europe/Madrid",
+    }).format(new Date(timestamp));
+  } catch {
+    return String(timestamp);
+  }
+}
+
+function formatMadridDayKey(timestamp: number): string {
+  if (!timestamp) return "unknown";
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Madrid",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(timestamp));
+  } catch {
+    return "unknown";
+  }
+}
+
+function formatMadridDayLabel(timestamp: number, locale: "es" | "en"): string {
+  if (!timestamp) return "—";
+  try {
+    return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "es-ES", {
+      dateStyle: "medium",
+      timeZone: "Europe/Madrid",
+    }).format(new Date(timestamp));
+  } catch {
+    return String(timestamp);
+  }
+}
+
+interface OrderDayGroup {
+  dateKey: string;
+  dateLabel: string;
+  orders: CustomerOrderSummary[];
+  billableOrder: CustomerOrderSummary | null;
+  invoice: { billNumber: string; downloadPath: string } | null;
+}
 
 function formatDateTime(timestamp: number, locale: "es" | "en"): string {
   if (!timestamp) return "—";
@@ -238,6 +290,84 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
 
   const [deleteModalOpen, setDeleteModalOpen] = createSignal(false);
   const [qrModalOpen, setQrModalOpen] = createSignal(false);
+  const [invoiceTargetOrder, setInvoiceTargetOrder] = createSignal<CustomerOrderSummary | null>(
+    null,
+  );
+  const [invoiceName, setInvoiceName] = createSignal("");
+  const [invoiceNif, setInvoiceNif] = createSignal("");
+  const [invoiceAddress, setInvoiceAddress] = createSignal("");
+  const [invoiceCity, setInvoiceCity] = createSignal("");
+  const [invoiceCap, setInvoiceCap] = createSignal("");
+  const [invoiceSubmitting, setInvoiceSubmitting] = createSignal(false);
+  const [invoiceError, setInvoiceError] = createSignal<string | null>(null);
+  const [invoiceResult, setInvoiceResult] =
+    createSignal<RequestCustomerOrderInvoiceResponse | null>(null);
+  const [localInvoicesByDate, setLocalInvoicesByDate] = createSignal<
+    Record<string, { billNumber: string; downloadPath: string }>
+  >({});
+
+  const buildApiDownloadUrl = (path: string) =>
+    `${(platform().apiBaseUrl ?? "").replace(/\/+$/, "")}${path.startsWith("/") ? path : `/${path}`}`;
+
+  const openInvoiceModal = (order: CustomerOrderSummary) => {
+    const saved = overview().lastBillInfo;
+    const fallbackName = [user().name, user().surname].filter(Boolean).join(" ").trim();
+    setInvoiceName(saved?.name || fallbackName);
+    setInvoiceNif(saved?.nif || "");
+    setInvoiceAddress(saved?.address || "");
+    setInvoiceCity(saved?.city || "");
+    setInvoiceCap(saved?.cap || "");
+    setInvoiceError(null);
+    setInvoiceResult(null);
+    setInvoiceTargetOrder(order);
+  };
+
+  const closeInvoiceModal = () => {
+    if (invoiceSubmitting()) return;
+    setInvoiceTargetOrder(null);
+    setInvoiceError(null);
+    setInvoiceResult(null);
+  };
+
+  const submitInvoiceRequest = async (event: SubmitEvent) => {
+    event.preventDefault();
+    const order = invoiceTargetOrder();
+    if (!order || invoiceSubmitting()) return;
+
+    setInvoiceSubmitting(true);
+    setInvoiceError(null);
+
+    const payload: RequestCustomerOrderInvoiceInput = {
+      orderId: order.id,
+      billInfo: {
+        name: invoiceName().trim(),
+        nif: invoiceNif().trim(),
+        address: invoiceAddress().trim(),
+        city: invoiceCity().trim(),
+        cap: invoiceCap().trim(),
+      },
+    };
+
+    try {
+      const response = props.requestOrderInvoice
+        ? await props.requestOrderInvoice(payload)
+        : await platform().apiClient!.account.requestOrderInvoice.mutate(payload);
+
+      setInvoiceResult(response);
+      setLocalInvoicesByDate((prev) => ({
+        ...prev,
+        [response.dateStr]: {
+          billNumber: response.billNumber,
+          downloadPath: response.downloadPath,
+        },
+      }));
+      void refetchOverview();
+    } catch (error) {
+      setInvoiceError(error instanceof Error ? error.message : t(COPY.account.invoiceErrorGeneric));
+    } finally {
+      setInvoiceSubmitting(false);
+    }
+  };
   const [deleteAcknowledged, setDeleteAcknowledged] = createSignal(false);
   const [deletingAccount, setDeletingAccount] = createSignal(false);
   const [deleteError, setDeleteError] = createSignal<string | null>(null);
@@ -728,65 +858,155 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
                 </div>
               }
             >
-              <div class="space-y-3">
-                <For each={overview().orders}>
-                  {(order) => (
-                    <div class="rounded-2xl border border-stone-200 p-4">
-                      <div class="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <div class="text-sm font-semibold text-[#111111]">
-                            #{order.id.slice(-8).toUpperCase()} · {formatEuroPrice(order.amount)}
-                          </div>
-                          <div class="mt-0.5 text-xs text-[#7d7d7d]">
-                            {formatDateTime(order.timestamp, locale())}
-                          </div>
-                        </div>
-                        <span
-                          class={`rounded-full px-3 py-1 text-xs font-semibold ${
-                            order.payed
-                              ? "bg-[#d3edc4] text-[#36671b]"
-                              : "bg-amber-100 text-amber-800"
-                          }`}
-                        >
-                          {order.payed ? t(COPY.account.orderPaid) : t(COPY.account.orderPending)}
-                        </span>
-                      </div>
-                      <Show when={order.payed || order.gifts.length > 0}>
-                        <div class="mt-3 flex flex-wrap gap-2">
-                          <Show when={order.payed}>
-                            <a
-                              href={buildOrderPdfUrl(platform().apiBaseUrl, order.id, {
-                                locale: locale(),
-                                download: true,
-                                token: order.receiptToken,
-                              })}
-                              target="_blank"
-                              rel="noopener"
-                              download={`pedido-${order.id.slice(-8).toLowerCase()}.pdf`}
-                              class="inline-flex items-center gap-1.5 rounded-xl bg-[#111111] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#56ab29]"
-                            >
-                              <span>{t(COPY.account.downloadOrderPdf)}</span>
-                              <span aria-hidden="true">↓</span>
-                            </a>
+              <div class="space-y-5">
+                <For
+                  each={(() => {
+                    const groups: OrderDayGroup[] = [];
+                    const byKey = new Map<string, OrderDayGroup>();
+                    const localMap = localInvoicesByDate();
+                    const activeLocale = locale();
+
+                    for (const order of overview().orders) {
+                      const dateKey = order.invoiceDateStr || formatMadridDayKey(order.timestamp);
+                      let group = byKey.get(dateKey);
+                      if (!group) {
+                        group = {
+                          dateKey,
+                          dateLabel: formatMadridDayLabel(order.timestamp, activeLocale),
+                          orders: [],
+                          billableOrder: null,
+                          invoice: localMap[dateKey] ?? null,
+                        };
+                        byKey.set(dateKey, group);
+                        groups.push(group);
+                      }
+                      group.orders.push(order);
+                      if (!group.billableOrder && order.payed && order.canRequestInvoice) {
+                        group.billableOrder = order;
+                      }
+                      if (!group.invoice && order.invoiceNumber && order.invoiceDownloadPath) {
+                        group.invoice = {
+                          billNumber: order.invoiceNumber,
+                          downloadPath: order.invoiceDownloadPath,
+                        };
+                      }
+                    }
+
+                    return groups;
+                  })()}
+                >
+                  {(group) => (
+                    <section class="rounded-2xl border border-stone-200 bg-stone-50/45 p-4">
+                      <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 pb-3">
+                        <div class="flex items-center gap-2">
+                          <h3 class="text-sm font-semibold text-[#111111]">{group.dateLabel}</h3>
+                          <Show when={group.orders.length > 1}>
+                            <span class="rounded-full bg-stone-200/80 px-2 py-0.5 text-[11px] font-medium text-stone-600">
+                              {group.orders.length}{" "}
+                              {locale() === "en" ? "orders" : "pedidos"}
+                            </span>
                           </Show>
-                          <Show when={order.gifts.length > 0 && order.payed}>
-                            <For each={order.gifts}>
-                              {(gift) => (
+                        </div>
+
+                        <Show when={group.billableOrder}>
+                          {(billable) => (
+                            <Show
+                              when={group.invoice}
+                              fallback={
+                                <button
+                                  type="button"
+                                  onClick={() => openInvoiceModal(billable())}
+                                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#111111] transition-colors hover:border-[#56ab29] hover:text-[#36671b]"
+                                >
+                                  <span>{t(COPY.account.requestInvoice)}</span>
+                                </button>
+                              }
+                            >
+                              {(inv) => (
                                 <a
-                                  href={getGiftCardHref(gift.id, locale())}
-                                  class="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#eeeeee] px-3 py-1.5 text-xs font-semibold text-[#111111] transition-colors hover:border-[#56ab29]"
+                                  href={buildApiDownloadUrl(inv().downloadPath)}
+                                  target="_blank"
+                                  rel="noopener"
+                                  download={`factura-${inv().billNumber}.pdf`}
+                                  class="inline-flex items-center gap-1.5 rounded-xl border border-[#56ab29]/40 bg-[#d3edc4]/60 px-3.5 py-1.5 text-xs font-semibold text-[#36671b] transition-colors hover:bg-[#56ab29] hover:text-white"
                                 >
                                   <span>
-                                    {t(COPY.account.viewGiftCard)}: {gift.name}
+                                    {t(COPY.account.downloadInvoicePdf)} ({inv().billNumber})
                                   </span>
-                                  <span>→</span>
+                                  <span aria-hidden="true">↓</span>
                                 </a>
                               )}
-                            </For>
-                          </Show>
-                        </div>
-                      </Show>
-                    </div>
+                            </Show>
+                          )}
+                        </Show>
+                      </div>
+
+                      <div class="space-y-2.5">
+                        <For each={group.orders}>
+                          {(order) => (
+                            <div class="rounded-xl border border-stone-200/90 bg-white p-3.5">
+                              <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                  <div class="text-sm font-semibold text-[#111111]">
+                                    #{order.id.slice(-8).toUpperCase()} ·{" "}
+                                    {formatEuroPrice(order.amount)}
+                                  </div>
+                                  <div class="mt-0.5 text-xs text-[#7d7d7d]">
+                                    {formatTimeOnly(order.timestamp, locale())}
+                                  </div>
+                                </div>
+                                <span
+                                  class={`rounded-full px-3 py-1 text-xs font-semibold ${
+                                    order.payed
+                                      ? "bg-[#d3edc4] text-[#36671b]"
+                                      : "bg-amber-100 text-amber-800"
+                                  }`}
+                                >
+                                  {order.payed
+                                    ? t(COPY.account.orderPaid)
+                                    : t(COPY.account.orderPending)}
+                                </span>
+                              </div>
+                              <Show when={order.payed || order.gifts.length > 0}>
+                                <div class="mt-3 flex flex-wrap items-center gap-2">
+                                  <Show when={order.payed}>
+                                    <a
+                                      href={buildOrderPdfUrl(platform().apiBaseUrl, order.id, {
+                                        locale: locale(),
+                                        download: true,
+                                        token: order.receiptToken,
+                                      })}
+                                      target="_blank"
+                                      rel="noopener"
+                                      download={`pedido-${order.id.slice(-8).toLowerCase()}.pdf`}
+                                      class="inline-flex items-center gap-1.5 rounded-xl bg-[#111111] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#56ab29]"
+                                    >
+                                      <span>{t(COPY.account.downloadOrderPdf)}</span>
+                                      <span aria-hidden="true">↓</span>
+                                    </a>
+                                  </Show>
+                                  <Show when={order.gifts.length > 0 && order.payed}>
+                                    <For each={order.gifts}>
+                                      {(gift) => (
+                                        <a
+                                          href={getGiftCardHref(gift.id, locale())}
+                                          class="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-[#eeeeee] px-3 py-1.5 text-xs font-semibold text-[#111111] transition-colors hover:border-[#56ab29]"
+                                        >
+                                          <span>
+                                            {t(COPY.account.viewGiftCard)}: {gift.name}
+                                          </span>
+                                          <span>→</span>
+                                        </a>
+                                      )}
+                                    </For>
+                                  </Show>
+                                </div>
+                              </Show>
+                            </div>
+                          )}
+                        </For>
+                      </div>
+                    </section>
                   )}
                 </For>
               </div>
@@ -974,6 +1194,207 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
             </div>
           </Show>
         </div>
+      </Show>
+
+      {/* Order Invoice Request Modal */}
+      <Show when={invoiceTargetOrder()}>
+        {(targetOrder) => (
+          <div
+            class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="order-invoice-modal-title"
+          >
+            <button
+              type="button"
+              aria-label={t(COPY.account.invoiceCancelButton)}
+              onClick={closeInvoiceModal}
+              class="animate-backdrop-in fixed inset-0 cursor-pointer bg-black/60 backdrop-blur-xs"
+            />
+
+            <div class="animate-fade-up relative z-10 w-full max-w-md overflow-hidden rounded-3xl border border-black/10 bg-white shadow-2xl">
+              <div class="bg-[#111111] px-6 py-5 text-[#eeeeee]">
+                <h3
+                  id="order-invoice-modal-title"
+                  class="font-serif text-xl leading-tight font-normal text-white"
+                >
+                  {t(COPY.account.invoiceModalTitle)} ·{" "}
+                  {formatMadridDayLabel(targetOrder().timestamp, locale())}
+                </h3>
+                <p class="mt-1.5 text-xs leading-relaxed text-[#eeeeee]/80">
+                  {t(COPY.account.invoiceModalDayNotice)}
+                </p>
+              </div>
+
+              <Show
+                when={invoiceResult()}
+                fallback={
+                  <form onSubmit={(e) => void submitInvoiceRequest(e)} class="space-y-3.5 p-6">
+                    <div>
+                      <label
+                        for="invoice-bill-name"
+                        class="block text-xs font-semibold text-[#111111]"
+                      >
+                        {t(COPY.account.invoiceFieldName)}
+                      </label>
+                      <input
+                        id="invoice-bill-name"
+                        type="text"
+                        required
+                        maxlength="140"
+                        value={invoiceName()}
+                        onInput={(e) => setInvoiceName(e.currentTarget.value)}
+                        class="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50/60 px-3.5 py-2 text-sm text-[#111111] focus:border-[#56ab29] focus:bg-white focus:ring-2 focus:ring-[#56ab29]/20 focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        for="invoice-bill-nif"
+                        class="block text-xs font-semibold text-[#111111]"
+                      >
+                        {t(COPY.account.invoiceFieldNif)}
+                      </label>
+                      <input
+                        id="invoice-bill-nif"
+                        type="text"
+                        required
+                        maxlength="40"
+                        value={invoiceNif()}
+                        onInput={(e) => setInvoiceNif(e.currentTarget.value)}
+                        class="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50/60 px-3.5 py-2 text-sm text-[#111111] focus:border-[#56ab29] focus:bg-white focus:ring-2 focus:ring-[#56ab29]/20 focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        for="invoice-bill-address"
+                        class="block text-xs font-semibold text-[#111111]"
+                      >
+                        {t(COPY.account.invoiceFieldAddress)}
+                      </label>
+                      <input
+                        id="invoice-bill-address"
+                        type="text"
+                        required
+                        maxlength="200"
+                        value={invoiceAddress()}
+                        onInput={(e) => setInvoiceAddress(e.currentTarget.value)}
+                        class="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50/60 px-3.5 py-2 text-sm text-[#111111] focus:border-[#56ab29] focus:bg-white focus:ring-2 focus:ring-[#56ab29]/20 focus:outline-none"
+                      />
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label
+                          for="invoice-bill-city"
+                          class="block text-xs font-semibold text-[#111111]"
+                        >
+                          {t(COPY.account.invoiceFieldCity)}
+                        </label>
+                        <input
+                          id="invoice-bill-city"
+                          type="text"
+                          required
+                          maxlength="120"
+                          value={invoiceCity()}
+                          onInput={(e) => setInvoiceCity(e.currentTarget.value)}
+                          class="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50/60 px-3.5 py-2 text-sm text-[#111111] focus:border-[#56ab29] focus:bg-white focus:ring-2 focus:ring-[#56ab29]/20 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          for="invoice-bill-cap"
+                          class="block text-xs font-semibold text-[#111111]"
+                        >
+                          {t(COPY.account.invoiceFieldCap)}
+                        </label>
+                        <input
+                          id="invoice-bill-cap"
+                          type="text"
+                          required
+                          maxlength="24"
+                          value={invoiceCap()}
+                          onInput={(e) => setInvoiceCap(e.currentTarget.value)}
+                          class="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50/60 px-3.5 py-2 text-sm text-[#111111] focus:border-[#56ab29] focus:bg-white focus:ring-2 focus:ring-[#56ab29]/20 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <Show when={invoiceError()}>
+                      {(err) => (
+                        <p
+                          role="alert"
+                          class="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs text-rose-800"
+                        >
+                          {err()}
+                        </p>
+                      )}
+                    </Show>
+
+                    <div class="flex flex-wrap justify-end gap-2 pt-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={closeInvoiceModal}
+                        disabled={invoiceSubmitting()}
+                        class="px-4 py-2 text-xs font-semibold"
+                      >
+                        {t(COPY.account.invoiceCancelButton)}
+                      </Button>
+                      <Button
+                        type="submit"
+                        disabled={invoiceSubmitting()}
+                        class="bg-[#56ab29] px-4 py-2 text-xs font-semibold text-white hover:bg-[#36671b]"
+                      >
+                        {invoiceSubmitting()
+                          ? t(COPY.account.invoiceSubmitting)
+                          : t(COPY.account.invoiceSubmitButton)}
+                      </Button>
+                    </div>
+                  </form>
+                }
+              >
+                {(res) => (
+                  <div class="space-y-4 p-6 text-center">
+                    <div class="mx-auto inline-flex rounded-full bg-[#d3edc4] px-3 py-1 text-xs font-semibold text-[#36671b]">
+                      {t(COPY.account.invoiceBadge)} {res().billNumber}
+                    </div>
+                    <div>
+                      <h4 class="text-base font-semibold text-[#111111]">
+                        {t(COPY.account.invoiceSuccessTitle)}
+                      </h4>
+                      <p class="mt-1 text-xs leading-relaxed text-[#7d7d7d]">
+                        {t(COPY.account.invoiceSuccessDesc)}
+                      </p>
+                      <p class="mt-1 text-xs font-medium text-[#111111]">{res().email}</p>
+                    </div>
+                    <div class="flex flex-wrap justify-center gap-2 pt-1">
+                      <a
+                        href={buildApiDownloadUrl(res().downloadPath)}
+                        target="_blank"
+                        rel="noopener"
+                        download={`factura-${res().billNumber}.pdf`}
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-[#111111] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#56ab29]"
+                      >
+                        <span>{t(COPY.account.downloadInvoicePdf)}</span>
+                        <span aria-hidden="true">↓</span>
+                      </a>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={closeInvoiceModal}
+                        class="px-4 py-2 text-xs font-semibold"
+                      >
+                        {t(COPY.account.qrCloseButton)}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </Show>
+            </div>
+          </div>
+        )}
       </Show>
 
       {/* Studio Check-In QR Pass Modal */}

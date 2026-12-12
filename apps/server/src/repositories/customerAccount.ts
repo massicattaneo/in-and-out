@@ -4,6 +4,7 @@ import {
   centerDocSchema,
   deleteCustomerAccountResponseSchema,
   legacyUserDocSchema,
+  requestCustomerOrderInvoiceResponseSchema,
   type ApiError,
   type AuthSessionUser,
   type CalendarDoc,
@@ -12,14 +13,24 @@ import {
   type CustomerBookingSummary,
   type CustomerOrderSummary,
   type DeleteCustomerAccountResponse,
+  type DesktopClientBillDay,
   type LegacyUserDoc,
+  type RequestCustomerOrderInvoiceInput,
+  type RequestCustomerOrderInvoiceResponse,
   type UpdateCustomerProfileInput,
 } from "@in-and-out/domain";
 import { ObjectId, type Db, type Document } from "mongodb";
-import { ResultAsync } from "neverthrow";
+import { errAsync, ResultAsync } from "neverthrow";
 import { buildAccountDeletedEmailMessage, type AuthMailer } from "../auth/mailer.js";
+import type { BillTokenService } from "../pdf/billToken.js";
 import type { OrderReceiptTokenService } from "../pdf/orderReceiptToken.js";
 import { getMadridDateParts, resolveDayCalendarSlots } from "./booking.js";
+import {
+  buildSignedBillPdfPath,
+  fetchDesktopClientBillDays,
+  saveDesktopClientBill,
+  sendDesktopClientBillEmail,
+} from "./desktopBills.js";
 import { syncNewsletterSubscriberFromProfile } from "./newsletter.js";
 
 export function normalizeEmail(email: string): string {
@@ -531,9 +542,20 @@ function mapBonusDoc(doc: Document): CustomerBonusSummary | null {
   };
 }
 
+function formatMadridDateStr(timestampMs: number): string | null {
+  if (!Number.isFinite(timestampMs) || timestampMs <= 0) return null;
+  const parts = getMadridDateParts(timestampMs);
+  return `${parts.year}-${String(parts.month).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
+}
+
 function mapOrderDoc(
   doc: Document,
-  orderReceiptTokens?: OrderReceiptTokenService,
+  options: {
+    orderReceiptTokens?: OrderReceiptTokenService;
+    billTokens?: BillTokenService;
+    clientId?: string | null;
+    billDaysByDate?: Map<string, DesktopClientBillDay>;
+  } = {},
 ): CustomerOrderSummary | null {
   const id = doc._id ? String(doc._id) : "";
   if (!id) return null;
@@ -556,16 +578,42 @@ function mapOrderDoc(
   const payed = Boolean(doc.payed);
   const rawAmount = typeof doc.amount === "number" && Number.isFinite(doc.amount) ? doc.amount : 0;
   const amountEur = Math.round((rawAmount / 100) * 100) / 100;
+  const timestamp = typeof doc.timestamp === "number" ? doc.timestamp : 0;
+  const dateStr = payed ? formatMadridDateStr(timestamp) : null;
+  const matchingBillDay = dateStr ? options.billDaysByDate?.get(dateStr) : undefined;
+  const invoiceDownloadPath =
+    matchingBillDay?.billNumber &&
+    matchingBillDay.billInfo &&
+    options.clientId &&
+    options.billTokens &&
+    dateStr
+      ? buildSignedBillPdfPath(
+          options.clientId,
+          dateStr,
+          options.billTokens.signToken(options.clientId, dateStr),
+          true,
+        )
+      : null;
 
   return {
     id,
     amount: amountEur,
     created: typeof doc.created === "string" ? doc.created : "",
-    timestamp: typeof doc.timestamp === "number" ? doc.timestamp : 0,
+    timestamp,
     payed,
     itemsCount: Array.isArray(doc.cart) ? doc.cart.length : 0,
     gifts,
-    ...(payed && orderReceiptTokens ? { receiptToken: orderReceiptTokens.signToken(id) } : {}),
+    ...(payed && options.orderReceiptTokens
+      ? { receiptToken: options.orderReceiptTokens.signToken(id) }
+      : {}),
+    ...(matchingBillDay && dateStr
+      ? {
+          canRequestInvoice: true,
+          invoiceDateStr: dateStr,
+          invoiceNumber: matchingBillDay.billNumber,
+          invoiceDownloadPath,
+        }
+      : {}),
   };
 }
 
@@ -573,19 +621,23 @@ function mapOrderDoc(
 export async function fetchCustomerAccountOverview(
   db: Db,
   customer: AuthSessionUser,
-  options: { orderReceiptTokens?: OrderReceiptTokenService } = {},
+  options: {
+    orderReceiptTokens?: OrderReceiptTokenService;
+    billTokens?: BillTokenService;
+  } = {},
 ): Promise<CustomerAccountOverview> {
   const bookingFilter = buildBookingClientMatch(customer);
   const orderFilter = buildOrderClientMatch(customer);
+  const legacyClientId = customer.emailVerified ? customer.legacyUserId : null;
 
-  const [bookingDocs, bonusDocs, orderDocs] = await Promise.all([
+  const [bookingDocs, bonusDocs, orderDocs, billDaysResult] = await Promise.all([
     bookingFilter
       ? db.collection("bookings").find(bookingFilter).sort({ start: -1 }).limit(20).toArray()
       : Promise.resolve([]),
-    customer.emailVerified && customer.legacyUserId
+    legacyClientId
       ? db
           .collection("bonus")
-          .find({ clientId: customer.legacyUserId })
+          .find({ clientId: legacyClientId })
           .sort({ created: -1 })
           .limit(20)
           .toArray()
@@ -593,7 +645,20 @@ export async function fetchCustomerAccountOverview(
     orderFilter
       ? db.collection("orders").find(orderFilter).sort({ timestamp: -1 }).limit(20).toArray()
       : Promise.resolve([]),
+    legacyClientId && options.billTokens
+      ? fetchDesktopClientBillDays(db, legacyClientId, { billTokens: options.billTokens }).match(
+          (res) => res,
+          () => null,
+        )
+      : Promise.resolve(null),
   ]);
+
+  const billDaysByDate = new Map<string, DesktopClientBillDay>();
+  if (billDaysResult) {
+    for (const day of billDaysResult.days) {
+      billDaysByDate.set(day.dateStr, day);
+    }
+  }
 
   const displayContext = await loadBookingDisplayContext(db, bookingDocs, customer.preferredLocale);
   const qrSubject = customer.legacyUserId ?? customer.id;
@@ -606,12 +671,133 @@ export async function fetchCustomerAccountOverview(
       .map(mapBonusDoc)
       .filter((item): item is CustomerBonusSummary => item !== null),
     orders: orderDocs
-      .map((doc) => mapOrderDoc(doc, options.orderReceiptTokens))
+      .map((doc) =>
+        mapOrderDoc(doc, {
+          orderReceiptTokens: options.orderReceiptTokens,
+          billTokens: options.billTokens,
+          clientId: legacyClientId,
+          billDaysByDate,
+        }),
+      )
       .filter((item): item is CustomerOrderSummary => item !== null),
     ...(options.orderReceiptTokens
       ? { qrToken: options.orderReceiptTokens.signToken(qrSubject) }
       : {}),
+    ...(billDaysResult ? { lastBillInfo: billDaysResult.lastBillInfo } : {}),
   };
+}
+
+/**
+ * Generates (or updates) the official day invoice for an authenticated customer's paid order
+ * and sends the signed PDF download link to the customer's email.
+ */
+export function requestCustomerOrderInvoice(
+  db: Db,
+  customer: AuthSessionUser,
+  input: RequestCustomerOrderInvoiceInput,
+  options: {
+    billTokens: BillTokenService;
+    mailer?: AuthMailer;
+    apiOrigin?: string;
+    webOrigin?: string;
+  },
+): ResultAsync<RequestCustomerOrderInvoiceResponse, ApiError> {
+  if (!customer.emailVerified || !customer.legacyUserId) {
+    return errAsync(
+      apiError({
+        code: "FORBIDDEN",
+        message: "Tu cuenta debe estar verificada y vinculada para solicitar una factura.",
+        service: "customer-invoice",
+      }),
+    );
+  }
+
+  const clientId = customer.legacyUserId;
+  const orderFilter = buildOrderClientMatch(customer);
+  if (!orderFilter) {
+    return errAsync(
+      apiError({
+        code: "FORBIDDEN",
+        message: "No se pudo verificar la titularidad del pedido.",
+        service: "customer-invoice",
+      }),
+    );
+  }
+
+  return ResultAsync.fromPromise(
+    db.collection("orders").findOne({
+      $and: [buildMongoIdFilter(input.orderId), orderFilter],
+    }),
+    (error) =>
+      apiError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Failed to load order for invoice request",
+        service: "customer-invoice",
+        originalError: error,
+      }),
+  ).andThen((orderDoc) => {
+    if (!orderDoc) {
+      return errAsync(
+        apiError({
+          code: "NOT_FOUND",
+          message: "Pedido no encontrado.",
+          service: "customer-invoice",
+        }),
+      );
+    }
+
+    if (!orderDoc.payed) {
+      return errAsync(
+        apiError({
+          code: "BAD_REQUEST",
+          message: "Solo se puede emitir factura para pedidos pagados.",
+          service: "customer-invoice",
+        }),
+      );
+    }
+
+    const timestamp = typeof orderDoc.timestamp === "number" ? orderDoc.timestamp : 0;
+    const dateStr = formatMadridDateStr(timestamp);
+    if (!dateStr) {
+      return errAsync(
+        apiError({
+          code: "BAD_REQUEST",
+          message: "No se pudo determinar la fecha del pedido.",
+          service: "customer-invoice",
+        }),
+      );
+    }
+
+    return saveDesktopClientBill(
+      db,
+      {
+        clientId,
+        dateStr,
+        billInfo: input.billInfo,
+      },
+      { billTokens: options.billTokens },
+    ).andThen((saved) =>
+      sendDesktopClientBillEmail(
+        db,
+        { clientId, dateStr },
+        {
+          billTokens: options.billTokens,
+          mailer: options.mailer,
+          apiOrigin: options.apiOrigin,
+          webOrigin: options.webOrigin,
+        },
+      ).map((sent) =>
+        requestCustomerOrderInvoiceResponseSchema.parse({
+          billNumber: sent.billNumber,
+          dateStr,
+          email: sent.email,
+          pdfUrl: sent.pdfUrl,
+          downloadPath: saved.downloadPath,
+          sent: true,
+        }),
+      ),
+    );
+  });
 }
 
 export class AccountDeletionBlockedError extends Error {
