@@ -17,8 +17,18 @@ export interface InvoiceFallbackMeta {
 
 export interface InvoiceAiFallbackConfig {
   enabled: boolean;
+  provider?: "gemini" | "ollama";
   apiKey?: string;
   model?: string;
+  ollamaBaseUrl?: string;
+  ollamaModel?: string;
+}
+
+export function isInvoiceAiConfigured(config?: InvoiceAiFallbackConfig): boolean {
+  if (!config) return false;
+  const provider = config.provider ?? (config.ollamaBaseUrl && !config.apiKey ? "ollama" : "gemini");
+  if (provider === "ollama") return Boolean(config.ollamaBaseUrl);
+  return Boolean(config.apiKey);
 }
 
 export interface ParsedSupplierInvoiceData {
@@ -581,15 +591,177 @@ export type InvoiceAiFallbackResult =
   | { ok: true; data: Partial<ParsedSupplierInvoiceData> }
   | { ok: false; error: string };
 
+function parseAiStructuredJson(rawText: string, providerLabel: string): InvoiceAiFallbackResult {
+  const cleanedJson = rawText
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+
+  let rawObj: unknown;
+  try {
+    rawObj = JSON.parse(cleanedJson);
+  } catch {
+    return { ok: false, error: `${providerLabel} devolvió un JSON no válido.` };
+  }
+  if (Array.isArray(rawObj)) {
+    rawObj = rawObj[0] ?? {};
+  }
+
+  const parsed = aiFallbackResponseSchema.safeParse(rawObj);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: `Formato inesperado de ${providerLabel}: ${parsed.error.issues[0]?.message ?? "invalid schema"}`,
+    };
+  }
+
+  const d = parsed.data;
+  const supplierNif =
+    d.supplierNif && d.supplierNif.toUpperCase().replace(/[^A-Z0-9]/g, "") !== OUR_COMPANY_NIF
+      ? d.supplierNif.trim().toUpperCase()
+      : null;
+  const invoiceNumber =
+    d.invoiceNumber !== null && d.invoiceNumber !== undefined
+      ? String(d.invoiceNumber).trim() || null
+      : null;
+
+  const vatLines = Array.isArray(d.vatLines)
+    ? d.vatLines
+        .filter(
+          (l): l is { rate: number; baseEur: number; vatEur: number } =>
+            typeof l.rate === "number" &&
+            typeof l.baseEur === "number" &&
+            typeof l.vatEur === "number",
+        )
+        .map((l) => ({
+          rate: Math.max(0, Math.min(100, l.rate)),
+          baseEur: round2(Math.abs(l.baseEur)),
+          vatEur: round2(Math.abs(l.vatEur)),
+        }))
+    : undefined;
+
+  return {
+    ok: true,
+    data: {
+      invoiceDateMs: d.invoiceDate ? parseDateSnippet(d.invoiceDate) : null,
+      invoiceNumber,
+      supplierName: d.supplierName?.trim() || null,
+      supplierNif,
+      baseEur: typeof d.baseEur === "number" ? round2(Math.abs(d.baseEur)) : null,
+      vatRate: typeof d.vatRate === "number" ? d.vatRate : null,
+      vatEur: typeof d.vatEur === "number" ? round2(Math.abs(d.vatEur)) : null,
+      irpfEur: typeof d.irpfEur === "number" ? round2(Math.abs(d.irpfEur)) : null,
+      totalEur: typeof d.totalEur === "number" ? round2(Math.abs(d.totalEur)) : null,
+      vatLines,
+      usedAiFallback: true,
+    },
+  };
+}
+
+async function runOllamaInvoiceExtraction(
+  pdfBuffer: Buffer,
+  config: InvoiceAiFallbackConfig,
+): Promise<InvoiceAiFallbackResult> {
+  const baseUrl = (config.ollamaBaseUrl || "http://127.0.0.1:11434").replace(/\/+$/, "");
+  const model = config.ollamaModel || "qwen2.5:7b";
+
+  const { text } = await extractTextFromPdfBuffer(pdfBuffer);
+  const trimmedText = text.trim();
+  if (trimmedText.length < 20) {
+    return {
+      ok: false,
+      error:
+        "Este PDF parece una imagen escaneada sin texto seleccionable. Ollama necesita un PDF con texto (o configura Gemini para OCR de imágenes).",
+    };
+  }
+
+  // Keep header (supplier/NIF/date/number) and footer (VAT breakdown & totals) compact for fast local inference
+  const compactText =
+    trimmedText.length <= 4_500
+      ? trimmedText
+      : `${trimmedText.slice(0, 2_200)}\n\n[...]\n\n${trimmedText.slice(-2_300)}`;
+
+  const prompt = [
+    "Extract Spanish/EU supplier invoice fields from the invoice text below as a single JSON object (not an array).",
+    `Ignore buyer NIF ${OUR_COMPANY_NIF} (HIDIME BELLEZA S.L.).`,
+    "Return strictly JSON with keys: invoiceDate (YYYY-MM-DD or null), invoiceNumber (string or null),",
+    "supplierName (string or null), supplierNif (string or null), baseEur (number or null),",
+    "vatRate (number 0/4/10/21 or null), vatEur (number or null), irpfEur (positive number or null), totalEur (number or null),",
+    "vatLines (array of {rate, baseEur, vatEur}, or empty array [] if single/no VAT).",
+    "",
+    "INVOICE TEXT:",
+    compactText,
+  ].join("\n");
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 120_000);
+  try {
+    const response = await fetch(`${baseUrl}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model,
+        stream: false,
+        format: "json",
+        keep_alive: "10m",
+        options: {
+          temperature: 0,
+          num_ctx: 4096,
+          num_predict: 350,
+        },
+        messages: [{ role: "user", content: prompt }],
+      }),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => "");
+      return {
+        ok: false,
+        error: `Ollama (${response.status}): ${errText.slice(0, 180) || response.statusText}`,
+      };
+    }
+
+    const payload = (await response.json()) as {
+      message?: { content?: string };
+      response?: string;
+    };
+    const rawText = (payload.message?.content ?? payload.response ?? "").trim();
+    if (!rawText) {
+      return { ok: false, error: "Ollama devolvió una respuesta vacía." };
+    }
+
+    return parseAiStructuredJson(rawText, "Ollama");
+  } catch (err) {
+    const msg =
+      err instanceof Error && err.name === "AbortError"
+        ? "Tiempo de espera agotado al llamar a Ollama (120s)."
+        : err instanceof Error
+          ? `No se pudo conectar con Ollama en ${baseUrl}: ${err.message}`
+          : `Error de red al conectar con Ollama en ${baseUrl}.`;
+    return { ok: false, error: msg };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 /**
- * Detailed Gemini multimodal extraction returning either parsed fields or a human-readable error.
+ * Detailed AI extraction (Ollama local or Gemini API) returning either parsed fields or a human-readable error.
  */
 export async function runInvoiceAiFallbackDetailed(
   pdfBuffer: Buffer,
   mimeType: string,
   config: InvoiceAiFallbackConfig,
 ): Promise<InvoiceAiFallbackResult> {
-  if (!config.enabled || !config.apiKey) {
+  if (!config.enabled) {
+    return { ok: false, error: "Extracción IA desactivada." };
+  }
+  const provider = config.provider ?? (config.ollamaBaseUrl && !config.apiKey ? "ollama" : "gemini");
+  if (provider === "ollama") {
+    return runOllamaInvoiceExtraction(pdfBuffer, config);
+  }
+
+  if (!config.apiKey) {
     return { ok: false, error: "IA desactivada o GEMINI_API_KEY no configurada." };
   }
   if (pdfBuffer.byteLength === 0 || pdfBuffer.byteLength > 15 * 1024 * 1024) {
@@ -657,70 +829,7 @@ export async function runInvoiceAiFallbackDetailed(
       return { ok: false, error: `Gemini devolvió una respuesta vacía (${reason}).` };
     }
 
-    const cleanedJson = rawText
-      .replace(/^```(?:json)?\s*/i, "")
-      .replace(/\s*```$/i, "")
-      .trim();
-
-    let rawObj: unknown;
-    try {
-      rawObj = JSON.parse(cleanedJson);
-    } catch {
-      return { ok: false, error: "Gemini devolvió un JSON no válido." };
-    }
-    if (Array.isArray(rawObj)) {
-      rawObj = rawObj[0] ?? {};
-    }
-
-    const parsed = aiFallbackResponseSchema.safeParse(rawObj);
-    if (!parsed.success) {
-      return {
-        ok: false,
-        error: `Formato inesperado de Gemini: ${parsed.error.issues[0]?.message ?? "invalid schema"}`,
-      };
-    }
-
-    const d = parsed.data;
-    const supplierNif =
-      d.supplierNif && d.supplierNif.toUpperCase().replace(/[^A-Z0-9]/g, "") !== OUR_COMPANY_NIF
-        ? d.supplierNif.trim().toUpperCase()
-        : null;
-    const invoiceNumber =
-      d.invoiceNumber !== null && d.invoiceNumber !== undefined
-        ? String(d.invoiceNumber).trim() || null
-        : null;
-
-    const vatLines = Array.isArray(d.vatLines)
-      ? d.vatLines
-          .filter(
-            (l): l is { rate: number; baseEur: number; vatEur: number } =>
-              typeof l.rate === "number" &&
-              typeof l.baseEur === "number" &&
-              typeof l.vatEur === "number",
-          )
-          .map((l) => ({
-            rate: Math.max(0, Math.min(100, l.rate)),
-            baseEur: round2(Math.abs(l.baseEur)),
-            vatEur: round2(Math.abs(l.vatEur)),
-          }))
-      : undefined;
-
-    return {
-      ok: true,
-      data: {
-        invoiceDateMs: d.invoiceDate ? parseDateSnippet(d.invoiceDate) : null,
-        invoiceNumber,
-        supplierName: d.supplierName?.trim() || null,
-        supplierNif,
-        baseEur: typeof d.baseEur === "number" ? round2(Math.abs(d.baseEur)) : null,
-        vatRate: typeof d.vatRate === "number" ? d.vatRate : null,
-        vatEur: typeof d.vatEur === "number" ? round2(Math.abs(d.vatEur)) : null,
-        irpfEur: typeof d.irpfEur === "number" ? round2(Math.abs(d.irpfEur)) : null,
-        totalEur: typeof d.totalEur === "number" ? round2(Math.abs(d.totalEur)) : null,
-        vatLines,
-        usedAiFallback: true,
-      },
-    };
+    return parseAiStructuredJson(rawText, "Gemini");
   } catch (err) {
     const msg =
       err instanceof Error && err.name === "AbortError"
@@ -763,7 +872,7 @@ export async function extractSupplierInvoiceData(
 
   const shouldTryAi =
     options.aiFallback?.enabled === true &&
-    Boolean(options.aiFallback.apiKey) &&
+    isInvoiceAiConfigured(options.aiFallback) &&
     (parsed.rawTextLength < 40 || parsed.extractionStatus === "needs_manual_data");
 
   if (!shouldTryAi || !options.aiFallback) {

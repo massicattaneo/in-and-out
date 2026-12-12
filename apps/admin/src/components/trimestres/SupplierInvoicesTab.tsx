@@ -105,6 +105,15 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
   const [exportingZip, setExportingZip] = createSignal(false);
   const [savingId, setSavingId] = createSignal<string | null>(null);
   const [extractingAiId, setExtractingAiId] = createSignal<string | null>(null);
+  const [batchAiProgress, setBatchAiProgress] = createSignal<{
+    current: number;
+    total: number;
+    succeeded: number;
+    failed: number;
+    done: boolean;
+    cancelled: boolean;
+  } | null>(null);
+  let cancelBatchAi = false;
 
   // Detail form state
   const [formSupplier, setFormSupplier] = createSignal("");
@@ -455,6 +464,9 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
         }))
         .filter((l) => l.baseEur > 0 || l.vatEur > 0);
 
+      const visibleBeforeReload = filteredItems();
+      const currentIdx = visibleBeforeReload.findIndex((item) => item.id === inv.id);
+
       await props.adminClient.finance.updateSupplierInvoice.mutate({
         id: inv.id,
         status: overrideStatus ?? inv.status,
@@ -469,14 +481,15 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
         totalEur: parseOptionalNumber(formTotal()),
         vatLines: parsedVatLines,
       });
+      if (advanceToNextPending) {
+        const nextCandidate =
+          (currentIdx >= 0 ? visibleBeforeReload[currentIdx + 1] : undefined) ??
+          visibleBeforeReload.find((item) => item.id !== inv.id) ??
+          null;
+        setSelectedId(nextCandidate?.id ?? null);
+      }
       setLocalNonce((n) => n + 1);
       props.onInvoicesChanged();
-      if (advanceToNextPending) {
-        const nextPending = (listData()?.items ?? []).find(
-          (item) => item.id !== inv.id && item.status === "pending_review",
-        );
-        setSelectedId(nextPending?.id ?? null);
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo guardar la factura.");
     } finally {
@@ -499,6 +512,74 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
     } finally {
       setExtractingAiId(null);
     }
+  };
+
+  const pendingWithPdf = createMemo(() =>
+    (listData()?.items ?? []).filter(
+      (inv) => inv.status === "pending_review" && Boolean(inv.fileId),
+    ),
+  );
+
+  const handleBatchExtractPendingWithAi = async () => {
+    const queue = pendingWithPdf();
+    if (queue.length === 0 || extractingAiId()) return;
+
+    cancelBatchAi = false;
+    setError(null);
+    let succeeded = 0;
+    let failed = 0;
+    let lastError: string | null = null;
+
+    setBatchAiProgress({
+      current: 0,
+      total: queue.length,
+      succeeded: 0,
+      failed: 0,
+      done: false,
+      cancelled: false,
+    });
+
+    for (let i = 0; i < queue.length; i += 1) {
+      if (cancelBatchAi) break;
+      const inv = queue[i]!;
+      setExtractingAiId(inv.id);
+      setBatchAiProgress({
+        current: i + 1,
+        total: queue.length,
+        succeeded,
+        failed,
+        done: false,
+        cancelled: false,
+      });
+
+      try {
+        await props.adminClient.finance.extractSupplierInvoiceWithAi.mutate({ id: inv.id });
+        succeeded += 1;
+      } catch (err) {
+        failed += 1;
+        lastError =
+          err instanceof Error ? err.message : "Error al extraer factura con IA.";
+      }
+    }
+
+    setExtractingAiId(null);
+    setBatchAiProgress({
+      current: succeeded + failed,
+      total: queue.length,
+      succeeded,
+      failed,
+      done: true,
+      cancelled: cancelBatchAi,
+    });
+    if (lastError && succeeded === 0) {
+      setError(lastError);
+    }
+    setLocalNonce((n) => n + 1);
+    props.onInvoicesChanged();
+  };
+
+  const handleStopBatchAi = () => {
+    cancelBatchAi = true;
   };
 
   const handleLinkBbva = async (invoiceId: string, bbvaId: string | null) => {
@@ -548,6 +629,37 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
           >
             {syncing() ? "Sincronizando..." : "Sincronizar correos"}
           </button>
+
+          <Show
+            when={batchAiProgress() && !batchAiProgress()!.done}
+            fallback={
+              <button
+                type="button"
+                disabled={
+                  Boolean(extractingAiId()) ||
+                  pendingWithPdf().length === 0 ||
+                  syncStatus()?.aiAvailable === false
+                }
+                title={
+                  syncStatus()?.aiAvailable === false
+                    ? "Configura Ollama o GEMINI_API_KEY para activar la lectura con IA"
+                    : `Procesar en secuencia ${pendingWithPdf().length} facturas pendientes con PDF`
+                }
+                onClick={() => void handleBatchExtractPendingWithAi()}
+                class="cursor-pointer rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Leer pendientes con IA ({pendingWithPdf().length})
+              </button>
+            }
+          >
+            <button
+              type="button"
+              onClick={handleStopBatchAi}
+              class="cursor-pointer rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
+            >
+              Detener IA ({batchAiProgress()!.current}/{batchAiProgress()!.total})
+            </button>
+          </Show>
 
           <label class="cursor-pointer rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-50">
             {uploading() ? "Subiendo..." : "Subir factura"}
@@ -619,6 +731,35 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
                 </p>
               )}
             </For>
+          </div>
+        )}
+      </Show>
+
+      <Show when={batchAiProgress()}>
+        {(prog) => (
+          <div
+            class={`rounded-xl border px-3 py-2 text-xs ${
+              prog().done
+                ? "border-indigo-200 bg-indigo-50 text-indigo-900"
+                : "border-amber-200 bg-amber-50 text-amber-900"
+            }`}
+          >
+            <Show
+              when={prog().done}
+              fallback={
+                <p class="font-semibold">
+                  Procesando facturas pendientes con IA: {prog().current} de {prog().total} (
+                  {prog().succeeded} leídas{prog().failed > 0 ? ` · ${prog().failed} errores` : ""}
+                  )...
+                </p>
+              }
+            >
+              <p class="font-semibold">
+                {prog().cancelled ? "Proceso IA detenido: " : "Lectura con IA completada: "}
+                {prog().succeeded} de {prog().total} facturas actualizadas
+                {prog().failed > 0 ? ` · ${prog().failed} con error` : ""}.
+              </p>
+            </Show>
           </div>
         )}
       </Show>
@@ -1124,7 +1265,7 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
                     onClick={() => void handleSaveSelected("discarded", true)}
                     class="cursor-pointer rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
                   >
-                    Descartar
+                    Descartar y siguiente
                   </button>
 
                   <div class="flex flex-wrap items-center gap-1.5">

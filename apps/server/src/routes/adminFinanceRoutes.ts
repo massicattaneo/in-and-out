@@ -366,8 +366,11 @@ export function registerAdminFinanceRoutes(
       defaultDateMs,
       aiFallback: {
         enabled: Boolean(options.emailInvoices?.aiFallbackEnabled),
+        provider: options.emailInvoices?.aiProvider,
         apiKey: options.emailInvoices?.geminiApiKey,
         model: options.emailInvoices?.geminiModel,
+        ollamaBaseUrl: options.emailInvoices?.ollamaBaseUrl,
+        ollamaModel: options.emailInvoices?.ollamaModel,
       },
     });
 

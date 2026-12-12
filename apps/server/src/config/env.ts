@@ -17,12 +17,17 @@ export interface ImapMailboxConfig {
   pass: string;
 }
 
+export type InvoiceAiProvider = "gemini" | "ollama";
+
 export interface EmailInvoicesEnvConfig {
   facturas?: ImapMailboxConfig;
   info?: ImapMailboxConfig;
   aiFallbackEnabled: boolean;
+  aiProvider: InvoiceAiProvider;
   geminiApiKey?: string;
   geminiModel: string;
+  ollamaBaseUrl?: string;
+  ollamaModel: string;
 }
 
 export interface ServerEnv {
@@ -147,12 +152,25 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     wafEnabled: env.WAF_ENABLED !== "false",
     wafAllowlistIps: parseCsvList(env.WAF_ALLOWLIST_IPS),
     wafBlocklistIps: parseCsvList(env.WAF_BLOCKLIST_IPS),
-    emailInvoices: {
-      facturas: loadImapMailbox(env, "IMAP_FACTURAS"),
-      info: loadImapMailbox(env, "IMAP_INFO"),
-      aiFallbackEnabled: env.INVOICE_AI_FALLBACK_ENABLED === "true",
-      geminiApiKey: optionalEnv(env.GEMINI_API_KEY),
-      geminiModel: optionalEnv(env.GEMINI_MODEL) ?? "gemini-3.5-flash-lite",
-    },
+    emailInvoices: (() => {
+      const explicitProvider = optionalEnv(env.INVOICE_AI_PROVIDER)?.toLowerCase();
+      const ollamaBaseUrl =
+        optionalEnv(env.OLLAMA_BASE_URL) ??
+        (explicitProvider === "ollama" ? "http://127.0.0.1:11434" : undefined);
+      const aiProvider: InvoiceAiProvider =
+        explicitProvider === "ollama" || (!explicitProvider && Boolean(ollamaBaseUrl))
+          ? "ollama"
+          : "gemini";
+      return {
+        facturas: loadImapMailbox(env, "IMAP_FACTURAS"),
+        info: loadImapMailbox(env, "IMAP_INFO"),
+        aiFallbackEnabled: env.INVOICE_AI_FALLBACK_ENABLED === "true",
+        aiProvider,
+        geminiApiKey: optionalEnv(env.GEMINI_API_KEY),
+        geminiModel: optionalEnv(env.GEMINI_MODEL) ?? "gemini-3.5-flash-lite",
+        ollamaBaseUrl,
+        ollamaModel: optionalEnv(env.OLLAMA_MODEL) ?? "qwen2.5:7b",
+      };
+    })(),
   };
 }

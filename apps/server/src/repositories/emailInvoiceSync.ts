@@ -32,6 +32,7 @@ import { Readable } from "stream";
 import type { EmailInvoicesEnvConfig, ImapMailboxConfig } from "../config/env.js";
 import {
   extractSupplierInvoiceData,
+  isInvoiceAiConfigured,
   runInvoiceAiFallbackDetailed,
   type InvoiceAiFallbackConfig,
 } from "./supplierInvoiceParser.js";
@@ -561,6 +562,20 @@ function normalizeSupplierInvoiceDoc(
   return parsed.success ? parsed.data : null;
 }
 
+function buildAiFallbackConfig(
+  config?: EmailInvoicesEnvConfig,
+  forceEnabled = false,
+): InvoiceAiFallbackConfig {
+  return {
+    enabled: forceEnabled || Boolean(config?.aiFallbackEnabled),
+    provider: config?.aiProvider ?? "gemini",
+    apiKey: config?.geminiApiKey,
+    model: config?.geminiModel,
+    ollamaBaseUrl: config?.ollamaBaseUrl,
+    ollamaModel: config?.ollamaModel,
+  };
+}
+
 export function getEmailSyncStatus(
   db: Db,
   config?: EmailInvoicesEnvConfig,
@@ -596,10 +611,11 @@ export function getEmailSyncStatus(
         lastRun: infoRuns[0] ? normalizeEmailSyncRun(infoRuns[0]) : null,
       },
     ];
+    const aiReady = isInvoiceAiConfigured(buildAiFallbackConfig(config, true));
     return adminEmailSyncStatusResponseSchema.parse({
       mailboxes,
-      aiFallbackEnabled: Boolean(config?.aiFallbackEnabled && config?.geminiApiKey),
-      aiAvailable: Boolean(config?.geminiApiKey),
+      aiFallbackEnabled: Boolean(config?.aiFallbackEnabled && aiReady),
+      aiAvailable: aiReady,
     });
   });
 }
@@ -616,11 +632,7 @@ export function syncEmailInvoices(
 ): ResultAsync<AdminSyncEmailInvoicesResponse, ApiError> {
   const requestedMailboxes: ImapMailboxName[] = input.mailboxes ?? ["facturas", "info"];
   const fetcher = options.imapFetcher ?? fetchEmailsFromImap;
-  const aiFallback: InvoiceAiFallbackConfig = {
-    enabled: Boolean(config?.aiFallbackEnabled),
-    apiKey: config?.geminiApiKey,
-    model: config?.geminiModel,
-  };
+  const aiFallback = buildAiFallbackConfig(config, false);
 
   return fromMongoPromise(
     (async () => {
@@ -1227,12 +1239,14 @@ export function extractSupplierInvoiceWithAi(
       }),
     );
   }
-  if (!config?.geminiApiKey) {
+  const aiConfig = buildAiFallbackConfig(config, true);
+  if (!isInvoiceAiConfigured(aiConfig)) {
     return errAsync(
       apiError({
         code: "BAD_REQUEST",
         service: "adminFinance",
-        message: "Configura GEMINI_API_KEY en el servidor para usar la extracción con IA.",
+        message:
+          "Configura OLLAMA_BASE_URL (local) o GEMINI_API_KEY en el servidor para usar la extracción con IA.",
       }),
     );
   }
@@ -1249,11 +1263,7 @@ export function extractSupplierInvoiceWithAi(
       const pdfBuffer = await readPdfFromGridFs(db, fileId);
       if (!pdfBuffer) return { error: "No se encontró el archivo PDF en el almacenamiento." as const };
 
-      const aiResult = await runInvoiceAiFallbackDetailed(pdfBuffer, "application/pdf", {
-        enabled: true,
-        apiKey: config.geminiApiKey,
-        model: config.geminiModel,
-      });
+      const aiResult = await runInvoiceAiFallbackDetailed(pdfBuffer, "application/pdf", aiConfig);
       if (!aiResult.ok) {
         return {
           error: aiResult.error,
