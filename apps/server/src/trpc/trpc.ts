@@ -17,6 +17,7 @@ import type {
   DesktopSessionTokenService,
 } from "../auth/desktopSessionToken.js";
 import type { AuthMailer } from "../auth/mailer.js";
+import type { EmailInvoicesEnvConfig } from "../config/env.js";
 import type { NewsletterTokenService } from "../newsletter/tokens.js";
 import type { BillTokenService } from "../pdf/billToken.js";
 import type { OrderReceiptTokenService } from "../pdf/orderReceiptToken.js";
@@ -41,6 +42,7 @@ export interface TrpcContext {
   isProduction?: boolean;
   webOrigin?: string;
   apiOrigin?: string;
+  emailInvoices?: EmailInvoicesEnvConfig;
   requestId: string;
   logger: ReturnType<typeof pino>;
 }

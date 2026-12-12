@@ -1,12 +1,14 @@
 import {
   adminAnnualReportInputSchema,
   adminBbvaExportInputSchema,
+  adminGestoriaExportInputSchema,
   adminQuarterBillsPdfInputSchema,
   type getPinoLogger,
 } from "@in-and-out/domain";
 import type { Context, Hono } from "hono";
-import type { Db } from "mongodb";
+import { ObjectId, type Db } from "mongodb";
 import type { DesktopSessionTokenService } from "../auth/desktopSessionToken.js";
+import type { EmailInvoicesEnvConfig } from "../config/env.js";
 import { createAnnualReportPdfBuffer } from "../pdf/createAnnualReportPdf.js";
 import { createQuarterBillsPdfBuffer } from "../pdf/createQuarterBillsPdf.js";
 import { loadAnnualFinancialReportData } from "../repositories/adminAnnualReport.js";
@@ -18,6 +20,13 @@ import {
   loadQuarterBillsForPdf,
 } from "../repositories/adminFinance.js";
 import { resolveActiveDesktopSessionUser } from "../repositories/desktopAuth.js";
+import {
+  MAX_ATTACHMENT_BYTES,
+  readPdfFromGridFs,
+  SUPPLIER_INVOICES_COLLECTION,
+  uploadSupplierInvoiceManual,
+} from "../repositories/emailInvoiceSync.js";
+import { buildGestoriaZipPackage } from "../repositories/gestoriaZipExport.js";
 
 const MAX_CSV_FILES = 24;
 const MAX_CSV_BYTES = 10 * 1024 * 1024; // 10 MB per file
@@ -26,6 +35,7 @@ export interface RegisterAdminFinanceRoutesOptions {
   db?: Db;
   desktopSessionTokens: DesktopSessionTokenService;
   webmasterEmail?: string;
+  emailInvoices?: EmailInvoicesEnvConfig;
   logger: ReturnType<typeof getPinoLogger>;
 }
 
@@ -266,6 +276,138 @@ export function registerAdminFinanceRoutes(
     } catch (error) {
       options.logger.error({ err: error }, "Failed to render annual financial report PDF");
       return c.json({ error: "No se pudo generar el informe anual PDF." }, 500);
+    }
+  });
+
+  app.get("/api/admin/finance/supplier-invoices/:id/pdf", async (c) => {
+    const authResult = await requireAdminSession(c, options);
+    if (authResult instanceof Response) return authResult;
+
+    const invoiceId = c.req.param("id");
+    if (!ObjectId.isValid(invoiceId)) {
+      return c.json({ error: "Identificador de factura no válido." }, 400);
+    }
+
+    const doc = await authResult.db
+      .collection<Record<string, unknown>>(SUPPLIER_INVOICES_COLLECTION)
+      .findOne({ _id: new ObjectId(invoiceId) });
+    if (!doc || !doc.fileId) {
+      return c.json({ error: "Esta factura no tiene un PDF adjunto." }, 404);
+    }
+
+    const fileId =
+      doc.fileId instanceof ObjectId ? doc.fileId.toHexString() : String(doc.fileId);
+    const pdfBuffer = await readPdfFromGridFs(authResult.db, fileId);
+    if (!pdfBuffer) {
+      return c.json({ error: "Archivo PDF no encontrado en el almacenamiento." }, 404);
+    }
+
+    const safeName = (typeof doc.fileName === "string" ? doc.fileName : "factura.pdf")
+      .replace(/[^a-zA-Z0-9._-]/g, "_");
+    const isDownload = c.req.query("download") === "1";
+
+    return new Response(new Uint8Array(pdfBuffer), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `${isDownload ? "attachment" : "inline"}; filename="${safeName}"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  });
+
+  app.post("/api/admin/finance/supplier-invoices/upload", async (c) => {
+    const authResult = await requireAdminSession(c, options);
+    if (authResult instanceof Response) return authResult;
+
+    let formData: FormData;
+    try {
+      formData = await c.req.formData();
+    } catch {
+      return c.json({ error: "Expected multipart/form-data payload" }, 400);
+    }
+
+    const rawFile = formData.get("file") ?? formData.get("files");
+    if (!(rawFile instanceof File)) {
+      return c.json({ error: "Debes seleccionar un archivo PDF o imagen (JPG/PNG)." }, 400);
+    }
+
+    if (rawFile.size <= 0 || rawFile.size > MAX_ATTACHMENT_BYTES) {
+      return c.json({ error: "El archivo debe pesar entre 1 byte y 15 MB." }, 400);
+    }
+
+    const lowerName = rawFile.name.toLowerCase();
+    const isAllowed =
+      rawFile.type === "application/pdf" ||
+      rawFile.type === "image/jpeg" ||
+      rawFile.type === "image/png" ||
+      /\.(?:pdf|jpe?g|png)$/i.test(lowerName);
+    if (!isAllowed) {
+      return c.json({ error: "Solo se admiten archivos PDF, JPG o PNG." }, 400);
+    }
+
+    const attachToInvoiceIdRaw = formData.get("attachToInvoiceId");
+    const attachToInvoiceId =
+      typeof attachToInvoiceIdRaw === "string" && attachToInvoiceIdRaw.trim()
+        ? attachToInvoiceIdRaw.trim()
+        : undefined;
+    const defaultDateMsRaw = formData.get("defaultDateMs");
+    const defaultDateMs =
+      typeof defaultDateMsRaw === "string" && Number.isFinite(Number(defaultDateMsRaw))
+        ? Number(defaultDateMsRaw)
+        : undefined;
+
+    const buffer = Buffer.from(await rawFile.arrayBuffer());
+    const result = await uploadSupplierInvoiceManual(authResult.db, {
+      fileBuffer: buffer,
+      fileName: rawFile.name || "factura.pdf",
+      mimeType: rawFile.type || "application/pdf",
+      attachToInvoiceId,
+      defaultDateMs,
+      aiFallback: {
+        enabled: Boolean(options.emailInvoices?.aiFallbackEnabled),
+        apiKey: options.emailInvoices?.geminiApiKey,
+        model: options.emailInvoices?.geminiModel,
+      },
+    });
+
+    if (result.isErr()) {
+      options.logger.error({ err: result.error }, "Failed to upload manual supplier invoice");
+      return c.json({ error: result.error.message }, 500);
+    }
+
+    return c.json(result.value, 200);
+  });
+
+  app.post("/api/admin/finance/supplier-invoices/export", async (c) => {
+    const authResult = await requireAdminSession(c, options);
+    if (authResult instanceof Response) return authResult;
+
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: "Expected JSON payload" }, 400);
+    }
+
+    const parsed = adminGestoriaExportInputSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: "Parámetros no válidos para exportar el paquete gestoría." }, 400);
+    }
+
+    try {
+      const { buffer, filename } = await buildGestoriaZipPackage(authResult.db, parsed.data);
+      return new Response(new Uint8Array(buffer), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/zip",
+          "Content-Disposition": `attachment; filename="${filename.replace(/"/g, "")}"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    } catch (error) {
+      options.logger.error({ err: error }, "Failed to build gestoria ZIP package");
+      return c.json({ error: "No se pudo generar el archivo ZIP para la gestoría." }, 500);
     }
   });
 }

@@ -6,11 +6,14 @@ import {
   adminGenerateBillsInputSchema,
   adminHolidaySummaryInputSchema,
   adminHourBookInputSchema,
+  adminListSupplierInvoicesInputSchema,
   adminQuarterComparisonInputSchema,
   adminQuarterPreviewInputSchema,
   adminStatisticsOverviewInputSchema,
+  adminSyncEmailInvoicesInputSchema,
   adminUpdateBbvaEntryTaxInputSchema,
   adminUpdateQuarterTaxSettingsInputSchema,
+  adminUpdateSupplierInvoiceInputSchema,
   adminUpsertVatRuleInputSchema,
   adminWorktimeSummaryInputSchema,
   apiError,
@@ -78,6 +81,12 @@ import {
   updateAdminQuarterTaxSettings,
   upsertAdminVatRule,
 } from "../repositories/adminFinance.js";
+import {
+  getEmailSyncStatus,
+  listSupplierInvoices,
+  syncEmailInvoices,
+  updateSupplierInvoice,
+} from "../repositories/emailInvoiceSync.js";
 import { createDesktopSessionTokenService } from "../auth/desktopSessionToken.js";
 import {
   createAdminBeautyParty,
@@ -1251,6 +1260,56 @@ export const adminRouter = router({
             })
             .run()
             .map(({ quarterComparison }) => quarterComparison),
+        );
+      }),
+    emailSyncStatus: desktopAdminProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "emailSyncStatus",
+            execute: ({ mongodb }) => getEmailSyncStatus(mongodb, ctx.emailInvoices),
+          })
+          .run()
+          .map(({ emailSyncStatus }) => emailSyncStatus),
+      );
+    }),
+    syncEmailInvoices: desktopAdminProcedure
+      .input(adminSyncEmailInvoicesInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "syncEmailInvoices",
+              execute: ({ mongodb }) => syncEmailInvoices(mongodb, input, ctx.emailInvoices),
+            })
+            .run()
+            .map(({ syncEmailInvoices }) => syncEmailInvoices),
+        );
+      }),
+    listSupplierInvoices: desktopAdminProcedure
+      .input(adminListSupplierInvoicesInputSchema)
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "supplierInvoices",
+              execute: ({ mongodb }) => listSupplierInvoices(mongodb, input),
+            })
+            .run()
+            .map(({ supplierInvoices }) => supplierInvoices),
+        );
+      }),
+    updateSupplierInvoice: desktopAdminProcedure
+      .input(adminUpdateSupplierInvoiceInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "updatedSupplierInvoice",
+              execute: ({ mongodb }) => updateSupplierInvoice(mongodb, input),
+            })
+            .run()
+            .map(({ updatedSupplierInvoice }) => updatedSupplierInvoice),
         );
       }),
   }),

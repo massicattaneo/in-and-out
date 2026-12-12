@@ -2,6 +2,8 @@ import type { AdminApiClient } from "@in-and-out/api-client";
 import type {
   AdminBbvaEntry,
   AdminBenefitsResponse,
+  AdminEmailSyncStatusResponse,
+  AdminListSupplierInvoicesResponse,
   AdminQuarterComparisonResponse,
   AdminQuarterPreviewResponse,
 } from "@in-and-out/domain";
@@ -231,6 +233,91 @@ function createMockAdminClient(
     carryOverVatCreditEur: 25,
     notes: "",
   }));
+  const emailSyncStatusQuery = vi.fn(
+    async (): Promise<AdminEmailSyncStatusResponse> => ({
+      mailboxes: [
+        {
+          mailbox: "facturas",
+          configured: true,
+          userEmail: "facturas@inandoutbelleza.com",
+          lastRun: null,
+        },
+        {
+          mailbox: "info",
+          configured: true,
+          userEmail: "info@inandoutbelleza.com",
+          lastRun: null,
+        },
+      ],
+      aiFallbackEnabled: false,
+    }),
+  );
+  const syncEmailInvoicesMutate = vi.fn(async () => ({
+    runs: [],
+    totalScanned: 12,
+    totalImported: 3,
+    totalSkippedDuplicate: 7,
+    totalDiscardedNoise: 2,
+    totalMissingAttachment: 0,
+  }));
+  const listSupplierInvoicesQuery = vi.fn(
+    async (): Promise<AdminListSupplierInvoicesResponse> => ({
+      items: [
+        {
+          id: "inv-1",
+          mailbox: "facturas",
+          imapUid: 101,
+          messageId: "<m1@natura.es>",
+          emailDateMs: new Date(2026, 3, 10).getTime(),
+          fromName: "Natura Bissé",
+          fromEmail: "facturas@naturabisse.com",
+          subject: "Factura FV-2026-001",
+          fileId: null,
+          fileName: null,
+          mimeType: null,
+          sha256: null,
+          pageCount: null,
+          status: "pending_review",
+          extractionStatus: "parsed",
+          invoiceDateMs: new Date(2026, 3, 10).getTime(),
+          invoiceNumber: "FV-2026-001",
+          supplierName: "NATURA BISSE S.A.",
+          supplierNif: "A08620787",
+          baseEur: 100,
+          vatRate: 21,
+          vatEur: 21,
+          irpfEur: 0,
+          totalEur: 121,
+          vatProfile: "standard_21",
+          linkedBbvaId: null,
+          suggestedBbvaMatches: [
+            {
+              bbvaId: "bbva-1",
+              date: new Date(2026, 3, 11).getTime(),
+              description: "ADEUDO NATURA BISSE",
+              amount: -121,
+              score: 95,
+              reason: "Importe exacto · Proveedor coincide",
+            },
+          ],
+          quarterKey: "2026-Q2",
+          notes: null,
+          filterScore: 100,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        },
+      ],
+      counts: {
+        all: 1,
+        pendingReview: 1,
+        confirmed: 0,
+        unlinked: 1,
+        missingAttachment: 0,
+        discarded: 0,
+      },
+    }),
+  );
+  const updateSupplierInvoiceMutate = vi.fn(async () => ({}));
 
   const adminClient = {
     finance: {
@@ -267,6 +354,18 @@ function createMockAdminClient(
       updateQuarterTaxSettings: {
         mutate: updateQuarterTaxSettingsMutate,
       },
+      emailSyncStatus: {
+        query: emailSyncStatusQuery,
+      },
+      syncEmailInvoices: {
+        mutate: syncEmailInvoicesMutate,
+      },
+      listSupplierInvoices: {
+        query: listSupplierInvoicesQuery,
+      },
+      updateSupplierInvoice: {
+        mutate: updateSupplierInvoiceMutate,
+      },
     },
   } as unknown as AdminApiClient;
 
@@ -282,6 +381,8 @@ function createMockAdminClient(
     upsertVatRuleMutate,
     reclassifyBbvaMutate,
     updateQuarterTaxSettingsMutate,
+    syncEmailInvoicesMutate,
+    updateSupplierInvoiceMutate,
   };
 }
 
@@ -369,7 +470,7 @@ describe("TrimestresPage (Milestone 1)", () => {
 
     const screen = renderTrimestresPage(adminClient);
 
-    await screen.getByRole("tab", { name: "Facturas" }).click();
+    await screen.getByRole("tab", { name: "Facturas", exact: true }).click();
     await expect.element(screen.getByText("Salitre")).toBeVisible();
     await expect.element(screen.getByText("Liquidación IVA (Modelo 303)")).toBeVisible();
     await expect.element(screen.getByText("Retención IRPF Alquileres (Mod. 115)")).toBeVisible();
@@ -448,5 +549,31 @@ describe("TrimestresPage (Milestone 1)", () => {
     expect(screen.history.get()).toContain("view=gastos");
     await expect.element(screen.getByText("¿Dónde va el dinero?")).toBeVisible();
     await expect.element(screen.getByRole("heading", { name: "Por tipo de gasto" })).toBeVisible();
+  });
+
+  it("renders Facturas recibidas tab, syncs emails, and links suggested BBVA expense", async () => {
+    const { adminClient, syncEmailInvoicesMutate, updateSupplierInvoiceMutate } =
+      createMockAdminClient([]);
+    const screen = renderTrimestresPage(adminClient);
+
+    await screen.getByRole("tab", { name: "Facturas recibidas" }).click();
+    expect(screen.history.get()).toContain("tab=recibidas");
+
+    await expect.element(screen.getByText("Facturas recibidas (Email)")).toBeVisible();
+    await expect.element(screen.getByText("facturas@ conectada")).toBeVisible();
+    await expect.element(screen.getByText("info@ conectada")).toBeVisible();
+    await expect.element(screen.getByText("NATURA BISSE S.A.")).toBeVisible();
+
+    await screen.getByRole("button", { name: "Sincronizar correos" }).click();
+    expect(syncEmailInvoicesMutate).toHaveBeenCalledTimes(1);
+    await expect.element(screen.getByText(/3 importadas/)).toBeVisible();
+
+    await screen.getByText("NATURA BISSE S.A.").click();
+    await expect.element(screen.getByText("ADEUDO NATURA BISSE")).toBeVisible();
+    await screen.getByRole("button", { name: "Vincular", exact: true }).click();
+    expect(updateSupplierInvoiceMutate).toHaveBeenCalledWith({
+      id: "inv-1",
+      linkedBbvaId: "bbva-1",
+    });
   });
 });

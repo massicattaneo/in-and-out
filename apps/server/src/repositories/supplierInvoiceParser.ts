@@ -1,0 +1,631 @@
+import type {
+  BbvaVatProfile,
+  SupplierInvoiceExtractionStatus,
+} from "@in-and-out/domain";
+import { extractText, getDocumentProxy } from "unpdf";
+import { z } from "zod";
+
+export const OUR_COMPANY_NIF = "B93140986";
+
+export interface InvoiceFallbackMeta {
+  fromName?: string;
+  fromEmail?: string;
+  subject?: string;
+  emailDateMs?: number;
+}
+
+export interface InvoiceAiFallbackConfig {
+  enabled: boolean;
+  apiKey?: string;
+  model?: string;
+}
+
+export interface ParsedSupplierInvoiceData {
+  extractionStatus: SupplierInvoiceExtractionStatus;
+  invoiceDateMs: number | null;
+  invoiceNumber: string | null;
+  supplierName: string | null;
+  supplierNif: string | null;
+  baseEur: number | null;
+  vatRate: number | null;
+  vatEur: number | null;
+  irpfEur: number | null;
+  totalEur: number | null;
+  vatProfile: BbvaVatProfile;
+  pageCount: number | null;
+  rawTextLength: number;
+  usedAiFallback: boolean;
+}
+
+function round2(n: number): number {
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
+/**
+ * Parses a localized European/English monetary amount string into a finite number.
+ * Examples: "1.234,56" -> 1234.56, "1,234.56" -> 1234.56, "193,60" -> 193.6, "45.00" -> 45.
+ */
+export function parseLocalizedAmount(raw: string): number | null {
+  const cleaned = raw
+    .replace(/[^\d.,-]/g, "")
+    .replace(/^-+/, "-")
+    .trim();
+  if (!cleaned || !/\d/.test(cleaned)) return null;
+
+  const lastComma = cleaned.lastIndexOf(",");
+  const lastDot = cleaned.lastIndexOf(".");
+
+  let normalized = cleaned;
+  if (lastComma > lastDot) {
+    // European format: 1.234,56
+    normalized = cleaned.replace(/\./g, "").replace(",", ".");
+  } else if (lastDot > lastComma) {
+    // Check if single dot with 3 trailing digits like 1.234 (thousands) vs 12.34 (decimal)
+    const afterDot = cleaned.slice(lastDot + 1);
+    if (lastComma === -1 && afterDot.length === 3 && cleaned.indexOf(".") === lastDot) {
+      normalized = cleaned.replace(/\./g, "");
+    } else {
+      normalized = cleaned.replace(/,/g, "");
+    }
+  } else if (lastComma !== -1) {
+    normalized = cleaned.replace(",", ".");
+  }
+
+  const value = Number(normalized);
+  return Number.isFinite(value) ? Math.abs(round2(value)) : null;
+}
+
+const SPANISH_MONTHS: Record<string, number> = {
+  enero: 0,
+  ene: 0,
+  febrero: 1,
+  feb: 1,
+  marzo: 2,
+  mar: 2,
+  abril: 3,
+  abr: 3,
+  mayo: 4,
+  may: 4,
+  junio: 5,
+  jun: 5,
+  julio: 6,
+  jul: 6,
+  agosto: 7,
+  ago: 7,
+  septiembre: 8,
+  sep: 8,
+  sept: 8,
+  octubre: 9,
+  oct: 9,
+  noviembre: 10,
+  nov: 10,
+  diciembre: 11,
+  dic: 11,
+};
+
+function buildUtcMiddayMs(year: number, monthIndex: number, day: number): number | null {
+  if (year < 2015 || year > 2100) return null;
+  if (monthIndex < 0 || monthIndex > 11) return null;
+  if (day < 1 || day > 31) return null;
+  const d = new Date(Date.UTC(year, monthIndex, day, 12, 0, 0));
+  if (
+    d.getUTCFullYear() !== year ||
+    d.getUTCMonth() !== monthIndex ||
+    d.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return d.getTime();
+}
+
+function parseDateSnippet(snippet: string): number | null {
+  // DD/MM/YYYY or DD-MM-YYYY or DD.MM.YYYY
+  const dmy = snippet.match(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})\b/);
+  if (dmy) {
+    const day = Number(dmy[1]);
+    const month = Number(dmy[2]) - 1;
+    let year = Number(dmy[3]);
+    if (year < 100) year += 2000;
+    const ms = buildUtcMiddayMs(year, month, day);
+    if (ms !== null) return ms;
+  }
+
+  // YYYY-MM-DD
+  const ymd = snippet.match(/\b(20\d{2})[./-](\d{1,2})[./-](\d{1,2})\b/);
+  if (ymd) {
+    const ms = buildUtcMiddayMs(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+    if (ms !== null) return ms;
+  }
+
+  // "15 de marzo de 2026"
+  const textDate = snippet
+    .toLowerCase()
+    .match(/\b(\d{1,2})\s+de\s+([a-z]+)\s+(?:de\s+)?(20\d{2})\b/);
+  if (textDate && textDate[2]) {
+    const monthIndex = SPANISH_MONTHS[textDate[2]];
+    if (monthIndex !== undefined) {
+      const ms = buildUtcMiddayMs(Number(textDate[3]), monthIndex, Number(textDate[1]));
+      if (ms !== null) return ms;
+    }
+  }
+
+  return null;
+}
+
+function extractInvoiceDateMs(text: string): number | null {
+  const labeledPatterns = [
+    /(?:fecha\s*(?:de\s*)?(?:factura|emisi[oó]n|documento|expedici[oó]n)?|invoice\s*date|issue\s*date|date)\s*[:.]?\s*([^\n]{6,40})/gi,
+  ];
+  for (const regex of labeledPatterns) {
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(text)) !== null) {
+      if (!match[1]) continue;
+      const parsed = parseDateSnippet(match[1]);
+      if (parsed !== null) return parsed;
+    }
+  }
+
+  // Fallback: first plausible date in the top 1500 chars
+  return parseDateSnippet(text.slice(0, 1500));
+}
+
+function extractInvoiceNumber(text: string): string | null {
+  const patterns = [
+    /(?:n[º°.]?\s*(?:de\s*)?factura|factura\s*(?:n[º°.]?|num(?:ero)?\.?)|fra\.?\s*(?:n[º°.]?)?|invoice\s*(?:no\.?|number|#)|recibo\s*n[º°.]?)\s*[:#-]?\s*([A-Z0-9][A-Z0-9/_-]{2,30})/gi,
+  ];
+  for (const regex of patterns) {
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(text)) !== null) {
+      if (!match[1]) continue;
+      const candidate = match[1].trim().replace(/[.,;:]$/, "");
+      // Reject pure dates or common Spanish words
+      if (/^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/.test(candidate)) continue;
+      if (/^(FECHA|TOTAL|BASE|IVA|NIF|CIF|EUR|CLIENTE|CONCEPTO)$/i.test(candidate)) continue;
+      if (!/\d/.test(candidate)) continue;
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function extractSupplierNif(text: string): { nif: string | null; isIntraEu: boolean } {
+  const normalized = text.toUpperCase();
+  const candidates: Array<{ nif: string; isIntraEu: boolean }> = [];
+
+  // Spanish CIF/NIF/NIE (optionally prefixed with ES)
+  const esRegex = /\b(?:ES[-\s]?)?([ABCDEFGHJNPQRSUVW]\d{7}[0-9A-J]|\d{8}[A-Z]|[XYZ]\d{7}[A-Z])\b/g;
+  let m: RegExpExecArray | null;
+  while ((m = esRegex.exec(normalized)) !== null) {
+    if (!m[1]) continue;
+    const clean = m[1].replace(/[-\s]/g, "");
+    if (clean === OUR_COMPANY_NIF) continue;
+    candidates.push({ nif: clean, isIntraEu: false });
+  }
+
+  // Intra-EU VAT numbers (non-ES)
+  const euRegex =
+    /\b((?:IE\d{7}[A-Z]{1,2})|(?:LU\d{8})|(?:DE\d{9})|(?:FR[A-Z0-9]{2}\d{9})|(?:NL\d{9}B\d{2})|(?:IT\d{11})|(?:BE0?\d{9})|(?:PT\d{9})|(?:AT U?\d{8}))\b/g;
+  while ((m = euRegex.exec(normalized)) !== null) {
+    if (!m[1]) continue;
+    const clean = m[1].replace(/[-\s]/g, "");
+    candidates.push({ nif: clean, isIntraEu: true });
+  }
+
+  const firstCandidate = candidates[0];
+  if (!firstCandidate) return { nif: null, isIntraEu: false };
+  // Prefer EU VAT if reverse charge or no ES candidate, otherwise first valid non-ours NIF
+  const firstEs = candidates.find((c) => !c.isIntraEu);
+  const firstEu = candidates.find((c) => c.isIntraEu);
+  if (firstEu && !firstEs) return firstEu;
+  return firstEs ?? firstCandidate;
+}
+
+function extractLabeledAmount(text: string, regexes: readonly RegExp[]): number | null {
+  for (const regex of regexes) {
+    const flags = regex.flags.includes("g") ? regex.flags : `${regex.flags}g`;
+    const re = new RegExp(regex.source, flags);
+    let lastValid: number | null = null;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+      if (!m[1]) continue;
+      const amount = parseLocalizedAmount(m[1]);
+      if (amount !== null && amount >= 0 && amount < 500_000) {
+        lastValid = amount;
+      }
+    }
+    if (lastValid !== null) return lastValid;
+  }
+  return null;
+}
+
+function extractVatRate(text: string): number | null {
+  if (/(?:inversi[oó]n\s+del\s+sujeto\s+pasivo|reverse\s+charge|intracomunitari)/i.test(text)) {
+    return 0;
+  }
+  const explicit = text.match(/(?:i\.?v\.?a\.?|vat)\s*[:(\s]*(\d{1,2})(?:[.,]00)?\s*%/i);
+  if (explicit) {
+    const rate = Number(explicit[1]);
+    if (rate === 21 || rate === 10 || rate === 4 || rate === 0) return rate;
+  }
+  const percentBeforeIva = text.match(/(\d{1,2})(?:[.,]00)?\s*%\s*(?:de\s*)?(?:i\.?v\.?a\.?|vat)/i);
+  if (percentBeforeIva) {
+    const rate = Number(percentBeforeIva[1]);
+    if (rate === 21 || rate === 10 || rate === 4 || rate === 0) return rate;
+  }
+  if (/\bexent[oa]\s+de\s+iva\b|\biva\s+exento\b/i.test(text)) {
+    return 0;
+  }
+  return null;
+}
+
+function cleanSupplierNameFromMeta(meta?: InvoiceFallbackMeta): string | null {
+  if (meta?.fromName) {
+    const clean = meta.fromName
+      .replace(/["'<>]/g, "")
+      .replace(/\b(facturacion|facturas|contabilidad|administracion|billing|noreply|no-reply|info)\b/gi, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (clean.length >= 2) return clean.slice(0, 120);
+  }
+  if (meta?.fromEmail) {
+    const domain = meta.fromEmail.split("@")[1] ?? "";
+    const base = domain.split(".")[0] ?? "";
+    if (base && !/^(gmail|hotmail|outlook|yahoo|icloud|inandoutbelleza)$/i.test(base)) {
+      return base.charAt(0).toUpperCase() + base.slice(1);
+    }
+  }
+  return null;
+}
+
+function extractSupplierName(text: string, meta?: InvoiceFallbackMeta): string | null {
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length >= 3 && l.length <= 90);
+
+  for (const line of lines.slice(0, 18)) {
+    // Skip our own company name & generic headers
+    if (/(?:hidime|in\s*&\s*out|in\s+and\s+out|b93140986)/i.test(line)) continue;
+    if (/^(?:factura|invoice|recibo|albar[aá]n|fecha|p[aá]gina|page|nif|cif|cliente|datos)\b/i.test(line)) {
+      continue;
+    }
+    if (/\b(?:S\.?L\.?U?\.?|S\.?A\.?U?\.?|S\.?C\.?|LTD\.?|GMBH|INC\.?|SAS|B\.V\.)\b/i.test(line)) {
+      return line.replace(/\s+/g, " ").slice(0, 120);
+    }
+  }
+
+  return cleanSupplierNameFromMeta(meta);
+}
+
+function inferVatProfile(args: {
+  vatRate: number | null;
+  baseEur: number | null;
+  vatEur: number | null;
+  irpfEur: number | null;
+  isIntraEu: boolean;
+  text: string;
+}): BbvaVatProfile {
+  const isReverseCharge =
+    args.isIntraEu ||
+    /(?:inversi[oó]n\s+del\s+sujeto\s+pasivo|reverse\s+charge|intracomunitari)/i.test(args.text);
+  if (isReverseCharge && (args.vatEur === null || args.vatEur === 0)) {
+    return "intra_eu_isp";
+  }
+
+  if (args.irpfEur && args.irpfEur > 0 && args.baseEur && args.baseEur > 0) {
+    const irpfRatio = args.irpfEur / args.baseEur;
+    if (irpfRatio >= 0.175 && irpfRatio <= 0.21) return "rent_21_irpf_19";
+    if (irpfRatio >= 0.13 && irpfRatio < 0.175) return "professional_21_irpf_15";
+    if (/(?:alquiler|arrendamiento|local)/i.test(args.text)) return "rent_21_irpf_19";
+    return "professional_21_irpf_15";
+  }
+
+  const effectiveRate =
+    args.vatRate ??
+    (args.baseEur && args.baseEur > 0 && args.vatEur !== null
+      ? Math.round((args.vatEur / args.baseEur) * 100)
+      : null);
+
+  if (effectiveRate === 0) return "exempt_0";
+  if (effectiveRate === 4) return "super_reduced_4";
+  if (effectiveRate === 10) return "reduced_10";
+  return "standard_21";
+}
+
+/**
+ * Deterministic parser for Spanish and EU supplier invoices extracted as plain text.
+ */
+export function parseSpanishInvoiceText(
+  text: string,
+  meta?: InvoiceFallbackMeta,
+  pageCount: number | null = null,
+): ParsedSupplierInvoiceData {
+  const trimmed = text.trim();
+  const invoiceDateMs = extractInvoiceDateMs(trimmed);
+  const invoiceNumber = extractInvoiceNumber(trimmed);
+  const { nif: supplierNif, isIntraEu } = extractSupplierNif(trimmed);
+  const supplierName = extractSupplierName(trimmed, meta);
+
+  let baseEur = extractLabeledAmount(trimmed, [
+    /(?:base\s*imponible|b\.?\s*imponible|subtotal|importe\s*neto|total\s*neto|total\s*base)\s*[:.]?\s*(?:eur|€)?\s*(-?\d[\d.,]*\d|\d)/i,
+  ]);
+  let vatRate = extractVatRate(trimmed);
+  let vatEur = extractLabeledAmount(trimmed, [
+    /(?:cuota\s*i\.?v\.?a\.?|total\s*i\.?v\.?a\.?|i\.?v\.?a\.?\s*(?:\(?\d{1,2}(?:[.,]00)?\s*%\)?)?|total\s*vat|vat\s*(?:\(\d{1,2}%\))?)\s*[:.]?\s*(?:eur|€)?\s*(-?\d[\d.,]*\d|\d)/i,
+  ]);
+  const irpfEur = extractLabeledAmount(trimmed, [
+    /(?:retenci[oó]n\s*(?:i\.?r\.?p\.?f\.?)?|i\.?r\.?p\.?f\.?)\s*(?:\(?-?\d{1,2}(?:[.,]00)?\s*%\)?)?\s*[:.]?\s*(?:eur|€)?\s*-?\s*(\d[\d.,]*\d|\d)/i,
+  ]);
+  let totalEur = extractLabeledAmount(trimmed, [
+    /(?:total\s*(?:factura|a\s*pagar|importe|general|documento|eur|€)|importe\s*total|liquido\s*a\s*pagar|l[ií]quido\s*a\s*pagar|amount\s*due|grand\s*total)\s*[:.]?\s*(?:eur|€)?\s*(-?\d[\d.,]*\d|\d)/i,
+    /\btotal\s*[:.]?\s*(?:eur|€)?\s*(-?\d[\d.,]*\d)\s*(?:€|eur)?\b/i,
+  ]);
+
+  // Arithmetic reconciliation & filling missing pieces
+  const irpfVal = irpfEur ?? 0;
+
+  if (baseEur !== null && vatEur !== null && totalEur === null) {
+    totalEur = round2(baseEur + vatEur - irpfVal);
+  } else if (baseEur !== null && totalEur !== null && vatEur === null) {
+    const inferredVat = round2(totalEur + irpfVal - baseEur);
+    if (inferredVat >= 0 && inferredVat <= baseEur * 0.25) {
+      vatEur = inferredVat;
+    }
+  } else if (totalEur !== null && baseEur === null && vatRate !== null) {
+    const divisor = 1 + vatRate / 100 - (irpfVal > 0 ? 0 : 0);
+    if (irpfVal === 0 && divisor > 0) {
+      baseEur = round2(totalEur / divisor);
+      vatEur = round2(totalEur - baseEur);
+    }
+  }
+
+  if (vatRate === null && baseEur && baseEur > 0 && vatEur !== null) {
+    const pct = Math.round((vatEur / baseEur) * 100);
+    if (pct === 21 || pct === 10 || pct === 4 || pct === 0) {
+      vatRate = pct;
+    }
+  }
+
+  // Consistency check: if base + vat - irpf is wildly inconsistent with total, prefer total
+  if (baseEur !== null && vatEur !== null && totalEur !== null) {
+    const expected = round2(baseEur + vatEur - irpfVal);
+    if (Math.abs(expected - totalEur) > 0.15) {
+      // Sometimes regex picked up a percentage number as vatEur (e.g. 21 instead of actual cuota)
+      if (vatRate !== null && Math.abs(vatEur - vatRate) < 0.01) {
+        const recalcVat = round2(baseEur * (vatRate / 100));
+        if (Math.abs(round2(baseEur + recalcVat - irpfVal) - totalEur) <= 0.15) {
+          vatEur = recalcVat;
+        }
+      }
+    }
+  }
+
+  const vatProfile = inferVatProfile({
+    vatRate,
+    baseEur,
+    vatEur,
+    irpfEur,
+    isIntraEu,
+    text: trimmed,
+  });
+
+  let extractionStatus: SupplierInvoiceExtractionStatus = "needs_manual_data";
+  if (
+    totalEur !== null &&
+    totalEur > 0 &&
+    (baseEur !== null || vatEur !== null) &&
+    (invoiceDateMs !== null || invoiceNumber !== null || supplierNif !== null)
+  ) {
+    extractionStatus = "parsed";
+  } else if (
+    (totalEur !== null && totalEur > 0) ||
+    supplierNif !== null ||
+    invoiceNumber !== null
+  ) {
+    extractionStatus = "partial";
+  }
+
+  return {
+    extractionStatus,
+    invoiceDateMs,
+    invoiceNumber,
+    supplierName,
+    supplierNif,
+    baseEur,
+    vatRate,
+    vatEur,
+    irpfEur,
+    totalEur,
+    vatProfile,
+    pageCount,
+    rawTextLength: trimmed.length,
+    usedAiFallback: false,
+  };
+}
+
+/**
+ * Extracts plain text and page count from a PDF buffer using `unpdf`.
+ */
+export async function extractTextFromPdfBuffer(
+  pdfBuffer: Buffer,
+): Promise<{ text: string; pageCount: number | null }> {
+  try {
+    const data = new Uint8Array(pdfBuffer);
+    const pdf = await getDocumentProxy(data);
+    const pageCount = typeof pdf.numPages === "number" ? pdf.numPages : null;
+    const { text } = await extractText(pdf, { mergePages: true });
+    return {
+      text: typeof text === "string" ? text : "",
+      pageCount,
+    };
+  } catch {
+    return { text: "", pageCount: null };
+  }
+}
+
+const aiFallbackResponseSchema = z.object({
+  invoiceDate: z.string().nullable().optional(),
+  invoiceNumber: z.string().nullable().optional(),
+  supplierName: z.string().nullable().optional(),
+  supplierNif: z.string().nullable().optional(),
+  baseEur: z.number().nullable().optional(),
+  vatRate: z.number().nullable().optional(),
+  vatEur: z.number().nullable().optional(),
+  irpfEur: z.number().nullable().optional(),
+  totalEur: z.number().nullable().optional(),
+});
+
+/**
+ * Optional ENV-gated Gemini multimodal fallback for scanned/image PDFs where `unpdf` finds
+ * insufficient text. Disabled by default (`INVOICE_AI_FALLBACK_ENABLED !== "true"`).
+ */
+export async function runInvoiceAiFallback(
+  pdfBuffer: Buffer,
+  mimeType: string,
+  config: InvoiceAiFallbackConfig,
+): Promise<Partial<ParsedSupplierInvoiceData> | null> {
+  if (!config.enabled || !config.apiKey) return null;
+  // Cap payload at 8 MB for REST inline_data
+  if (pdfBuffer.byteLength === 0 || pdfBuffer.byteLength > 8 * 1024 * 1024) return null;
+
+  const model = config.model || "gemini-2.5-flash";
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(config.apiKey)}`;
+
+  const prompt = [
+    "Extract Spanish/EU supplier invoice fields as strict JSON.",
+    `Ignore buyer NIF ${OUR_COMPANY_NIF} (HIDIME BELLEZA S.L.).`,
+    "Return JSON with keys: invoiceDate (YYYY-MM-DD or null), invoiceNumber (string or null),",
+    "supplierName (string or null), supplierNif (string or null), baseEur (number or null),",
+    "vatRate (number 0/4/10/21 or null), vatEur (number or null), irpfEur (positive number or null), totalEur (number or null).",
+  ].join(" ");
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20_000);
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              { text: prompt },
+              {
+                inline_data: {
+                  mime_type: mimeType || "application/pdf",
+                  data: pdfBuffer.toString("base64"),
+                },
+              },
+            ],
+          },
+        ],
+        generationConfig: {
+          temperature: 0,
+          responseMimeType: "application/json",
+        },
+      }),
+    });
+
+    if (!response.ok) return null;
+    const payload = (await response.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const rawJson = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawJson) return null;
+
+    const parsed = aiFallbackResponseSchema.safeParse(JSON.parse(rawJson));
+    if (!parsed.success) return null;
+    const d = parsed.data;
+    const supplierNif =
+      d.supplierNif && d.supplierNif.toUpperCase().replace(/[^A-Z0-9]/g, "") !== OUR_COMPANY_NIF
+        ? d.supplierNif.trim().toUpperCase()
+        : null;
+
+    return {
+      invoiceDateMs: d.invoiceDate ? parseDateSnippet(d.invoiceDate) : null,
+      invoiceNumber: d.invoiceNumber?.trim() || null,
+      supplierName: d.supplierName?.trim() || null,
+      supplierNif,
+      baseEur: typeof d.baseEur === "number" ? round2(Math.abs(d.baseEur)) : null,
+      vatRate: typeof d.vatRate === "number" ? d.vatRate : null,
+      vatEur: typeof d.vatEur === "number" ? round2(Math.abs(d.vatEur)) : null,
+      irpfEur: typeof d.irpfEur === "number" ? round2(Math.abs(d.irpfEur)) : null,
+      totalEur: typeof d.totalEur === "number" ? round2(Math.abs(d.totalEur)) : null,
+      usedAiFallback: true,
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * Full pipeline: `unpdf` text extraction -> deterministic Spanish invoice parser ->
+ * optional ENV-gated AI fallback if scanned/unreadable.
+ */
+export async function extractSupplierInvoiceData(
+  pdfBuffer: Buffer,
+  options: {
+    meta?: InvoiceFallbackMeta;
+    aiFallback?: InvoiceAiFallbackConfig;
+  } = {},
+): Promise<ParsedSupplierInvoiceData> {
+  const { text, pageCount } = await extractTextFromPdfBuffer(pdfBuffer);
+  const parsed = parseSpanishInvoiceText(text, options.meta, pageCount);
+
+  const shouldTryAi =
+    options.aiFallback?.enabled === true &&
+    Boolean(options.aiFallback.apiKey) &&
+    (parsed.rawTextLength < 40 || parsed.extractionStatus === "needs_manual_data");
+
+  if (!shouldTryAi || !options.aiFallback) {
+    return parsed;
+  }
+
+  const aiData = await runInvoiceAiFallback(pdfBuffer, "application/pdf", options.aiFallback);
+  if (!aiData) return parsed;
+
+  const mergedBase = aiData.baseEur ?? parsed.baseEur;
+  const mergedVatRate = aiData.vatRate ?? parsed.vatRate;
+  const mergedVat = aiData.vatEur ?? parsed.vatEur;
+  const mergedIrpf = aiData.irpfEur ?? parsed.irpfEur;
+  const mergedTotal = aiData.totalEur ?? parsed.totalEur;
+  const mergedDate = aiData.invoiceDateMs ?? parsed.invoiceDateMs;
+  const mergedNumber = aiData.invoiceNumber ?? parsed.invoiceNumber;
+  const mergedSupplier = aiData.supplierName ?? parsed.supplierName;
+  const mergedNif = aiData.supplierNif ?? parsed.supplierNif;
+
+  const vatProfile = inferVatProfile({
+    vatRate: mergedVatRate,
+    baseEur: mergedBase,
+    vatEur: mergedVat,
+    irpfEur: mergedIrpf,
+    isIntraEu: Boolean(mergedNif && !/^[A-Z]?\d{7,8}[A-Z0-9]?$/.test(mergedNif)),
+    text,
+  });
+
+  let extractionStatus: SupplierInvoiceExtractionStatus = parsed.extractionStatus;
+  if (mergedTotal !== null && mergedTotal > 0 && (mergedBase !== null || mergedVat !== null)) {
+    extractionStatus = "parsed";
+  } else if (mergedTotal !== null || mergedNif !== null || mergedNumber !== null) {
+    extractionStatus = "partial";
+  }
+
+  return {
+    ...parsed,
+    extractionStatus,
+    invoiceDateMs: mergedDate,
+    invoiceNumber: mergedNumber,
+    supplierName: mergedSupplier,
+    supplierNif: mergedNif,
+    baseEur: mergedBase,
+    vatRate: mergedVatRate,
+    vatEur: mergedVat,
+    irpfEur: mergedIrpf,
+    totalEur: mergedTotal,
+    vatProfile,
+    usedAiFallback: true,
+  };
+}

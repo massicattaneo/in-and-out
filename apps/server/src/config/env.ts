@@ -9,6 +9,22 @@ const evenNodeAppConfigSchema = z.object({
     .optional(),
 });
 
+export interface ImapMailboxConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  pass: string;
+}
+
+export interface EmailInvoicesEnvConfig {
+  facturas?: ImapMailboxConfig;
+  info?: ImapMailboxConfig;
+  aiFallbackEnabled: boolean;
+  geminiApiKey?: string;
+  geminiModel: string;
+}
+
 export interface ServerEnv {
   port: number;
   mongoUri: string;
@@ -39,6 +55,7 @@ export interface ServerEnv {
   wafEnabled: boolean;
   wafAllowlistIps: string[];
   wafBlocklistIps: string[];
+  emailInvoices: EmailInvoicesEnvConfig;
 }
 
 /** Builds a MongoDB connection URI from EvenNode's APP_CONFIG JSON and password. */
@@ -67,6 +84,20 @@ function parseCsvList(value: string | undefined): string[] {
 function optionalEnv(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
   return trimmed ? trimmed : undefined;
+}
+
+function loadImapMailbox(
+  env: NodeJS.ProcessEnv,
+  prefix: "IMAP_FACTURAS" | "IMAP_INFO",
+): ImapMailboxConfig | undefined {
+  const user = optionalEnv(env[`${prefix}_USER`]);
+  const pass = optionalEnv(env[`${prefix}_PASS`]);
+  if (!user || !pass) return undefined;
+  const host = optionalEnv(env[`${prefix}_HOST`]) ?? "imap.dondominio.com";
+  const rawPort = Number(env[`${prefix}_PORT`] ?? "993");
+  const port = Number.isFinite(rawPort) && rawPort > 0 ? rawPort : 993;
+  const secure = env[`${prefix}_SECURE`] !== "false" && port !== 143;
+  return { host, port, secure, user, pass };
 }
 
 export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
@@ -116,5 +147,12 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     wafEnabled: env.WAF_ENABLED !== "false",
     wafAllowlistIps: parseCsvList(env.WAF_ALLOWLIST_IPS),
     wafBlocklistIps: parseCsvList(env.WAF_BLOCKLIST_IPS),
+    emailInvoices: {
+      facturas: loadImapMailbox(env, "IMAP_FACTURAS"),
+      info: loadImapMailbox(env, "IMAP_INFO"),
+      aiFallbackEnabled: env.INVOICE_AI_FALLBACK_ENABLED === "true",
+      geminiApiKey: optionalEnv(env.GEMINI_API_KEY),
+      geminiModel: optionalEnv(env.GEMINI_MODEL) ?? "gemini-2.5-flash",
+    },
   };
 }

@@ -100,6 +100,7 @@ export async function createConfiguredServer(
       allowlistIps: env.wafAllowlistIps,
       blocklistIps: env.wafBlocklistIps,
     },
+    emailInvoices: env.emailInvoices,
   });
 
   return { app, auth, client, db, env };

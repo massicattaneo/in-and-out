@@ -54,10 +54,12 @@ import {
 } from "./bbvaParser.js";
 import { getMadridDateParts, getMadridDayRange } from "./booking.js";
 import { computeNextSequentialBillNumber } from "./desktopBills.js";
+import { loadLinkedSupplierInvoicesMap } from "./emailInvoiceSync.js";
 import { computeBbvaExpenseMeta } from "./expenseClassifier.js";
 import {
   BUILTIN_VAT_RULES,
   computeBbvaEntryTax,
+  type LinkedSupplierInvoiceTax,
   computeQuarterVatSummary,
   roundCurrency,
   type PersistedBbvaTaxFields,
@@ -181,6 +183,7 @@ function extractPersistedTaxFields(doc: Record<string, unknown>): PersistedBbvaT
 function normalizeBbvaDoc(
   doc: Record<string, unknown>,
   userRules: readonly AdminVatRule[] = [],
+  linkedInvoicesById?: ReadonlyMap<string, LinkedSupplierInvoiceTax>,
 ): AdminBbvaEntry | null {
   const id = asIdString(doc._id);
   const date = typeof doc.date === "number" && Number.isFinite(doc.date) ? doc.date : NaN;
@@ -189,10 +192,16 @@ function normalizeBbvaDoc(
 
   const description = typeof doc.description === "string" ? doc.description : "";
   const type = normalizeBbvaType(doc.type, amount);
+  const persisted = extractPersistedTaxFields(doc);
+  const linkedInvoice =
+    persisted.linkedInvoiceId && linkedInvoicesById
+      ? linkedInvoicesById.get(persisted.linkedInvoiceId) ?? null
+      : null;
   const tax = computeBbvaEntryTax(
     { amount, type, description },
-    extractPersistedTaxFields(doc),
+    persisted,
     userRules,
+    linkedInvoice,
   );
   const expenseMeta = computeBbvaExpenseMeta(
     { amount, type, description },
@@ -228,24 +237,31 @@ export function listAdminBbvaEntries(
   input: AdminFinancePeriodInput,
 ): ResultAsync<AdminBbvaListResponse, ApiError> {
   return fromMongoPromise(
-    Promise.all([
-      db
-        .collection<Record<string, unknown>>("bbva")
-        .find({
-          date: {
-            $gte: input.fromMs,
-            $lte: input.toMs,
-          },
-        })
-        .sort({ date: 1 })
-        .toArray(),
-      fetchUserVatRules(db),
-    ]),
+    (async () => {
+      const [docs, userRules] = await Promise.all([
+        db
+          .collection<Record<string, unknown>>("bbva")
+          .find({
+            date: {
+              $gte: input.fromMs,
+              $lte: input.toMs,
+            },
+          })
+          .sort({ date: 1 })
+          .toArray(),
+        fetchUserVatRules(db),
+      ]);
+      const linkedIds = docs
+        .map((d) => (typeof d.linkedInvoiceId === "string" ? d.linkedInvoiceId : ""))
+        .filter(Boolean);
+      const linkedInvoicesById = await loadLinkedSupplierInvoicesMap(db, linkedIds);
+      return { docs, userRules, linkedInvoicesById };
+    })(),
     "Failed to list BBVA entries",
-  ).map(([docs, userRules]) => {
+  ).map(({ docs, userRules, linkedInvoicesById }) => {
     const items: AdminBbvaEntry[] = [];
     for (const doc of docs) {
-      const parsed = normalizeBbvaDoc(doc, userRules);
+      const parsed = normalizeBbvaDoc(doc, userRules, linkedInvoicesById);
       if (parsed) items.push(parsed);
     }
     return adminBbvaListResponseSchema.parse({ items });
@@ -878,9 +894,15 @@ export function getAdminQuarterPreview(
             .collection<Record<string, unknown>>("quarter_tax_settings")
             .findOne({ quarterKey: input.quarterKey })
         : Promise.resolve(null),
-    ]),
+    ]).then(async ([centerDocs, bbvaDocs, cashDocs, clientDocs, userRules, taxSettingsDoc]) => {
+      const linkedIds = bbvaDocs
+        .map((d) => (typeof d.linkedInvoiceId === "string" ? d.linkedInvoiceId : ""))
+        .filter(Boolean);
+      const linkedInvoicesById = await loadLinkedSupplierInvoicesMap(db, linkedIds);
+      return [centerDocs, bbvaDocs, cashDocs, clientDocs, userRules, taxSettingsDoc, linkedInvoicesById] as const;
+    }),
     "Failed to compute quarter billing preview",
-  ).map(([centerDocs, bbvaDocs, cashDocs, clientDocs, userRules, taxSettingsDoc]) => {
+  ).map(([centerDocs, bbvaDocs, cashDocs, clientDocs, userRules, taxSettingsDoc, linkedInvoicesById]) => {
     const centers: FinanceCenterInfo[] = [];
     for (const doc of centerDocs) {
       const c = normalizeCenterInfo(doc);
@@ -889,7 +911,7 @@ export function getAdminQuarterPreview(
 
     const bbva: AdminBbvaEntry[] = [];
     for (const doc of bbvaDocs) {
-      const b = normalizeBbvaDoc(doc, userRules);
+      const b = normalizeBbvaDoc(doc, userRules, linkedInvoicesById);
       if (b) bbva.push(b);
     }
 

@@ -20,6 +20,7 @@ import { ExpensesBreakdownTab } from "../components/trimestres/ExpensesBreakdown
 import { QuarterBillsTab } from "../components/trimestres/QuarterBillsTab";
 import { QuarterCompareTab } from "../components/trimestres/QuarterCompareTab";
 import { QuarterSelectorBar } from "../components/trimestres/QuarterSelectorBar";
+import { SupplierInvoicesTab } from "../components/trimestres/SupplierInvoicesTab";
 import { VatRulesModal } from "../components/trimestres/VatRulesModal";
 import {
   buildQuarterOptions,
@@ -27,11 +28,18 @@ import {
   getDefaultQuarterOption,
 } from "../components/trimestres/quarterUtils";
 
-type TrimestresTabId = "extractos" | "facturas" | "gastos" | "beneficios" | "compara";
+type TrimestresTabId =
+  | "extractos"
+  | "facturas"
+  | "recibidas"
+  | "gastos"
+  | "beneficios"
+  | "compara";
 
 const VALID_TABS = new Set<TrimestresTabId>([
   "extractos",
   "facturas",
+  "recibidas",
   "gastos",
   "beneficios",
   "compara",
@@ -49,6 +57,7 @@ function readStringParam(value: string | string[] | undefined): string {
 const TABS: ReadonlyArray<{ id: TrimestresTabId; label: string }> = [
   { id: "extractos", label: "Extractos BBVA" },
   { id: "facturas", label: "Facturas" },
+  { id: "recibidas", label: "Facturas recibidas" },
   { id: "gastos", label: "Dónde va el dinero" },
   { id: "beneficios", label: "Beneficios" },
   { id: "compara", label: "Compara" },
@@ -428,6 +437,19 @@ export function TrimestresPage(props: TrimestresPageProps) {
                       canEmit={selectedIds().length === 1}
                       refreshNonce={refreshNonce()}
                       onBillsUpdated={() => setRefreshNonce((n) => n + 1)}
+                    />
+                  </Match>
+                  <Match when={activeTab() === "recibidas"}>
+                    <SupplierInvoicesTab
+                      adminClient={props.adminClient}
+                      apiBaseUrl={props.apiBaseUrl}
+                      getBearerToken={props.getBearerToken}
+                      fromMs={period().fromMs}
+                      toMs={period().toMs}
+                      quarterKey={activeQuarterKey()}
+                      periodLabel={period().periodLabel}
+                      refreshNonce={refreshNonce()}
+                      onInvoicesChanged={() => setRefreshNonce((n) => n + 1)}
                     />
                   </Match>
                   <Match when={activeTab() === "gastos"}>

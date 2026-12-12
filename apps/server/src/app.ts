@@ -10,6 +10,7 @@ import {
   type DesktopSessionTokenService,
 } from "./auth/desktopSessionToken.js";
 import type { AuthMailer } from "./auth/mailer.js";
+import type { EmailInvoicesEnvConfig } from "./config/env.js";
 import type { SabadellClient } from "./payments/sabadell.js";
 import { createNewsletterTokenService, type NewsletterTokenService } from "./newsletter/tokens.js";
 import { createBillTokenService, type BillTokenService } from "./pdf/billToken.js";
@@ -54,6 +55,7 @@ export interface CreateAppOptions {
   webOrigin?: string;
   apiOrigin?: string;
   waf?: Partial<WafConfig>;
+  emailInvoices?: EmailInvoicesEnvConfig;
 }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -146,6 +148,7 @@ export function createApp(options: CreateAppOptions = {}) {
     db: options.db,
     desktopSessionTokens,
     webmasterEmail: options.webmasterEmail,
+    emailInvoices: options.emailInvoices,
     logger,
   });
   registerAdminWorkerPhotoRoute(app, {
@@ -231,6 +234,7 @@ export function createApp(options: CreateAppOptions = {}) {
       isProduction,
       webOrigin,
       apiOrigin: options.apiOrigin,
+      emailInvoices: options.emailInvoices,
       logger,
       requestId: randomUUID(),
     };
