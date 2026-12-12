@@ -1,8 +1,10 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import type {
-  AdminDashboardOverviewResponse,
-  AdminDashboardPeriodComparison,
-  DesktopUser,
+import {
+  formatEur as formatDomainEur,
+  formatSpanishPercent,
+  type AdminDashboardOverviewResponse,
+  type AdminDashboardPeriodComparison,
+  type DesktopUser,
 } from "@in-and-out/domain";
 import { A } from "@solidjs/router";
 import { createSignal, For, onMount, Show } from "solid-js";
@@ -11,19 +13,6 @@ export interface HomePageProps {
   user: DesktopUser | null;
   adminClient: AdminApiClient;
 }
-
-const eurFormatter = new Intl.NumberFormat("es-ES", {
-  style: "currency",
-  currency: "EUR",
-  maximumFractionDigits: 0,
-});
-
-const eurExactFormatter = new Intl.NumberFormat("es-ES", {
-  style: "currency",
-  currency: "EUR",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
 
 const longDateFormatter = new Intl.DateTimeFormat("es-ES", {
   weekday: "long",
@@ -34,7 +23,7 @@ const longDateFormatter = new Intl.DateTimeFormat("es-ES", {
 });
 
 function formatEur(value: number, exact = false): string {
-  return exact ? eurExactFormatter.format(value) : eurFormatter.format(value);
+  return formatDomainEur(value, { decimals: exact ? 2 : 0 });
 }
 
 function formatShortDate(dateStr: string): string {
@@ -71,7 +60,7 @@ function DeltaPill(props: { delta: number | null; suffix?: string }) {
         <span>{positive() ? "↑" : "↓"}</span>
         <span>
           {positive() ? "+" : ""}
-          {val().toFixed(1).replace(".", ",")}%
+          {formatSpanishPercent(val(), 1)}
         </span>
         <Show when={props.suffix}>
           <span class="font-normal opacity-80">{props.suffix}</span>
@@ -111,7 +100,9 @@ function ComparisonCard(props: {
       </div>
 
       <div class="mt-4 space-y-2">
-        <Show when={props.data.projectedEur !== null && props.data.elapsedDays < props.data.totalDays}>
+        <Show
+          when={props.data.projectedEur !== null && props.data.elapsedDays < props.data.totalDays}
+        >
           <div class="flex items-center justify-between rounded-xl bg-stone-50 px-3 py-1.5 text-xs">
             <span class="text-stone-500">Proyección cierre</span>
             <span class="font-semibold text-stone-900">
@@ -153,9 +144,7 @@ export function HomePage(props: HomePageProps) {
       const overview = await props.adminClient.dashboard.overview.query();
       setData(overview);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "No se pudo cargar el resumen ejecutivo.",
-      );
+      setError(err instanceof Error ? err.message : "No se pudo cargar el resumen ejecutivo.");
     } finally {
       setLoading(false);
     }

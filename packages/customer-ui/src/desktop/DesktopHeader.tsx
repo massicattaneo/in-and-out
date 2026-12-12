@@ -42,6 +42,7 @@ import {
 } from "./productHelpers";
 import { useProducts } from "./productsStore";
 import {
+  formatEuroPrice,
   getAccountBasePath,
   getBonusesBasePath,
   getBookingHref,
@@ -201,7 +202,10 @@ export function DesktopHeader(props: DesktopHeaderProps) {
                 getLocalizedPromotionDescription(promo, currentLocale),
                 title,
               ).toLowerCase();
-              const esExcerpt = formatHighlightExcerpt(promo.description, promo.title).toLowerCase();
+              const esExcerpt = formatHighlightExcerpt(
+                promo.description,
+                promo.title,
+              ).toLowerCase();
               return (
                 title.toLowerCase().includes(query) ||
                 promo.title.toLowerCase().includes(query) ||
@@ -766,7 +770,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
                               </div>
                               <Show when={hit.price !== undefined}>
                                 <span class="shrink-0 text-sm font-semibold text-[#d3ff00] tabular-nums">
-                                  {hit.price} €
+                                  {formatEuroPrice(hit.price!)}
                                 </span>
                               </Show>
                             </button>
@@ -794,7 +798,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
                               </div>
                               <Show when={hit.price !== undefined}>
                                 <span class="shrink-0 text-sm font-semibold text-[#d3ff00] tabular-nums">
-                                  {hit.price} €
+                                  {formatEuroPrice(hit.price!)}
                                 </span>
                               </Show>
                             </a>

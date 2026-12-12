@@ -240,12 +240,12 @@ function DesktopHighlightsContent(props: { onOpenDetail: (item: HomeHighlightCar
                   <div class="mt-5 flex items-center justify-between gap-3 border-t border-white/15 pt-4">
                     <div class="flex items-baseline gap-2">
                       <span class="font-display text-2xl font-bold text-white tabular-nums">
-                        {promo.price} €
+                        {formatEuroPrice(promo.price)}
                       </span>
                       <Show when={promo.originalPrice}>
                         {(orig) => (
                           <span class="text-sm text-stone-400 tabular-nums line-through">
-                            {orig()} €
+                            {formatEuroPrice(orig())}
                           </span>
                         )}
                       </Show>

@@ -491,12 +491,12 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
                         <div class="mt-5 flex items-center justify-between border-t border-stone-100 pt-4">
                           <div class="flex items-baseline gap-2">
                             <span class="font-display text-xl font-bold text-[#111111] tabular-nums">
-                              {product.price} €
+                              {formatEuroPrice(product.price)}
                             </span>
                             <Show when={product.originalPrice}>
                               {(orig) => (
                                 <span class="text-xs text-[#7d7d7d] tabular-nums line-through">
-                                  {orig()} €
+                                  {formatEuroPrice(orig())}
                                 </span>
                               )}
                             </Show>

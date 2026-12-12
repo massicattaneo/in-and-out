@@ -1,9 +1,10 @@
-import type {
-  PublicBeautyParty,
-  PublicBonus,
-  PublicBonusTreatment,
-  PublicProduct,
-  PublicTreatment,
+import {
+  formatEur,
+  type PublicBeautyParty,
+  type PublicBonus,
+  type PublicBonusTreatment,
+  type PublicProduct,
+  type PublicTreatment,
 } from "@in-and-out/domain";
 import {
   getCatalogTreatmentsBasePath,
@@ -908,9 +909,9 @@ export function resolveBonusImage(bonus: Pick<PublicBonus, "treatments">): strin
   return "/assets/images/treatment-facial.jpg";
 }
 
-/** Formats Euro price cleanly without trailing `.00` for whole numbers. */
+/** Formats Euro price cleanly without trailing `,00` for whole numbers. */
 export function formatEuroPrice(price: number): string {
-  return Number.isInteger(price) ? `${price} €` : `${price.toFixed(2)} €`;
+  return formatEur(price, { decimals: "auto" });
 }
 
 /** Navigates to an internal SPA URL using Solid Router when available, falling back to `window.location.assign`. */

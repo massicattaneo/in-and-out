@@ -1,5 +1,5 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import type { AdminBenefitsResponse } from "@in-and-out/domain";
+import { formatSpanishPercent, type AdminBenefitsResponse } from "@in-and-out/domain";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { formatEuro } from "./quarterUtils";
 
@@ -115,7 +115,7 @@ export function BenefitsTab(props: BenefitsTabProps) {
                       <div class="flex items-center gap-2">
                         <span class="text-sm font-semibold text-stone-900">{center.label}</span>
                         <span class="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-600">
-                          {center.sharePct.toFixed(1)}% peso
+                          {formatSpanishPercent(center.sharePct, 1)} peso
                         </span>
                       </div>
                       <span

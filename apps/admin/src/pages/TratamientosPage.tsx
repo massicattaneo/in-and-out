@@ -1,7 +1,8 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import type {
-  AdminTreatmentDetail,
-  AdminTreatmentEquipmentOption,
+import {
+  formatEur,
+  type AdminTreatmentDetail,
+  type AdminTreatmentEquipmentOption,
 } from "@in-and-out/domain";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { CatalogMasterDetailLayout } from "../components/shared/CatalogMasterDetailLayout";
@@ -58,11 +59,11 @@ export function TratamientosPage(props: TratamientosPageProps) {
 
   const isCreating = createMemo(() => selectedId() === NEW_ID);
   const selectedTreatment = createMemo(() =>
-    isCreating() ? null : treatments().find((t) => t.id === selectedId()) ?? null,
+    isCreating() ? null : (treatments().find((t) => t.id === selectedId()) ?? null),
   );
   const hasSelection = createMemo(() => isCreating() || Boolean(selectedTreatment()));
-  const hasEnglishContent = createMemo(
-    () => Boolean(enType().trim() || enTitle().trim() || enDescription().trim()),
+  const hasEnglishContent = createMemo(() =>
+    Boolean(enType().trim() || enTitle().trim() || enDescription().trim()),
   );
 
   const filteredTreatments = createMemo(() => {
@@ -214,9 +215,7 @@ export function TratamientosPage(props: TratamientosPageProps) {
         setSaveSuccess("Tratamiento actualizado correctamente.");
       }
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "No se pudo guardar el tratamiento.",
-      );
+      setSaveError(error instanceof Error ? error.message : "No se pudo guardar el tratamiento.");
     } finally {
       setSaving(false);
     }
@@ -238,9 +237,7 @@ export function TratamientosPage(props: TratamientosPageProps) {
         setSelectedId(null);
       }
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "No se pudo eliminar el tratamiento.",
-      );
+      setSaveError(error instanceof Error ? error.message : "No se pudo eliminar el tratamiento.");
     } finally {
       setDeleting(false);
     }
@@ -334,7 +331,7 @@ export function TratamientosPage(props: TratamientosPageProps) {
                             {trt.title}
                           </div>
                           <div class="truncate text-[11px] text-stone-500">
-                            {trt.type} · {trt.price.toFixed(2)} € · {trt.averageDuration} min
+                            {trt.type} · {formatEur(trt.price)} · {trt.averageDuration} min
                           </div>
                         </div>
                         <div class="flex shrink-0 flex-col items-end gap-1">
@@ -678,11 +675,7 @@ export function TratamientosPage(props: TratamientosPageProps) {
                 disabled={saving()}
                 class="cursor-pointer rounded-xl bg-[#56ab29] px-5 py-2.5 text-xs font-semibold tracking-wider text-white uppercase shadow-xs transition hover:bg-[#499322] disabled:opacity-50"
               >
-                {saving()
-                  ? "Guardando..."
-                  : isCreating()
-                    ? "Crear tratamiento"
-                    : "Guardar cambios"}
+                {saving() ? "Guardando..." : isCreating() ? "Crear tratamiento" : "Guardar cambios"}
               </button>
             </div>
           </form>

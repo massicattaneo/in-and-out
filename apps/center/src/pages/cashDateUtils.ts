@@ -1,3 +1,5 @@
+import { formatEur } from "@in-and-out/domain";
+
 const MADRID_TIMEZONE = "Europe/Madrid";
 
 const SPANISH_MONTHS = [
@@ -110,12 +112,7 @@ export function formatLongSpanishDate(dateStr: string): string {
 
 /** Formats numbers in Spanish style (`4.000,00 €`, `-25,50 €`) matching the legacy admin UI. */
 export function formatCurrencyEur(amount: number): string {
-  const safe = Number.isFinite(amount) ? amount : 0;
-  const negative = safe < 0;
-  const fixed = Math.abs(safe).toFixed(2);
-  const [intPart = "0", decPart = "00"] = fixed.split(".");
-  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  return `${negative ? "-" : ""}${grouped},${decPart} €`;
+  return formatEur(amount, { decimals: 2 });
 }
 
 export function toMadridDatetimeLocal(timestampMs: number): string {

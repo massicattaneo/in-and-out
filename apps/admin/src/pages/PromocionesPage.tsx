@@ -1,5 +1,9 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import type { AdminPromotionDetail, AdminPromotionTargetOption } from "@in-and-out/domain";
+import {
+  formatEur,
+  type AdminPromotionDetail,
+  type AdminPromotionTargetOption,
+} from "@in-and-out/domain";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { CatalogMasterDetailLayout } from "../components/shared/CatalogMasterDetailLayout";
 import { LocaleTabs, type AdminEditorLocale } from "../components/shared/LocaleTabs";
@@ -53,12 +57,10 @@ export function PromocionesPage(props: PromocionesPageProps) {
 
   const isCreating = createMemo(() => selectedId() === NEW_ID);
   const selectedPromo = createMemo(() =>
-    isCreating() ? null : promotions().find((p) => p.id === selectedId()) ?? null,
+    isCreating() ? null : (promotions().find((p) => p.id === selectedId()) ?? null),
   );
   const hasSelection = createMemo(() => isCreating() || Boolean(selectedPromo()));
-  const hasEnglishContent = createMemo(() =>
-    Boolean(enTitle().trim() || enDescription().trim()),
-  );
+  const hasEnglishContent = createMemo(() => Boolean(enTitle().trim() || enDescription().trim()));
 
   const nowMs = Date.now();
 
@@ -222,17 +224,13 @@ export function PromocionesPage(props: PromocionesPageProps) {
           ...payload,
         });
         setPromotions((prev) =>
-          prev
-            .map((p) => (p.id === updated.id ? updated : p))
-            .sort((a, b) => b.from - a.from),
+          prev.map((p) => (p.id === updated.id ? updated : p)).sort((a, b) => b.from - a.from),
         );
         hydrateForm(updated);
         setSaveSuccess("Promoción actualizada correctamente.");
       }
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "No se pudo guardar la promoción.",
-      );
+      setSaveError(error instanceof Error ? error.message : "No se pudo guardar la promoción.");
     } finally {
       setSaving(false);
     }
@@ -251,9 +249,7 @@ export function PromocionesPage(props: PromocionesPageProps) {
       if (remaining[0]) selectPromo(remaining[0]);
       else setSelectedId(null);
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "No se pudo eliminar la promoción.",
-      );
+      setSaveError(error instanceof Error ? error.message : "No se pudo eliminar la promoción.");
     } finally {
       setDeleting(false);
     }
@@ -327,8 +323,10 @@ export function PromocionesPage(props: PromocionesPageProps) {
                   {(promo) => {
                     const isSelected = () => selectedId() === promo.id;
                     const badge = () => {
-                      if (promo.to < nowMs) return { text: "Caducada", cls: "bg-stone-200 text-stone-600" };
-                      if (promo.from > nowMs) return { text: "Próxima", cls: "bg-sky-100 text-sky-700" };
+                      if (promo.to < nowMs)
+                        return { text: "Caducada", cls: "bg-stone-200 text-stone-600" };
+                      if (promo.from > nowMs)
+                        return { text: "Próxima", cls: "bg-sky-100 text-sky-700" };
                       return { text: "Activa", cls: "bg-[#56ab29]/15 text-[#36671b]" };
                     };
                     return (
@@ -506,7 +504,9 @@ export function PromocionesPage(props: PromocionesPageProps) {
               <section class="rounded-2xl border border-stone-200 bg-white p-5 shadow-2xs">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h3 class="text-sm font-semibold text-stone-900">Descuentos e ítems incluidos</h3>
+                    <h3 class="text-sm font-semibold text-stone-900">
+                      Descuentos e ítems incluidos
+                    </h3>
                     <p class="text-xs text-stone-500">
                       El porcentaje indica el precio final a cobrar (ej. 80% = 20% de descuento).
                     </p>
@@ -555,9 +555,7 @@ export function PromocionesPage(props: PromocionesPageProps) {
                               </span>
                               {t.label}
                             </span>
-                            <span class="font-semibold text-stone-600">
-                              {t.price.toFixed(2)} €
-                            </span>
+                            <span class="font-semibold text-stone-600">{formatEur(t.price)}</span>
                           </button>
                         )}
                       </For>
@@ -568,7 +566,7 @@ export function PromocionesPage(props: PromocionesPageProps) {
                 <Show when={operator() === "and" && discounts().length > 0}>
                   <div class="mt-3 flex justify-end text-xs font-semibold text-stone-700">
                     Precio total estimado:{" "}
-                    <span class="ml-1 text-[#36671b]">{estimatedTotal().toFixed(2)} €</span>
+                    <span class="ml-1 text-[#36671b]">{formatEur(estimatedTotal())}</span>
                   </div>
                 </Show>
 
@@ -576,9 +574,7 @@ export function PromocionesPage(props: PromocionesPageProps) {
                   <Show
                     when={discounts().length > 0}
                     fallback={
-                      <p class="text-xs text-stone-400">
-                        Sin ítems añadidos a esta promoción.
-                      </p>
+                      <p class="text-xs text-stone-400">Sin ítems añadidos a esta promoción.</p>
                     }
                   >
                     <For each={discounts()}>
@@ -593,7 +589,7 @@ export function PromocionesPage(props: PromocionesPageProps) {
                               <Show when={target()}>
                                 {(t) => (
                                   <span class="ml-1.5 text-[11px] text-stone-500">
-                                    ({(t().price * rule.multiplier).toFixed(2)} € / ud.)
+                                    ({formatEur(t().price * rule.multiplier)} / ud.)
                                   </span>
                                 )}
                               </Show>

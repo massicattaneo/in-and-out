@@ -1,3 +1,5 @@
+import { formatEur } from "@in-and-out/domain";
+
 export interface RenderedClientEmail {
   subject: string;
   html: string;
@@ -76,7 +78,9 @@ function isSafeUrl(rawUrl: string): boolean {
   if (!trimmed) return false;
   try {
     const parsed = new URL(trimmed);
-    return parsed.protocol === "https:" || parsed.protocol === "http:" || parsed.protocol === "mailto:";
+    return (
+      parsed.protocol === "https:" || parsed.protocol === "http:" || parsed.protocol === "mailto:"
+    );
   } catch {
     return false;
   }
@@ -104,15 +108,13 @@ export function sanitizeCustomEmailHtml(input: string): string {
 
   const hasHtmlTags = /<[a-z!/][^>]*>/i.test(trimmed);
   if (!hasHtmlTags) {
-    const paragraphs = trimmed
-      .split(/\r?\n\s*\r?\n/)
-      .map((para) => {
-        const lines = para
-          .split(/\r?\n/)
-          .map((line) => escapeClientEmailHtml(line))
-          .join("<br />");
-        return `<p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#222222;">${lines}</p>`;
-      });
+    const paragraphs = trimmed.split(/\r?\n\s*\r?\n/).map((para) => {
+      const lines = para
+        .split(/\r?\n/)
+        .map((line) => escapeClientEmailHtml(line))
+        .join("<br />");
+      return `<p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#222222;">${lines}</p>`;
+    });
     return paragraphs.join("\n");
   }
 
@@ -121,24 +123,27 @@ export function sanitizeCustomEmailHtml(input: string): string {
     .replace(STRIP_WITH_CONTENT_RE, "")
     .replace(STRIP_SINGLE_DANGEROUS_RE, "");
 
-  cleaned = cleaned.replace(/<(\/?)([a-z][a-z0-9]*)([^>]*)>/gi, (_full, slash: string, tagRaw: string, attrs: string) => {
-    const tag = tagRaw.toLowerCase();
-    if (!SAFE_HTML_TAGS.has(tag)) {
-      return "";
-    }
-    if (slash) {
-      return VOID_SAFE_TAGS.has(tag) ? "" : `</${tag}>`;
-    }
-    if (VOID_SAFE_TAGS.has(tag)) {
-      return `<${tag} />`;
-    }
-    if (tag === "a") {
-      const safeHref = extractSafeHref(attrs);
-      if (!safeHref) return "<a>";
-      return `<a href="${escapeClientEmailHtml(safeHref)}" target="_blank" rel="noopener noreferrer" style="color:#36671b;text-decoration:underline;">`;
-    }
-    return `<${tag}>`;
-  });
+  cleaned = cleaned.replace(
+    /<(\/?)([a-z][a-z0-9]*)([^>]*)>/gi,
+    (_full, slash: string, tagRaw: string, attrs: string) => {
+      const tag = tagRaw.toLowerCase();
+      if (!SAFE_HTML_TAGS.has(tag)) {
+        return "";
+      }
+      if (slash) {
+        return VOID_SAFE_TAGS.has(tag) ? "" : `</${tag}>`;
+      }
+      if (VOID_SAFE_TAGS.has(tag)) {
+        return `<${tag} />`;
+      }
+      if (tag === "a") {
+        const safeHref = extractSafeHref(attrs);
+        if (!safeHref) return "<a>";
+        return `<a href="${escapeClientEmailHtml(safeHref)}" target="_blank" rel="noopener noreferrer" style="color:#36671b;text-decoration:underline;">`;
+      }
+      return `<${tag}>`;
+    },
+  );
 
   return cleaned.trim();
 }
@@ -306,7 +311,7 @@ export function renderClientCommunicationTemplate(
       const amountPart =
         typeof input.totalAmountEur === "number" && Number.isFinite(input.totalAmountEur)
           ? ` por un importe total de <strong>${escapeClientEmailHtml(
-              `${input.totalAmountEur.toFixed(2).replace(".", ",")} €`,
+              formatEur(input.totalAmountEur),
             )}</strong>`
           : "";
 
@@ -332,7 +337,10 @@ export function renderClientCommunicationTemplate(
 
       return {
         subject,
-        html: wrapBrandedClientEmailLayout(billNumber ? `Factura Nº ${billNumber}` : "Factura", bodyHtml),
+        html: wrapBrandedClientEmailLayout(
+          billNumber ? `Factura Nº ${billNumber}` : "Factura",
+          bodyHtml,
+        ),
         text,
       };
     }

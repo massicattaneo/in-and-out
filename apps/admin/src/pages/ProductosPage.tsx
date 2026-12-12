@@ -1,5 +1,5 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import type { AdminProductDetail } from "@in-and-out/domain";
+import { formatEur, type AdminProductDetail } from "@in-and-out/domain";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { CatalogMasterDetailLayout } from "../components/shared/CatalogMasterDetailLayout";
 import { LocaleTabs, type AdminEditorLocale } from "../components/shared/LocaleTabs";
@@ -53,18 +53,17 @@ export function ProductosPage(props: ProductosPageProps) {
 
   const isCreating = createMemo(() => selectedId() === NEW_ID);
   const selectedProduct = createMemo(() =>
-    isCreating() ? null : products().find((p) => p.id === selectedId()) ?? null,
+    isCreating() ? null : (products().find((p) => p.id === selectedId()) ?? null),
   );
   const hasSelection = createMemo(() => isCreating() || Boolean(selectedProduct()));
-  const hasEnglishContent = createMemo(
-    () =>
-      Boolean(
-        enBrand().trim() ||
-          enCategory().trim() ||
-          enTitle().trim() ||
-          enQuantity().trim() ||
-          enDescription().trim(),
-      ),
+  const hasEnglishContent = createMemo(() =>
+    Boolean(
+      enBrand().trim() ||
+      enCategory().trim() ||
+      enTitle().trim() ||
+      enQuantity().trim() ||
+      enDescription().trim(),
+    ),
   );
 
   const filteredProducts = createMemo(() => {
@@ -133,9 +132,7 @@ export function ProductosPage(props: ProductosPageProps) {
         selectProduct(res.products[0]);
       }
     } catch (error) {
-      setLoadError(
-        error instanceof Error ? error.message : "No se pudieron cargar los productos.",
-      );
+      setLoadError(error instanceof Error ? error.message : "No se pudieron cargar los productos.");
     } finally {
       setLoading(false);
     }
@@ -212,9 +209,7 @@ export function ProductosPage(props: ProductosPageProps) {
         setSaveSuccess("Producto actualizado correctamente.");
       }
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "No se pudo guardar el producto.",
-      );
+      setSaveError(error instanceof Error ? error.message : "No se pudo guardar el producto.");
     } finally {
       setSaving(false);
     }
@@ -236,9 +231,7 @@ export function ProductosPage(props: ProductosPageProps) {
         setSelectedId(null);
       }
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "No se pudo eliminar el producto.",
-      );
+      setSaveError(error instanceof Error ? error.message : "No se pudo eliminar el producto.");
     } finally {
       setDeleting(false);
     }
@@ -332,7 +325,7 @@ export function ProductosPage(props: ProductosPageProps) {
                             {prd.title}
                           </div>
                           <div class="truncate text-[11px] text-stone-500">
-                            {prd.brand} · {prd.price.toFixed(2)} €
+                            {prd.brand} · {formatEur(prd.price)}
                           </div>
                         </div>
                         <div class="flex shrink-0 flex-col items-end gap-1">

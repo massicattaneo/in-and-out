@@ -1,3 +1,4 @@
+import { formatEur } from "@in-and-out/domain";
 import nodemailer from "nodemailer";
 
 export type OtpEmailType = "sign-in" | "email-verification" | "forget-password" | "change-email";
@@ -410,8 +411,7 @@ export function buildCareersApplicationEmails(params: {
 }
 
 function formatEurFromCents(cents: number): string {
-  const eur = cents / 100;
-  return Number.isInteger(eur) ? `${eur} €` : `${eur.toFixed(2)} €`;
+  return formatEur(cents / 100, { decimals: "auto" });
 }
 
 /** Builds a bilingual order confirmation email with itemized summary, gift links, and PDF attachments. */
@@ -442,7 +442,7 @@ export function buildOrderConfirmationEmailMessage(params: {
   const giftsText = params.gifts
     .map((gift) => {
       const cardPath = isEn ? `/en/my-gift-card/${gift.id}` : `/es/mi-tarjeta-regalo/${gift.id}`;
-      return `- ${isEn ? "Gift Card for" : "Tarjeta Regalo para"} ${gift.name} (${gift.amountEur.toFixed(2)} €): ${normalizedOrigin}${cardPath}`;
+      return `- ${isEn ? "Gift Card for" : "Tarjeta Regalo para"} ${gift.name} (${formatEur(gift.amountEur)}): ${normalizedOrigin}${cardPath}`;
     })
     .join("\n");
 
@@ -490,7 +490,7 @@ export function buildOrderConfirmationEmailMessage(params: {
           </a>
         </td>
         <td style="padding:8px 0;border-bottom:1px solid #ecece8;font-size:13px;font-weight:600;color:#111111;text-align:right;white-space:nowrap;">
-          ${escapeHtml(`${gift.amountEur.toFixed(2)} €`)}
+          ${escapeHtml(formatEur(gift.amountEur))}
         </td>
       </tr>`;
     })
@@ -747,7 +747,7 @@ export function buildDayBillEmailMessage(params: {
   const greeting = greetingName ? `Hola ${greetingName}` : "Hola";
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(params.dateStr.trim());
   const formattedDate = match ? `${match[3]}/${match[2]}/${match[1]}` : params.dateStr;
-  const formattedAmount = `${params.totalAmountEur.toFixed(2).replace(".", ",")} €`;
+  const formattedAmount = formatEur(params.totalAmountEur);
   const safeUrl = escapeHtml(params.pdfUrl);
   const safeBillNumber = escapeHtml(params.billNumber);
 

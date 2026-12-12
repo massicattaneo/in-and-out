@@ -1,5 +1,9 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import type { AdminBonusDetail, AdminBonusTreatmentOption } from "@in-and-out/domain";
+import {
+  formatEur,
+  type AdminBonusDetail,
+  type AdminBonusTreatmentOption,
+} from "@in-and-out/domain";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { CatalogMasterDetailLayout } from "../components/shared/CatalogMasterDetailLayout";
 import { LocaleTabs, type AdminEditorLocale } from "../components/shared/LocaleTabs";
@@ -54,12 +58,10 @@ export function BonosPage(props: BonosPageProps) {
 
   const isCreating = createMemo(() => selectedId() === NEW_ID);
   const selectedBonus = createMemo(() =>
-    isCreating() ? null : bonuses().find((b) => b.id === selectedId()) ?? null,
+    isCreating() ? null : (bonuses().find((b) => b.id === selectedId()) ?? null),
   );
   const hasSelection = createMemo(() => isCreating() || Boolean(selectedBonus()));
-  const hasEnglishContent = createMemo(() =>
-    Boolean(enTitle().trim() || enDescription().trim()),
-  );
+  const hasEnglishContent = createMemo(() => Boolean(enTitle().trim() || enDescription().trim()));
 
   const filteredBonuses = createMemo(() => {
     const q = search().trim().toLowerCase();
@@ -77,8 +79,7 @@ export function BonosPage(props: BonosPageProps) {
       .filter((t) =>
         !q
           ? true
-          : `${t.type}: ${t.title}`.toLowerCase().includes(q) ||
-            t.id.toLowerCase().includes(q),
+          : `${t.type}: ${t.title}`.toLowerCase().includes(q) || t.id.toLowerCase().includes(q),
       )
       .slice(0, 30);
   });
@@ -138,9 +139,7 @@ export function BonosPage(props: BonosPageProps) {
         selectBonus(res.bonuses[0]);
       }
     } catch (error) {
-      setLoadError(
-        error instanceof Error ? error.message : "No se pudieron cargar los bonos.",
-      );
+      setLoadError(error instanceof Error ? error.message : "No se pudieron cargar los bonos.");
     } finally {
       setLoading(false);
     }
@@ -296,8 +295,10 @@ export function BonosPage(props: BonosPageProps) {
                   {(bonus) => {
                     const isSelected = () => selectedId() === bonus.id;
                     const statusLabel = () => {
-                      if (bonus.to < nowMs) return { text: "Caducado", cls: "bg-stone-200 text-stone-600" };
-                      if (bonus.from > nowMs) return { text: "Próximo", cls: "bg-sky-100 text-sky-700" };
+                      if (bonus.to < nowMs)
+                        return { text: "Caducado", cls: "bg-stone-200 text-stone-600" };
+                      if (bonus.from > nowMs)
+                        return { text: "Próximo", cls: "bg-sky-100 text-sky-700" };
                       return { text: "Activo", cls: "bg-[#56ab29]/15 text-[#36671b]" };
                     };
                     return (
@@ -315,7 +316,7 @@ export function BonosPage(props: BonosPageProps) {
                             {bonus.title}
                           </div>
                           <div class="truncate text-[11px] text-stone-500">
-                            {bonus.price.toFixed(2)} € · {bonus.fromDate} → {bonus.toDate}
+                            {formatEur(bonus.price)} · {bonus.fromDate} → {bonus.toDate}
                           </div>
                         </div>
                         <span
@@ -542,8 +543,7 @@ export function BonosPage(props: BonosPageProps) {
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <h3 class="text-sm font-semibold text-stone-900">Tratamientos incluidos</h3>
                   <div class="text-xs font-semibold text-stone-700">
-                    Precio real:{" "}
-                    <span class="text-[#36671b]">{realTotalPrice().toFixed(2)} €</span>
+                    Precio real: <span class="text-[#36671b]">{formatEur(realTotalPrice())}</span>
                   </div>
                 </div>
 
@@ -567,9 +567,7 @@ export function BonosPage(props: BonosPageProps) {
                             <span>
                               <strong>{trt.type}:</strong> {trt.title}
                             </span>
-                            <span class="font-semibold text-stone-600">
-                              {trt.price.toFixed(2)} €
-                            </span>
+                            <span class="font-semibold text-stone-600">{formatEur(trt.price)}</span>
                           </button>
                         )}
                       </For>
@@ -581,7 +579,9 @@ export function BonosPage(props: BonosPageProps) {
                   <Show
                     when={includedTreatments().length > 0}
                     fallback={
-                      <p class="text-xs text-stone-400">Sin tratamientos vinculados (bono de crédito).</p>
+                      <p class="text-xs text-stone-400">
+                        Sin tratamientos vinculados (bono de crédito).
+                      </p>
                     }
                   >
                     <For each={includedTreatments()}>

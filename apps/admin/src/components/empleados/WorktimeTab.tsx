@@ -1,7 +1,10 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import type {
-  AdminWorktimeCenterOption,
-  AdminWorktimeWorkerContribution,
+import {
+  formatEur as formatDomainEur,
+  formatSpanishNumber,
+  formatSpanishPercent,
+  type AdminWorktimeCenterOption,
+  type AdminWorktimeWorkerContribution,
 } from "@in-and-out/domain";
 import { createEffect, createMemo, createResource, createSignal, For, Show } from "solid-js";
 
@@ -12,7 +15,8 @@ export interface WorktimeTabProps {
 }
 
 type DatePreset = "this_month" | "prev_month" | "last_3_months" | "this_year" | "custom";
-type WorkerSortKey = "hours" | "occupancyRate" | "appointmentsCount" | "hoursDelta" | "overtimeDays";
+type WorkerSortKey =
+  "hours" | "occupancyRate" | "appointmentsCount" | "hoursDelta" | "overtimeDays";
 
 const DATE_PRESETS: ReadonlyArray<{ id: Exclude<DatePreset, "custom">; label: string }> = [
   { id: "this_month", label: "Este mes" },
@@ -36,15 +40,11 @@ function formatIsoToEs(dateStr: string): string {
 }
 
 function formatEur(value: number): string {
-  return `${value.toLocaleString("es-ES", {
-    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
-    maximumFractionDigits: 2,
-  })} €`;
+  return formatDomainEur(value, { decimals: "auto" });
 }
 
 function formatHours(value: number): string {
-  const rounded = Math.round(value * 10) / 10;
-  return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)} h`;
+  return `${formatSpanishNumber(value, { minimumFractionDigits: 0, maximumFractionDigits: 1 })} h`;
 }
 
 function computePresetRange(preset: Exclude<DatePreset, "custom">): {
@@ -94,17 +94,13 @@ function MetricTooltip(props: { text: string; align?: "left" | "center" | "right
         : "left-0";
 
   return (
-    <span
-      class="group relative ml-1 inline-flex align-middle"
-      aria-label={props.text}
-      tabIndex={0}
-    >
-      <span class="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-stone-300 bg-white text-[9px] font-bold leading-none text-stone-500 transition group-hover:border-stone-500 group-hover:text-stone-800">
+    <span class="group relative ml-1 inline-flex align-middle" aria-label={props.text} tabIndex={0}>
+      <span class="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-stone-300 bg-white text-[9px] leading-none font-bold text-stone-500 transition group-hover:border-stone-500 group-hover:text-stone-800">
         ?
       </span>
       <span
         role="tooltip"
-        class={`pointer-events-none absolute top-full z-30 mt-1.5 hidden w-56 rounded-lg bg-stone-900 px-2.5 py-2 text-left text-[11px] font-normal normal-case tracking-normal leading-snug text-stone-100 shadow-lg group-hover:block group-focus:block ${alignClass()}`}
+        class={`pointer-events-none absolute top-full z-30 mt-1.5 hidden w-56 rounded-lg bg-stone-900 px-2.5 py-2 text-left text-[11px] leading-snug font-normal tracking-normal text-stone-100 normal-case shadow-lg group-hover:block group-focus:block ${alignClass()}`}
       >
         {props.text}
       </span>
@@ -316,10 +312,7 @@ export function WorktimeTab(props: WorktimeTabProps) {
                 </option>
                 <For each={cachedCenters()}>
                   {(c) => (
-                    <option
-                      value={String(c.index)}
-                      selected={centerIndex() === String(c.index)}
-                    >
+                    <option value={String(c.index)} selected={centerIndex() === String(c.index)}>
                       {c.label}
                     </option>
                   )}
@@ -396,19 +389,21 @@ export function WorktimeTab(props: WorktimeTabProps) {
               {/* KPI 1: Occupancy */}
               <div class="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-xs">
                 <div class="flex items-center justify-between">
-                  <span class="text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+                  <span class="text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
                     Ocupación en cabina
                     <MetricTooltip text="Porcentaje de horas trabajadas dedicadas a citas en cabina (horas de citas ÷ horas trabajadas). Comparado con el periodo anterior en puntos porcentuales." />
                   </span>
                   {renderDeltaBadge(summary().kpis.occupancyDeltaPts, " pts")}
                 </div>
                 <div class="mt-2 text-2xl font-bold tracking-tight text-stone-900">
-                  {summary().kpis.occupancyRate.toFixed(1)}%
+                  {formatSpanishPercent(summary().kpis.occupancyRate, 1)}
                 </div>
                 <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-stone-100">
                   <div
                     class={`h-full rounded-full ${occupancyBarColor(summary().kpis.occupancyRate)}`}
-                    style={{ width: `${Math.min(100, Math.max(0, summary().kpis.occupancyRate))}%` }}
+                    style={{
+                      width: `${Math.min(100, Math.max(0, summary().kpis.occupancyRate))}%`,
+                    }}
                   />
                 </div>
                 <p class="mt-1.5 text-[11px] text-stone-500">
@@ -419,7 +414,7 @@ export function WorktimeTab(props: WorktimeTabProps) {
               {/* KPI 2: Revenue / worker hour */}
               <div class="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-xs">
                 <div class="flex items-center justify-between">
-                  <span class="text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+                  <span class="text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
                     Facturación / hora
                     <MetricTooltip text="Ingresos positivos de caja divididos entre el total de horas trabajadas por el equipo en el periodo seleccionado." />
                   </span>
@@ -430,13 +425,14 @@ export function WorktimeTab(props: WorktimeTabProps) {
                   <span class="text-xs font-medium text-stone-400"> /h</span>
                 </div>
                 <p class="mt-3 text-[11px] text-stone-500">
-                  Facturación periodo: <strong class="text-stone-800">{formatEur(summary().kpis.revenueEur)}</strong>
+                  Facturación periodo:{" "}
+                  <strong class="text-stone-800">{formatEur(summary().kpis.revenueEur)}</strong>
                 </p>
               </div>
 
               {/* KPI 3: Hours worked & alerts */}
               <div class="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-xs">
-                <span class="text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+                <span class="text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
                   Horas trabajadas
                   <MetricTooltip text="Total de horas fichadas y confirmadas frente a las horas planificadas en el calendario (descontando vacaciones, bajas, festivos y pausas)." />
                 </span>
@@ -463,7 +459,7 @@ export function WorktimeTab(props: WorktimeTabProps) {
               {/* KPI 4: Appointments */}
               <div class="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-xs">
                 <div class="flex items-center justify-between">
-                  <span class="text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+                  <span class="text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
                     Citas realizadas
                     <MetricTooltip
                       align="right"
@@ -486,9 +482,7 @@ export function WorktimeTab(props: WorktimeTabProps) {
             <div class="rounded-2xl border border-stone-200/90 bg-white shadow-xs">
               <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 px-5 py-3.5">
                 <div>
-                  <h2 class="text-sm font-semibold text-stone-900">
-                    Rendimiento por empleada
-                  </h2>
+                  <h2 class="text-sm font-semibold text-stone-900">Rendimiento por empleada</h2>
                   <p class="mt-0.5 text-xs text-stone-500">
                     Haz clic en las columnas para ordenar. Comparativa frente al periodo{" "}
                     {formatIsoToEs(summary().previousFromDate)} –{" "}
@@ -508,7 +502,7 @@ export function WorktimeTab(props: WorktimeTabProps) {
                 >
                   <table class="w-full text-left text-xs">
                     <thead>
-                      <tr class="border-b border-stone-100 bg-stone-50/70 text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+                      <tr class="border-b border-stone-100 bg-stone-50/70 text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
                         <th class="px-4 py-2.5">
                           Empleada
                           <MetricTooltip text="Nombre de la empleada y porcentaje que representan sus horas sobre el total del equipo." />
@@ -615,7 +609,7 @@ export function WorktimeTab(props: WorktimeTabProps) {
                                 </Show>
                               </div>
                               <div class="text-[11px] text-stone-500">
-                                {w.percentage.toFixed(1)}% del equipo
+                                {formatSpanishPercent(w.percentage, 1)} del equipo
                               </div>
                             </td>
                             <td class="px-3 py-3 text-right">
@@ -634,7 +628,13 @@ export function WorktimeTab(props: WorktimeTabProps) {
                                       : "text-stone-600"
                                 }`}
                               >
-                                {w.hoursDelta > 0 ? `+${w.hoursDelta.toFixed(1)}` : w.hoursDelta.toFixed(1)} h
+                                {w.hoursDelta > 0
+                                  ? `+${formatSpanishNumber(w.hoursDelta, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`
+                                  : formatSpanishNumber(w.hoursDelta, {
+                                      minimumFractionDigits: 1,
+                                      maximumFractionDigits: 1,
+                                    })}{" "}
+                                h
                               </span>
                             </td>
                             <td class="px-3 py-3">
@@ -650,14 +650,16 @@ export function WorktimeTab(props: WorktimeTabProps) {
                                 <span
                                   class={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${occupancyBadgeColor(w.occupancyRate)}`}
                                 >
-                                  {w.occupancyRate.toFixed(0)}%
+                                  {formatSpanishPercent(w.occupancyRate, 0)}
                                 </span>
                               </div>
                             </td>
                             <td class="px-3 py-3 text-right">
                               <div class="font-medium text-stone-900">{w.appointmentsCount}</div>
                               <div class="text-[11px] text-stone-400">
-                                {w.avgAppointmentMinutes > 0 ? `${w.avgAppointmentMinutes}′ media` : "—"}
+                                {w.avgAppointmentMinutes > 0
+                                  ? `${w.avgAppointmentMinutes}′ media`
+                                  : "—"}
                               </div>
                             </td>
                             <td class="px-3 py-3 text-right">
@@ -666,7 +668,12 @@ export function WorktimeTab(props: WorktimeTabProps) {
                                 fallback={<span class="text-stone-400">—</span>}
                               >
                                 <span class="rounded-full bg-orange-50 px-2 py-0.5 font-medium text-orange-800">
-                                  {w.overtimeDays}d (+{w.overtimeHours.toFixed(1)}h)
+                                  {w.overtimeDays}d (+
+                                  {formatSpanishNumber(w.overtimeHours, {
+                                    minimumFractionDigits: 1,
+                                    maximumFractionDigits: 1,
+                                  })}
+                                  h)
                                 </span>
                               </Show>
                             </td>
@@ -729,7 +736,7 @@ export function WorktimeTab(props: WorktimeTabProps) {
                           <span
                             class={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${occupancyBadgeColor(center.occupancyRate)}`}
                           >
-                            {center.occupancyRate.toFixed(0)}% ocup.
+                            {formatSpanishPercent(center.occupancyRate, 0)} ocup.
                           </span>
                         </div>
 

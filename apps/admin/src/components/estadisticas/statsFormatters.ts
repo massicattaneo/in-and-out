@@ -1,49 +1,40 @@
+import {
+  formatEur as formatDomainEur,
+  formatSpanishInt,
+  formatSpanishNumber,
+  formatSpanishPercent,
+  formatSpanishSignedPercent,
+} from "@in-and-out/domain";
+
 export type StatsPeriodPreset = "30d" | "thisMonth" | "90d" | "ytd" | "12m";
 
-const eurFormatter = new Intl.NumberFormat("es-ES", {
-  style: "currency",
-  currency: "EUR",
-  maximumFractionDigits: 2,
-});
-
-const eurNoDecimalsFormatter = new Intl.NumberFormat("es-ES", {
-  style: "currency",
-  currency: "EUR",
-  maximumFractionDigits: 0,
-});
-
-const intFormatter = new Intl.NumberFormat("es-ES", {
-  maximumFractionDigits: 0,
-});
-
 export function formatEur(value: number): string {
-  return eurFormatter.format(Number.isFinite(value) ? value : 0);
+  return formatDomainEur(value, { decimals: 2 });
 }
 
 export function formatEurWhole(value: number): string {
-  return eurNoDecimalsFormatter.format(Number.isFinite(value) ? value : 0);
+  return formatDomainEur(value, { decimals: 0 });
 }
 
 export function formatCompactEur(value: number): string {
   if (!Number.isFinite(value)) return "0 €";
   if (Math.abs(value) >= 1000) {
-    return `${(value / 1000).toFixed(1).replace(".", ",")}k €`;
+    return `${formatSpanishNumber(value / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}k €`;
   }
-  return `${Math.round(value)} €`;
+  return formatDomainEur(value, { decimals: 0 });
 }
 
 export function formatInt(value: number): string {
-  return intFormatter.format(Number.isFinite(value) ? value : 0);
+  return formatSpanishInt(value);
 }
 
 export function formatPct(value: number): string {
-  return `${(Number.isFinite(value) ? value : 0).toFixed(1).replace(".", ",")}%`;
+  return formatSpanishPercent(value, 1);
 }
 
 export function formatDelta(deltaPct: number | null): string {
   if (deltaPct === null || !Number.isFinite(deltaPct)) return "Sin ref.";
-  const sign = deltaPct > 0 ? "+" : "";
-  return `${sign}${deltaPct.toFixed(1).replace(".", ",")}%`;
+  return formatSpanishSignedPercent(deltaPct, 1);
 }
 
 export function formatShortDateMs(ms: number): string {

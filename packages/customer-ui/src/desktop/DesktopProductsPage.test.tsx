@@ -303,7 +303,7 @@ describe("DesktopProductsPage + DesktopProductCategoryPage + DesktopProductDetai
     await expect
       .element(screen.getByRole("heading", { level: 1, name: "Biologique Recherche: Biokiss" }))
       .toBeVisible();
-    await expect.element(screen.getByText("54.37 €")).toBeVisible();
+    await expect.element(screen.getByText("54,37 €")).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Añadir" })).toBeVisible();
     const authJsonLd =
       document.head.querySelector('script#seo-jsonld[type="application/ld+json"]')?.textContent ??

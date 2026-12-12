@@ -201,7 +201,9 @@ describe("TrimestresPage (Milestone 1)", () => {
     await expect.element(screen.getByText("Marcados: 1")).toBeVisible();
 
     // Selecting a second quarter switches to multi-quarter mode and triggers reload
-    const quarterButtons = screen.getByRole("group", { name: "Selector de trimestres" }).getByRole("button");
+    const quarterButtons = screen
+      .getByRole("group", { name: "Selector de trimestres" })
+      .getByRole("button");
     await quarterButtons.nth(2).click();
     await expect.element(screen.getByText("2 trimestres · Modo consulta")).toBeVisible();
     expect(bbvaListQuery.mock.calls.length).toBeGreaterThanOrEqual(2);
@@ -244,7 +246,7 @@ describe("TrimestresPage (Milestone 1)", () => {
 
     // Beneficios tab
     await screen.getByRole("tab", { name: "Beneficios" }).click();
-    await expect.element(screen.getByText("60.0% peso")).toBeVisible();
+    await expect.element(screen.getByText("60,0% peso")).toBeVisible();
     await screen.getByLabelText("Solo facturas emitidas").click();
     expect(benefitsPreviewQuery).toHaveBeenLastCalledWith(
       expect.objectContaining({ onlyEmitted: true }),

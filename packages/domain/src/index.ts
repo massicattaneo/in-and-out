@@ -35,6 +35,7 @@ export function canOperateInCenter(
 }
 
 export * from "./catalogPaths.js";
+export * from "./formatting/numbers.js";
 export * from "./locale.js";
 export * from "./schemas/auth.js";
 export * from "./schemas/adminCatalog.js";

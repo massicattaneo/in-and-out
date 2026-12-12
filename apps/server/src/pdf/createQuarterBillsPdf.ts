@@ -1,3 +1,4 @@
+import { formatEur } from "@in-and-out/domain";
 import PdfDocument from "pdfkit";
 import type {
   QuarterBillPdfGroup,
@@ -28,7 +29,7 @@ const COMPANY_INFO = {
 } as const;
 
 function formatEuro(amount: number): string {
-  return `${amount.toFixed(2).replace(".", ",")} €`;
+  return formatEur(amount, { decimals: 2 });
 }
 
 function formatDateEs(dateStr: string): string {
@@ -177,9 +178,7 @@ function drawSummaryCoverPage(
 
   // Grand total strip
   const totalSplit = splitVatAmount(grandTotal);
-  doc
-    .roundedRect(PAGE_MARGIN, cursorY + 4, CONTENT_WIDTH, 52, 10)
-    .fill(PDF_COLORS.ink);
+  doc.roundedRect(PAGE_MARGIN, cursorY + 4, CONTENT_WIDTH, 52, 10).fill(PDF_COLORS.ink);
 
   doc
     .font(fonts.bold)

@@ -1,5 +1,5 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import type { AdminBeautyPartyDetail } from "@in-and-out/domain";
+import { formatEur, type AdminBeautyPartyDetail } from "@in-and-out/domain";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { CatalogMasterDetailLayout } from "../components/shared/CatalogMasterDetailLayout";
 import { LocaleTabs, type AdminEditorLocale } from "../components/shared/LocaleTabs";
@@ -37,12 +37,10 @@ export function BeautyPartiesPage(props: BeautyPartiesPageProps) {
 
   const isCreating = createMemo(() => selectedId() === NEW_ID);
   const selectedItem = createMemo(() =>
-    isCreating() ? null : items().find((i) => i.id === selectedId()) ?? null,
+    isCreating() ? null : (items().find((i) => i.id === selectedId()) ?? null),
   );
   const hasSelection = createMemo(() => isCreating() || Boolean(selectedItem()));
-  const hasEnglishContent = createMemo(() =>
-    Boolean(enTitle().trim() || enDescription().trim()),
-  );
+  const hasEnglishContent = createMemo(() => Boolean(enTitle().trim() || enDescription().trim()));
 
   const filteredItems = createMemo(() => {
     const q = search().trim().toLowerCase();
@@ -83,7 +81,8 @@ export function BeautyPartiesPage(props: BeautyPartiesPageProps) {
       setItems(res.beautyParties);
       const current = selectedId();
       if (current && current !== NEW_ID) {
-        const found = res.beautyParties.find((i) => i.id === current) ?? res.beautyParties[0] ?? null;
+        const found =
+          res.beautyParties.find((i) => i.id === current) ?? res.beautyParties[0] ?? null;
         if (found) selectItem(found);
         else setSelectedId(null);
       } else if (!current && res.beautyParties[0]) {
@@ -128,9 +127,7 @@ export function BeautyPartiesPage(props: BeautyPartiesPageProps) {
     try {
       if (isCreating()) {
         const created = await props.adminClient.beautyParties.create.mutate(payload);
-        setItems((prev) =>
-          [...prev, created].sort((a, b) => a.title.localeCompare(b.title, "es")),
-        );
+        setItems((prev) => [...prev, created].sort((a, b) => a.title.localeCompare(b.title, "es")));
         selectItem(created);
         setSaveSuccess("Beauty Party creada correctamente.");
       } else {
@@ -149,9 +146,7 @@ export function BeautyPartiesPage(props: BeautyPartiesPageProps) {
         setSaveSuccess("Beauty Party actualizada correctamente.");
       }
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "No se pudo guardar la Beauty Party.",
-      );
+      setSaveError(error instanceof Error ? error.message : "No se pudo guardar la Beauty Party.");
     } finally {
       setSaving(false);
     }
@@ -170,9 +165,7 @@ export function BeautyPartiesPage(props: BeautyPartiesPageProps) {
       if (remaining[0]) selectItem(remaining[0]);
       else setSelectedId(null);
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "No se pudo eliminar la Beauty Party.",
-      );
+      setSaveError(error instanceof Error ? error.message : "No se pudo eliminar la Beauty Party.");
     } finally {
       setDeleting(false);
     }
@@ -242,9 +235,7 @@ export function BeautyPartiesPage(props: BeautyPartiesPageProps) {
                           <div class="truncate text-xs font-semibold text-stone-900">
                             {item.title}
                           </div>
-                          <div class="text-[11px] text-stone-500">
-                            {item.price.toFixed(2)} €
-                          </div>
+                          <div class="text-[11px] text-stone-500">{formatEur(item.price)}</div>
                         </div>
                         <span class="font-mono text-[10px] text-stone-400">{item.id}</span>
                       </button>
@@ -431,7 +422,11 @@ export function BeautyPartiesPage(props: BeautyPartiesPageProps) {
                 disabled={saving()}
                 class="cursor-pointer rounded-xl bg-[#56ab29] px-5 py-2.5 text-xs font-semibold tracking-wider text-white uppercase shadow-xs transition hover:bg-[#499322] disabled:opacity-50"
               >
-                {saving() ? "Guardando..." : isCreating() ? "Crear Beauty Party" : "Guardar cambios"}
+                {saving()
+                  ? "Guardando..."
+                  : isCreating()
+                    ? "Crear Beauty Party"
+                    : "Guardar cambios"}
               </button>
             </div>
           </form>

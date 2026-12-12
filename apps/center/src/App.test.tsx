@@ -726,7 +726,10 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
                 draft,
               }: {
                 clientId: string;
-                draft: { action: "googleReview" | "privacyEmail" | "customEmail"; subject?: string };
+                draft: {
+                  action: "googleReview" | "privacyEmail" | "customEmail";
+                  subject?: string;
+                };
               }) => ({
                 sent: true as const,
                 item: {
@@ -1710,9 +1713,7 @@ describe("DesktopApp", () => {
       user: MOCK_ACCOUNTS[1]!, // Maxi admin
     });
 
-    const screen = render(() => (
-      <DesktopApp desktopClient={desktopClient} initialUrl="/citas" />
-    ));
+    const screen = render(() => <DesktopApp desktopClient={desktopClient} initialUrl="/citas" />);
 
     // Nav link and both center columns visible
     await expect.element(screen.getByRole("link", { name: "Citas", exact: true })).toBeVisible();
@@ -1870,7 +1871,7 @@ describe("DesktopApp", () => {
 
     // Add treatment from TreatmentsFinder
     await screen.getByRole("button", { name: /Lpg Corporal/i }).click();
-    await expect.element(screen.getByText("TOTAL: 50.00 Euro")).toBeVisible();
+    await expect.element(screen.getByText("TOTAL: 50,00 €")).toBeVisible();
 
     // Apply estimated duration (1h)
     await screen.getByRole("button", { name: "APLICA" }).click();
@@ -1918,9 +1919,7 @@ describe("DesktopApp", () => {
       user: MOCK_ACCOUNTS[0]!,
     });
 
-    const screen = render(() => (
-      <DesktopApp desktopClient={desktopClient} initialUrl="/pedidos" />
-    ));
+    const screen = render(() => <DesktopApp desktopClient={desktopClient} initialUrl="/pedidos" />);
 
     await expect.element(screen.getByRole("link", { name: /Pedidos/ })).toBeVisible();
     await expect.element(screen.getByTestId("pending-orders-badge")).toHaveTextContent("1");
@@ -1956,9 +1955,7 @@ describe("DesktopApp", () => {
       user: MOCK_ACCOUNTS[2]!,
     });
 
-    const screen = render(() => (
-      <DesktopApp desktopClient={desktopClient} initialUrl="/pedidos" />
-    ));
+    const screen = render(() => <DesktopApp desktopClient={desktopClient} initialUrl="/pedidos" />);
 
     await expect.element(screen.getByRole("region", { name: "Inicio" })).toBeVisible();
     await expect.element(screen.getByRole("link", { name: "Pedidos" })).not.toBeInTheDocument();
@@ -1972,9 +1969,7 @@ describe("DesktopApp", () => {
       user: MOCK_ACCOUNTS[0]!,
     });
 
-    const screen = render(() => (
-      <DesktopApp desktopClient={desktopClient} initialUrl="/regalos" />
-    ));
+    const screen = render(() => <DesktopApp desktopClient={desktopClient} initialUrl="/regalos" />);
 
     await expect.element(screen.getByRole("link", { name: "Regalos" })).toBeVisible();
     await expect.element(screen.getByText("Paula Sánchez")).toBeVisible();
@@ -2356,7 +2351,9 @@ describe("DesktopApp", () => {
     await expect.element(shipments).toBeVisible();
     await expect.element(shipments.getByText("Lucia Garcia")).toBeVisible();
     await expect.element(shipments.getByText("Sérum Vitamina C")).toBeVisible();
-    await expect.element(shipments.getByRole("link", { name: /Gestionar en Pedidos/i })).toBeVisible();
+    await expect
+      .element(shipments.getByRole("link", { name: /Gestionar en Pedidos/i }))
+      .toBeVisible();
 
     // Center-only cash section (today + yesterday)
     const cashSection = screen.getByRole("region", { name: "Resumen de caja del centro" });
@@ -2388,7 +2385,9 @@ describe("DesktopApp", () => {
     const screen = render(() => <DesktopApp desktopClient={desktopClient} initialUrl="/" />);
 
     await expect.element(screen.getByRole("heading", { name: "Hola, Elena Ruiz" })).toBeVisible();
-    await expect.element(screen.getByRole("region", { name: "Directorio de centros" })).toBeVisible();
+    await expect
+      .element(screen.getByRole("region", { name: "Directorio de centros" }))
+      .toBeVisible();
     await expect
       .element(screen.getByRole("region", { name: "Envíos pendientes" }))
       .not.toBeInTheDocument();

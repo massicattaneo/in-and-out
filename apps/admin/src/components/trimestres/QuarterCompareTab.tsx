@@ -1,5 +1,9 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import type { AdminComparisonPeriod, AdminQuarterComparisonResponse } from "@in-and-out/domain";
+import {
+  formatSpanishSignedPercent,
+  type AdminComparisonPeriod,
+  type AdminQuarterComparisonResponse,
+} from "@in-and-out/domain";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { formatEuro } from "./quarterUtils";
 
@@ -17,8 +21,7 @@ const QUARTERS: ReadonlyArray<{ value: 1 | 2 | 3 | 4; label: string }> = [
 
 function formatDeltaPct(pct: number | null): string {
   if (pct === null) return "—";
-  const sign = pct > 0 ? "+" : "";
-  return `${sign}${pct.toFixed(1)}%`;
+  return formatSpanishSignedPercent(pct, 1);
 }
 
 function ComparisonPeriodCard(props: {
@@ -151,7 +154,13 @@ export function QuarterCompareTab(props: QuarterCompareTabProps) {
           onChange={(e) => setYear(Number(e.currentTarget.value))}
           class="rounded-xl border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs font-semibold text-stone-800 focus:border-[#56ab29] focus:bg-white focus:outline-none"
         >
-          <For each={yearOptions}>{(y) => <option value={y}>{y} vs {y - 1}</option>}</For>
+          <For each={yearOptions}>
+            {(y) => (
+              <option value={y}>
+                {y} vs {y - 1}
+              </option>
+            )}
+          </For>
         </select>
 
         <div class="flex flex-wrap gap-1" role="group" aria-label="Trimestre a comparar">

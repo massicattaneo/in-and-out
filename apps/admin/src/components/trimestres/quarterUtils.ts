@@ -1,4 +1,4 @@
-import type { BbvaEntryType } from "@in-and-out/domain";
+import { formatEur as formatDomainEur, type BbvaEntryType } from "@in-and-out/domain";
 
 const FIFTEEN_DAYS_MS = 15 * 24 * 60 * 60 * 1000;
 
@@ -83,12 +83,7 @@ export function formatLongDateEs(ms: number): string {
 }
 
 export function formatEuro(amount: number): string {
-  return new Intl.NumberFormat("es-ES", {
-    style: "currency",
-    currency: "EUR",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount);
+  return formatDomainEur(amount, { decimals: 2 });
 }
 
 export function computePeriodBounds(selected: readonly QuarterOption[]): {
@@ -107,10 +102,7 @@ export function computePeriodBounds(selected: readonly QuarterOption[]): {
   return { fromMs, toMs, periodLabel };
 }
 
-export const BBVA_TYPE_META: Record<
-  BbvaEntryType,
-  { label: string; badgeClass: string }
-> = {
+export const BBVA_TYPE_META: Record<BbvaEntryType, { label: string; badgeClass: string }> = {
   "credit-card-payment": {
     label: "Tarjeta",
     badgeClass: "bg-sky-50 text-sky-700 border-sky-200",

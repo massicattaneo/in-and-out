@@ -126,7 +126,14 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
   };
   const centers = [
     { id: "salitre", index: 0, label: "SALITRE", color: "#d3edc4", closed: false, physical: true },
-    { id: "teatinos", index: 1, label: "TEATINOS", color: "#fde68a", closed: false, physical: true },
+    {
+      id: "teatinos",
+      index: 1,
+      label: "TEATINOS",
+      color: "#fde68a",
+      closed: false,
+      physical: true,
+    },
   ];
   let adminSettings: AdminSettingsOutput = {
     bookingOnlineEnabled: true,
@@ -863,9 +870,7 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
       },
       update: {
         mutate: vi.fn(async (input: AdminProcessDetail) => {
-          adminProcesses = adminProcesses.map((p) =>
-            p.processId === input.processId ? input : p,
-          );
+          adminProcesses = adminProcesses.map((p) => (p.processId === input.processId ? input : p));
           return input;
         }),
       },
@@ -881,9 +886,7 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
         query: vi.fn(async () => ({
           calendars: adminCalendars,
           centers: adminSettings.physicalCenters,
-          workers: [
-            { id: "1", index: 1, label: "Elena", fullName: "Elena Ruiz", deleted: false },
-          ],
+          workers: [{ id: "1", index: 1, label: "Elena", fullName: "Elena Ruiz", deleted: false }],
         })),
       },
       create: {
@@ -1090,17 +1093,19 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
         })),
       },
       create: {
-        mutate: vi.fn(async (input: Omit<AdminPromotionDetail, "id" | "from" | "to" | "created">) => {
-          const created: AdminPromotionDetail = {
-            ...input,
-            id: `PROM-${adminPromotions.length + 1}` as AdminPromotionDetail["id"],
-            from: Date.parse(input.fromDate),
-            to: Date.parse(input.toDate),
-            created: Date.now(),
-          };
-          adminPromotions = [...adminPromotions, created];
-          return created;
-        }),
+        mutate: vi.fn(
+          async (input: Omit<AdminPromotionDetail, "id" | "from" | "to" | "created">) => {
+            const created: AdminPromotionDetail = {
+              ...input,
+              id: `PROM-${adminPromotions.length + 1}` as AdminPromotionDetail["id"],
+              from: Date.parse(input.fromDate),
+              to: Date.parse(input.toDate),
+              created: Date.now(),
+            };
+            adminPromotions = [...adminPromotions, created];
+            return created;
+          },
+        ),
       },
       update: {
         mutate: vi.fn(async (input: Omit<AdminPromotionDetail, "from" | "to" | "created">) => {
@@ -1122,32 +1127,47 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
         query: vi.fn(async () => ({ news: adminNews })),
       },
       create: {
-        mutate: vi.fn(async (input: { title: string; description: string; photo: string; dateStr?: string }) => {
-          const created: AdminNewsDetail = {
-            id: `NOV-${adminNews.length + 1}` as AdminNewsDetail["id"],
-            title: input.title,
-            description: input.description,
-            photo: input.photo,
-            date: Date.now(),
-            dateStr: input.dateStr ?? "2026-05-15",
-          };
-          adminNews = [created, ...adminNews];
-          return created;
-        }),
+        mutate: vi.fn(
+          async (input: {
+            title: string;
+            description: string;
+            photo: string;
+            dateStr?: string;
+          }) => {
+            const created: AdminNewsDetail = {
+              id: `NOV-${adminNews.length + 1}` as AdminNewsDetail["id"],
+              title: input.title,
+              description: input.description,
+              photo: input.photo,
+              date: Date.now(),
+              dateStr: input.dateStr ?? "2026-05-15",
+            };
+            adminNews = [created, ...adminNews];
+            return created;
+          },
+        ),
       },
       update: {
-        mutate: vi.fn(async (input: { id: AdminNewsDetail["id"]; title: string; description: string; photo: string; dateStr?: string }) => {
-          const prev = adminNews.find((n) => n.id === input.id)!;
-          const updated: AdminNewsDetail = {
-            ...prev,
-            title: input.title,
-            description: input.description,
-            photo: input.photo,
-            dateStr: input.dateStr ?? prev.dateStr,
-          };
-          adminNews = adminNews.map((n) => (n.id === input.id ? updated : n));
-          return updated;
-        }),
+        mutate: vi.fn(
+          async (input: {
+            id: AdminNewsDetail["id"];
+            title: string;
+            description: string;
+            photo: string;
+            dateStr?: string;
+          }) => {
+            const prev = adminNews.find((n) => n.id === input.id)!;
+            const updated: AdminNewsDetail = {
+              ...prev,
+              title: input.title,
+              description: input.description,
+              photo: input.photo,
+              dateStr: input.dateStr ?? prev.dateStr,
+            };
+            adminNews = adminNews.map((n) => (n.id === input.id ? updated : n));
+            return updated;
+          },
+        ),
       },
       delete: {
         mutate: vi.fn(async (input: { id: AdminNewsDetail["id"] }) => {
@@ -1371,15 +1391,13 @@ describe("AdminApp", () => {
 
     await screen.getByRole("tab", { name: "Horas y Rendimiento" }).click();
     await expect.element(screen.getByText("Ocupación en cabina").first()).toBeVisible();
-    await expect.element(screen.getByText("81.5%")).toBeVisible();
+    await expect.element(screen.getByText("81,5%")).toBeVisible();
     await expect.element(screen.getByText("Rendimiento por empleada")).toBeVisible();
     await expect.element(screen.getByText("Rendimiento por centro")).toBeVisible();
     await expect
       .element(screen.getByRole("button", { name: "Descargar PDF Libro Firmas" }))
       .toBeVisible();
-    await expect
-      .element(screen.getByRole("button", { name: "PDF", exact: true }))
-      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "PDF", exact: true })).toBeVisible();
 
     // Switching center and preset preserves selection and triggers filtered queries
     const centerSelect = screen.getByLabelText("Filtrar por centro");
@@ -1400,9 +1418,7 @@ describe("AdminApp", () => {
     const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/empleados" />);
 
     await screen.getByRole("tab", { name: "Envía Documentos" }).click();
-    await expect
-      .element(screen.getByText("Envía Documentos (Nóminas / PDFs)"))
-      .toBeVisible();
+    await expect.element(screen.getByText("Envía Documentos (Nóminas / PDFs)")).toBeVisible();
     await expect.element(screen.getByLabelText("Título del correo")).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Seleccionar PDFs" })).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Ver avance" })).toBeDisabled();
@@ -1502,9 +1518,7 @@ describe("AdminApp", () => {
       authenticated: true,
       user: MOCK_ACCOUNTS[1]!,
     });
-    const screen = render(() => (
-      <AdminApp adminClient={adminClient} initialUrl="/citas-rapidas" />
-    ));
+    const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/citas-rapidas" />);
 
     await expect.element(screen.getByRole("heading", { name: "Limpieza cabina" })).toBeVisible();
     await screen.getByLabelText("Duración *").selectOptions("0.5");
@@ -1608,7 +1622,7 @@ describe("AdminApp", () => {
     const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/bonos" />);
 
     await expect.element(screen.getByRole("heading", { name: "Bono 5 Indiba" })).toBeVisible();
-    await expect.element(screen.getByText("325.00 €")).toBeVisible();
+    await expect.element(screen.getByText("325,00 €")).toBeVisible();
     await screen.getByRole("button", { name: "Guardar cambios" }).click();
     await expect.element(screen.getByText("Bono actualizado correctamente.")).toBeVisible();
   });

@@ -1,3 +1,4 @@
+import { formatEur } from "@in-and-out/domain";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -119,7 +120,7 @@ export function drawPdfPill(
 
 /** Formats Euro values cleanly without `.00` for whole numbers. */
 export function formatPdfEuro(amount: number): string {
-  return Number.isInteger(amount) ? `${amount} €` : `${amount.toFixed(2)} €`;
+  return formatEur(amount, { decimals: "auto" });
 }
 
 /** Truncates copy cleanly on word boundaries when exceeding `maxLength`. */

@@ -1,4 +1,4 @@
-import type { DesktopBillInfo } from "@in-and-out/domain";
+import { formatEur, type DesktopBillInfo } from "@in-and-out/domain";
 import PdfDocument from "pdfkit";
 import {
   drawPdfBrandWordmark,
@@ -27,7 +27,8 @@ const COMPANY_INFO = {
   name: "HIDIME BELLEZA S.L.",
   address: "Calle Salitre 11, 29002 Málaga",
   nif: "NIF: B93140986",
-  footer: "HIDIME BELLEZA S.L. · NIF B93140986 · Calle Salitre 11, 29002 Málaga · inandoutbelleza.es",
+  footer:
+    "HIDIME BELLEZA S.L. · NIF B93140986 · Calle Salitre 11, 29002 Málaga · inandoutbelleza.es",
 } as const;
 
 const A4_WIDTH = 595.28;
@@ -54,7 +55,7 @@ export function splitVatAmount(totalEur: number): {
 }
 
 function formatBillEuro(amount: number): string {
-  return `${amount.toFixed(2).replace(".", ",")} €`;
+  return formatEur(amount, { decimals: 2 });
 }
 
 function formatBillDateEs(dateStr: string): string {
@@ -67,11 +68,7 @@ function drawCanvasBackground(doc: PDFKit.PDFDocument) {
   doc.rect(0, 0, A4_WIDTH, A4_HEIGHT).fill(PDF_COLORS.white);
 }
 
-function drawBillHeader(
-  doc: PDFKit.PDFDocument,
-  fonts: PdfFontSet,
-  input: CreateBillPdfInput,
-) {
+function drawBillHeader(doc: PDFKit.PDFDocument, fonts: PdfFontSet, input: CreateBillPdfInput) {
   doc.rect(0, 0, A4_WIDTH, HEADER_HEIGHT).fill(PDF_COLORS.ink);
   doc.rect(0, 0, 5, HEADER_HEIGHT).fill(PDF_COLORS.brand);
 

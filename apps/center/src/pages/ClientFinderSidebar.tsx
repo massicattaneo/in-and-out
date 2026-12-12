@@ -1,4 +1,8 @@
-import type { DesktopCatalogFinderItem, DesktopCatalogFinderItemType } from "@in-and-out/domain";
+import {
+  formatEur,
+  type DesktopCatalogFinderItem,
+  type DesktopCatalogFinderItemType,
+} from "@in-and-out/domain";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { formatShortSpanishDate, getMadridDateTimeParts } from "./cashDateUtils";
 
@@ -122,7 +126,7 @@ export function ClientFinderSidebar(props: ClientFinderSidebarProps) {
                     </div>
                     <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-stone-500">
                       <Show when={item.cart.length > 0 && item.price > 0}>
-                        <span class="tabular-nums">{item.price.toFixed(2)} Euro</span>
+                        <span class="tabular-nums">{formatEur(item.price)}</span>
                       </Show>
                       <Show when={item.type === "promotions"}>
                         <span class="text-purple-600">{promoLabel(item)}</span>
