@@ -3,6 +3,14 @@ import type { BbvaEntryType, LegacyCenterId } from "@in-and-out/domain";
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const EIGHT_HOURS_MS = 8 * 60 * 60 * 1000;
 
+const SPANISH_NAME_STOPWORDS = new Set(["de", "del", "la", "las", "los", "el", "y", "e", "da", "do"]);
+
+/**
+ * Known non-employee beneficiaries (e.g. commercial landlords) that must never be classified
+ * as `salary-payment` even if a similarly named record exists in `workers`.
+ */
+const NON_SALARY_TRANSFER_PATTERNS: readonly RegExp[] = [/NIEVES\s+PADILLA/i];
+
 export interface RawBbvaCsvRow {
   date: number;
   description: string;
@@ -11,34 +19,104 @@ export interface RawBbvaCsvRow {
 
 export interface ParsedBbvaEntry {
   date: number;
+  rawDate?: number;
   description: string;
   amount: number;
   type: BbvaEntryType;
   user: LegacyCenterId | null;
 }
 
+export interface BbvaClassificationContext {
+  /** Full names (e.g. `worker.fullName`) of current and former employees to detect salary transfers. */
+  workerFullNames?: readonly string[];
+}
+
+function normalizeNameTokens(value: string): string[] {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((token) => token.length >= 3 && !SPANISH_NAME_STOPWORDS.has(token));
+}
+
+/**
+ * Detects whether a bank transfer description matches a known employee's full name.
+ * Requires at least 2 distinct significant tokens (first name + at least one surname)
+ * to match whole words in the description, preventing false positives on single-word suppliers.
+ */
+export function matchesWorkerSalaryName(
+  description: string,
+  workerFullNames?: readonly string[],
+): boolean {
+  if (NON_SALARY_TRANSFER_PATTERNS.some((pattern) => pattern.test(description))) return false;
+  if (!workerFullNames || workerFullNames.length === 0) return false;
+  const descTokens = new Set(normalizeNameTokens(description));
+  if (descTokens.size < 2) return false;
+
+  for (const fullName of workerFullNames) {
+    const nameTokens = Array.from(new Set(normalizeNameTokens(fullName)));
+    if (nameTokens.length < 2) continue;
+
+    const firstToken = nameTokens[0]!;
+    if (!descTokens.has(firstToken)) continue;
+
+    let matchedSurnames = 0;
+    for (let i = 1; i < nameTokens.length; i++) {
+      if (descTokens.has(nameTokens[i]!)) {
+        matchedSurnames += 1;
+      }
+    }
+    if (matchedSurnames >= 1) return true;
+  }
+
+  return false;
+}
+
+function shiftSalaryDate(dateMs: number): number {
+  const shifted = new Date(dateMs);
+  if (shifted.getDate() >= 1 && shifted.getDate() < 15) {
+    shifted.setDate(1);
+    shifted.setHours(0, 0, 0, 0);
+    shifted.setTime(shifted.getTime() - EIGHT_HOURS_MS);
+  }
+  return shifted.getTime();
+}
+
 /**
  * Classifies a raw BBVA statement row into one of the 11 canonical BBVA types and applies
  * the legacy accounting date shifts (POS Monday settlements -> Friday; early-month salaries -> previous month).
  */
-export function classifyBbvaEntry({ date, description, amount }: RawBbvaCsvRow): ParsedBbvaEntry {
-  if (/LIQUIDACION REMESA DE COMERCIOS(.*)/.test(description)) {
+export function classifyBbvaEntry(
+  { date, description, amount }: RawBbvaCsvRow,
+  context?: BbvaClassificationContext,
+): ParsedBbvaEntry {
+  if (/LIQUIDACION REMESA DE COMERCIOS(.*)/i.test(description) || /REDSYS/i.test(description)) {
     const shifted = new Date(date);
     shifted.setTime(shifted.getTime() - (shifted.getDay() === 1 ? 3 : 1) * ONE_DAY_MS);
     return {
       amount,
       description,
       date: shifted.getTime(),
+      rawDate: date,
       type: "pos-deposit",
       user: null,
     };
   }
 
-  if (/IMPUESTOS(.*)/i.test(description) || /TRIBUTOS(.*)/i.test(description)) {
+  if (
+    /IMPUESTOS(.*)/i.test(description) ||
+    /TRIBUTOS(.*)/i.test(description) ||
+    /AGENCIA TRIBUTARIA/i.test(description) ||
+    /\bAEAT\b/i.test(description) ||
+    /MODELO\s?(111|115|200|202|303|349|390)/i.test(description)
+  ) {
     return {
       amount,
       description,
       date,
+      rawDate: date,
       type: "tax-payment",
       user: null,
     };
@@ -49,26 +127,36 @@ export function classifyBbvaEntry({ date, description, amount }: RawBbvaCsvRow):
       amount,
       description,
       date,
+      rawDate: date,
       type: "cash-deposit",
       user: null,
     };
   }
 
-  if (/ORDEN PA RECIBIDA EN EUROS(.*)/i.test(description)) {
+  if (
+    /ORDEN PA RECIBIDA EN EUROS(.*)/i.test(description) ||
+    (amount > 0 && /\bSTRIPE\b/i.test(description))
+  ) {
     return {
       amount,
       description,
       date,
+      rawDate: date,
       type: "stripe-deposit",
       user: "online",
     };
   }
 
-  if (/SEGURIDAD SOCIAL(.*)/i.test(description)) {
+  if (
+    /SEGURIDAD SOCIAL(.*)/i.test(description) ||
+    /TESORERIA GENERAL/i.test(description) ||
+    /\bTGSS\b/i.test(description)
+  ) {
     return {
       amount,
       description,
       date,
+      rawDate: date,
       type: "social-security-payment",
       user: null,
     };
@@ -79,23 +167,36 @@ export function classifyBbvaEntry({ date, description, amount }: RawBbvaCsvRow):
       amount,
       description,
       date,
+      rawDate: date,
       type: "direct-bank-payment",
       user: null,
     };
   }
 
-  if (/N[oó]MINA(.*)/i.test(description)) {
-    const shifted = new Date(date);
-    if (shifted.getDate() >= 1 && shifted.getDate() < 15) {
-      shifted.setDate(1);
-      shifted.setHours(0, 0, 0, 0);
-      shifted.setTime(shifted.getTime() - EIGHT_HOURS_MS);
-    }
+  if (
+    /N[oó]MINA(.*)/i.test(description) ||
+    /FINIQUITO/i.test(description) ||
+    (amount < 0 &&
+      /TRANSFERENCIAS?/i.test(description) &&
+      matchesWorkerSalaryName(description, context?.workerFullNames))
+  ) {
     return {
       amount,
       description,
-      date: shifted.getTime(),
+      date: shiftSalaryDate(date),
+      rawDate: date,
       type: "salary-payment",
+      user: null,
+    };
+  }
+
+  if (/ADEUDO POR DOMICILIAC/i.test(description) || /RECIBO DOMICILIADO/i.test(description)) {
+    return {
+      amount,
+      description,
+      date,
+      rawDate: date,
+      type: "direct-bank-payment",
       user: null,
     };
   }
@@ -105,16 +206,21 @@ export function classifyBbvaEntry({ date, description, amount }: RawBbvaCsvRow):
       amount,
       description,
       date,
+      rawDate: date,
       type: "wire-payment",
       user: null,
     };
   }
 
-  if (/PA CON TARJETA(.*)/i.test(description)) {
+  if (
+    /PA(GO)? CON TARJETA(.*)/i.test(description) ||
+    /COMPRA TARJETA/i.test(description)
+  ) {
     return {
       amount,
       description,
       date,
+      rawDate: date,
       type: "credit-card-payment",
       user: null,
     };
@@ -125,6 +231,7 @@ export function classifyBbvaEntry({ date, description, amount }: RawBbvaCsvRow):
       amount,
       description,
       date,
+      rawDate: date,
       type: "generic-deposit",
       user: null,
     };
@@ -134,6 +241,7 @@ export function classifyBbvaEntry({ date, description, amount }: RawBbvaCsvRow):
     amount,
     description,
     date,
+    rawDate: date,
     type: "generic-payment",
     user: null,
   };
@@ -143,7 +251,10 @@ export function classifyBbvaEntry({ date, description, amount }: RawBbvaCsvRow):
  * Parses a single BBVA CSV data row matching the legacy export layout:
  * `DD/MM/YYYY,DD/MM/YYYY,<concept>,<description...>,<extra>,<amount>,<currency>,<balance>`
  */
-export function parseBbvaCsvLine(line: string): ParsedBbvaEntry | null {
+export function parseBbvaCsvLine(
+  line: string,
+  context?: BbvaClassificationContext,
+): ParsedBbvaEntry | null {
   const trimmed = line.trim();
   if (!trimmed) return null;
 
@@ -183,21 +294,27 @@ export function parseBbvaCsvLine(line: string): ParsedBbvaEntry | null {
   const dateMs = new Date(year, month - 1, day).getTime();
   if (!Number.isFinite(dateMs)) return null;
 
-  return classifyBbvaEntry({
-    date: dateMs,
-    description,
-    amount,
-  });
+  return classifyBbvaEntry(
+    {
+      date: dateMs,
+      description,
+      amount,
+    },
+    context,
+  );
 }
 
 /** Parses a BBVA CSV file buffer, skipping the header line and ignoring malformed/blank rows. */
-export function parseBbvaCsvBuffer(buffer: Buffer): ParsedBbvaEntry[] {
+export function parseBbvaCsvBuffer(
+  buffer: Buffer,
+  context?: BbvaClassificationContext,
+): ParsedBbvaEntry[] {
   const text = buffer.toString("utf-8").replace(/^\uFEFF/, "");
   const lines = text.split(/\r?\n/).slice(1);
   const entries: ParsedBbvaEntry[] = [];
 
   for (const line of lines) {
-    const parsed = parseBbvaCsvLine(line);
+    const parsed = parseBbvaCsvLine(line, context);
     if (parsed) {
       entries.push(parsed);
     }
@@ -206,7 +323,10 @@ export function parseBbvaCsvBuffer(buffer: Buffer): ParsedBbvaEntry[] {
   return entries;
 }
 
-/** Builds a deterministic deduplication key matching all 5 canonical BBVA fields. */
-export function buildBbvaEntryKey(entry: ParsedBbvaEntry): string {
-  return `${entry.date}|${entry.amount}|${entry.type}|${entry.user ?? ""}|${entry.description}`;
+/** Builds a deterministic deduplication key matching canonical BBVA identity fields. */
+export function buildBbvaEntryKey(entry: Pick<ParsedBbvaEntry, "date" | "amount" | "description"> & {
+  rawDate?: number;
+}): string {
+  const canonicalDate = entry.rawDate ?? entry.date;
+  return `${canonicalDate}|${entry.amount}|${entry.description}`;
 }

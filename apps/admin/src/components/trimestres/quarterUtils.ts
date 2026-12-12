@@ -1,4 +1,9 @@
-import { formatEur as formatDomainEur, type BbvaEntryType } from "@in-and-out/domain";
+import {
+  formatEur as formatDomainEur,
+  type BbvaEntryType,
+  type BbvaVatProfile,
+  type BbvaVatSource,
+} from "@in-and-out/domain";
 
 const FIFTEEN_DAYS_MS = 15 * 24 * 60 * 60 * 1000;
 
@@ -146,5 +151,70 @@ export const BBVA_TYPE_META: Record<BbvaEntryType, { label: string; badgeClass: 
   "generic-deposit": {
     label: "Ingreso genérico",
     badgeClass: "bg-lime-50 text-lime-800 border-lime-200",
+  },
+};
+
+export const VAT_PROFILE_META: Record<
+  BbvaVatProfile,
+  { label: string; shortLabel: string; badgeClass: string }
+> = {
+  standard_21: {
+    label: "IVA General (21%)",
+    shortLabel: "IVA 21%",
+    badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-200",
+  },
+  reduced_10: {
+    label: "IVA Reducido (10%)",
+    shortLabel: "IVA 10%",
+    badgeClass: "bg-teal-50 text-teal-800 border-teal-200",
+  },
+  super_reduced_4: {
+    label: "IVA Superreducido (4%)",
+    shortLabel: "IVA 4%",
+    badgeClass: "bg-cyan-50 text-cyan-800 border-cyan-200",
+  },
+  rent_21_irpf_19: {
+    label: "Alquiler (IVA 21% · IRPF -19%)",
+    shortLabel: "Alq. 21%/-19%",
+    badgeClass: "bg-violet-50 text-violet-800 border-violet-200",
+  },
+  professional_21_irpf_15: {
+    label: "Profesional (IVA 21% · IRPF -15%)",
+    shortLabel: "Prof. 21%/-15%",
+    badgeClass: "bg-purple-50 text-purple-800 border-purple-200",
+  },
+  intra_eu_isp: {
+    label: "Intracomunitario / ISP (Neto 0 €)",
+    shortLabel: "ISP (0 €)",
+    badgeClass: "bg-sky-50 text-sky-800 border-sky-200",
+  },
+  exempt_0: {
+    label: "Exento / Sin IVA (0%)",
+    shortLabel: "Exento 0%",
+    badgeClass: "bg-stone-100 text-stone-600 border-stone-200",
+  },
+  non_deductible: {
+    label: "No deducible",
+    shortLabel: "No deduc.",
+    badgeClass: "bg-rose-50 text-rose-700 border-rose-200",
+  },
+};
+
+export const VAT_SOURCE_META: Record<BbvaVatSource, { label: string; badgeClass: string }> = {
+  invoice: {
+    label: "Factura",
+    badgeClass: "bg-emerald-100 text-emerald-900",
+  },
+  manual: {
+    label: "Manual",
+    badgeClass: "bg-blue-50 text-blue-800",
+  },
+  rule: {
+    label: "Regla",
+    badgeClass: "bg-indigo-50 text-indigo-800",
+  },
+  default: {
+    label: "Estimado",
+    badgeClass: "bg-amber-50 text-amber-800",
   },
 };

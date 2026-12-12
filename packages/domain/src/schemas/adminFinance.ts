@@ -25,6 +25,27 @@ export const BBVA_DEFAULT_EXPENSE_TYPES: readonly BbvaEntryType[] = [
   "generic-payment",
 ];
 
+export const BBVA_VAT_PROFILES = [
+  "standard_21",
+  "reduced_10",
+  "super_reduced_4",
+  "rent_21_irpf_19",
+  "professional_21_irpf_15",
+  "intra_eu_isp",
+  "exempt_0",
+  "non_deductible",
+] as const;
+
+export const bbvaVatProfileSchema = z.enum(BBVA_VAT_PROFILES);
+export type BbvaVatProfile = z.infer<typeof bbvaVatProfileSchema>;
+
+export const BBVA_VAT_SOURCES = ["invoice", "manual", "rule", "default"] as const;
+export const bbvaVatSourceSchema = z.enum(BBVA_VAT_SOURCES);
+export type BbvaVatSource = z.infer<typeof bbvaVatSourceSchema>;
+
+export const quarterKeySchema = z.string().regex(/^\d{4}-Q[1-4]$/, "Invalid quarter key (YYYY-Q1..Q4)");
+export type QuarterKey = z.infer<typeof quarterKeySchema>;
+
 export const adminFinancePeriodInputSchema = z
   .object({
     fromMs: z.number().int(),
@@ -35,6 +56,17 @@ export const adminFinancePeriodInputSchema = z
   });
 export type AdminFinancePeriodInput = z.infer<typeof adminFinancePeriodInputSchema>;
 
+export const adminQuarterPreviewInputSchema = z
+  .object({
+    fromMs: z.number().int(),
+    toMs: z.number().int(),
+    quarterKey: quarterKeySchema.optional(),
+  })
+  .refine((val) => val.fromMs <= val.toMs, {
+    message: "fromMs must be less than or equal to toMs",
+  });
+export type AdminQuarterPreviewInput = z.infer<typeof adminQuarterPreviewInputSchema>;
+
 export const adminBbvaEntrySchema = z.object({
   id: z.string().min(1),
   date: z.number(),
@@ -42,8 +74,83 @@ export const adminBbvaEntrySchema = z.object({
   amount: z.number(),
   type: bbvaEntryTypeSchema,
   user: legacyCenterIdSchema.nullable(),
+  reconciled: z.boolean().default(false),
+  vatProfile: bbvaVatProfileSchema.default("exempt_0"),
+  vatSource: bbvaVatSourceSchema.default("default"),
+  vatBaseEur: z.number().default(0),
+  vatAmountEur: z.number().default(0),
+  irpfAmountEur: z.number().default(0),
+  customBaseEur: z.number().nullable().default(null),
+  customVatEur: z.number().nullable().default(null),
+  supplierNote: z.string().nullable().default(null),
+  matchedRuleId: z.string().nullable().default(null),
+  linkedInvoiceId: z.string().nullable().default(null),
 });
 export type AdminBbvaEntry = z.infer<typeof adminBbvaEntrySchema>;
+
+export const adminUpdateBbvaEntryTaxInputSchema = z.object({
+  id: z.string().min(1),
+  type: bbvaEntryTypeSchema.optional(),
+  reconciled: z.boolean().optional(),
+  vatProfile: bbvaVatProfileSchema.optional(),
+  customBaseEur: z.number().nonnegative().nullable().optional(),
+  customVatEur: z.number().nonnegative().nullable().optional(),
+  supplierNote: z.string().trim().max(240).nullable().optional(),
+  resetToAuto: z.boolean().optional(),
+});
+export type AdminUpdateBbvaEntryTaxInput = z.infer<typeof adminUpdateBbvaEntryTaxInputSchema>;
+
+export const adminReclassifyBbvaResponseSchema = z.object({
+  scanned: z.number().int().nonnegative(),
+  updated: z.number().int().nonnegative(),
+  detectedSalaries: z.number().int().nonnegative(),
+});
+export type AdminReclassifyBbvaResponse = z.infer<typeof adminReclassifyBbvaResponseSchema>;
+
+export const adminVatRuleSchema = z.object({
+  id: z.string().min(1),
+  pattern: z.string().trim().min(2).max(500),
+  vatProfile: bbvaVatProfileSchema,
+  label: z.string().trim().max(120).default(""),
+  isBuiltin: z.boolean().default(false),
+  priority: z.number().int().default(100),
+});
+export type AdminVatRule = z.infer<typeof adminVatRuleSchema>;
+
+export const adminVatRulesListResponseSchema = z.object({
+  rules: z.array(adminVatRuleSchema),
+});
+export type AdminVatRulesListResponse = z.infer<typeof adminVatRulesListResponseSchema>;
+
+export const adminUpsertVatRuleInputSchema = z.object({
+  id: z.string().min(1).optional(),
+  pattern: z.string().trim().min(2).max(500),
+  vatProfile: bbvaVatProfileSchema,
+  label: z.string().trim().max(120).optional(),
+  priority: z.number().int().min(1).max(1000).optional(),
+});
+export type AdminUpsertVatRuleInput = z.infer<typeof adminUpsertVatRuleInputSchema>;
+
+export const adminDeleteVatRuleInputSchema = z.object({
+  id: z.string().min(1),
+});
+export type AdminDeleteVatRuleInput = z.infer<typeof adminDeleteVatRuleInputSchema>;
+
+export const adminQuarterTaxSettingsSchema = z.object({
+  quarterKey: quarterKeySchema,
+  carryOverVatCreditEur: z.number().min(0).default(0),
+  notes: z.string().max(500).default(""),
+});
+export type AdminQuarterTaxSettings = z.infer<typeof adminQuarterTaxSettingsSchema>;
+
+export const adminUpdateQuarterTaxSettingsInputSchema = z.object({
+  quarterKey: quarterKeySchema,
+  carryOverVatCreditEur: z.number().min(0),
+  notes: z.string().trim().max(500).optional(),
+});
+export type AdminUpdateQuarterTaxSettingsInput = z.infer<
+  typeof adminUpdateQuarterTaxSettingsInputSchema
+>;
 
 export const adminBbvaListResponseSchema = z.object({
   items: z.array(adminBbvaEntrySchema),
@@ -78,6 +185,59 @@ export const adminQuarterCenterBreakdownSchema = z.object({
 });
 export type AdminQuarterCenterBreakdown = z.infer<typeof adminQuarterCenterBreakdownSchema>;
 
+export const adminVatProfileBreakdownSchema = z.object({
+  profile: bbvaVatProfileSchema,
+  count: z.number().int().nonnegative(),
+  grossEur: z.number(),
+  baseEur: z.number(),
+  vatEur: z.number(),
+  irpfEur: z.number(),
+});
+export type AdminVatProfileBreakdown = z.infer<typeof adminVatProfileBreakdownSchema>;
+
+export const adminQuarterVatSummarySchema = z.object({
+  repercutido: z.object({
+    grossEur: z.number(),
+    baseEur: z.number(),
+    vatEur: z.number(),
+    refundsEur: z.number(),
+  }),
+  soportado: z.object({
+    totalGrossEur: z.number(),
+    totalBaseEur: z.number(),
+    totalVatEur: z.number(),
+    verifiedVatEur: z.number(),
+    estimatedVatEur: z.number(),
+    byProfile: z.array(adminVatProfileBreakdownSchema),
+  }),
+  intraEuIsp: z.object({
+    count: z.number().int().nonnegative(),
+    baseEur: z.number(),
+    vatEur: z.number(),
+  }),
+  carryOverCreditEur: z.number(),
+  netVatPayableEur: z.number(),
+  isCredit: z.boolean(),
+  coverage: z.object({
+    totalExpensesCount: z.number().int().nonnegative(),
+    verifiedCount: z.number().int().nonnegative(),
+    invoiceLinkedCount: z.number().int().nonnegative(),
+    ruleMatchedCount: z.number().int().nonnegative(),
+    estimatedCount: z.number().int().nonnegative(),
+    coveragePct: z.number(),
+  }),
+  withholdingsInfo: z.object({
+    rentIrpf115Eur: z.number(),
+    professionalIrpf111Eur: z.number(),
+  }),
+  reconciliationCheck: z.object({
+    cashCardEur: z.number(),
+    bbvaPosAndStripeEur: z.number(),
+    diffEur: z.number(),
+  }),
+});
+export type AdminQuarterVatSummary = z.infer<typeof adminQuarterVatSummarySchema>;
+
 export const adminQuarterPreviewResponseSchema = z.object({
   canPreview: z.boolean(),
   preemittedCount: z.number().int().nonnegative(),
@@ -102,6 +262,7 @@ export const adminQuarterPreviewResponseSchema = z.object({
   }),
   vatSubjectEur: z.number(),
   vatPayableEur: z.number(),
+  vatSummary: adminQuarterVatSummarySchema,
 });
 export type AdminQuarterPreviewResponse = z.infer<typeof adminQuarterPreviewResponseSchema>;
 

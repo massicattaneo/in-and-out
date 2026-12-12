@@ -1,4 +1,4 @@
-import type { AdminBbvaEntry } from "@in-and-out/domain";
+import type { AdminBbvaEntry, BbvaEntryType } from "@in-and-out/domain";
 import { describe, expect, it } from "vitest";
 import {
   computeBenefitsPreviewData,
@@ -7,6 +7,26 @@ import {
   type FinanceCashRow,
   type FinanceCenterInfo,
 } from "./adminFinance.js";
+import { computeBbvaEntryTax } from "./vatCalculator.js";
+
+function makeBbva(input: {
+  id: string;
+  date: number;
+  description: string;
+  amount: number;
+  type: BbvaEntryType;
+  user?: AdminBbvaEntry["user"];
+}): AdminBbvaEntry {
+  return {
+    id: input.id,
+    date: input.date,
+    description: input.description,
+    amount: input.amount,
+    type: input.type,
+    user: input.user ?? null,
+    ...computeBbvaEntryTax(input, {}),
+  };
+}
 
 describe("computeQuarterPreviewData", () => {
   const centers: FinanceCenterInfo[] = [
@@ -59,51 +79,46 @@ describe("computeQuarterPreviewData", () => {
     expect(preview.relatedToUpdateIds).toEqual(["c2"]);
   });
 
-  it("computes cash selection up to BBVA cash-deposit, card totals, new clients, and 21% VAT", () => {
+  it("computes cash selection up to BBVA cash-deposit, card totals, new clients, and real Modelo 303 VAT", () => {
     const day1 = new Date(2026, 3, 5, 11, 0, 0).getTime();
     const day2 = new Date(2026, 3, 6, 11, 0, 0).getTime();
 
     const bbva: AdminBbvaEntry[] = [
-      {
+      makeBbva({
         id: "b1",
         date: day1,
         description: "INGRESO EN EFECTIVO",
         amount: 100,
         type: "cash-deposit",
-        user: null,
-      },
-      {
+      }),
+      makeBbva({
         id: "b2",
         date: day1,
         description: "PA CON TARJETA PROVEEDOR",
-        amount: -200,
+        amount: -242,
         type: "credit-card-payment",
-        user: null,
-      },
-      {
+      }),
+      makeBbva({
         id: "b3",
         date: day2,
         description: "PAGO NOMINA",
         amount: -1000,
         type: "salary-payment",
-        user: null,
-      },
-      {
+      }),
+      makeBbva({
         id: "b4",
         date: day2,
         description: "SEGURIDAD SOCIAL",
         amount: -300,
         type: "social-security-payment",
-        user: null,
-      },
-      {
+      }),
+      makeBbva({
         id: "b5",
         date: day2,
         description: "IMPUESTOS AEAT",
         amount: -150,
         type: "tax-payment",
-        user: null,
-      },
+      }),
     ];
 
     const cash: FinanceCashRow[] = [
@@ -189,15 +204,20 @@ describe("computeQuarterPreviewData", () => {
     expect(preview.totals.inputsEur).toBe(830);
     expect(preview.totals.newClientsCount).toBe(3);
 
-    // Deductible outputs: credit-card (-200) + social-security (-300) + 0.23 * salary (-1000) = -730
-    expect(preview.expensesByType.deductibleOutputsEur).toBe(730);
+    // Only credit-card (-242 -> base 200, IVA 42) has deductible VAT; SS, salaries, taxes are 0% VAT
+    expect(preview.expensesByType.deductibleOutputsEur).toBe(242);
     expect(preview.expensesByType.salariesEur).toBe(1000);
     expect(preview.expensesByType.socialSecurityEur).toBe(300);
     expect(preview.expensesByType.taxesEur).toBe(150);
 
-    // Subject to VAT: 830 - 730 = 100; VAT 21% = 21
-    expect(preview.vatSubjectEur).toBe(100);
-    expect(preview.vatPayableEur).toBe(21);
+    // IVA Repercutido (split per row at 21%):
+    // 500 -> 86.78, 200 -> 34.71, 60 -> 10.41, 70 -> 12.15 => 144.05
+    expect(preview.vatSummary.repercutido.vatEur).toBe(144.05);
+    // IVA Soportado: 242 -> 42.00
+    expect(preview.vatSummary.soportado.totalVatEur).toBe(42);
+    // Net VAT payable: 144.05 - 42.00 = 102.05
+    expect(preview.vatSummary.netVatPayableEur).toBe(102.05);
+    expect(preview.vatPayableEur).toBe(102.05);
     expect(preview.toEmitCount).toBe(3); // c-cash-1, c-cash-2, c-card
     expect(preview.allBillNumbers).toEqual(["16000010"]);
   });
@@ -245,14 +265,13 @@ describe("computeBenefitsPreviewData", () => {
       },
     ];
     const bbva: AdminBbvaEntry[] = [
-      {
+      makeBbva({
         id: "b1",
         date: day,
         description: "ALQUILER",
         amount: -500,
         type: "direct-bank-payment",
-        user: null,
-      },
+      }),
     ];
 
     const allRes = computeBenefitsPreviewData({ centers, bbva, cash, onlyEmitted: false });
@@ -278,14 +297,13 @@ describe("computeBenefitsPreviewData", () => {
     const res = computeBenefitsPreviewData({
       centers,
       bbva: [
-        {
+        makeBbva({
           id: "b1",
           date: Date.now(),
           description: "Gasto",
           amount: -100,
           type: "generic-payment",
-          user: null,
-        },
+        }),
       ],
       cash: [],
       onlyEmitted: false,

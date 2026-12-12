@@ -6,7 +6,13 @@ import {
   adminGenerateBillsResponseSchema,
   adminQuarterComparisonResponseSchema,
   adminQuarterPreviewResponseSchema,
+  adminQuarterTaxSettingsSchema,
+  adminReclassifyBbvaResponseSchema,
+  adminVatRuleSchema,
+  adminVatRulesListResponseSchema,
+  apiError,
   bbvaEntryTypeSchema,
+  bbvaVatProfileSchema,
   legacyCenterIdSchema,
   type AdminBbvaEntry,
   type AdminBbvaListResponse,
@@ -14,39 +20,50 @@ import {
   type AdminBenefitsInput,
   type AdminBenefitsResponse,
   type AdminComparisonPeriod,
+  type AdminDeleteVatRuleInput,
   type AdminFinancePeriodInput,
   type AdminGenerateBillsInput,
   type AdminGenerateBillsResponse,
   type AdminQuarterComparisonInput,
   type AdminQuarterComparisonResponse,
+  type AdminQuarterPreviewInput,
   type AdminQuarterPreviewResponse,
+  type AdminQuarterTaxSettings,
+  type AdminReclassifyBbvaResponse,
+  type AdminUpdateBbvaEntryTaxInput,
+  type AdminUpdateQuarterTaxSettingsInput,
+  type AdminUpsertVatRuleInput,
+  type AdminVatRule,
+  type AdminVatRulesListResponse,
   type ApiError,
   type BbvaEntryType,
+  type BbvaVatProfile,
   type LegacyCenterId,
 } from "@in-and-out/domain";
 import ExcelJS from "exceljs";
 import { ObjectId, type Db } from "mongodb";
-import { okAsync, ResultAsync } from "neverthrow";
+import { errAsync, okAsync, ResultAsync } from "neverthrow";
 import { fromMongoPromise } from "../trpc/helpers.js";
-import { buildBbvaEntryKey, parseBbvaCsvBuffer, type ParsedBbvaEntry } from "./bbvaParser.js";
+import {
+  buildBbvaEntryKey,
+  classifyBbvaEntry,
+  parseBbvaCsvBuffer,
+  type ParsedBbvaEntry,
+} from "./bbvaParser.js";
 import { getMadridDateParts, getMadridDayRange } from "./booking.js";
 import { computeNextSequentialBillNumber } from "./desktopBills.js";
+import {
+  BUILTIN_VAT_RULES,
+  computeBbvaEntryTax,
+  computeQuarterVatSummary,
+  roundCurrency,
+  type PersistedBbvaTaxFields,
+} from "./vatCalculator.js";
 
 const BANK_DEPOSIT_DESCRIPTION = "Deposito en Banco";
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_BILL_REF = "14";
 const CARD_PAYMENT_TYPES = new Set(["tarjeta", "stripe", "sabadell"]);
-const DEDUCTIBLE_BBVA_TYPES = new Set<BbvaEntryType>([
-  "credit-card-payment",
-  "direct-bank-payment",
-  "generic-payment",
-  "wire-payment",
-  "social-security-payment",
-]);
-
-function roundCurrency(value: number): number {
-  return Math.round(value * 100) / 100;
-}
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -98,19 +115,84 @@ function normalizeUser(value: unknown): LegacyCenterId | null {
   return parsed.success ? parsed.data : null;
 }
 
-function normalizeBbvaDoc(doc: Record<string, unknown>): AdminBbvaEntry | null {
+function normalizeOptionalVatProfile(value: unknown): BbvaVatProfile | null {
+  if (typeof value !== "string") return null;
+  const parsed = bbvaVatProfileSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+function normalizeVatRuleDoc(doc: Record<string, unknown>): AdminVatRule | null {
+  const id = asIdString(doc._id);
+  const pattern = typeof doc.pattern === "string" ? doc.pattern.trim() : "";
+  const vatProfile = normalizeOptionalVatProfile(doc.vatProfile);
+  if (!id || pattern.length < 2 || !vatProfile) return null;
+
+  return adminVatRuleSchema.parse({
+    id,
+    pattern,
+    vatProfile,
+    label: typeof doc.label === "string" ? doc.label.trim() : "",
+    isBuiltin: false,
+    priority: typeof doc.priority === "number" && Number.isFinite(doc.priority) ? doc.priority : 100,
+  });
+}
+
+async function fetchUserVatRules(db: Db): Promise<AdminVatRule[]> {
+  const docs = await db
+    .collection<Record<string, unknown>>("vat_rules")
+    .find({})
+    .sort({ priority: 1 })
+    .toArray();
+  const rules: AdminVatRule[] = [];
+  for (const doc of docs) {
+    const parsed = normalizeVatRuleDoc(doc);
+    if (parsed) rules.push(parsed);
+  }
+  return rules;
+}
+
+function extractPersistedTaxFields(doc: Record<string, unknown>): PersistedBbvaTaxFields {
+  return {
+    reconciled: doc.reconciled === true,
+    manualVatProfile: normalizeOptionalVatProfile(doc.manualVatProfile),
+    customBaseEur:
+      typeof doc.customBaseEur === "number" && Number.isFinite(doc.customBaseEur)
+        ? doc.customBaseEur
+        : null,
+    customVatEur:
+      typeof doc.customVatEur === "number" && Number.isFinite(doc.customVatEur)
+        ? doc.customVatEur
+        : null,
+    supplierNote: typeof doc.supplierNote === "string" ? doc.supplierNote : null,
+    linkedInvoiceId: typeof doc.linkedInvoiceId === "string" ? doc.linkedInvoiceId : null,
+  };
+}
+
+function normalizeBbvaDoc(
+  doc: Record<string, unknown>,
+  userRules: readonly AdminVatRule[] = [],
+): AdminBbvaEntry | null {
   const id = asIdString(doc._id);
   const date = typeof doc.date === "number" && Number.isFinite(doc.date) ? doc.date : NaN;
   const amount = typeof doc.amount === "number" && Number.isFinite(doc.amount) ? doc.amount : NaN;
   if (!id || !Number.isFinite(date) || !Number.isFinite(amount)) return null;
 
+  const description = typeof doc.description === "string" ? doc.description : "";
+  const type = normalizeBbvaType(doc.type, amount);
+  const tax = computeBbvaEntryTax(
+    { amount, type, description },
+    extractPersistedTaxFields(doc),
+    userRules,
+  );
+
   return adminBbvaEntrySchema.parse({
     id,
     date,
-    description: typeof doc.description === "string" ? doc.description : "",
+    description,
     amount,
-    type: normalizeBbvaType(doc.type, amount),
+    type,
     user: normalizeUser(doc.user),
+    ...tax,
   });
 }
 
@@ -127,118 +209,240 @@ export function listAdminBbvaEntries(
   input: AdminFinancePeriodInput,
 ): ResultAsync<AdminBbvaListResponse, ApiError> {
   return fromMongoPromise(
-    db
-      .collection<Record<string, unknown>>("bbva")
-      .find({
-        date: {
-          $gte: input.fromMs,
-          $lte: input.toMs,
-        },
-      })
-      .sort({ date: 1 })
-      .toArray(),
+    Promise.all([
+      db
+        .collection<Record<string, unknown>>("bbva")
+        .find({
+          date: {
+            $gte: input.fromMs,
+            $lte: input.toMs,
+          },
+        })
+        .sort({ date: 1 })
+        .toArray(),
+      fetchUserVatRules(db),
+    ]),
     "Failed to list BBVA entries",
-  ).map((docs) => {
+  ).map(([docs, userRules]) => {
     const items: AdminBbvaEntry[] = [];
     for (const doc of docs) {
-      const parsed = normalizeBbvaDoc(doc);
+      const parsed = normalizeBbvaDoc(doc, userRules);
       if (parsed) items.push(parsed);
     }
     return adminBbvaListResponseSchema.parse({ items });
   });
 }
 
+async function fetchWorkerFullNames(db: Db): Promise<string[]> {
+  const docs = await db
+    .collection<Record<string, unknown>>("workers")
+    .find({}, { projection: { fullName: 1, label: 1 } })
+    .toArray();
+  const names: string[] = [];
+  for (const doc of docs) {
+    if (typeof doc.fullName === "string" && doc.fullName.trim()) {
+      names.push(doc.fullName.trim());
+    }
+  }
+  return names;
+}
+
 export function importAdminBbvaCsvFiles(
   db: Db,
   buffers: readonly Buffer[],
 ): ResultAsync<AdminBbvaUploadResponse, ApiError> {
-  const parsedEntries: ParsedBbvaEntry[] = [];
-  for (const buffer of buffers) {
-    parsedEntries.push(...parseBbvaCsvBuffer(buffer));
-  }
-
-  if (parsedEntries.length === 0) {
-    return okAsync(
-      adminBbvaUploadResponseSchema.parse({
-        total: 0,
-        inserted: 0,
-        skipped: 0,
-      }),
-    );
-  }
-
-  let minDate = parsedEntries[0]!.date;
-  let maxDate = parsedEntries[0]!.date;
-  for (const entry of parsedEntries) {
-    if (entry.date < minDate) minDate = entry.date;
-    if (entry.date > maxDate) maxDate = entry.date;
-  }
-
   return fromMongoPromise(
-    db
-      .collection<Record<string, unknown>>("bbva")
-      .find({
-        date: {
-          $gte: minDate,
-          $lte: maxDate,
-        },
-      })
-      .toArray(),
-    "Failed to query existing BBVA entries",
-  ).andThen((existingDocs) => {
-    const seenKeys = new Set<string>();
-    for (const doc of existingDocs) {
-      const normalized = normalizeBbvaDoc(doc);
-      if (normalized) {
-        seenKeys.add(
-          buildBbvaEntryKey({
-            date: normalized.date,
-            description: normalized.description,
-            amount: normalized.amount,
-            type: normalized.type,
-            user: normalized.user,
-          }),
-        );
-      }
+    fetchWorkerFullNames(db),
+    "Failed to load workers for BBVA classification",
+  ).andThen((workerFullNames) => {
+    const parsedEntries: ParsedBbvaEntry[] = [];
+    for (const buffer of buffers) {
+      parsedEntries.push(...parseBbvaCsvBuffer(buffer, { workerFullNames }));
     }
 
-    const toInsert: Array<ParsedBbvaEntry & { _id: ObjectId }> = [];
-    let skipped = 0;
-
-    for (const entry of parsedEntries) {
-      const key = buildBbvaEntryKey(entry);
-      if (seenKeys.has(key)) {
-        skipped += 1;
-      } else {
-        seenKeys.add(key);
-        toInsert.push({
-          _id: new ObjectId(),
-          ...entry,
-        });
-      }
-    }
-
-    if (toInsert.length === 0) {
+    if (parsedEntries.length === 0) {
       return okAsync(
         adminBbvaUploadResponseSchema.parse({
-          total: parsedEntries.length,
+          total: 0,
           inserted: 0,
-          skipped,
+          skipped: 0,
         }),
       );
     }
 
+    let minDate = parsedEntries[0]!.date;
+    let maxDate = parsedEntries[0]!.date;
+    for (const entry of parsedEntries) {
+      const candidateMin = Math.min(entry.date, entry.rawDate ?? entry.date);
+      const candidateMax = Math.max(entry.date, entry.rawDate ?? entry.date);
+      if (candidateMin < minDate) minDate = candidateMin;
+      if (candidateMax > maxDate) maxDate = candidateMax;
+    }
+
     return fromMongoPromise(
-      db.collection("bbva").insertMany(toInsert),
-      "Failed to insert BBVA entries",
-    ).map(() =>
-      adminBbvaUploadResponseSchema.parse({
-        total: parsedEntries.length,
-        inserted: toInsert.length,
-        skipped,
-      }),
-    );
+      db
+        .collection<Record<string, unknown>>("bbva")
+        .find({
+          date: {
+            $gte: minDate - 15 * ONE_DAY_MS,
+            $lte: maxDate + 15 * ONE_DAY_MS,
+          },
+        })
+        .toArray(),
+      "Failed to query existing BBVA entries",
+    ).andThen((existingDocs) => {
+      const seenKeys = new Set<string>();
+      for (const doc of existingDocs) {
+        const normalized = normalizeBbvaDoc(doc);
+        if (normalized) {
+          const rawDate =
+            typeof doc.rawDate === "number" && Number.isFinite(doc.rawDate)
+              ? doc.rawDate
+              : undefined;
+          seenKeys.add(
+            buildBbvaEntryKey({
+              date: normalized.date,
+              rawDate,
+              description: normalized.description,
+              amount: normalized.amount,
+            }),
+          );
+          // Also index by shifted date for legacy docs imported without rawDate
+          seenKeys.add(
+            buildBbvaEntryKey({
+              date: normalized.date,
+              description: normalized.description,
+              amount: normalized.amount,
+            }),
+          );
+        }
+      }
+
+      const toInsert: Array<ParsedBbvaEntry & { _id: ObjectId }> = [];
+      let skipped = 0;
+
+      for (const entry of parsedEntries) {
+        const key = buildBbvaEntryKey(entry);
+        const shiftedKey = buildBbvaEntryKey({
+          date: entry.date,
+          description: entry.description,
+          amount: entry.amount,
+        });
+        if (seenKeys.has(key) || seenKeys.has(shiftedKey)) {
+          skipped += 1;
+        } else {
+          seenKeys.add(key);
+          seenKeys.add(shiftedKey);
+          toInsert.push({
+            _id: new ObjectId(),
+            ...entry,
+          });
+        }
+      }
+
+      if (toInsert.length === 0) {
+        return okAsync(
+          adminBbvaUploadResponseSchema.parse({
+            total: parsedEntries.length,
+            inserted: 0,
+            skipped,
+          }),
+        );
+      }
+
+      return fromMongoPromise(
+        db.collection("bbva").insertMany(toInsert),
+        "Failed to insert BBVA entries",
+      ).map(() =>
+        adminBbvaUploadResponseSchema.parse({
+          total: parsedEntries.length,
+          inserted: toInsert.length,
+          skipped,
+        }),
+      );
+    });
   });
+}
+
+/**
+ * Re-runs the latest BBVA classification rules (including worker fullName matching for salary
+ * transfers) over all BBVA entries in the selected period without overwriting manual overrides
+ * or reconciled/VAT metadata.
+ */
+export function reclassifyAdminBbvaEntries(
+  db: Db,
+  input: AdminFinancePeriodInput,
+): ResultAsync<AdminReclassifyBbvaResponse, ApiError> {
+  return fromMongoPromise(
+    (async () => {
+      const [docs, workerFullNames] = await Promise.all([
+        db
+          .collection<Record<string, unknown>>("bbva")
+          .find({
+            date: {
+              $gte: input.fromMs,
+              $lte: input.toMs,
+            },
+          })
+          .toArray(),
+        fetchWorkerFullNames(db),
+      ]);
+
+      let updated = 0;
+      let detectedSalaries = 0;
+
+      for (const doc of docs) {
+        if (doc.manualType === true) continue;
+        const id = asIdString(doc._id);
+        const currentDate =
+          typeof doc.date === "number" && Number.isFinite(doc.date) ? doc.date : NaN;
+        const amount =
+          typeof doc.amount === "number" && Number.isFinite(doc.amount) ? doc.amount : NaN;
+        if (!id || !Number.isFinite(currentDate) || !Number.isFinite(amount)) continue;
+
+        const rawDate =
+          typeof doc.rawDate === "number" && Number.isFinite(doc.rawDate)
+            ? doc.rawDate
+            : currentDate;
+        const description = typeof doc.description === "string" ? doc.description : "";
+        const currentType = normalizeBbvaType(doc.type, amount);
+
+        const reclassified = classifyBbvaEntry(
+          { date: rawDate, description, amount },
+          { workerFullNames },
+        );
+
+        const typeChanged = reclassified.type !== currentType;
+        // Only apply date shift when reclassifying into a shifted category to avoid double-shifting legacy rows
+        const nextDate =
+          typeChanged && (reclassified.type === "salary-payment" || reclassified.type === "pos-deposit")
+            ? reclassified.date
+            : currentDate;
+
+        if (typeChanged || nextDate !== currentDate) {
+          await db.collection("bbva").updateOne(buildMongoIdFilter(id), {
+            $set: {
+              type: reclassified.type,
+              user: reclassified.user,
+              date: nextDate,
+              rawDate,
+            },
+          });
+          updated += 1;
+          if (reclassified.type === "salary-payment" && currentType !== "salary-payment") {
+            detectedSalaries += 1;
+          }
+        }
+      }
+
+      return adminReclassifyBbvaResponseSchema.parse({
+        scanned: docs.length,
+        updated,
+        detectedSalaries,
+      });
+    })(),
+    "Failed to reclassify BBVA entries",
+  );
 }
 
 export async function buildAdminBbvaXlsxBuffer(
@@ -252,9 +456,15 @@ export async function buildAdminBbvaXlsxBuffer(
   sheet.columns = [
     { header: "FECHA", key: "fecha", width: 16 },
     { header: "TIPOLOGIA", key: "tipologia", width: 24 },
-    { header: "DESCRIPCION", key: "descripcion", width: 60 },
+    { header: "DESCRIPCION", key: "descripcion", width: 55 },
     { header: "EURO", key: "euro", width: 14 },
+    { header: "PERFIL IVA", key: "perfilIva", width: 22 },
+    { header: "BASE IMP.", key: "baseImp", width: 14 },
+    { header: "IVA", key: "iva", width: 12 },
+    { header: "IRPF", key: "irpf", width: 12 },
+    { header: "ORIGEN", key: "origen", width: 14 },
     { header: "MARCADO", key: "marcado", width: 12 },
+    { header: "NOTA", key: "nota", width: 32 },
   ];
 
   const headerRow = sheet.getRow(1);
@@ -267,7 +477,13 @@ export async function buildAdminBbvaXlsxBuffer(
       tipologia: entry.type,
       descripcion: entry.description,
       euro: entry.amount,
-      marcado: checkedSet.has(entry.id) ? "X" : "",
+      perfilIva: entry.vatProfile,
+      baseImp: entry.vatBaseEur,
+      iva: entry.vatAmountEur,
+      irpf: entry.irpfAmountEur,
+      origen: entry.vatSource,
+      marcado: entry.reconciled || checkedSet.has(entry.id) ? "X" : "",
+      nota: entry.supplierNote ?? "",
     });
   }
 
@@ -437,8 +653,8 @@ function selectCashEntriesToDeclare(
 }
 
 /**
- * Pure server-side port of legacy `useQuarterFinance` preserving 100% of the accounting & VAT
- * formulas while running deterministically in `Europe/Madrid` time.
+ * Pure server-side Modelo 303 & quarterly billing computation running deterministically
+ * in `Europe/Madrid` time.
  */
 export function computeQuarterPreviewData(params: {
   fromMs: number;
@@ -447,8 +663,9 @@ export function computeQuarterPreviewData(params: {
   bbva: readonly AdminBbvaEntry[];
   cash: readonly FinanceCashRow[];
   clients: readonly FinanceClientRow[];
+  carryOverCreditEur?: number;
 }): AdminQuarterPreviewResponse {
-  const { fromMs, toMs, centers, bbva, cash, clients } = params;
+  const { fromMs, toMs, centers, bbva, cash, clients, carryOverCreditEur } = params;
 
   const validCash = cash.filter((item) => item.description !== BANK_DEPOSIT_DESCRIPTION);
   const preemitted = validCash.filter((item) => Boolean(item.billNumber));
@@ -544,25 +761,29 @@ export function computeQuarterPreviewData(params: {
       .filter((item) => item.type === "social-security-payment")
       .reduce((tot, item) => tot - item.amount, 0),
   );
-  const salariesNegativeSum = negativeBbva
-    .filter((item) => item.type === "salary-payment")
-    .reduce((tot, item) => tot + item.amount, 0);
-  const salariesEur = roundCurrency(-salariesNegativeSum);
+  const salariesEur = roundCurrency(
+    negativeBbva
+      .filter((item) => item.type === "salary-payment")
+      .reduce((tot, item) => tot - item.amount, 0),
+  );
   const taxesEur = roundCurrency(
     negativeBbva
       .filter((item) => item.type === "tax-payment")
       .reduce((tot, item) => tot - item.amount, 0),
   );
 
-  const salariesAdjustment = salariesNegativeSum * 0.23;
-  const ivaOutputs =
-    negativeBbva
-      .filter((item) => DEDUCTIBLE_BBVA_TYPES.has(item.type))
-      .reduce((tot, item) => tot + item.amount, 0) + salariesAdjustment;
+  const vatSummary = computeQuarterVatSummary({
+    revenueRows: allBills,
+    bbvaEntries: bbva,
+    cashCardEur: totalCardEur,
+    carryOverCreditEur,
+  });
 
-  const deductibleOutputsEur = roundCurrency(-ivaOutputs);
-  const vatSubjectEur = roundCurrency(inputsEur + ivaOutputs);
-  const vatPayableEur = roundCurrency(vatSubjectEur * 0.21);
+  const deductibleOutputsEur = vatSummary.soportado.totalGrossEur;
+  const vatSubjectEur = roundCurrency(
+    vatSummary.repercutido.baseEur - vatSummary.soportado.totalBaseEur,
+  );
+  const vatPayableEur = vatSummary.netVatPayableEur;
 
   const uniqueBillNumbers: string[] = [];
   const seenBillNumbers = new Set<string>();
@@ -600,12 +821,13 @@ export function computeQuarterPreviewData(params: {
     },
     vatSubjectEur,
     vatPayableEur,
+    vatSummary,
   });
 }
 
 export function getAdminQuarterPreview(
   db: Db,
-  input: AdminFinancePeriodInput,
+  input: AdminQuarterPreviewInput,
 ): ResultAsync<AdminQuarterPreviewResponse, ApiError> {
   return fromMongoPromise(
     Promise.all([
@@ -627,9 +849,15 @@ export function getAdminQuarterPreview(
           { projection: { created: 1, user: 1 } },
         )
         .toArray(),
+      fetchUserVatRules(db),
+      input.quarterKey
+        ? db
+            .collection<Record<string, unknown>>("quarter_tax_settings")
+            .findOne({ quarterKey: input.quarterKey })
+        : Promise.resolve(null),
     ]),
     "Failed to compute quarter billing preview",
-  ).map(([centerDocs, bbvaDocs, cashDocs, clientDocs]) => {
+  ).map(([centerDocs, bbvaDocs, cashDocs, clientDocs, userRules, taxSettingsDoc]) => {
     const centers: FinanceCenterInfo[] = [];
     for (const doc of centerDocs) {
       const c = normalizeCenterInfo(doc);
@@ -638,7 +866,7 @@ export function getAdminQuarterPreview(
 
     const bbva: AdminBbvaEntry[] = [];
     for (const doc of bbvaDocs) {
-      const b = normalizeBbvaDoc(doc);
+      const b = normalizeBbvaDoc(doc, userRules);
       if (b) bbva.push(b);
     }
 
@@ -659,6 +887,13 @@ export function getAdminQuarterPreview(
       });
     }
 
+    const carryOverCreditEur =
+      taxSettingsDoc &&
+      typeof taxSettingsDoc.carryOverVatCreditEur === "number" &&
+      Number.isFinite(taxSettingsDoc.carryOverVatCreditEur)
+        ? Math.max(0, taxSettingsDoc.carryOverVatCreditEur)
+        : 0;
+
     return computeQuarterPreviewData({
       fromMs: input.fromMs,
       toMs: input.toMs,
@@ -666,8 +901,187 @@ export function getAdminQuarterPreview(
       bbva,
       cash,
       clients,
+      carryOverCreditEur,
     });
   });
+}
+
+export function updateAdminBbvaEntryTax(
+  db: Db,
+  input: AdminUpdateBbvaEntryTaxInput,
+): ResultAsync<AdminBbvaEntry, ApiError> {
+  const filter = buildMongoIdFilter(input.id);
+  const $set: Record<string, unknown> = {};
+  const $unset: Record<string, "" | 1> = {};
+
+  if (input.reconciled !== undefined) {
+    $set.reconciled = input.reconciled;
+  }
+  if (input.supplierNote !== undefined) {
+    if (input.supplierNote === null || input.supplierNote.trim() === "") {
+      $unset.supplierNote = "";
+    } else {
+      $set.supplierNote = input.supplierNote.trim();
+    }
+  }
+
+  if (input.resetToAuto) {
+    $unset.manualType = "";
+    $unset.manualVatProfile = "";
+    $unset.customBaseEur = "";
+    $unset.customVatEur = "";
+  } else {
+    if (input.type !== undefined) {
+      $set.type = input.type;
+      $set.manualType = true;
+    }
+    if (input.vatProfile !== undefined) {
+      $set.manualVatProfile = input.vatProfile;
+    }
+    if (input.customBaseEur !== undefined) {
+      if (input.customBaseEur === null) $unset.customBaseEur = "";
+      else $set.customBaseEur = roundCurrency(input.customBaseEur);
+    }
+    if (input.customVatEur !== undefined) {
+      if (input.customVatEur === null) $unset.customVatEur = "";
+      else $set.customVatEur = roundCurrency(input.customVatEur);
+    }
+  }
+
+  const updateDoc: Record<string, unknown> = {};
+  if (Object.keys($set).length > 0) updateDoc.$set = $set;
+  if (Object.keys($unset).length > 0) updateDoc.$unset = $unset;
+
+  return fromMongoPromise(
+    (async () => {
+      if (Object.keys(updateDoc).length > 0) {
+        await db.collection("bbva").updateOne(filter, updateDoc);
+      }
+      const [updatedDoc, userRules] = await Promise.all([
+        db.collection<Record<string, unknown>>("bbva").findOne(filter),
+        fetchUserVatRules(db),
+      ]);
+      return { updatedDoc, userRules };
+    })(),
+    "Failed to update BBVA entry tax classification",
+  ).andThen(({ updatedDoc, userRules }) => {
+    if (!updatedDoc) {
+      return errAsync<AdminBbvaEntry, ApiError>(
+        apiError({ code: "NOT_FOUND", service: "adminFinance", message: "BBVA entry not found" }),
+      );
+    }
+    const normalized = normalizeBbvaDoc(updatedDoc, userRules);
+    if (!normalized) {
+      return errAsync<AdminBbvaEntry, ApiError>(
+        apiError({
+          code: "INTERNAL_SERVER_ERROR",
+          service: "adminFinance",
+          message: "Updated BBVA entry is invalid",
+        }),
+      );
+    }
+    return okAsync(normalized);
+  });
+}
+
+export function listAdminVatRules(db: Db): ResultAsync<AdminVatRulesListResponse, ApiError> {
+  return fromMongoPromise(fetchUserVatRules(db), "Failed to list VAT rules").map((userRules) => {
+    const combined = [...userRules, ...BUILTIN_VAT_RULES].sort((a, b) => a.priority - b.priority);
+    return adminVatRulesListResponseSchema.parse({ rules: combined });
+  });
+}
+
+export function upsertAdminVatRule(
+  db: Db,
+  input: AdminUpsertVatRuleInput,
+): ResultAsync<AdminVatRule, ApiError> {
+  if (input.id?.startsWith("builtin-")) {
+    return errAsync<AdminVatRule, ApiError>(
+      apiError({
+        code: "BAD_REQUEST",
+        service: "adminFinance",
+        message:
+          "Built-in rules cannot be edited directly. Create a custom rule with higher priority.",
+      }),
+    );
+  }
+
+  const now = Date.now();
+  const payload = {
+    pattern: input.pattern.trim(),
+    vatProfile: input.vatProfile,
+    label: input.label?.trim() ?? "",
+    priority: input.priority ?? 50,
+    updatedAt: now,
+  };
+
+  return fromMongoPromise(
+    (async () => {
+      if (input.id) {
+        const filter = buildMongoIdFilter(input.id);
+        await db.collection("vat_rules").updateOne(filter, { $set: payload });
+        const doc = await db.collection<Record<string, unknown>>("vat_rules").findOne(filter);
+        return doc;
+      }
+      const _id = new ObjectId();
+      const doc = { _id, ...payload, createdAt: now };
+      await db.collection("vat_rules").insertOne(doc);
+      return doc as Record<string, unknown>;
+    })(),
+    "Failed to save VAT rule",
+  ).andThen((doc) => {
+    const parsed = doc ? normalizeVatRuleDoc(doc) : null;
+    if (!parsed) {
+      return errAsync<AdminVatRule, ApiError>(
+        apiError({ code: "NOT_FOUND", service: "adminFinance", message: "VAT rule not found" }),
+      );
+    }
+    return okAsync(parsed);
+  });
+}
+
+export function deleteAdminVatRule(
+  db: Db,
+  input: AdminDeleteVatRuleInput,
+): ResultAsync<{ deleted: boolean }, ApiError> {
+  if (input.id.startsWith("builtin-")) {
+    return errAsync(
+      apiError({
+        code: "BAD_REQUEST",
+        service: "adminFinance",
+        message: "Built-in rules cannot be deleted.",
+      }),
+    );
+  }
+  return fromMongoPromise(
+    db.collection("vat_rules").deleteOne(buildMongoIdFilter(input.id)),
+    "Failed to delete VAT rule",
+  ).map((res) => ({ deleted: res.deletedCount > 0 }));
+}
+
+export function updateAdminQuarterTaxSettings(
+  db: Db,
+  input: AdminUpdateQuarterTaxSettingsInput,
+): ResultAsync<AdminQuarterTaxSettings, ApiError> {
+  const payload = {
+    quarterKey: input.quarterKey,
+    carryOverVatCreditEur: roundCurrency(Math.max(0, input.carryOverVatCreditEur)),
+    notes: input.notes?.trim() ?? "",
+    updatedAt: Date.now(),
+  };
+
+  return fromMongoPromise(
+    db
+      .collection("quarter_tax_settings")
+      .updateOne({ quarterKey: input.quarterKey }, { $set: payload }, { upsert: true }),
+    "Failed to update quarter tax settings",
+  ).map(() =>
+    adminQuarterTaxSettingsSchema.parse({
+      quarterKey: payload.quarterKey,
+      carryOverVatCreditEur: payload.carryOverVatCreditEur,
+      notes: payload.notes,
+    }),
+  );
 }
 
 /**

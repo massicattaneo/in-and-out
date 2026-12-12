@@ -27,7 +27,12 @@ function createInMemoryFinanceDb(activeSid: string) {
           updateOne: async () => ({ modifiedCount: 1 }),
         };
       }
-      if (name === "centers" || name === "workers") {
+      if (
+        name === "centers" ||
+        name === "workers" ||
+        name === "vat_rules" ||
+        name === "quarter_tax_settings"
+      ) {
         return {
           find: () => ({
             sort: () => ({
@@ -164,7 +169,8 @@ describe("adminFinanceRoutes", () => {
     const sheet = wb.getWorksheet("Gastos BBVA");
     expect(sheet).toBeDefined();
     expect(sheet?.rowCount).toBe(3); // header + 2 rows
-    expect(sheet?.getRow(2).getCell(5).value).toBe("X");
-    expect(sheet?.getRow(3).getCell(5).value).toBe("");
+    expect(sheet?.getRow(2).getCell(5).value).toBe("standard_21");
+    expect(sheet?.getRow(2).getCell(10).value).toBe("X");
+    expect(sheet?.getRow(3).getCell(10).value).toBe("");
   });
 });

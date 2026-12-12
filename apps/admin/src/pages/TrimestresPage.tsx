@@ -1,12 +1,21 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import type { AdminBbvaEntry } from "@in-and-out/domain";
+import {
+  BBVA_ENTRY_TYPES,
+  type AdminBbvaEntry,
+  type BbvaEntryType,
+} from "@in-and-out/domain";
+import { useSearchParams } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
-import { BbvaExpensesPanel } from "../components/trimestres/BbvaExpensesPanel";
+import {
+  BbvaExpensesPanel,
+  type VatStatusFilter,
+} from "../components/trimestres/BbvaExpensesPanel";
 import { BbvaUploadTab } from "../components/trimestres/BbvaUploadTab";
 import { BenefitsTab } from "../components/trimestres/BenefitsTab";
 import { QuarterBillsTab } from "../components/trimestres/QuarterBillsTab";
 import { QuarterCompareTab } from "../components/trimestres/QuarterCompareTab";
 import { QuarterSelectorBar } from "../components/trimestres/QuarterSelectorBar";
+import { VatRulesModal } from "../components/trimestres/VatRulesModal";
 import {
   buildQuarterOptions,
   computePeriodBounds,
@@ -14,6 +23,16 @@ import {
 } from "../components/trimestres/quarterUtils";
 
 type TrimestresTabId = "extractos" | "facturas" | "beneficios" | "compara";
+
+const VALID_TABS = new Set<TrimestresTabId>(["extractos", "facturas", "beneficios", "compara"]);
+const VALID_VAT_FILTERS = new Set<VatStatusFilter>(["all", "estimated", "verified", "zero"]);
+const VALID_BBVA_TYPES = new Set<string>(BBVA_ENTRY_TYPES);
+
+function readStringParam(value: string | string[] | undefined): string {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value[0] ?? "";
+  return "";
+}
 
 const TABS: ReadonlyArray<{ id: TrimestresTabId; label: string }> = [
   { id: "extractos", label: "Extractos BBVA" },
@@ -30,18 +49,61 @@ export interface TrimestresPageProps {
 
 export function TrimestresPage(props: TrimestresPageProps) {
   const quarterOptions = buildQuarterOptions(12);
+  const validQuarterIds = new Set(quarterOptions.map((q) => q.id));
   const defaultQuarter = getDefaultQuarterOption(quarterOptions);
 
-  const [selectedIds, setSelectedIds] = createSignal<string[]>([defaultQuarter.id]);
-  const [activeTab, setActiveTab] = createSignal<TrimestresTabId>("extractos");
+  const [searchParams, setSearchParams] = useSearchParams<{
+    q?: string;
+    tab?: string;
+    types?: string;
+    vat?: string;
+  }>();
+
+  const selectedIds = createMemo<string[]>(() => {
+    const raw = readStringParam(searchParams.q);
+    if (!raw) return [defaultQuarter.id];
+    const parsed = raw
+      .split(",")
+      .map((s) => s.trim())
+      .filter((id) => validQuarterIds.has(id));
+    return parsed.length > 0 ? Array.from(new Set(parsed)) : [defaultQuarter.id];
+  });
+
+  const activeTab = createMemo<TrimestresTabId>(() => {
+    const raw = readStringParam(searchParams.tab) as TrimestresTabId;
+    return VALID_TABS.has(raw) ? raw : "extractos";
+  });
+
+  const urlSelectedTypes = createMemo<BbvaEntryType[] | null>(() => {
+    const raw = readStringParam(searchParams.types);
+    if (!raw) return null;
+    if (raw === "none") return [];
+    const parsed = raw
+      .split(",")
+      .map((s) => s.trim())
+      .filter((t): t is BbvaEntryType => VALID_BBVA_TYPES.has(t));
+    return parsed.length > 0 ? Array.from(new Set(parsed)) : null;
+  });
+
+  const urlVatFilter = createMemo<VatStatusFilter>(() => {
+    const raw = readStringParam(searchParams.vat) as VatStatusFilter;
+    return VALID_VAT_FILTERS.has(raw) ? raw : "all";
+  });
+
   const [refreshNonce, setRefreshNonce] = createSignal(0);
 
   const [bbvaEntries, setBbvaEntries] = createSignal<AdminBbvaEntry[]>([]);
   const [loadingBbva, setLoadingBbva] = createSignal(true);
   const [bbvaError, setBbvaError] = createSignal<string | null>(null);
+  const [rulesModalOpen, setRulesModalOpen] = createSignal(false);
+  const [rulesModalPattern, setRulesModalPattern] = createSignal<string | undefined>(undefined);
 
   const selectedQuarters = createMemo(() =>
     quarterOptions.filter((q) => selectedIds().includes(q.id)),
+  );
+
+  const activeQuarterKey = createMemo(() =>
+    selectedIds().length === 1 ? selectedIds()[0] : undefined,
   );
 
   const period = createMemo(
@@ -54,17 +116,31 @@ export function TrimestresPage(props: TrimestresPageProps) {
   );
 
   const handleToggleQuarter = (quarterId: string) => {
-    setSelectedIds((prev) => {
-      if (prev.includes(quarterId)) {
-        if (prev.length === 1) return prev; // Keep at least one quarter selected
-        return prev.filter((id) => id !== quarterId);
-      }
-      return [...prev, quarterId];
-    });
+    const prev = selectedIds();
+    let next: string[];
+    if (prev.includes(quarterId)) {
+      if (prev.length === 1) return; // Keep at least one quarter selected
+      next = prev.filter((id) => id !== quarterId);
+    } else {
+      next = [...prev, quarterId];
+    }
+    setSearchParams({ q: next.join(",") }, { replace: true });
   };
 
   const handleSelectSingle = (quarterId: string) => {
-    setSelectedIds([quarterId]);
+    setSearchParams({ q: quarterId }, { replace: true });
+  };
+
+  const handleSelectTab = (tabId: TrimestresTabId) => {
+    setSearchParams({ tab: tabId }, { replace: true });
+  };
+
+  const handleSelectedTypesChange = (types: BbvaEntryType[]) => {
+    setSearchParams({ types: types.length > 0 ? types.join(",") : "none" }, { replace: true });
+  };
+
+  const handleVatFilterChange = (vat: VatStatusFilter) => {
+    setSearchParams({ vat: vat === "all" ? undefined : vat }, { replace: true });
   };
 
   createEffect(() => {
@@ -146,7 +222,7 @@ export function TrimestresPage(props: TrimestresPageProps) {
                       type="button"
                       role="tab"
                       aria-selected={active()}
-                      onClick={() => setActiveTab(tab.id)}
+                      onClick={() => handleSelectTab(tab.id)}
                       class={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                         active()
                           ? "bg-[#56ab29] text-white shadow-2xs"
@@ -169,6 +245,7 @@ export function TrimestresPage(props: TrimestresPageProps) {
           <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
             <div class="lg:col-span-7">
               <BbvaExpensesPanel
+                adminClient={props.adminClient}
                 entries={bbvaEntries()}
                 loading={loadingBbva()}
                 error={bbvaError()}
@@ -177,6 +254,21 @@ export function TrimestresPage(props: TrimestresPageProps) {
                 toMs={period().toMs}
                 apiBaseUrl={props.apiBaseUrl}
                 getBearerToken={props.getBearerToken}
+                selectedTypes={urlSelectedTypes()}
+                onSelectedTypesChange={handleSelectedTypesChange}
+                vatFilter={urlVatFilter()}
+                onVatFilterChange={handleVatFilterChange}
+                onEntryUpdated={(updated) => {
+                  setBbvaEntries((prev) =>
+                    prev.map((item) => (item.id === updated.id ? updated : item)),
+                  );
+                  setRefreshNonce((n) => n + 1);
+                }}
+                onReclassified={() => setRefreshNonce((n) => n + 1)}
+                onOpenRulesModal={(initialPattern) => {
+                  setRulesModalPattern(initialPattern);
+                  setRulesModalOpen(true);
+                }}
               />
             </div>
 
@@ -197,6 +289,7 @@ export function TrimestresPage(props: TrimestresPageProps) {
                       getBearerToken={props.getBearerToken}
                       fromMs={period().fromMs}
                       toMs={period().toMs}
+                      quarterKey={activeQuarterKey()}
                       periodLabel={period().periodLabel}
                       canEmit={selectedIds().length === 1}
                       refreshNonce={refreshNonce()}
@@ -223,6 +316,13 @@ export function TrimestresPage(props: TrimestresPageProps) {
           </div>
         </div>
       </div>
+      <VatRulesModal
+        open={rulesModalOpen()}
+        initialPattern={rulesModalPattern()}
+        adminClient={props.adminClient}
+        onClose={() => setRulesModalOpen(false)}
+        onRulesChanged={() => setRefreshNonce((n) => n + 1)}
+      />
     </div>
   );
 }

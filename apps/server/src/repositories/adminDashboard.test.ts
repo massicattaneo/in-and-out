@@ -423,9 +423,9 @@ describe("getAdminDashboardOverview", () => {
     expect(result.cashDrawers.centers[1]?.drawerCashEur).toBe(400);
     expect(result.cashDrawers.centers[1]?.isHighCash).toBe(false);
 
-    // Quarterly VAT
+    // Quarterly VAT (real Modelo 303 split: 1000 gross -> 173.55 repercutido, 200 rent/alquiler -> 41.18 soportado = 132.37)
     expect(result.quarterlyVat.quarters).toHaveLength(4);
-    expect(result.quarterlyVat.quarters[0]?.vatPayableEur).toBe(168);
+    expect(result.quarterlyVat.quarters[0]?.vatPayableEur).toBe(132.37);
     expect(result.quarterlyVat.quarters[1]?.isCurrent).toBe(true);
     expect(result.quarterlyVat.quarters[2]?.isFuture).toBe(true);
     expect(result.quarterlyVat.quarters[3]?.isFuture).toBe(true);

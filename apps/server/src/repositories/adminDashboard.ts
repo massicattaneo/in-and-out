@@ -1,3 +1,4 @@
+import { computeBbvaEntryTax } from "./vatCalculator.js";
 import {
   addDaysToDateStr,
   adminDashboardOverviewResponseSchema,
@@ -152,13 +153,17 @@ function normalizeBbvaDoc(doc: Record<string, unknown>): AdminBbvaEntry | null {
   if (!id || !Number.isFinite(date) || !Number.isFinite(amount)) return null;
 
   const parsedUser = legacyCenterIdSchema.safeParse(doc.user);
+  const description = typeof doc.description === "string" ? doc.description : "";
+  const type = normalizeBbvaType(doc.type, amount);
+  const tax = computeBbvaEntryTax({ amount, type, description }, {});
   return {
     id,
     date,
-    description: typeof doc.description === "string" ? doc.description : "",
+    description,
     amount,
-    type: normalizeBbvaType(doc.type, amount),
+    type,
     user: parsedUser.success ? parsedUser.data : null,
+    ...tax,
   };
 }
 

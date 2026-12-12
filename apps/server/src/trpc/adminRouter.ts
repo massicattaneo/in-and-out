@@ -1,12 +1,17 @@
 import {
   adminBenefitsInputSchema,
+  adminDeleteVatRuleInputSchema,
   adminDemandHeatmapInputSchema,
   adminFinancePeriodInputSchema,
   adminGenerateBillsInputSchema,
   adminHolidaySummaryInputSchema,
   adminHourBookInputSchema,
   adminQuarterComparisonInputSchema,
+  adminQuarterPreviewInputSchema,
   adminStatisticsOverviewInputSchema,
+  adminUpdateBbvaEntryTaxInputSchema,
+  adminUpdateQuarterTaxSettingsInputSchema,
+  adminUpsertVatRuleInputSchema,
   adminWorktimeSummaryInputSchema,
   apiError,
   cloneAdminCalendarInputSchema,
@@ -61,11 +66,17 @@ import {
 } from "@in-and-out/domain";
 import { errAsync } from "neverthrow";
 import {
+  deleteAdminVatRule,
   generateAdminQuarterBills,
   getAdminBenefitsPreview,
   getAdminQuarterComparison,
   getAdminQuarterPreview,
   listAdminBbvaEntries,
+  listAdminVatRules,
+  reclassifyAdminBbvaEntries,
+  updateAdminBbvaEntryTax,
+  updateAdminQuarterTaxSettings,
+  upsertAdminVatRule,
 } from "../repositories/adminFinance.js";
 import { createDesktopSessionTokenService } from "../auth/desktopSessionToken.js";
 import {
@@ -1115,7 +1126,7 @@ export const adminRouter = router({
         );
       }),
     quarterPreview: desktopAdminProcedure
-      .input(adminFinancePeriodInputSchema)
+      .input(adminQuarterPreviewInputSchema)
       .query(({ ctx, input }) => {
         return unwrapOrThrowTRPC(
           ctx.orchestrator
@@ -1125,6 +1136,82 @@ export const adminRouter = router({
             })
             .run()
             .map(({ quarterPreview }) => quarterPreview),
+        );
+      }),
+    updateBbvaTax: desktopAdminProcedure
+      .input(adminUpdateBbvaEntryTaxInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "updatedBbva",
+              execute: ({ mongodb }) => updateAdminBbvaEntryTax(mongodb, input),
+            })
+            .run()
+            .map(({ updatedBbva }) => updatedBbva),
+        );
+      }),
+    reclassifyBbva: desktopAdminProcedure
+      .input(adminFinancePeriodInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "reclassified",
+              execute: ({ mongodb }) => reclassifyAdminBbvaEntries(mongodb, input),
+            })
+            .run()
+            .map(({ reclassified }) => reclassified),
+        );
+      }),
+    vatRulesList: desktopAdminProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "vatRules",
+            execute: ({ mongodb }) => listAdminVatRules(mongodb),
+          })
+          .run()
+          .map(({ vatRules }) => vatRules),
+      );
+    }),
+    upsertVatRule: desktopAdminProcedure
+      .input(adminUpsertVatRuleInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "vatRule",
+              execute: ({ mongodb }) => upsertAdminVatRule(mongodb, input),
+            })
+            .run()
+            .map(({ vatRule }) => vatRule),
+        );
+      }),
+    deleteVatRule: desktopAdminProcedure
+      .input(adminDeleteVatRuleInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "deleted",
+              execute: ({ mongodb }) => deleteAdminVatRule(mongodb, input),
+            })
+            .run()
+            .map(({ deleted }) => deleted),
+        );
+      }),
+    updateQuarterTaxSettings: desktopAdminProcedure
+      .input(adminUpdateQuarterTaxSettingsInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "quarterTaxSettings",
+              execute: ({ mongodb }) => updateAdminQuarterTaxSettings(mongodb, input),
+            })
+            .run()
+            .map(({ quarterTaxSettings }) => quarterTaxSettings),
         );
       }),
     generateBills: desktopAdminProcedure

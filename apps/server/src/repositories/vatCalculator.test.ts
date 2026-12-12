@@ -1,0 +1,265 @@
+import {
+  adminVatRulesListResponseSchema,
+  type AdminBbvaEntry,
+  type AdminVatRule,
+} from "@in-and-out/domain";
+import { describe, expect, it } from "vitest";
+import {
+  BUILTIN_VAT_RULES,
+  computeAmountsForVatProfile,
+  computeBbvaEntryTax,
+  computeQuarterVatSummary,
+  splitVatInclusive,
+} from "./vatCalculator.js";
+
+describe("vatCalculator — Spanish Modelo 303 math", () => {
+  it("validates all built-in VAT rules against adminVatRulesListResponseSchema", () => {
+    const parsed = adminVatRulesListResponseSchema.parse({ rules: [...BUILTIN_VAT_RULES] });
+    expect(parsed.rules.length).toBe(BUILTIN_VAT_RULES.length);
+  });
+
+  it("splits VAT-inclusive revenue accurately at 21% without +21% overestimation", () => {
+    expect(splitVatInclusive(121, 0.21)).toEqual({ baseEur: 100, vatEur: 21 });
+    expect(splitVatInclusive(100, 0.21)).toEqual({ baseEur: 82.64, vatEur: 17.36 });
+    expect(splitVatInclusive(-121, 0.21)).toEqual({ baseEur: -100, vatEur: -21 });
+    expect(splitVatInclusive(0, 0.21)).toEqual({ baseEur: 0, vatEur: 0 });
+  });
+
+  it("computes rent (21% IVA - 19% IRPF) and professional (21% IVA - 15% IRPF) correctly", () => {
+    // 1000 base + 210 IVA - 190 IRPF = 1020 paid in bank
+    expect(computeAmountsForVatProfile(1020, "rent_21_irpf_19")).toEqual({
+      baseEur: 1000,
+      vatEur: 210,
+      irpfEur: 190,
+      ispVatEur: 0,
+    });
+
+    // 1000 base + 210 IVA - 150 IRPF = 1060 paid in bank
+    expect(computeAmountsForVatProfile(1060, "professional_21_irpf_15")).toEqual({
+      baseEur: 1000,
+      vatEur: 210,
+      irpfEur: 150,
+      ispVatEur: 0,
+    });
+  });
+
+  it("computes reduced 10%, super-reduced 4%, intra-EU ISP, exempt 0%, and non-deductible", () => {
+    expect(computeAmountsForVatProfile(110, "reduced_10")).toEqual({
+      baseEur: 100,
+      vatEur: 10,
+      irpfEur: 0,
+      ispVatEur: 0,
+    });
+    expect(computeAmountsForVatProfile(104, "super_reduced_4")).toEqual({
+      baseEur: 100,
+      vatEur: 4,
+      irpfEur: 0,
+      ispVatEur: 0,
+    });
+    expect(computeAmountsForVatProfile(100, "intra_eu_isp")).toEqual({
+      baseEur: 100,
+      vatEur: 0,
+      irpfEur: 0,
+      ispVatEur: 21,
+    });
+    expect(computeAmountsForVatProfile(300, "exempt_0")).toEqual({
+      baseEur: 300,
+      vatEur: 0,
+      irpfEur: 0,
+      ispVatEur: 0,
+    });
+    expect(computeAmountsForVatProfile(50, "non_deductible")).toEqual({
+      baseEur: 0,
+      vatEur: 0,
+      irpfEur: 0,
+      ispVatEur: 0,
+    });
+  });
+
+  it("applies strict priority: invoice > manual > exempt BBVA type > user rule > builtin rule > default 21%", () => {
+    // Social security, salaries, taxes -> exempt 0% by default
+    const ss = computeBbvaEntryTax(
+      { amount: -500, type: "social-security-payment", description: "SEGURIDAD SOCIAL" },
+      {},
+    );
+    expect(ss.vatProfile).toBe("exempt_0");
+    expect(ss.vatAmountEur).toBe(0);
+
+    const salary = computeBbvaEntryTax(
+      { amount: -1500, type: "salary-payment", description: "NOMINA MARZO" },
+      {},
+    );
+    expect(salary.vatProfile).toBe("exempt_0");
+    expect(salary.vatAmountEur).toBe(0);
+
+    // Built-in ISP rule for Meta/Google
+    const meta = computeBbvaEntryTax(
+      { amount: -250, type: "credit-card-payment", description: "PA CON TARJETA FACEBK *ADS" },
+      {},
+    );
+    expect(meta.vatProfile).toBe("intra_eu_isp");
+    expect(meta.vatSource).toBe("rule");
+    expect(meta.vatAmountEur).toBe(0);
+
+    // Built-in rent rule for landlord Nieves Padilla (1173 = 1150 base + 241.50 IVA - 218.50 IRPF)
+    const nievesRent = computeBbvaEntryTax(
+      { amount: -1173, type: "wire-payment", description: "TRANSFERENCIAS,Nieves Padilla" },
+      {},
+    );
+    expect(nievesRent.vatProfile).toBe("rent_21_irpf_19");
+    expect(nievesRent.vatSource).toBe("rule");
+    expect(nievesRent.vatBaseEur).toBe(1150);
+    expect(nievesRent.vatAmountEur).toBe(241.5);
+    expect(nievesRent.irpfAmountEur).toBe(218.5);
+
+    // User rule beats built-in rule
+    const userRules: AdminVatRule[] = [
+      {
+        id: "r1",
+        pattern: "GESTORIA",
+        vatProfile: "professional_21_irpf_15",
+        label: "Gestoría",
+        isBuiltin: false,
+        priority: 10,
+      },
+    ];
+    const gestoria = computeBbvaEntryTax(
+      { amount: -106, type: "direct-bank-payment", description: "RECIBO GESTORIA GENERAL" },
+      {},
+      userRules,
+    );
+    expect(gestoria.vatProfile).toBe("professional_21_irpf_15");
+    expect(gestoria.vatSource).toBe("rule");
+    expect(gestoria.vatBaseEur).toBe(100);
+    expect(gestoria.vatAmountEur).toBe(21);
+    expect(gestoria.irpfAmountEur).toBe(15);
+
+    // Manual override beats rules
+    const manual = computeBbvaEntryTax(
+      { amount: -110, type: "credit-card-payment", description: "RESTAURANTE" },
+      { manualVatProfile: "reduced_10", reconciled: true },
+      userRules,
+    );
+    expect(manual.vatSource).toBe("manual");
+    expect(manual.vatAmountEur).toBe(10);
+
+    // Custom exact VAT beats profile calculation (e.g. mixed-rate invoice)
+    const custom = computeBbvaEntryTax(
+      { amount: -150, type: "credit-card-payment", description: "CARREFOUR MIXTO" },
+      { manualVatProfile: "standard_21", customBaseEur: 132, customVatEur: 18 },
+    );
+    expect(custom.vatSource).toBe("manual");
+    expect(custom.vatBaseEur).toBe(132);
+    expect(custom.vatAmountEur).toBe(18);
+
+    // Linked invoice beats everything
+    const invoiced = computeBbvaEntryTax(
+      { amount: -121, type: "wire-payment", description: "PROVEEDOR X" },
+      { manualVatProfile: "exempt_0" },
+      userRules,
+      { id: "inv-1", vatProfile: "standard_21", baseEur: 100, vatEur: 21, irpfEur: 0 },
+    );
+    expect(invoiced.vatSource).toBe("invoice");
+    expect(invoiced.reconciled).toBe(true);
+    expect(invoiced.vatAmountEur).toBe(21);
+  });
+
+  it("computes full Modelo 303 summary including carry-over credit, ISP, IRPF info, and coverage", () => {
+    const bbvaEntries: AdminBbvaEntry[] = [
+      {
+        id: "b1",
+        date: 1,
+        description: "LIQUIDACION REMESA DE COMERCIOS",
+        amount: 1200,
+        type: "pos-deposit",
+        user: null,
+        ...computeBbvaEntryTax(
+          { amount: 1200, type: "pos-deposit", description: "LIQUIDACION REMESA DE COMERCIOS" },
+          {},
+        ),
+      },
+      {
+        id: "b2",
+        date: 2,
+        description: "ALQUILER LOCAL SALITRE",
+        amount: -1020,
+        type: "wire-payment",
+        user: null,
+        ...computeBbvaEntryTax(
+          { amount: -1020, type: "wire-payment", description: "ALQUILER LOCAL SALITRE" },
+          {},
+        ),
+      },
+      {
+        id: "b3",
+        date: 3,
+        description: "PA CON TARJETA PROVEEDOR COSMETICA",
+        amount: -121,
+        type: "credit-card-payment",
+        user: null,
+        ...computeBbvaEntryTax(
+          { amount: -121, type: "credit-card-payment", description: "PA CON TARJETA PROVEEDOR COSMETICA" },
+          {},
+        ),
+      },
+      {
+        id: "b4",
+        date: 4,
+        description: "SEGURIDAD SOCIAL",
+        amount: -800,
+        type: "social-security-payment",
+        user: null,
+        ...computeBbvaEntryTax(
+          { amount: -800, type: "social-security-payment", description: "SEGURIDAD SOCIAL" },
+          {},
+        ),
+      },
+      {
+        id: "b5",
+        date: 5,
+        description: "PA CON TARJETA FACEBK ADS",
+        amount: -200,
+        type: "credit-card-payment",
+        user: null,
+        ...computeBbvaEntryTax(
+          { amount: -200, type: "credit-card-payment", description: "PA CON TARJETA FACEBK ADS" },
+          {},
+        ),
+      },
+    ];
+
+    const summary = computeQuarterVatSummary({
+      revenueRows: [{ amount: 1210 }, { amount: 121 }], // Total 1331 -> Base 1100, IVA 231
+      bbvaEntries,
+      cashCardEur: 1210,
+      carryOverCreditEur: 50,
+    });
+
+    expect(summary.repercutido).toEqual({
+      grossEur: 1331,
+      baseEur: 1100,
+      vatEur: 231,
+      refundsEur: 0,
+    });
+    // Soportado: rent (210 verified via rule) + supplier (21 estimated) = 231. SS=0, Meta ISP=0.
+    expect(summary.soportado.totalVatEur).toBe(231);
+    expect(summary.soportado.verifiedVatEur).toBe(210);
+    expect(summary.soportado.estimatedVatEur).toBe(21);
+    expect(summary.intraEuIsp).toEqual({ count: 1, baseEur: 200, vatEur: 42 });
+    expect(summary.withholdingsInfo.rentIrpf115Eur).toBe(190);
+    // Net: 231 - 231 - 50 = -50 (credit / a compensar)
+    expect(summary.netVatPayableEur).toBe(-50);
+    expect(summary.isCredit).toBe(true);
+    // Coverage: 3 operational expenses (b2 rule, b3 default, b5 rule) -> 2/3 verified = 66.67%
+    expect(summary.coverage.totalExpensesCount).toBe(3);
+    expect(summary.coverage.verifiedCount).toBe(2);
+    expect(summary.coverage.estimatedCount).toBe(1);
+    expect(summary.coverage.coveragePct).toBe(66.67);
+    // Reconciliation check: cashCard 1210 vs BBVA POS 1200 -> diff 10
+    expect(summary.reconciliationCheck).toEqual({
+      cashCardEur: 1210,
+      bbvaPosAndStripeEur: 1200,
+      diffEur: 10,
+    });
+  });
+});

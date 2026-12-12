@@ -122,6 +122,66 @@ describe("bbvaParser", () => {
     ).toBe("generic-payment");
   });
 
+  it("detects employee salary transfers by worker fullName without matching suppliers", () => {
+    const context = {
+      workerFullNames: [
+        "Piedad del Rio Mapelli",
+        "Nieves Padilla",
+        "Elena Amador",
+        "Carmen Maria Vela",
+        "María Luque",
+        "Virginia Fernandez",
+        "Michele Bermudez",
+      ],
+    };
+
+    // Early April transfer to employee -> salary-payment shifted to end of March
+    const piedad = classifyBbvaEntry(
+      {
+        date: new Date(2026, 3, 6).getTime(),
+        description: "TRANSFERENCIAS,PIEDAD DEL RIO MAPELLI",
+        amount: -1042.4,
+      },
+      context,
+    );
+    expect(piedad.type).toBe("salary-payment");
+    expect(new Date(piedad.date).getMonth()).toBe(2); // March
+
+    // Late April transfer to employee -> salary-payment stays in April
+    const luque = classifyBbvaEntry(
+      {
+        date: new Date(2026, 3, 24).getTime(),
+        description: "TRANSFERENCIAS,María Luque",
+        amount: -1341.11,
+      },
+      context,
+    );
+    expect(luque.type).toBe("salary-payment");
+    expect(new Date(luque.date).getMonth()).toBe(3); // April
+
+    // Supplier transfer must stay wire-payment
+    const siberian = classifyBbvaEntry(
+      {
+        date: new Date(2026, 3, 13).getTime(),
+        description: "TRANSFERENCIAS,Siberian",
+        amount: -204.77,
+      },
+      context,
+    );
+    expect(siberian.type).toBe("wire-payment");
+
+    // Landlord (Nieves Padilla) must stay wire-payment (rent), never salary-payment
+    const nieves = classifyBbvaEntry(
+      {
+        date: new Date(2026, 3, 8).getTime(),
+        description: "TRANSFERENCIAS,Nieves Padilla",
+        amount: -1173,
+      },
+      context,
+    );
+    expect(nieves.type).toBe("wire-payment");
+  });
+
   it("parses multi-line BBVA CSV buffers including commas in descriptions and skips invalid rows", () => {
     const csv = [
       "F.Valor,Fecha,Concepto,Movimiento,Extra,Importe,Divisa,Saldo",

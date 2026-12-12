@@ -5,9 +5,32 @@ import type {
   AdminQuarterComparisonResponse,
   AdminQuarterPreviewResponse,
 } from "@in-and-out/domain";
+import { createMemoryHistory, MemoryRouter, Route } from "@solidjs/router";
 import { render } from "vitest-browser-solid";
 import { describe, expect, it, vi } from "vitest";
 import { TrimestresPage } from "./TrimestresPage";
+
+function renderTrimestresPage(adminClient: AdminApiClient, initialUrl = "/trimestres") {
+  const history = createMemoryHistory();
+  history.set({ value: initialUrl });
+  return {
+    history,
+    ...render(() => (
+      <MemoryRouter history={history}>
+        <Route
+          path="*"
+          component={() => (
+            <TrimestresPage
+              adminClient={adminClient}
+              apiBaseUrl="http://localhost:4000"
+              getBearerToken={() => "test-token"}
+            />
+          )}
+        />
+      </MemoryRouter>
+    )),
+  };
+}
 
 const DEFAULT_BENEFITS: AdminBenefitsResponse = {
   centers: [
@@ -86,21 +109,126 @@ const DEFAULT_PREVIEW: AdminQuarterPreviewResponse = {
     socialSecurityEur: 300,
     salariesEur: 1000,
     taxesEur: 150,
-    deductibleOutputsEur: 530,
+    deductibleOutputsEur: 242,
   },
-  vatSubjectEur: 100,
-  vatPayableEur: 21,
+  vatSubjectEur: 320.66,
+  vatPayableEur: 67.34,
+  vatSummary: {
+    repercutido: {
+      grossEur: 630,
+      baseEur: 520.66,
+      vatEur: 109.34,
+      refundsEur: 0,
+    },
+    soportado: {
+      totalGrossEur: 242,
+      totalBaseEur: 200,
+      totalVatEur: 42,
+      verifiedVatEur: 42,
+      estimatedVatEur: 0,
+      byProfile: [
+        {
+          profile: "standard_21",
+          count: 1,
+          grossEur: 242,
+          baseEur: 200,
+          vatEur: 42,
+          irpfEur: 0,
+        },
+      ],
+    },
+    intraEuIsp: {
+      count: 0,
+      baseEur: 0,
+      vatEur: 0,
+    },
+    carryOverCreditEur: 0,
+    netVatPayableEur: 67.34,
+    isCredit: false,
+    coverage: {
+      totalExpensesCount: 1,
+      verifiedCount: 1,
+      invoiceLinkedCount: 0,
+      ruleMatchedCount: 0,
+      estimatedCount: 0,
+      coveragePct: 100,
+    },
+    withholdingsInfo: {
+      rentIrpf115Eur: 190,
+      professionalIrpf111Eur: 0,
+    },
+    reconciliationCheck: {
+      cashCardEur: 500,
+      bbvaPosAndStripeEur: 500,
+      diffEur: 0,
+    },
+  },
 };
+
+function makeBbvaFixture(
+  partial: Pick<AdminBbvaEntry, "id" | "date" | "description" | "amount" | "type"> &
+    Partial<AdminBbvaEntry>,
+): AdminBbvaEntry {
+  return {
+    user: null,
+    reconciled: false,
+    vatProfile: partial.amount < 0 ? "standard_21" : "exempt_0",
+    vatSource: "default",
+    vatBaseEur: partial.amount < 0 ? Math.round((Math.abs(partial.amount) / 1.21) * 100) / 100 : 0,
+    vatAmountEur:
+      partial.amount < 0
+        ? Math.round((Math.abs(partial.amount) - Math.abs(partial.amount) / 1.21) * 100) / 100
+        : 0,
+    irpfAmountEur: 0,
+    customBaseEur: null,
+    customVatEur: null,
+    supplierNote: null,
+    matchedRuleId: null,
+    linkedInvoiceId: null,
+    ...partial,
+  };
+}
 
 function createMockAdminClient(
   entries: AdminBbvaEntry[],
   preview: AdminQuarterPreviewResponse = DEFAULT_PREVIEW,
 ) {
-  const bbvaListQuery = vi.fn(async () => ({ items: entries }));
+  let currentEntries = [...entries];
+  const bbvaListQuery = vi.fn(async () => ({ items: currentEntries }));
   const quarterPreviewQuery = vi.fn(async () => preview);
   const generateBillsMutate = vi.fn(async () => ({ updatedEntries: 2, generatedBills: 2 }));
   const benefitsPreviewQuery = vi.fn(async () => DEFAULT_BENEFITS);
   const quarterComparisonQuery = vi.fn(async () => DEFAULT_COMPARISON);
+  const updateBbvaTaxMutate = vi.fn(async (input: { id: string; reconciled?: boolean }) => {
+    const existing = currentEntries.find((e) => e.id === input.id)!;
+    const updated: AdminBbvaEntry = {
+      ...existing,
+      reconciled: input.reconciled ?? existing.reconciled,
+    };
+    currentEntries = currentEntries.map((e) => (e.id === updated.id ? updated : e));
+    return updated;
+  });
+  const vatRulesListQuery = vi.fn(async () => ({ rules: [] }));
+  const upsertVatRuleMutate = vi.fn(async () => ({
+    id: "rule-1",
+    pattern: "AMAZON",
+    vatProfile: "standard_21" as const,
+    label: "Amazon",
+    isBuiltin: false,
+    priority: 50,
+  }));
+  const deleteVatRuleMutate = vi.fn(async () => ({ deleted: true }));
+  const reclassifyBbvaMutate = vi.fn(async () => ({
+    scanned: currentEntries.length,
+    updated: 1,
+    detectedSalaries: 1,
+  }));
+  const updateQuarterTaxSettingsMutate = vi.fn(async () => ({
+    quarterKey: "2026-Q2",
+    carryOverVatCreditEur: 25,
+    notes: "",
+  }));
+
   const adminClient = {
     finance: {
       bbvaList: {
@@ -118,6 +246,24 @@ function createMockAdminClient(
       quarterComparison: {
         query: quarterComparisonQuery,
       },
+      updateBbvaTax: {
+        mutate: updateBbvaTaxMutate,
+      },
+      reclassifyBbva: {
+        mutate: reclassifyBbvaMutate,
+      },
+      vatRulesList: {
+        query: vatRulesListQuery,
+      },
+      upsertVatRule: {
+        mutate: upsertVatRuleMutate,
+      },
+      deleteVatRule: {
+        mutate: deleteVatRuleMutate,
+      },
+      updateQuarterTaxSettings: {
+        mutate: updateQuarterTaxSettingsMutate,
+      },
     },
   } as unknown as AdminApiClient;
 
@@ -128,55 +274,53 @@ function createMockAdminClient(
     generateBillsMutate,
     benefitsPreviewQuery,
     quarterComparisonQuery,
+    updateBbvaTaxMutate,
+    vatRulesListQuery,
+    upsertVatRuleMutate,
+    reclassifyBbvaMutate,
+    updateQuarterTaxSettingsMutate,
   };
 }
 
 describe("TrimestresPage (Milestone 1)", () => {
-  it("renders BBVA expenses, supports text/type filtering, multi-quarter selection, and marking", async () => {
+  it("renders BBVA expenses, supports text/type filtering, multi-quarter selection, and persisted marking", async () => {
     const entries: AdminBbvaEntry[] = [
-      {
+      makeBbvaFixture({
         id: "bbva-1",
         date: new Date(2026, 3, 7).getTime(),
         description: "PA CON TARJETA AMAZON SPAIN",
         amount: -89.9,
         type: "credit-card-payment",
-        user: null,
-      },
-      {
+      }),
+      makeBbvaFixture({
         id: "bbva-2",
         date: new Date(2026, 3, 10).getTime(),
         description: "TRANSFERENCIAS PROVEEDOR COSMETICA",
         amount: -320,
         type: "wire-payment",
-        user: null,
-      },
-      {
+      }),
+      makeBbvaFixture({
         id: "bbva-3",
         date: new Date(2026, 3, 12).getTime(),
         description: "PAGO NOMINA ABRIL",
         amount: -1400,
         type: "salary-payment",
-        user: null,
-      },
-      {
+        vatProfile: "exempt_0",
+        vatAmountEur: 0,
+      }),
+      makeBbvaFixture({
         id: "bbva-4",
         date: new Date(2026, 3, 15).getTime(),
         description: "INGRESO EN EFECTIVO SALITRE",
         amount: 500,
         type: "cash-deposit",
-        user: null,
-      },
+      }),
     ];
 
-    const { adminClient, bbvaListQuery } = createMockAdminClient(entries);
+    const { adminClient, bbvaListQuery, updateBbvaTaxMutate, reclassifyBbvaMutate } =
+      createMockAdminClient(entries);
 
-    const screen = render(() => (
-      <TrimestresPage
-        adminClient={adminClient}
-        apiBaseUrl="http://localhost:4000"
-        getBearerToken={() => "test-token"}
-      />
-    ));
+    const screen = renderTrimestresPage(adminClient);
 
     await expect.element(screen.getByRole("heading", { name: "Trimestres y BBVA" })).toBeVisible();
     await expect.element(screen.getByText("1 trimestre · Emisión habilitada")).toBeVisible();
@@ -196,9 +340,17 @@ describe("TrimestresPage (Milestone 1)", () => {
     await expect.element(screen.getByText("PA CON TARJETA AMAZON SPAIN")).toBeVisible();
     await expect.element(screen.getByText("PAGO NOMINA ABRIL")).not.toBeInTheDocument();
 
-    // Marking checkbox updates Marcados badge
+    // Marking checkbox persists via updateBbvaTax and updates Marcados badge
     await screen.getByRole("checkbox").click();
+    expect(updateBbvaTaxMutate).toHaveBeenCalledWith({ id: "bbva-1", reconciled: true });
     await expect.element(screen.getByText("Marcados: 1")).toBeVisible();
+
+    // Clicking Recalcular triggers reclassifyBbva and shows status summary
+    await screen.getByRole("button", { name: "Recalcular" }).click();
+    expect(reclassifyBbvaMutate).toHaveBeenCalledTimes(1);
+    await expect
+      .element(screen.getByText("Recalculados 1 de 4 movimientos (1 detectados como nómina)."))
+      .toBeVisible();
 
     // Selecting a second quarter switches to multi-quarter mode and triggers reload
     const quarterButtons = screen
@@ -212,16 +364,12 @@ describe("TrimestresPage (Milestone 1)", () => {
   it("renders Facturas tab with VAT breakdown and confirms batch bill generation", async () => {
     const { adminClient, generateBillsMutate } = createMockAdminClient([]);
 
-    const screen = render(() => (
-      <TrimestresPage
-        adminClient={adminClient}
-        apiBaseUrl="http://localhost:4000"
-        getBearerToken={() => "test-token"}
-      />
-    ));
+    const screen = renderTrimestresPage(adminClient);
 
     await screen.getByRole("tab", { name: "Facturas" }).click();
     await expect.element(screen.getByText("Salitre")).toBeVisible();
+    await expect.element(screen.getByText("Liquidación IVA (Modelo 303)")).toBeVisible();
+    await expect.element(screen.getByText("Retención IRPF Alquileres (Mod. 115)")).toBeVisible();
     await expect.element(screen.getByText("Facturas pendientes de emitir")).toBeVisible();
 
     await screen.getByRole("button", { name: "Generar facturas" }).click();
@@ -236,13 +384,7 @@ describe("TrimestresPage (Milestone 1)", () => {
   it("renders Beneficios and Compara tabs with interactive filters", async () => {
     const { adminClient, benefitsPreviewQuery, quarterComparisonQuery } = createMockAdminClient([]);
 
-    const screen = render(() => (
-      <TrimestresPage
-        adminClient={adminClient}
-        apiBaseUrl="http://localhost:4000"
-        getBearerToken={() => "test-token"}
-      />
-    ));
+    const screen = renderTrimestresPage(adminClient);
 
     // Beneficios tab
     await screen.getByRole("tab", { name: "Beneficios" }).click();
@@ -260,5 +402,41 @@ describe("TrimestresPage (Milestone 1)", () => {
     expect(quarterComparisonQuery).toHaveBeenLastCalledWith(
       expect.objectContaining({ quarter: 1 }),
     );
+  });
+
+  it("restores and syncs quarter, tab, BBVA types, and VAT filter via URL query params", async () => {
+    const entries: AdminBbvaEntry[] = [
+      makeBbvaFixture({
+        id: "bbva-1",
+        date: new Date(2026, 3, 7).getTime(),
+        description: "PA CON TARJETA AMAZON SPAIN",
+        amount: -89.9,
+        type: "credit-card-payment",
+      }),
+      makeBbvaFixture({
+        id: "bbva-3",
+        date: new Date(2026, 3, 12).getTime(),
+        description: "PAGO NOMINA ABRIL",
+        amount: -1400,
+        type: "salary-payment",
+        vatProfile: "exempt_0",
+        vatAmountEur: 0,
+      }),
+    ];
+
+    const { adminClient } = createMockAdminClient(entries);
+    const screen = renderTrimestresPage(
+      adminClient,
+      "/trimestres?tab=facturas&types=salary-payment&vat=zero",
+    );
+
+    // Restores tab=facturas and types=salary-payment&vat=zero from URL
+    await expect.element(screen.getByText("Liquidación IVA (Modelo 303)")).toBeVisible();
+    await expect.element(screen.getByText("PAGO NOMINA ABRIL")).toBeVisible();
+    await expect.element(screen.getByText("PA CON TARJETA AMAZON SPAIN")).not.toBeInTheDocument();
+
+    // Switching tab updates URL query string
+    await screen.getByRole("tab", { name: "Beneficios" }).click();
+    expect(screen.history.get()).toContain("tab=beneficios");
   });
 });
