@@ -43,6 +43,28 @@ export const BBVA_VAT_SOURCES = ["invoice", "manual", "rule", "default"] as cons
 export const bbvaVatSourceSchema = z.enum(BBVA_VAT_SOURCES);
 export type BbvaVatSource = z.infer<typeof bbvaVatSourceSchema>;
 
+export const BBVA_EXPENSE_CATEGORIES = [
+  "personal",
+  "alquiler",
+  "suministros",
+  "proveedores_estetica",
+  "marketing",
+  "software_it",
+  "asesoria_servicios",
+  "seguros_banca",
+  "impuestos",
+  "equipamiento",
+  "viajes_personal",
+  "otros",
+] as const;
+
+export const bbvaExpenseCategorySchema = z.enum(BBVA_EXPENSE_CATEGORIES);
+export type BbvaExpenseCategory = z.infer<typeof bbvaExpenseCategorySchema>;
+
+export const BBVA_EXPENSE_CATEGORY_SOURCES = ["manual", "rule", "default"] as const;
+export const bbvaExpenseCategorySourceSchema = z.enum(BBVA_EXPENSE_CATEGORY_SOURCES);
+export type BbvaExpenseCategorySource = z.infer<typeof bbvaExpenseCategorySourceSchema>;
+
 export const quarterKeySchema = z.string().regex(/^\d{4}-Q[1-4]$/, "Invalid quarter key (YYYY-Q1..Q4)");
 export type QuarterKey = z.infer<typeof quarterKeySchema>;
 
@@ -85,6 +107,9 @@ export const adminBbvaEntrySchema = z.object({
   supplierNote: z.string().nullable().default(null),
   matchedRuleId: z.string().nullable().default(null),
   linkedInvoiceId: z.string().nullable().default(null),
+  expenseCategory: bbvaExpenseCategorySchema.default("otros"),
+  expenseCategorySource: bbvaExpenseCategorySourceSchema.default("default"),
+  supplierName: z.string().default(""),
 });
 export type AdminBbvaEntry = z.infer<typeof adminBbvaEntrySchema>;
 
@@ -96,6 +121,8 @@ export const adminUpdateBbvaEntryTaxInputSchema = z.object({
   customBaseEur: z.number().nonnegative().nullable().optional(),
   customVatEur: z.number().nonnegative().nullable().optional(),
   supplierNote: z.string().trim().max(240).nullable().optional(),
+  expenseCategory: bbvaExpenseCategorySchema.nullable().optional(),
+  supplierName: z.string().trim().max(120).nullable().optional(),
   resetToAuto: z.boolean().optional(),
 });
 export type AdminUpdateBbvaEntryTaxInput = z.infer<typeof adminUpdateBbvaEntryTaxInputSchema>;
@@ -111,6 +138,7 @@ export const adminVatRuleSchema = z.object({
   id: z.string().min(1),
   pattern: z.string().trim().min(2).max(500),
   vatProfile: bbvaVatProfileSchema,
+  expenseCategory: bbvaExpenseCategorySchema.nullable().default(null),
   label: z.string().trim().max(120).default(""),
   isBuiltin: z.boolean().default(false),
   priority: z.number().int().default(100),
@@ -126,6 +154,7 @@ export const adminUpsertVatRuleInputSchema = z.object({
   id: z.string().min(1).optional(),
   pattern: z.string().trim().min(2).max(500),
   vatProfile: bbvaVatProfileSchema,
+  expenseCategory: bbvaExpenseCategorySchema.nullable().optional(),
   label: z.string().trim().max(120).optional(),
   priority: z.number().int().min(1).max(1000).optional(),
 });

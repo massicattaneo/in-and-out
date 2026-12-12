@@ -1,6 +1,7 @@
 import {
   formatEur as formatDomainEur,
   type BbvaEntryType,
+  type BbvaExpenseCategory,
   type BbvaVatProfile,
   type BbvaVatSource,
 } from "@in-and-out/domain";
@@ -216,5 +217,83 @@ export const VAT_SOURCE_META: Record<BbvaVatSource, { label: string; badgeClass:
   default: {
     label: "Estimado",
     badgeClass: "bg-amber-50 text-amber-800",
+  },
+};
+
+export const EXPENSE_CATEGORY_META: Record<
+  BbvaExpenseCategory,
+  { label: string; shortLabel: string; badgeClass: string; barClass: string }
+> = {
+  personal: {
+    label: "Personal y Nóminas",
+    shortLabel: "Personal",
+    badgeClass: "bg-amber-50 text-amber-900 border-amber-200",
+    barClass: "bg-amber-500",
+  },
+  alquiler: {
+    label: "Alquiler y Locales",
+    shortLabel: "Alquiler",
+    badgeClass: "bg-violet-50 text-violet-900 border-violet-200",
+    barClass: "bg-violet-500",
+  },
+  proveedores_estetica: {
+    label: "Productos y Cosmética",
+    shortLabel: "Productos",
+    badgeClass: "bg-emerald-50 text-emerald-900 border-emerald-200",
+    barClass: "bg-emerald-500",
+  },
+  suministros: {
+    label: "Suministros (Luz, Agua, Tel.)",
+    shortLabel: "Suministros",
+    badgeClass: "bg-sky-50 text-sky-900 border-sky-200",
+    barClass: "bg-sky-500",
+  },
+  marketing: {
+    label: "Marketing y Publicidad",
+    shortLabel: "Marketing",
+    badgeClass: "bg-pink-50 text-pink-900 border-pink-200",
+    barClass: "bg-pink-500",
+  },
+  software_it: {
+    label: "Software y Tecnología",
+    shortLabel: "Software/IT",
+    badgeClass: "bg-indigo-50 text-indigo-900 border-indigo-200",
+    barClass: "bg-indigo-500",
+  },
+  asesoria_servicios: {
+    label: "Asesoría y Servicios",
+    shortLabel: "Servicios",
+    badgeClass: "bg-teal-50 text-teal-900 border-teal-200",
+    barClass: "bg-teal-500",
+  },
+  seguros_banca: {
+    label: "Seguros y Banca",
+    shortLabel: "Seguros/Banca",
+    badgeClass: "bg-slate-100 text-slate-800 border-slate-200",
+    barClass: "bg-slate-500",
+  },
+  impuestos: {
+    label: "Impuestos y Tributos",
+    shortLabel: "Impuestos",
+    badgeClass: "bg-rose-50 text-rose-900 border-rose-200",
+    barClass: "bg-rose-500",
+  },
+  equipamiento: {
+    label: "Equipamiento y Local",
+    shortLabel: "Equipamiento",
+    badgeClass: "bg-cyan-50 text-cyan-900 border-cyan-200",
+    barClass: "bg-cyan-500",
+  },
+  viajes_personal: {
+    label: "Viajes, Ocio y Compras tarjeta",
+    shortLabel: "Viajes / Ocio",
+    badgeClass: "bg-orange-50 text-orange-900 border-orange-200",
+    barClass: "bg-orange-400",
+  },
+  otros: {
+    label: "Otros / Sin clasificar",
+    shortLabel: "Sin clasificar",
+    badgeClass: "bg-stone-100 text-stone-600 border-stone-200",
+    barClass: "bg-stone-400",
   },
 };

@@ -2,21 +2,26 @@ import type { AdminApiClient } from "@in-and-out/api-client";
 import {
   BBVA_DEFAULT_EXPENSE_TYPES,
   BBVA_ENTRY_TYPES,
+  BBVA_EXPENSE_CATEGORIES,
   BBVA_VAT_PROFILES,
   type AdminBbvaEntry,
   type BbvaEntryType,
+  type BbvaExpenseCategory,
   type BbvaVatProfile,
 } from "@in-and-out/domain";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import {
   BBVA_TYPE_META,
+  EXPENSE_CATEGORY_META,
   formatEuro,
   formatLongDateEs,
   VAT_PROFILE_META,
   VAT_SOURCE_META,
 } from "./quarterUtils";
 
+export type BbvaPanelViewMode = "iva" | "gastos";
 export type VatStatusFilter = "all" | "estimated" | "verified" | "zero";
+export type ExpenseCategoryFilter = "all" | "unclassified" | BbvaExpenseCategory;
 
 export interface BbvaExpensesPanelProps {
   adminClient: AdminApiClient;
@@ -28,12 +33,18 @@ export interface BbvaExpensesPanelProps {
   toMs: number;
   apiBaseUrl: string;
   getBearerToken: () => string | null;
+  /** Controlled view mode from URL (`iva` vs `gastos`). */
+  viewMode: BbvaPanelViewMode;
+  onViewModeChange: (mode: BbvaPanelViewMode) => void;
   /** Controlled BBVA type filter from URL (`null` = use smart defaults). */
   selectedTypes: readonly BbvaEntryType[] | null;
   onSelectedTypesChange: (types: BbvaEntryType[]) => void;
   /** Controlled VAT status filter from URL. */
   vatFilter: VatStatusFilter;
   onVatFilterChange: (filter: VatStatusFilter) => void;
+  /** Controlled expense category filter from URL. */
+  categoryFilter: ExpenseCategoryFilter;
+  onCategoryFilterChange: (filter: ExpenseCategoryFilter) => void;
   onEntryUpdated: (updated: AdminBbvaEntry) => void;
   onReclassified: () => void;
   onOpenRulesModal: (initialPattern?: string) => void;
@@ -57,10 +68,12 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
   const [reclassifying, setReclassifying] = createSignal(false);
   const [reclassifyNotice, setReclassifyNotice] = createSignal<string | null>(null);
 
-  // Inline VAT & Type editor state
+  // Inline VAT, Type & Expense Category editor state
   const [editingId, setEditingId] = createSignal<string | null>(null);
   const [draftType, setDraftType] = createSignal<BbvaEntryType>("generic-payment");
   const [draftProfile, setDraftProfile] = createSignal<BbvaVatProfile>("standard_21");
+  const [draftCategory, setDraftCategory] = createSignal<BbvaExpenseCategory>("otros");
+  const [draftSupplierName, setDraftSupplierName] = createSignal("");
   const [draftCustomBase, setDraftCustomBase] = createSignal("");
   const [draftCustomVat, setDraftCustomVat] = createSignal("");
   const [draftNote, setDraftNote] = createSignal("");
@@ -89,30 +102,58 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
     return negativeEntries().filter((item) => types.includes(item.type));
   });
 
+  const availableCategories = createMemo<BbvaExpenseCategory[]>(() => {
+    const seen = new Set<BbvaExpenseCategory>();
+    for (const item of entriesBySelectedTypes()) {
+      if (item.expenseCategory !== "otros") {
+        seen.add(item.expenseCategory);
+      }
+    }
+    return BBVA_EXPENSE_CATEGORIES.filter((cat) => seen.has(cat));
+  });
+
   const filteredEntries = createMemo(() => {
     const q = searchText().trim().toLowerCase();
+    const isIvaView = props.viewMode === "iva";
     const vf = props.vatFilter;
+    const cf = props.categoryFilter;
+
     return entriesBySelectedTypes().filter((item) => {
-      if (vf === "estimated" && !(item.vatSource === "default" && !item.reconciled)) {
-        return false;
+      if (isIvaView) {
+        if (vf === "estimated" && !(item.vatSource === "default" && !item.reconciled)) {
+          return false;
+        }
+        if (vf === "verified" && !(item.vatSource !== "default" || item.reconciled)) {
+          return false;
+        }
+        if (
+          vf === "zero" &&
+          item.vatProfile !== "exempt_0" &&
+          item.vatProfile !== "intra_eu_isp" &&
+          item.vatProfile !== "non_deductible"
+        ) {
+          return false;
+        }
+      } else {
+        if (
+          cf === "unclassified" &&
+          !(item.expenseCategory === "otros" && item.expenseCategorySource === "default")
+        ) {
+          return false;
+        }
+        if (cf !== "all" && cf !== "unclassified" && item.expenseCategory !== cf) {
+          return false;
+        }
       }
-      if (vf === "verified" && !(item.vatSource !== "default" || item.reconciled)) {
-        return false;
-      }
-      if (
-        vf === "zero" &&
-        item.vatProfile !== "exempt_0" &&
-        item.vatProfile !== "intra_eu_isp" &&
-        item.vatProfile !== "non_deductible"
-      ) {
-        return false;
-      }
+
       if (!q) return true;
       return (
         item.description.toLowerCase().includes(q) ||
+        item.supplierName.toLowerCase().includes(q) ||
         item.amount.toString().includes(q) ||
         BBVA_TYPE_META[item.type].label.toLowerCase().includes(q) ||
         VAT_PROFILE_META[item.vatProfile].label.toLowerCase().includes(q) ||
+        EXPENSE_CATEGORY_META[item.expenseCategory].label.toLowerCase().includes(q) ||
         (item.supplierNote ?? "").toLowerCase().includes(q)
       );
     });
@@ -175,6 +216,8 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
     setEditingId(entry.id);
     setDraftType(entry.type);
     setDraftProfile(entry.vatProfile);
+    setDraftCategory(entry.expenseCategory);
+    setDraftSupplierName(entry.supplierName);
     setDraftCustomBase(entry.customBaseEur !== null ? String(entry.customBaseEur) : "");
     setDraftCustomVat(entry.customVatEur !== null ? String(entry.customVatEur) : "");
     setDraftNote(entry.supplierNote ?? "");
@@ -195,7 +238,15 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
       const updated = await props.adminClient.finance.updateBbvaTax.mutate({
         id: entry.id,
         ...(draftType() !== entry.type ? { type: draftType() } : {}),
-        vatProfile: draftProfile(),
+        ...(draftProfile() !== entry.vatProfile || parsedVat !== null
+          ? { vatProfile: draftProfile() }
+          : {}),
+        ...(draftCategory() !== entry.expenseCategory
+          ? { expenseCategory: draftCategory() }
+          : {}),
+        ...(draftSupplierName().trim() !== entry.supplierName
+          ? { supplierName: draftSupplierName().trim() || null }
+          : {}),
         customBaseEur: parsedBase !== null && Number.isFinite(parsedBase) ? parsedBase : null,
         customVatEur: parsedVat !== null && Number.isFinite(parsedVat) ? parsedVat : null,
         supplierNote: draftNote().trim() || null,
@@ -205,7 +256,7 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
       setEditingId(null);
     } catch (err) {
       setActionError(
-        err instanceof Error ? err.message : "No se pudo guardar la clasificación de IVA.",
+        err instanceof Error ? err.message : "No se pudo guardar la clasificación del gasto.",
       );
     } finally {
       setSavingId(null);
@@ -306,10 +357,47 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
     <section class="flex flex-col rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 class="text-base font-semibold text-stone-900">Gastos BBVA y clasificación IVA</h2>
-          <p class="text-xs text-stone-500">
-            Marca los gastos conciliados o haz clic en el perfil IVA para ajustar tipo, retención o
-            cuota exacta.
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-base font-semibold text-stone-900">
+              {props.viewMode === "iva"
+                ? "Gastos BBVA y clasificación IVA"
+                : "Gastos BBVA por tipo y proveedor"}
+            </h2>
+            <div
+              class="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-0.5"
+              role="group"
+              aria-label="Modo de clasificación BBVA"
+            >
+              <button
+                type="button"
+                aria-pressed={props.viewMode === "iva"}
+                onClick={() => props.onViewModeChange("iva")}
+                class={`cursor-pointer rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
+                  props.viewMode === "iva"
+                    ? "bg-white text-stone-900 shadow-2xs"
+                    : "text-stone-500 hover:text-stone-800"
+                }`}
+              >
+                Vista IVA
+              </button>
+              <button
+                type="button"
+                aria-pressed={props.viewMode === "gastos"}
+                onClick={() => props.onViewModeChange("gastos")}
+                class={`cursor-pointer rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
+                  props.viewMode === "gastos"
+                    ? "bg-white text-stone-900 shadow-2xs"
+                    : "text-stone-500 hover:text-stone-800"
+                }`}
+              >
+                Vista Gastos
+              </button>
+            </div>
+          </div>
+          <p class="mt-0.5 text-xs text-stone-500">
+            {props.viewMode === "iva"
+              ? "Marca los gastos conciliados o haz clic en el perfil IVA para ajustar tipo, retención o cuota exacta."
+              : "Clasifica cada gasto por categoría y proveedor para saber exactamente dónde va el dinero."}
           </p>
         </div>
 
@@ -398,33 +486,85 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
           </div>
         </Show>
 
-        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Estado IVA">
-          <For
-            each={
-              [
-                { id: "all", label: "Todos" },
-                { id: "estimated", label: "Por revisar (Estimados)" },
-                { id: "verified", label: "Verificados / Regla" },
-                { id: "zero", label: "Sin IVA (0% / ISP)" },
-              ] as const
-            }
-          >
-            {(item) => (
+        <Show
+          when={props.viewMode === "iva"}
+          fallback={
+            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Tipo de gasto">
               <button
                 type="button"
-                aria-pressed={props.vatFilter === item.id}
-                onClick={() => props.onVatFilterChange(item.id)}
+                aria-pressed={props.categoryFilter === "all"}
+                onClick={() => props.onCategoryFilterChange("all")}
                 class={`cursor-pointer rounded-lg px-2 py-1 text-[11px] font-medium transition ${
-                  props.vatFilter === item.id
+                  props.categoryFilter === "all"
                     ? "bg-[#56ab29]/15 text-[#3d7c1c]"
                     : "text-stone-500 hover:bg-stone-100 hover:text-stone-800"
                 }`}
               >
-                {item.label}
+                Todas
               </button>
-            )}
-          </For>
-        </div>
+              <button
+                type="button"
+                aria-pressed={props.categoryFilter === "unclassified"}
+                onClick={() => props.onCategoryFilterChange("unclassified")}
+                class={`cursor-pointer rounded-lg px-2 py-1 text-[11px] font-medium transition ${
+                  props.categoryFilter === "unclassified"
+                    ? "bg-amber-100 text-amber-900"
+                    : "text-stone-500 hover:bg-stone-100 hover:text-stone-800"
+                }`}
+              >
+                Sin clasificar
+              </button>
+              <For each={availableCategories()}>
+                {(cat) => {
+                  const meta = () => EXPENSE_CATEGORY_META[cat];
+                  const active = () => props.categoryFilter === cat;
+                  return (
+                    <button
+                      type="button"
+                      aria-pressed={active()}
+                      onClick={() => props.onCategoryFilterChange(cat)}
+                      class={`cursor-pointer rounded-lg border px-2 py-0.5 text-[11px] font-medium transition ${
+                        active()
+                          ? meta().badgeClass
+                          : "border-transparent text-stone-500 hover:bg-stone-100 hover:text-stone-800"
+                      }`}
+                    >
+                      {meta().shortLabel}
+                    </button>
+                  );
+                }}
+              </For>
+            </div>
+          }
+        >
+          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Estado IVA">
+            <For
+              each={
+                [
+                  { id: "all", label: "Todos" },
+                  { id: "estimated", label: "Por revisar (Estimados)" },
+                  { id: "verified", label: "Verificados / Regla" },
+                  { id: "zero", label: "Sin IVA (0% / ISP)" },
+                ] as const
+              }
+            >
+              {(item) => (
+                <button
+                  type="button"
+                  aria-pressed={props.vatFilter === item.id}
+                  onClick={() => props.onVatFilterChange(item.id)}
+                  class={`cursor-pointer rounded-lg px-2 py-1 text-[11px] font-medium transition ${
+                    props.vatFilter === item.id
+                      ? "bg-[#56ab29]/15 text-[#3d7c1c]"
+                      : "text-stone-500 hover:bg-stone-100 hover:text-stone-800"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
       </div>
 
       <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-y border-stone-200 py-2 text-xs">
@@ -481,6 +621,7 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
                 const meta = () => BBVA_TYPE_META[entry.type];
                 const vatMeta = () => VAT_PROFILE_META[entry.vatProfile];
                 const sourceMeta = () => VAT_SOURCE_META[entry.vatSource];
+                const catMeta = () => EXPENSE_CATEGORY_META[entry.expenseCategory];
                 const isEditing = () => editingId() === entry.id;
                 const isBusy = () => savingId() === entry.id;
 
@@ -510,38 +651,64 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
                             >
                               {meta().label}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => openEditor(entry)}
-                              title="Cambiar perfil IVA de este gasto"
-                              class={`cursor-pointer rounded-md border px-1.5 py-0.5 text-[10px] font-semibold transition hover:opacity-80 ${vatMeta().badgeClass}`}
+                            <Show
+                              when={props.viewMode === "iva"}
+                              fallback={
+                                <button
+                                  type="button"
+                                  onClick={() => openEditor(entry)}
+                                  title="Cambiar tipo de gasto y proveedor"
+                                  class={`cursor-pointer rounded-md border px-1.5 py-0.5 text-[10px] font-semibold transition hover:opacity-80 ${catMeta().badgeClass}`}
+                                >
+                                  {catMeta().shortLabel}
+                                </button>
+                              }
                             >
-                              {vatMeta().shortLabel}
-                            </button>
-                            <span
-                              class={`rounded px-1.5 py-0.5 text-[10px] font-medium ${sourceMeta().badgeClass}`}
-                            >
-                              {sourceMeta().label}
-                            </span>
+                              <button
+                                type="button"
+                                onClick={() => openEditor(entry)}
+                                title="Cambiar perfil IVA de este gasto"
+                                class={`cursor-pointer rounded-md border px-1.5 py-0.5 text-[10px] font-semibold transition hover:opacity-80 ${vatMeta().badgeClass}`}
+                              >
+                                {vatMeta().shortLabel}
+                              </button>
+                              <span
+                                class={`rounded px-1.5 py-0.5 text-[10px] font-medium ${sourceMeta().badgeClass}`}
+                              >
+                                {sourceMeta().label}
+                              </span>
+                            </Show>
                           </div>
                           <div class="text-right">
                             <span class="text-xs font-semibold text-stone-900 tabular-nums">
                               {formatEuro(entry.amount)}
                             </span>
-                            <span class="ml-2 text-[11px] font-medium text-[#3d7c1c] tabular-nums">
-                              IVA {formatEuro(entry.vatAmountEur)}
-                            </span>
-                            <Show when={entry.irpfAmountEur > 0}>
-                              <span class="ml-1.5 text-[10px] font-medium text-violet-700 tabular-nums">
-                                IRPF {formatEuro(entry.irpfAmountEur)}
+                            <Show when={props.viewMode === "iva"}>
+                              <span class="ml-2 text-[11px] font-medium text-[#3d7c1c] tabular-nums">
+                                IVA {formatEuro(entry.vatAmountEur)}
                               </span>
+                              <Show when={entry.irpfAmountEur > 0}>
+                                <span class="ml-1.5 text-[10px] font-medium text-violet-700 tabular-nums">
+                                  IRPF {formatEuro(entry.irpfAmountEur)}
+                                </span>
+                              </Show>
                             </Show>
                           </div>
                         </div>
 
-                        <p class="mt-1 truncate text-xs text-stone-500" title={entry.description}>
-                          {entry.description}
-                        </p>
+                        <Show
+                          when={props.viewMode === "gastos" && entry.supplierName}
+                          fallback={
+                            <p class="mt-1 truncate text-xs text-stone-500" title={entry.description}>
+                              {entry.description}
+                            </p>
+                          }
+                        >
+                          <p class="mt-1 truncate text-xs font-medium text-stone-800">
+                            {entry.supplierName}
+                            <span class="ml-2 font-normal text-stone-400">{entry.description}</span>
+                          </p>
+                        </Show>
 
                         <Show when={entry.supplierNote}>
                           {(note) => (
@@ -598,6 +765,39 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
                                 )}
                               </For>
                             </select>
+                          </div>
+
+                          <div class="sm:col-span-2">
+                            <label class="block text-[11px] font-medium text-stone-600">
+                              Tipo de gasto (Categoría)
+                            </label>
+                            <select
+                              aria-label="Tipo de gasto"
+                              value={draftCategory()}
+                              onChange={(e) =>
+                                setDraftCategory(e.currentTarget.value as BbvaExpenseCategory)
+                              }
+                              class="mt-1 w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-900 focus:border-[#56ab29] focus:outline-none"
+                            >
+                              <For each={BBVA_EXPENSE_CATEGORIES}>
+                                {(cat) => (
+                                  <option value={cat}>{EXPENSE_CATEGORY_META[cat].label}</option>
+                                )}
+                              </For>
+                            </select>
+                          </div>
+
+                          <div class="sm:col-span-1">
+                            <label class="block text-[11px] font-medium text-stone-600">
+                              Proveedor
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="Nombre proveedor"
+                              value={draftSupplierName()}
+                              onInput={(e) => setDraftSupplierName(e.currentTarget.value)}
+                              class="mt-1 w-full rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-900 focus:border-[#56ab29] focus:outline-none"
+                            />
                           </div>
 
                           <div>

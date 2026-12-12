@@ -9,7 +9,10 @@ const SPANISH_NAME_STOPWORDS = new Set(["de", "del", "la", "las", "los", "el", "
  * Known non-employee beneficiaries (e.g. commercial landlords) that must never be classified
  * as `salary-payment` even if a similarly named record exists in `workers`.
  */
-const NON_SALARY_TRANSFER_PATTERNS: readonly RegExp[] = [/NIEVES\s+PADILLA/i];
+const NON_SALARY_TRANSFER_PATTERNS: readonly RegExp[] = [
+  /NIEVES\s+PADILLA/i,
+  /PIEDAD\s+DEL\s+RIO/i,
+];
 
 export interface RawBbvaCsvRow {
   date: number;
@@ -41,10 +44,19 @@ function normalizeNameTokens(value: string): string[] {
     .filter((token) => token.length >= 3 && !SPANISH_NAME_STOPWORDS.has(token));
 }
 
+function tokensMatch(a: string, b: string): boolean {
+  if (a === b) return true;
+  // Allow minor spelling variations on first names >= 5 chars (e.g. "michel" <-> "michele")
+  if (a.length >= 5 && b.length >= 5 && (a.startsWith(b) || b.startsWith(a))) {
+    return Math.abs(a.length - b.length) <= 2;
+  }
+  return false;
+}
+
 /**
  * Detects whether a bank transfer description matches a known employee's full name.
- * Requires at least 2 distinct significant tokens (first name + at least one surname)
- * to match whole words in the description, preventing false positives on single-word suppliers.
+ * Handles Spanish `Surname1 Surname2 Name` ordering, minor spelling variations
+ * (`Michel` <-> `Michele`), and exact single-name transfers (`TRANSFERENCIAS,Yulia`).
  */
 export function matchesWorkerSalaryName(
   description: string,
@@ -52,23 +64,29 @@ export function matchesWorkerSalaryName(
 ): boolean {
   if (NON_SALARY_TRANSFER_PATTERNS.some((pattern) => pattern.test(description))) return false;
   if (!workerFullNames || workerFullNames.length === 0) return false;
-  const descTokens = new Set(normalizeNameTokens(description));
-  if (descTokens.size < 2) return false;
+
+  const beneficiary = description.replace(/^TRANSFERENCIAS?,?\s*/i, "").trim();
+  const descTokens = normalizeNameTokens(beneficiary);
+  if (descTokens.length === 0) return false;
 
   for (const fullName of workerFullNames) {
     const nameTokens = Array.from(new Set(normalizeNameTokens(fullName)));
+    if (nameTokens.length === 0) continue;
+
+    // Exact single-token transfer matching a distinctive worker name (e.g. "TRANSFERENCIAS,Yulia")
+    if (descTokens.length === 1 && descTokens[0]!.length >= 5) {
+      if (nameTokens.some((nt) => nt === descTokens[0])) return true;
+      continue;
+    }
+
     if (nameTokens.length < 2) continue;
-
-    const firstToken = nameTokens[0]!;
-    if (!descTokens.has(firstToken)) continue;
-
-    let matchedSurnames = 0;
-    for (let i = 1; i < nameTokens.length; i++) {
-      if (descTokens.has(nameTokens[i]!)) {
-        matchedSurnames += 1;
+    let matchedCount = 0;
+    for (const nt of nameTokens) {
+      if (descTokens.some((dt) => tokensMatch(nt, dt))) {
+        matchedCount += 1;
       }
     }
-    if (matchedSurnames >= 1) return true;
+    if (matchedCount >= 2) return true;
   }
 
   return false;
@@ -110,6 +128,10 @@ export function classifyBbvaEntry(
     /TRIBUTOS(.*)/i.test(description) ||
     /AGENCIA TRIBUTARIA/i.test(description) ||
     /\bAEAT\b/i.test(description) ||
+    /\bP2906700F\b/i.test(description) ||
+    /\bAPREMIO\b/i.test(description) ||
+    /RECAUDACION MUNICIPAL/i.test(description) ||
+    /EMBARGO.*AYUNTAMIENTO/i.test(description) ||
     /MODELO\s?(111|115|200|202|303|349|390)/i.test(description)
   ) {
     return {
@@ -150,7 +172,8 @@ export function classifyBbvaEntry(
   if (
     /SEGURIDAD SOCIAL(.*)/i.test(description) ||
     /TESORERIA GENERAL/i.test(description) ||
-    /\bTGSS\b/i.test(description)
+    /\bTGSS\b/i.test(description) ||
+    /\bQ2827003A\b/i.test(description)
   ) {
     return {
       amount,
@@ -190,7 +213,12 @@ export function classifyBbvaEntry(
     };
   }
 
-  if (/ADEUDO POR DOMICILIAC/i.test(description) || /RECIBO DOMICILIADO/i.test(description)) {
+  if (
+    /ADEUDO POR DOMICILIAC/i.test(description) ||
+    /RECIBO DOMICILIADO/i.test(description) ||
+    /ADEUDO A SU CARGO/i.test(description) ||
+    /ADEUDO DE (AGUA|LUZ|GAS|TELEFONO|EMPRESA DE SEGURIDAD|ASESORIA)/i.test(description)
+  ) {
     return {
       amount,
       description,

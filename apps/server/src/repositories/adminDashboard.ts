@@ -1,3 +1,4 @@
+import { computeBbvaExpenseMeta } from "./expenseClassifier.js";
 import { computeBbvaEntryTax } from "./vatCalculator.js";
 import {
   addDaysToDateStr,
@@ -156,6 +157,7 @@ function normalizeBbvaDoc(doc: Record<string, unknown>): AdminBbvaEntry | null {
   const description = typeof doc.description === "string" ? doc.description : "";
   const type = normalizeBbvaType(doc.type, amount);
   const tax = computeBbvaEntryTax({ amount, type, description }, {});
+  const expenseMeta = computeBbvaExpenseMeta({ amount, type, description }, {});
   return {
     id,
     date,
@@ -164,6 +166,7 @@ function normalizeBbvaDoc(doc: Record<string, unknown>): AdminBbvaEntry | null {
     type,
     user: parsedUser.success ? parsedUser.data : null,
     ...tax,
+    ...expenseMeta,
   };
 }
 

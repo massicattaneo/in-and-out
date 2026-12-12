@@ -122,30 +122,40 @@ describe("bbvaParser", () => {
     ).toBe("generic-payment");
   });
 
-  it("detects employee salary transfers by worker fullName without matching suppliers", () => {
+  it("detects employee salary transfers by worker fullName without matching suppliers or landlords", () => {
     const context = {
       workerFullNames: [
-        "Piedad del Rio Mapelli",
-        "Nieves Padilla",
         "Elena Amador",
-        "Carmen Maria Vela",
-        "María Luque",
-        "Virginia Fernandez",
-        "Michele Bermudez",
+        "Vela Sanchez Carmen Maria",
+        "Maria Luque",
+        "Fernandez Fernandez Virginia",
+        "Bermudez Lopez Michel Alexandra",
+        "Lazareva Yulia",
       ],
     };
 
-    // Early April transfer to employee -> salary-payment shifted to end of March
-    const piedad = classifyBbvaEntry(
+    // Early April transfer to employee (spelling variant Michel/Michele) -> salary-payment shifted to March
+    const michele = classifyBbvaEntry(
       {
         date: new Date(2026, 3, 6).getTime(),
-        description: "TRANSFERENCIAS,PIEDAD DEL RIO MAPELLI",
-        amount: -1042.4,
+        description: "TRANSFERENCIAS,Michele Bermudez",
+        amount: -1204.69,
       },
       context,
     );
-    expect(piedad.type).toBe("salary-payment");
-    expect(new Date(piedad.date).getMonth()).toBe(2); // March
+    expect(michele.type).toBe("salary-payment");
+    expect(new Date(michele.date).getMonth()).toBe(2); // March
+
+    // Single-name transfer matching distinctive worker name ("Yulia") -> salary-payment
+    const yulia = classifyBbvaEntry(
+      {
+        date: new Date(2026, 3, 24).getTime(),
+        description: "TRANSFERENCIAS,Yulia",
+        amount: -1309.58,
+      },
+      context,
+    );
+    expect(yulia.type).toBe("salary-payment");
 
     // Late April transfer to employee -> salary-payment stays in April
     const luque = classifyBbvaEntry(
@@ -170,7 +180,7 @@ describe("bbvaParser", () => {
     );
     expect(siberian.type).toBe("wire-payment");
 
-    // Landlord (Nieves Padilla) must stay wire-payment (rent), never salary-payment
+    // Landlords (Nieves Padilla, Piedad del Rio Mapelli) must stay wire-payment (rent), never salary-payment
     const nieves = classifyBbvaEntry(
       {
         date: new Date(2026, 3, 8).getTime(),
@@ -180,6 +190,25 @@ describe("bbvaParser", () => {
       context,
     );
     expect(nieves.type).toBe("wire-payment");
+
+    const piedad = classifyBbvaEntry(
+      {
+        date: new Date(2026, 3, 6).getTime(),
+        description: "TRANSFERENCIAS,PIEDAD DEL RIO MAPELLI",
+        amount: -1042.4,
+      },
+      context,
+    );
+    expect(piedad.type).toBe("wire-payment");
+
+    // TGSS NIF Q2827003A -> social-security-payment
+    expect(
+      classifyBbvaEntry({
+        date: new Date(2026, 3, 6).getTime(),
+        description: "PAGOS/COBROS POR SU CUENTA,0141010414100100 Q2827003A  3368-ING VOL PROV296",
+        amount: -521.81,
+      }).type,
+    ).toBe("social-security-payment");
   });
 
   it("parses multi-line BBVA CSV buffers including commas in descriptions and skips invalid rows", () => {

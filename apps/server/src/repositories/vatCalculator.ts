@@ -28,8 +28,10 @@ export const BUILTIN_VAT_RULES: readonly AdminVatRule[] = [
   // Bank fees, interest, loans (Art. 20 LIVA — exempt)
   {
     id: "builtin-bank-fees",
-    pattern: "COMISION|COMISIÓN|INTERESES|PRESTAMO|PRÉSTAMO|CUOTA TARJETA|MANTENIMIENTO CUENTA",
+    pattern:
+      "COMISION|COMISIÓN|COM\\.\\s*POR|INTERESES|PRESTAMO|PRÉSTAMO|CUOTA TARJETA|MANTENIMIENTO CUENTA",
     vatProfile: "exempt_0",
+    expenseCategory: "seguros_banca",
     label: "Comisiones bancarias y préstamos (Exento)",
     isBuiltin: true,
     priority: 500,
@@ -39,6 +41,7 @@ export const BUILTIN_VAT_RULES: readonly AdminVatRule[] = [
     id: "builtin-insurance",
     pattern: "SEGURO|MAPFRE|ALLIANZ|ADESLAS|SANITAS|GENERALI|ZURICH|OCCIDENT|AXA ",
     vatProfile: "exempt_0",
+    expenseCategory: "seguros_banca",
     label: "Seguros (Exento IVA)",
     isBuiltin: true,
     priority: 510,
@@ -49,6 +52,7 @@ export const BUILTIN_VAT_RULES: readonly AdminVatRule[] = [
     pattern:
       "FACEBK|META PLATFORMS|GOOGLE IRELAND|GOOGLE ADS|GOOGLE CLOUD|OPENAI|ANTHROPIC|GITHUB|MICROSOFT|ADOBE|CANVA|BREVO|MAILCHIMP|EVENNODE|CLOUDFLARE|DIGITALOCEAN|VERCEL|FIGMA|NOTION|APPLE\\.COM/BILL",
     vatProfile: "intra_eu_isp",
+    expenseCategory: "software_it",
     label: "Servicios digitales UE/extranjero (ISP)",
     isBuiltin: true,
     priority: 520,
@@ -56,11 +60,56 @@ export const BUILTIN_VAT_RULES: readonly AdminVatRule[] = [
   // Commercial premises rent (IVA 21% - IRPF 19% Mod. 115)
   {
     id: "builtin-rent",
-    pattern: "ALQUILER|ARRENDAMIENTO|RENTA LOCAL|NIEVES\\s+PADILLA",
+    pattern:
+      "ALQUILER|ARRENDAMIENTO|RENTA LOCAL|NIEVES\\s+PADILLA|PIEDAD\\s+DEL\\s+RIO|LOCAL\\s+MES\\s+CORRIENTE|LOCAL\\s+PUERTA\\s+BUENAVENTURA|TRANSFERENCIAS?,\\s*(LOCAL|MES\\s+CORRIENTE)$",
     vatProfile: "rent_21_irpf_19",
+    expenseCategory: "alquiler",
     label: "Alquiler local (IVA 21% / IRPF 19%)",
     isBuiltin: true,
     priority: 530,
+  },
+  // Water & Hospitality (Reduced 10% IVA in Spain)
+  {
+    id: "builtin-reduced-10",
+    pattern: "ADEUDO DE AGUA|VIVA AQUA|EMASA|HOTELES Y ALOJAMIENTOS|RESTAURANTES Y CAFETERIAS",
+    vatProfile: "reduced_10",
+    expenseCategory: "suministros",
+    label: "Agua, hoteles y hostelería (IVA 10%)",
+    isBuiltin: true,
+    priority: 540,
+  },
+  // Known Spanish 21% aesthetics & medical suppliers (verified by rule)
+  {
+    id: "builtin-aesthetics-suppliers-21",
+    pattern:
+      "NATURA BISSE|INDIBA|SEPHORA|DIMACO TRADING|ZOEVA QUALITY|REFERENCE MEDICAL|WELLA PRESTIGE|MARAN MEDICAL|MARIA DEL CARMEN NEBRO|PHISHOP|SIBERIAN|BIOLOGIQUE|SILVIA MORENO|CONSENUR SANITARIOS|PRIMOR|EDERBEL",
+    vatProfile: "standard_21",
+    expenseCategory: "proveedores_estetica",
+    label: "Proveedores estética y sanitarios (IVA 21%)",
+    isBuiltin: true,
+    priority: 550,
+  },
+  // Spanish utilities, security alarms, telecoms, asesoria & recurring services (21% IVA)
+  {
+    id: "builtin-utilities-21",
+    pattern:
+      "ENDESA|IBERDROLA|NATURGY|VODAFONE|MOVISTAR|TELEFONICA|ORANGE|DIGI SPAIN|\\bO2\\b|LOWI|TRANSFERENCIAS?,\\s*LUZ$|SECURITAS DIRECT|TYCO INTEGRATED|\\bADT\\b|AG ASESORIA GENERAL|QUIRON PREVENCION|DONDOMINIO|SMASSA|AURGI|SPOTIFY|AUTOPISTA DEL SOL|FERRETERIAS?|LEROY MERLIN|IKEA|TEMU\\.COM|WWW\\.AMAZON|AMAZON PRIME|WERKHAUS|BAZAR",
+    vatProfile: "standard_21",
+    expenseCategory: "suministros",
+    label: "Suministros, asesoría, alarmas y equipamiento (IVA 21%)",
+    isBuiltin: true,
+    priority: 560,
+  },
+  // Supermarkets, fashion, leisure & personal card spending (non-deductible IVA by default; override if business invoice exists)
+  {
+    id: "builtin-personal-non-deductible",
+    pattern:
+      "SUPERMERCADOS|GRANDES SUPERFICIES|MODA, CALZADO Y COMPLEMENTOS|ESPECTACULOS, MUSEOS Y DEPORTES|DEPORTES Y JUGUETES|COLEGIOELPINAR|STIKETS|TUTETE|BIOPARC",
+    vatProfile: "non_deductible",
+    expenseCategory: "viajes_personal",
+    label: "Supermercados, moda y ocio (IVA no deducible por defecto)",
+    isBuiltin: true,
+    priority: 570,
   },
 ];
 
@@ -270,12 +319,12 @@ export function computeBbvaEntryTax(
     };
   }
 
-  // Priority 3: Legally VAT-exempt BBVA categories (SS, salaries, taxes)
+  // Priority 3: Legally VAT-exempt BBVA categories (SS, salaries, taxes -> legally 0%, not estimated)
   if (LEGALLY_EXEMPT_BBVA_TYPES.has(entry.type)) {
     return {
       reconciled,
       vatProfile: "exempt_0",
-      vatSource: "default",
+      vatSource: "rule",
       vatBaseEur: roundCurrency(grossOutflow),
       vatAmountEur: 0,
       irpfAmountEur: 0,

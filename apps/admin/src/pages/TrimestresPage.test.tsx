@@ -185,6 +185,9 @@ function makeBbvaFixture(
     supplierNote: null,
     matchedRuleId: null,
     linkedInvoiceId: null,
+    expenseCategory: partial.type === "salary-payment" ? "personal" : "otros",
+    expenseCategorySource: partial.type === "salary-payment" ? "rule" : "default",
+    supplierName: partial.description.replace(/^(PA CON TARJETA|TRANSFERENCIAS?,?)\s*/i, ""),
     ...partial,
   };
 }
@@ -438,5 +441,12 @@ describe("TrimestresPage (Milestone 1)", () => {
     // Switching tab updates URL query string
     await screen.getByRole("tab", { name: "Beneficios" }).click();
     expect(screen.history.get()).toContain("tab=beneficios");
+
+    // Switching to Dónde va el dinero shows breakdown and enables Vista Gastos
+    await screen.getByRole("tab", { name: "Dónde va el dinero" }).click();
+    expect(screen.history.get()).toContain("tab=gastos");
+    expect(screen.history.get()).toContain("view=gastos");
+    await expect.element(screen.getByText("¿Dónde va el dinero?")).toBeVisible();
+    await expect.element(screen.getByRole("heading", { name: "Por tipo de gasto" })).toBeVisible();
   });
 });

@@ -1,11 +1,13 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
 import {
+  BBVA_EXPENSE_CATEGORIES,
   BBVA_VAT_PROFILES,
   type AdminVatRule,
+  type BbvaExpenseCategory,
   type BbvaVatProfile,
 } from "@in-and-out/domain";
 import { createEffect, createSignal, For, Show } from "solid-js";
-import { VAT_PROFILE_META } from "./quarterUtils";
+import { EXPENSE_CATEGORY_META, VAT_PROFILE_META } from "./quarterUtils";
 
 export interface VatRulesModalProps {
   open: boolean;
@@ -24,6 +26,7 @@ export function VatRulesModal(props: VatRulesModalProps) {
   const [pattern, setPattern] = createSignal("");
   const [label, setLabel] = createSignal("");
   const [vatProfile, setVatProfile] = createSignal<BbvaVatProfile>("standard_21");
+  const [expenseCategory, setExpenseCategory] = createSignal<BbvaExpenseCategory | "">("");
 
   const loadRules = async () => {
     setLoading(true);
@@ -43,6 +46,7 @@ export function VatRulesModal(props: VatRulesModalProps) {
       setPattern(props.initialPattern ?? "");
       setLabel("");
       setVatProfile("standard_21");
+      setExpenseCategory("");
       void loadRules();
     }
   });
@@ -56,11 +60,13 @@ export function VatRulesModal(props: VatRulesModalProps) {
       await props.adminClient.finance.upsertVatRule.mutate({
         pattern: pattern().trim(),
         vatProfile: vatProfile(),
+        expenseCategory: expenseCategory() || null,
         label: label().trim() || undefined,
         priority: 50,
       });
       setPattern("");
       setLabel("");
+      setExpenseCategory("");
       await loadRules();
       props.onRulesChanged();
     } catch (err) {
@@ -126,7 +132,7 @@ export function VatRulesModal(props: VatRulesModalProps) {
             onSubmit={(e) => void handleCreateRule(e)}
             class="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3 sm:grid-cols-12"
           >
-            <div class="sm:col-span-4">
+            <div class="sm:col-span-6">
               <label class="block text-[11px] font-medium text-stone-600">
                 Texto / Patrón BBVA
               </label>
@@ -141,7 +147,7 @@ export function VatRulesModal(props: VatRulesModalProps) {
               />
             </div>
 
-            <div class="sm:col-span-4">
+            <div class="sm:col-span-6">
               <label class="block text-[11px] font-medium text-stone-600">Perfil IVA</label>
               <select
                 value={vatProfile()}
@@ -154,7 +160,25 @@ export function VatRulesModal(props: VatRulesModalProps) {
               </select>
             </div>
 
-            <div class="sm:col-span-4">
+            <div class="sm:col-span-6">
+              <label class="block text-[11px] font-medium text-stone-600">
+                Tipo de gasto (opcional)
+              </label>
+              <select
+                value={expenseCategory()}
+                onChange={(e) =>
+                  setExpenseCategory(e.currentTarget.value as BbvaExpenseCategory | "")
+                }
+                class="mt-1 w-full rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-900 focus:border-[#56ab29] focus:outline-none"
+              >
+                <option value="">Automático</option>
+                <For each={BBVA_EXPENSE_CATEGORIES}>
+                  {(cat) => <option value={cat}>{EXPENSE_CATEGORY_META[cat].label}</option>}
+                </For>
+              </select>
+            </div>
+
+            <div class="sm:col-span-6">
               <label class="block text-[11px] font-medium text-stone-600">
                 Etiqueta (opcional)
               </label>
@@ -199,6 +223,15 @@ export function VatRulesModal(props: VatRulesModalProps) {
                           >
                             {meta().shortLabel}
                           </span>
+                          <Show when={rule.expenseCategory}>
+                            {(cat) => (
+                              <span
+                                class={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${EXPENSE_CATEGORY_META[cat()].badgeClass}`}
+                              >
+                                {EXPENSE_CATEGORY_META[cat()].shortLabel}
+                              </span>
+                            )}
+                          </Show>
                           <Show when={rule.isBuiltin}>
                             <span class="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] text-stone-500">
                               Base

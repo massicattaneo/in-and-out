@@ -1,17 +1,22 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
 import {
   BBVA_ENTRY_TYPES,
+  BBVA_EXPENSE_CATEGORIES,
   type AdminBbvaEntry,
   type BbvaEntryType,
+  type BbvaExpenseCategory,
 } from "@in-and-out/domain";
 import { useSearchParams } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import {
   BbvaExpensesPanel,
+  type BbvaPanelViewMode,
+  type ExpenseCategoryFilter,
   type VatStatusFilter,
 } from "../components/trimestres/BbvaExpensesPanel";
 import { BbvaUploadTab } from "../components/trimestres/BbvaUploadTab";
 import { BenefitsTab } from "../components/trimestres/BenefitsTab";
+import { ExpensesBreakdownTab } from "../components/trimestres/ExpensesBreakdownTab";
 import { QuarterBillsTab } from "../components/trimestres/QuarterBillsTab";
 import { QuarterCompareTab } from "../components/trimestres/QuarterCompareTab";
 import { QuarterSelectorBar } from "../components/trimestres/QuarterSelectorBar";
@@ -22,11 +27,18 @@ import {
   getDefaultQuarterOption,
 } from "../components/trimestres/quarterUtils";
 
-type TrimestresTabId = "extractos" | "facturas" | "beneficios" | "compara";
+type TrimestresTabId = "extractos" | "facturas" | "gastos" | "beneficios" | "compara";
 
-const VALID_TABS = new Set<TrimestresTabId>(["extractos", "facturas", "beneficios", "compara"]);
+const VALID_TABS = new Set<TrimestresTabId>([
+  "extractos",
+  "facturas",
+  "gastos",
+  "beneficios",
+  "compara",
+]);
 const VALID_VAT_FILTERS = new Set<VatStatusFilter>(["all", "estimated", "verified", "zero"]);
 const VALID_BBVA_TYPES = new Set<string>(BBVA_ENTRY_TYPES);
+const VALID_CATEGORY_FILTERS = new Set<string>(["all", "unclassified", ...BBVA_EXPENSE_CATEGORIES]);
 
 function readStringParam(value: string | string[] | undefined): string {
   if (typeof value === "string") return value;
@@ -37,6 +49,7 @@ function readStringParam(value: string | string[] | undefined): string {
 const TABS: ReadonlyArray<{ id: TrimestresTabId; label: string }> = [
   { id: "extractos", label: "Extractos BBVA" },
   { id: "facturas", label: "Facturas" },
+  { id: "gastos", label: "Dónde va el dinero" },
   { id: "beneficios", label: "Beneficios" },
   { id: "compara", label: "Compara" },
 ];
@@ -55,8 +68,10 @@ export function TrimestresPage(props: TrimestresPageProps) {
   const [searchParams, setSearchParams] = useSearchParams<{
     q?: string;
     tab?: string;
+    view?: string;
     types?: string;
     vat?: string;
+    cat?: string;
   }>();
 
   const selectedIds = createMemo<string[]>(() => {
@@ -74,6 +89,10 @@ export function TrimestresPage(props: TrimestresPageProps) {
     return VALID_TABS.has(raw) ? raw : "extractos";
   });
 
+  const panelViewMode = createMemo<BbvaPanelViewMode>(() =>
+    readStringParam(searchParams.view) === "gastos" ? "gastos" : "iva",
+  );
+
   const urlSelectedTypes = createMemo<BbvaEntryType[] | null>(() => {
     const raw = readStringParam(searchParams.types);
     if (!raw) return null;
@@ -88,6 +107,11 @@ export function TrimestresPage(props: TrimestresPageProps) {
   const urlVatFilter = createMemo<VatStatusFilter>(() => {
     const raw = readStringParam(searchParams.vat) as VatStatusFilter;
     return VALID_VAT_FILTERS.has(raw) ? raw : "all";
+  });
+
+  const urlCategoryFilter = createMemo<ExpenseCategoryFilter>(() => {
+    const raw = readStringParam(searchParams.cat);
+    return VALID_CATEGORY_FILTERS.has(raw) ? (raw as ExpenseCategoryFilter) : "all";
   });
 
   const [refreshNonce, setRefreshNonce] = createSignal(0);
@@ -132,7 +156,17 @@ export function TrimestresPage(props: TrimestresPageProps) {
   };
 
   const handleSelectTab = (tabId: TrimestresTabId) => {
-    setSearchParams({ tab: tabId }, { replace: true });
+    setSearchParams(
+      {
+        tab: tabId,
+        ...(tabId === "gastos" ? { view: "gastos" } : {}),
+      },
+      { replace: true },
+    );
+  };
+
+  const handleViewModeChange = (mode: BbvaPanelViewMode) => {
+    setSearchParams({ view: mode === "iva" ? undefined : mode }, { replace: true });
   };
 
   const handleSelectedTypesChange = (types: BbvaEntryType[]) => {
@@ -141,6 +175,26 @@ export function TrimestresPage(props: TrimestresPageProps) {
 
   const handleVatFilterChange = (vat: VatStatusFilter) => {
     setSearchParams({ vat: vat === "all" ? undefined : vat }, { replace: true });
+  };
+
+  const handleCategoryFilterChange = (cat: ExpenseCategoryFilter) => {
+    setSearchParams({ cat: cat === "all" ? undefined : cat }, { replace: true });
+  };
+
+  const handleSelectCategoryFromBreakdown = (category: BbvaExpenseCategory) => {
+    const extraTypes: BbvaEntryType[] = [];
+    if (category === "personal") extraTypes.push("salary-payment", "social-security-payment");
+    if (category === "impuestos") extraTypes.push("tax-payment");
+    setSearchParams(
+      {
+        view: "gastos",
+        cat: category,
+        ...(extraTypes.length > 0
+          ? { types: Array.from(new Set([...(urlSelectedTypes() ?? []), ...extraTypes])).join(",") }
+          : {}),
+      },
+      { replace: true },
+    );
   };
 
   createEffect(() => {
@@ -254,10 +308,14 @@ export function TrimestresPage(props: TrimestresPageProps) {
                 toMs={period().toMs}
                 apiBaseUrl={props.apiBaseUrl}
                 getBearerToken={props.getBearerToken}
+                viewMode={panelViewMode()}
+                onViewModeChange={handleViewModeChange}
                 selectedTypes={urlSelectedTypes()}
                 onSelectedTypesChange={handleSelectedTypesChange}
                 vatFilter={urlVatFilter()}
                 onVatFilterChange={handleVatFilterChange}
+                categoryFilter={urlCategoryFilter()}
+                onCategoryFilterChange={handleCategoryFilterChange}
                 onEntryUpdated={(updated) => {
                   setBbvaEntries((prev) =>
                     prev.map((item) => (item.id === updated.id ? updated : item)),
@@ -294,6 +352,13 @@ export function TrimestresPage(props: TrimestresPageProps) {
                       canEmit={selectedIds().length === 1}
                       refreshNonce={refreshNonce()}
                       onBillsUpdated={() => setRefreshNonce((n) => n + 1)}
+                    />
+                  </Match>
+                  <Match when={activeTab() === "gastos"}>
+                    <ExpensesBreakdownTab
+                      entries={bbvaEntries()}
+                      loading={loadingBbva()}
+                      onSelectCategory={handleSelectCategoryFromBreakdown}
                     />
                   </Match>
                   <Match when={activeTab() === "beneficios"}>

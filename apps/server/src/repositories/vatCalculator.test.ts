@@ -118,6 +118,7 @@ describe("vatCalculator — Spanish Modelo 303 math", () => {
         id: "r1",
         pattern: "GESTORIA",
         vatProfile: "professional_21_irpf_15",
+        expenseCategory: "asesoria_servicios",
         label: "Gestoría",
         isBuiltin: false,
         priority: 10,
@@ -173,6 +174,9 @@ describe("vatCalculator — Spanish Modelo 303 math", () => {
         amount: 1200,
         type: "pos-deposit",
         user: null,
+        expenseCategory: "otros",
+        expenseCategorySource: "default",
+        supplierName: "",
         ...computeBbvaEntryTax(
           { amount: 1200, type: "pos-deposit", description: "LIQUIDACION REMESA DE COMERCIOS" },
           {},
@@ -185,6 +189,9 @@ describe("vatCalculator — Spanish Modelo 303 math", () => {
         amount: -1020,
         type: "wire-payment",
         user: null,
+        expenseCategory: "alquiler",
+        expenseCategorySource: "rule",
+        supplierName: "ALQUILER LOCAL SALITRE",
         ...computeBbvaEntryTax(
           { amount: -1020, type: "wire-payment", description: "ALQUILER LOCAL SALITRE" },
           {},
@@ -197,6 +204,9 @@ describe("vatCalculator — Spanish Modelo 303 math", () => {
         amount: -121,
         type: "credit-card-payment",
         user: null,
+        expenseCategory: "proveedores_estetica",
+        expenseCategorySource: "rule",
+        supplierName: "PROVEEDOR COSMETICA",
         ...computeBbvaEntryTax(
           { amount: -121, type: "credit-card-payment", description: "PA CON TARJETA PROVEEDOR COSMETICA" },
           {},
@@ -209,6 +219,9 @@ describe("vatCalculator — Spanish Modelo 303 math", () => {
         amount: -800,
         type: "social-security-payment",
         user: null,
+        expenseCategory: "personal",
+        expenseCategorySource: "rule",
+        supplierName: "SEGURIDAD SOCIAL",
         ...computeBbvaEntryTax(
           { amount: -800, type: "social-security-payment", description: "SEGURIDAD SOCIAL" },
           {},
@@ -221,6 +234,9 @@ describe("vatCalculator — Spanish Modelo 303 math", () => {
         amount: -200,
         type: "credit-card-payment",
         user: null,
+        expenseCategory: "marketing",
+        expenseCategorySource: "rule",
+        supplierName: "FACEBK ADS",
         ...computeBbvaEntryTax(
           { amount: -200, type: "credit-card-payment", description: "PA CON TARJETA FACEBK ADS" },
           {},

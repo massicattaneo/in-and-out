@@ -12,6 +12,7 @@ import {
   adminVatRulesListResponseSchema,
   apiError,
   bbvaEntryTypeSchema,
+  bbvaExpenseCategorySchema,
   bbvaVatProfileSchema,
   legacyCenterIdSchema,
   type AdminBbvaEntry,
@@ -37,6 +38,7 @@ import {
   type AdminVatRulesListResponse,
   type ApiError,
   type BbvaEntryType,
+  type BbvaExpenseCategory,
   type BbvaVatProfile,
   type LegacyCenterId,
 } from "@in-and-out/domain";
@@ -52,6 +54,7 @@ import {
 } from "./bbvaParser.js";
 import { getMadridDateParts, getMadridDayRange } from "./booking.js";
 import { computeNextSequentialBillNumber } from "./desktopBills.js";
+import { computeBbvaExpenseMeta } from "./expenseClassifier.js";
 import {
   BUILTIN_VAT_RULES,
   computeBbvaEntryTax,
@@ -121,6 +124,12 @@ function normalizeOptionalVatProfile(value: unknown): BbvaVatProfile | null {
   return parsed.success ? parsed.data : null;
 }
 
+function normalizeOptionalExpenseCategory(value: unknown): BbvaExpenseCategory | null {
+  if (typeof value !== "string") return null;
+  const parsed = bbvaExpenseCategorySchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
 function normalizeVatRuleDoc(doc: Record<string, unknown>): AdminVatRule | null {
   const id = asIdString(doc._id);
   const pattern = typeof doc.pattern === "string" ? doc.pattern.trim() : "";
@@ -131,6 +140,7 @@ function normalizeVatRuleDoc(doc: Record<string, unknown>): AdminVatRule | null 
     id,
     pattern,
     vatProfile,
+    expenseCategory: normalizeOptionalExpenseCategory(doc.expenseCategory),
     label: typeof doc.label === "string" ? doc.label.trim() : "",
     isBuiltin: false,
     priority: typeof doc.priority === "number" && Number.isFinite(doc.priority) ? doc.priority : 100,
@@ -184,6 +194,14 @@ function normalizeBbvaDoc(
     extractPersistedTaxFields(doc),
     userRules,
   );
+  const expenseMeta = computeBbvaExpenseMeta(
+    { amount, type, description },
+    {
+      manualExpenseCategory: normalizeOptionalExpenseCategory(doc.manualExpenseCategory),
+      supplierName: typeof doc.supplierName === "string" ? doc.supplierName : null,
+    },
+    userRules,
+  );
 
   return adminBbvaEntrySchema.parse({
     id,
@@ -193,6 +211,7 @@ function normalizeBbvaDoc(
     type,
     user: normalizeUser(doc.user),
     ...tax,
+    ...expenseMeta,
   });
 }
 
@@ -464,6 +483,8 @@ export async function buildAdminBbvaXlsxBuffer(
     { header: "IRPF", key: "irpf", width: 12 },
     { header: "ORIGEN", key: "origen", width: 14 },
     { header: "MARCADO", key: "marcado", width: 12 },
+    { header: "CATEGORIA", key: "categoria", width: 22 },
+    { header: "PROVEEDOR", key: "proveedor", width: 28 },
     { header: "NOTA", key: "nota", width: 32 },
   ];
 
@@ -483,6 +504,8 @@ export async function buildAdminBbvaXlsxBuffer(
       irpf: entry.irpfAmountEur,
       origen: entry.vatSource,
       marcado: entry.reconciled || checkedSet.has(entry.id) ? "X" : "",
+      categoria: entry.expenseCategory,
+      proveedor: entry.supplierName,
       nota: entry.supplierNote ?? "",
     });
   }
@@ -930,13 +953,27 @@ export function updateAdminBbvaEntryTax(
     $unset.manualVatProfile = "";
     $unset.customBaseEur = "";
     $unset.customVatEur = "";
+    $unset.manualExpenseCategory = "";
+    $unset.supplierName = "";
   } else {
     if (input.type !== undefined) {
       $set.type = input.type;
       $set.manualType = true;
     }
     if (input.vatProfile !== undefined) {
+      $set.vatProfile = input.vatProfile;
       $set.manualVatProfile = input.vatProfile;
+    }
+    if (input.expenseCategory !== undefined) {
+      if (input.expenseCategory === null) $unset.manualExpenseCategory = "";
+      else $set.manualExpenseCategory = input.expenseCategory;
+    }
+    if (input.supplierName !== undefined) {
+      if (input.supplierName === null || input.supplierName.trim() === "") {
+        $unset.supplierName = "";
+      } else {
+        $set.supplierName = input.supplierName.trim();
+      }
     }
     if (input.customBaseEur !== undefined) {
       if (input.customBaseEur === null) $unset.customBaseEur = "";
@@ -1010,6 +1047,7 @@ export function upsertAdminVatRule(
   const payload = {
     pattern: input.pattern.trim(),
     vatProfile: input.vatProfile,
+    expenseCategory: input.expenseCategory ?? null,
     label: input.label?.trim() ?? "",
     priority: input.priority ?? 50,
     updatedAt: now,

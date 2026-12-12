@@ -7,6 +7,7 @@ import {
   type FinanceCashRow,
   type FinanceCenterInfo,
 } from "./adminFinance.js";
+import { computeBbvaExpenseMeta } from "./expenseClassifier.js";
 import { computeBbvaEntryTax } from "./vatCalculator.js";
 
 function makeBbva(input: {
@@ -25,6 +26,7 @@ function makeBbva(input: {
     type: input.type,
     user: input.user ?? null,
     ...computeBbvaEntryTax(input, {}),
+    ...computeBbvaExpenseMeta(input, {}),
   };
 }
 
