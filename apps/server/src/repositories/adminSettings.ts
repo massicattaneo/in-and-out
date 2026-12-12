@@ -1,10 +1,14 @@
 import {
   apiError,
   centerDocSchema,
+  DEFAULT_SEASONAL_ANIMATIONS,
+  normalizeSeasonalAnimations,
+  resolveScheduledSeasonalAnimation,
   settingsDocSchema,
   type AdminSettingsCenterSummary,
   type AdminSettingsOutput,
   type ApiError,
+  type SeasonalAnimationId,
   type UpdateAdminSettingsInput,
 } from "@in-and-out/domain";
 import { ObjectId, type Db } from "mongodb";
@@ -16,7 +20,24 @@ const DEFAULT_SETTINGS = {
   minDaysHolidayRequest: 15,
   sendingCharge: 0,
   freeChargeLimit: 0,
+  seasonalAnimations: { ...DEFAULT_SEASONAL_ANIMATIONS } as Record<string, boolean>,
 };
+
+export async function getActiveSeasonalAnimation(
+  db: Db,
+  now: Date = new Date(),
+): Promise<SeasonalAnimationId | null> {
+  const scheduled = resolveScheduledSeasonalAnimation(now);
+  if (!scheduled) return null;
+
+  const raw = await db.collection("settings").findOne({}, { projection: { seasonalAnimations: 1 } });
+  const rawMap =
+    raw && typeof raw === "object" && "seasonalAnimations" in raw
+      ? (raw.seasonalAnimations as Record<string, boolean> | undefined)
+      : undefined;
+  const normalized = normalizeSeasonalAnimations(rawMap);
+  return normalized[scheduled] ? scheduled : null;
+}
 
 export async function getAdminSettings(db: Db): Promise<AdminSettingsOutput> {
   const [rawSettings, rawCenters] = await Promise.all([
@@ -54,6 +75,7 @@ export async function getAdminSettings(db: Db): Promise<AdminSettingsOutput> {
     minDaysHolidayRequest: Math.max(0, Math.round(base.minDaysHolidayRequest ?? 0)),
     sendingCharge: Number.isFinite(base.sendingCharge) ? base.sendingCharge : 0,
     freeChargeLimit: Number.isFinite(base.freeChargeLimit) ? base.freeChargeLimit : 0,
+    seasonalAnimations: normalizeSeasonalAnimations(base.seasonalAnimations),
     physicalCenters,
   };
 }
@@ -70,13 +92,16 @@ export function updateAdminSettings(
       originalError: error,
     }),
   ).andThen((existing) => {
-    const payload = {
+    const payload: Record<string, unknown> = {
       bookingOnlineEnabled: input.bookingOnlineEnabled,
       cashAdjustments: input.cashAdjustments,
       minDaysHolidayRequest: input.minDaysHolidayRequest,
       sendingCharge: input.sendingCharge,
       freeChargeLimit: input.freeChargeLimit,
     };
+    if (input.seasonalAnimations) {
+      payload.seasonalAnimations = normalizeSeasonalAnimations(input.seasonalAnimations);
+    }
 
     const writePromise: Promise<unknown> = existing
       ? db.collection("settings").updateOne({ _id: existing._id }, { $set: payload })

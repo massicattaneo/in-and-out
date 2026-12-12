@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { seasonalAnimationsSettingsSchema } from "../seasonalAnimations.js";
 import { equipmentCodeSchema, legacyCenterIdSchema } from "./primitives.js";
 import { calendarExceptionSchema, calendarWeekSchema } from "./scheduling.js";
 import { equipmentInstallationSchema } from "./studio.js";
@@ -32,6 +33,7 @@ export const adminSettingsOutputSchema = z.object({
   minDaysHolidayRequest: z.number().int().min(0),
   sendingCharge: z.number().min(0),
   freeChargeLimit: z.number().min(0),
+  seasonalAnimations: seasonalAnimationsSettingsSchema,
   physicalCenters: z.array(adminSettingsCenterSummarySchema),
 });
 export type AdminSettingsOutput = z.infer<typeof adminSettingsOutputSchema>;
@@ -43,6 +45,7 @@ export const updateAdminSettingsInputSchema = z.object({
   minDaysHolidayRequest: z.number().int().min(0).max(365),
   sendingCharge: z.number().finite().min(0).max(10000),
   freeChargeLimit: z.number().finite().min(0).max(100000),
+  seasonalAnimations: seasonalAnimationsSettingsSchema.optional(),
 });
 export type UpdateAdminSettingsInput = z.infer<typeof updateAdminSettingsInputSchema>;
 

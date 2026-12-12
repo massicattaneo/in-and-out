@@ -71,4 +71,5 @@ export * from "./pricing/cartPricing.js";
 export * from "./pricing/productVisibility.js";
 export * from "./scheduling/adminAvailability.js";
 export * from "./scheduling/holidays.js";
+export * from "./seasonalAnimations.js";
 export * from "./security/waf.js";

@@ -141,5 +141,6 @@ export const settingsDocSchema = z.object({
   bookingOnlineEnabled: z.boolean(),
   cashAdjustments: z.record(z.string(), z.number()),
   minDaysHolidayRequest: z.number(),
+  seasonalAnimations: z.record(z.string(), z.boolean()).optional(),
 });
 export type SettingsDoc = z.infer<typeof settingsDocSchema>;

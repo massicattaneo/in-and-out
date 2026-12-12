@@ -8,9 +8,13 @@ import {
   detectLocaleFromPath,
   getLocaleBasePath,
 } from "@in-and-out/customer-ui/desktop/treatmentHelpers";
-import { Navigate, Route, Router } from "@solidjs/router";
-import { lazy, Suspense } from "solid-js";
+import { Navigate, Route, Router, useLocation } from "@solidjs/router";
+import { createEffect, lazy, onCleanup, Suspense } from "solid-js";
 import { isServer } from "solid-js/web";
+import {
+  syncSeasonalOverlay,
+  teardownSeasonalOverlay,
+} from "./seasonal/scheduleSeasonalOverlay";
 
 const DesktopAccountPage = lazy(() =>
   import("@in-and-out/customer-ui/desktop/DesktopAccountPage").then((m) => ({
@@ -138,6 +142,25 @@ function extractCenterFromUrl(url?: string): string | null {
   return center?.trim() ? center.trim() : null;
 }
 
+function SeasonalHomepageEffect(props: { apiClient: ApiClient }) {
+  if (isServer) return null;
+  const location = useLocation();
+
+  createEffect(() => {
+    syncSeasonalOverlay({
+      pathname: location.pathname,
+      search: location.search,
+      fetchActiveAnimation: () => props.apiClient.seasonal.animation.query(),
+    });
+  });
+
+  onCleanup(() => {
+    teardownSeasonalOverlay();
+  });
+
+  return null;
+}
+
 export function App(props: AppProps = {}) {
   const resolvedApiBaseUrl =
     props.apiBaseUrl ?? import.meta.env.VITE_API_URL ?? "http://localhost:4000";
@@ -169,6 +192,7 @@ export function App(props: AppProps = {}) {
             initialSelectedCenterId={extractCenterFromUrl(resolvedUrl)}
             seoCollector={props.seoCollector}
           >
+            <SeasonalHomepageEffect apiClient={apiClient} />
             <Suspense>{routeProps.children}</Suspense>
           </DesktopShell>
         )}

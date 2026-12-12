@@ -19,6 +19,7 @@ import {
 } from "@in-and-out/domain";
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
 import { z } from "zod";
+import { getActiveSeasonalAnimation } from "../repositories/adminSettings.js";
 import {
   buildPublicBeautyParties,
   fetchActiveBeautyParties,
@@ -588,6 +589,23 @@ export const appRouter = router({
           .map(({ quote }) => quote),
       );
     }),
+  }),
+  seasonal: router({
+    animation: publicProcedure.query(({ ctx }) =>
+      unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "seasonalAnimation",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                getActiveSeasonalAnimation(mongodb),
+                "Failed to resolve active seasonal animation",
+              ),
+          })
+          .run()
+          .map(({ seasonalAnimation }) => seasonalAnimation),
+      ),
+    ),
   }),
   newsletter: router({
     myStatus: protectedProcedure.query(({ ctx }) => {
