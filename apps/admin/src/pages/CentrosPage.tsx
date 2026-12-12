@@ -1,6 +1,7 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
 import type { AdminCenterDetail } from "@in-and-out/domain";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { AdminSaveBar, createDirtyTracker } from "../components/shared/AdminSaveBar";
 import { CatalogMasterDetailLayout } from "../components/shared/CatalogMasterDetailLayout";
 
 export interface CentrosPageProps {
@@ -26,9 +27,7 @@ export function CentrosPage(props: CentrosPageProps) {
   const [saveError, setSaveError] = createSignal<string | null>(null);
   const [saveSuccess, setSaveSuccess] = createSignal<string | null>(null);
 
-  const selectedCenter = createMemo(
-    () => centers().find((c) => c.id === selectedId()) ?? null,
-  );
+  const selectedCenter = createMemo(() => centers().find((c) => c.id === selectedId()) ?? null);
 
   const filteredCenters = createMemo(() => {
     const q = search().trim().toLowerCase();
@@ -41,6 +40,17 @@ export function CentrosPage(props: CentrosPageProps) {
     );
   });
 
+  const { isDirty, markClean } = createDirtyTracker(() =>
+    JSON.stringify({
+      label: label(),
+      address: address(),
+      phone: phone(),
+      mobile: mobile(),
+      color: color(),
+      rooms: rooms(),
+    }),
+  );
+
   const hydrateForm = (center: AdminCenterDetail) => {
     setLabel(center.label);
     setAddress(center.address);
@@ -51,6 +61,7 @@ export function CentrosPage(props: CentrosPageProps) {
     setNewRoom("");
     setSaveError(null);
     setSaveSuccess(null);
+    markClean();
   };
 
   const selectCenter = (center: AdminCenterDetail) => {
@@ -65,15 +76,12 @@ export function CentrosPage(props: CentrosPageProps) {
       const res = await props.adminClient.centers.list.query();
       setCenters(res.centers);
       const currentId = selectedId();
-      const target =
-        res.centers.find((c) => c.id === currentId) ?? res.centers[0] ?? null;
+      const target = res.centers.find((c) => c.id === currentId) ?? res.centers[0] ?? null;
       if (target) {
         selectCenter(target);
       }
     } catch (error) {
-      setLoadError(
-        error instanceof Error ? error.message : "No se pudieron cargar los centros.",
-      );
+      setLoadError(error instanceof Error ? error.message : "No se pudieron cargar los centros.");
     } finally {
       setLoading(false);
     }
@@ -120,9 +128,7 @@ export function CentrosPage(props: CentrosPageProps) {
       hydrateForm(updated);
       setSaveSuccess("Centro actualizado correctamente.");
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "No se pudo actualizar el centro.",
-      );
+      setSaveError(error instanceof Error ? error.message : "No se pudo actualizar el centro.");
     } finally {
       setSaving(false);
     }
@@ -250,7 +256,11 @@ export function CentrosPage(props: CentrosPageProps) {
                 </div>
               </div>
 
-              <form onSubmit={(e) => void handleSave(e)} class="mt-5 space-y-5">
+              <form
+                id="admin-centro-form"
+                onSubmit={(e) => void handleSave(e)}
+                class="mt-5 space-y-5"
+              >
                 <section class="grid grid-cols-1 gap-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-2xs sm:grid-cols-2">
                   <div>
                     <label
@@ -384,8 +394,7 @@ export function CentrosPage(props: CentrosPageProps) {
                     >
                       <For each={rooms()}>
                         {(room) => {
-                          const linkedEquipments = () =>
-                            center().roomEquipmentUsage[room] ?? [];
+                          const linkedEquipments = () => center().roomEquipmentUsage[room] ?? [];
                           return (
                             <div class="flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-stone-50/60 px-3 py-2">
                               <div class="min-w-0">
@@ -418,53 +427,33 @@ export function CentrosPage(props: CentrosPageProps) {
                   <div class="mt-1.5 flex flex-wrap gap-x-6 gap-y-1">
                     <span>
                       Ref. factura:{" "}
-                      <strong class="font-mono text-stone-900">
-                        {center().billRef || "—"}
-                      </strong>
+                      <strong class="font-mono text-stone-900">{center().billRef || "—"}</strong>
                     </span>
                     <span>
                       Ref. BBVA:{" "}
-                      <strong class="font-mono text-stone-900">
-                        {center().bbvaRef || "—"}
-                      </strong>
+                      <strong class="font-mono text-stone-900">{center().bbvaRef || "—"}</strong>
                     </span>
                   </div>
                 </section>
-
-                <Show when={saveError()}>
-                  {(err) => (
-                    <div
-                      role="alert"
-                      class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700"
-                    >
-                      {err()}
-                    </div>
-                  )}
-                </Show>
-
-                <Show when={saveSuccess()}>
-                  {(msg) => (
-                    <div
-                      role="status"
-                      class="rounded-xl border border-[#56ab29]/30 bg-[#f2f9ee] px-4 py-2.5 text-xs font-medium text-[#36671b]"
-                    >
-                      {msg()}
-                    </div>
-                  )}
-                </Show>
-
-                <div class="flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={saving()}
-                    class="cursor-pointer rounded-xl bg-[#56ab29] px-5 py-2.5 text-xs font-semibold tracking-wider text-white uppercase shadow-xs transition hover:bg-[#499322] disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {saving() ? "Guardando..." : "Guardar cambios"}
-                  </button>
-                </div>
               </form>
             </div>
           )}
+        </Show>
+      }
+      detailFooter={
+        <Show when={selectedCenter()}>
+          <AdminSaveBar
+            formId="admin-centro-form"
+            saving={saving()}
+            disabled={!isDirty()}
+            onReset={() => {
+              const current = selectedCenter();
+              if (current) hydrateForm(current);
+            }}
+            label="Guardar cambios"
+            error={saveError()}
+            success={saveSuccess()}
+          />
         </Show>
       }
     />

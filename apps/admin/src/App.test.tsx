@@ -1623,8 +1623,27 @@ describe("AdminApp", () => {
 
     await expect.element(screen.getByRole("heading", { name: "Bono 5 Indiba" })).toBeVisible();
     await expect.element(screen.getByText("325,00 €")).toBeVisible();
-    await screen.getByRole("button", { name: "Guardar cambios" }).click();
+    const saveButton = screen.getByRole("button", { name: "Guardar cambios" });
+    const resetButton = screen.getByRole("button", { name: "Deshacer cambios" });
+    await expect.element(saveButton).toBeDisabled();
+    await expect.element(resetButton).toBeDisabled();
+
+    // Edit price, verify Deshacer cambios restores original value and disables both buttons
+    const priceInput = screen.getByLabelText("Precio (€) *");
+    await priceInput.fill("290");
+    await expect.element(saveButton).toBeEnabled();
+    await expect.element(resetButton).toBeEnabled();
+    await resetButton.click();
+    await expect.element(priceInput).toHaveValue(280);
+    await expect.element(saveButton).toBeDisabled();
+    await expect.element(resetButton).toBeDisabled();
+
+    // Edit again and save
+    await priceInput.fill("290");
+    await saveButton.click();
     await expect.element(screen.getByText("Bono actualizado correctamente.")).toBeVisible();
+    await expect.element(saveButton).toBeDisabled();
+    await expect.element(resetButton).toBeDisabled();
   });
 
   it("edits a beauty party in /beauty-parties", async () => {

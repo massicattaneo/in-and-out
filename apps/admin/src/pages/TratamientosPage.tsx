@@ -5,6 +5,7 @@ import {
   type AdminTreatmentEquipmentOption,
 } from "@in-and-out/domain";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { AdminSaveBar, createDirtyTracker } from "../components/shared/AdminSaveBar";
 import { CatalogMasterDetailLayout } from "../components/shared/CatalogMasterDetailLayout";
 import { LocaleTabs, type AdminEditorLocale } from "../components/shared/LocaleTabs";
 import { MediaImageUploader } from "../components/shared/MediaImageUploader";
@@ -82,6 +83,25 @@ export function TratamientosPage(props: TratamientosPageProps) {
     });
   });
 
+  const { isDirty, markClean } = createDirtyTracker(() =>
+    JSON.stringify({
+      type: type(),
+      title: title(),
+      price: price(),
+      averageDuration: averageDuration(),
+      position: position(),
+      canBookOnline: canBookOnline(),
+      active: active(),
+      needRoom: needRoom(),
+      equipments: selectedEquipments(),
+      description: description(),
+      photo: photo(),
+      enType: enType(),
+      enTitle: enTitle(),
+      enDescription: enDescription(),
+    }),
+  );
+
   const hydrateForm = (trt: AdminTreatmentDetail | null) => {
     setLocale("es");
     setType(trt?.type ?? "");
@@ -101,6 +121,7 @@ export function TratamientosPage(props: TratamientosPageProps) {
     setConfirmDelete(false);
     setSaveError(null);
     setSaveSuccess(null);
+    markClean();
   };
 
   const selectTreatment = (trt: AdminTreatmentDetail) => {
@@ -414,7 +435,11 @@ export function TratamientosPage(props: TratamientosPageProps) {
             </div>
           </div>
 
-          <form onSubmit={(e) => void handleSave(e)} class="mt-5 space-y-5">
+          <form
+            id="admin-tratamiento-form"
+            onSubmit={(e) => void handleSave(e)}
+            class="mt-5 space-y-5"
+          >
             <Show
               when={locale() === "es"}
               fallback={
@@ -646,40 +671,19 @@ export function TratamientosPage(props: TratamientosPageProps) {
                 />
               </section>
             </Show>
-
-            <Show when={saveError()}>
-              {(err) => (
-                <div
-                  role="alert"
-                  class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700"
-                >
-                  {err()}
-                </div>
-              )}
-            </Show>
-
-            <Show when={saveSuccess()}>
-              {(msg) => (
-                <div
-                  role="status"
-                  class="rounded-xl border border-[#56ab29]/30 bg-[#f2f9ee] px-4 py-2.5 text-xs font-medium text-[#36671b]"
-                >
-                  {msg()}
-                </div>
-              )}
-            </Show>
-
-            <div class="flex justify-end">
-              <button
-                type="submit"
-                disabled={saving()}
-                class="cursor-pointer rounded-xl bg-[#56ab29] px-5 py-2.5 text-xs font-semibold tracking-wider text-white uppercase shadow-xs transition hover:bg-[#499322] disabled:opacity-50"
-              >
-                {saving() ? "Guardando..." : isCreating() ? "Crear tratamiento" : "Guardar cambios"}
-              </button>
-            </div>
           </form>
         </div>
+      }
+      detailFooter={
+        <AdminSaveBar
+          formId="admin-tratamiento-form"
+          saving={saving()}
+          disabled={!isDirty()}
+          onReset={() => hydrateForm(isCreating() ? null : selectedTreatment())}
+          label={isCreating() ? "Crear tratamiento" : "Guardar cambios"}
+          error={saveError()}
+          success={saveSuccess()}
+        />
       }
     />
   );

@@ -5,6 +5,7 @@ import type {
   LegacyCenterId,
 } from "@in-and-out/domain";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { AdminSaveBar, createDirtyTracker } from "../components/shared/AdminSaveBar";
 import { CatalogMasterDetailLayout } from "../components/shared/CatalogMasterDetailLayout";
 
 export interface EquiposPageProps {
@@ -37,7 +38,7 @@ export function EquiposPage(props: EquiposPageProps) {
 
   const isCreating = createMemo(() => selectedId() === NEW_ID);
   const selectedEquipment = createMemo(() =>
-    isCreating() ? null : equipments().find((e) => e.id === selectedId()) ?? null,
+    isCreating() ? null : (equipments().find((e) => e.id === selectedId()) ?? null),
   );
   const hasSelection = createMemo(() => isCreating() || Boolean(selectedEquipment()));
 
@@ -54,6 +55,13 @@ export function EquiposPage(props: EquiposPageProps) {
     return centers().filter((c) => !used.has(c.id));
   });
 
+  const { isDirty, markClean } = createDirtyTracker(() =>
+    JSON.stringify({
+      label: label(),
+      installations: installations(),
+    }),
+  );
+
   const hydrateForm = (eq: AdminEquipmentDetail | null) => {
     setLabel(eq?.label ?? "");
     setInstallations(
@@ -68,6 +76,7 @@ export function EquiposPage(props: EquiposPageProps) {
     setConfirmDelete(false);
     setSaveError(null);
     setSaveSuccess(null);
+    markClean();
   };
 
   const selectEquipment = (eq: AdminEquipmentDetail) => {
@@ -96,9 +105,7 @@ export function EquiposPage(props: EquiposPageProps) {
         selectEquipment(res.equipments[0]);
       }
     } catch (error) {
-      setLoadError(
-        error instanceof Error ? error.message : "No se pudieron cargar los equipos.",
-      );
+      setLoadError(error instanceof Error ? error.message : "No se pudieron cargar los equipos.");
     } finally {
       setLoading(false);
     }
@@ -175,9 +182,7 @@ export function EquiposPage(props: EquiposPageProps) {
         setSaveSuccess("Equipo actualizado correctamente.");
       }
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "No se pudo guardar el equipo.",
-      );
+      setSaveError(error instanceof Error ? error.message : "No se pudo guardar el equipo.");
     } finally {
       setSaving(false);
     }
@@ -199,9 +204,7 @@ export function EquiposPage(props: EquiposPageProps) {
         setSelectedId(null);
       }
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "No se pudo eliminar el equipo.",
-      );
+      setSaveError(error instanceof Error ? error.message : "No se pudo eliminar el equipo.");
     } finally {
       setDeleting(false);
     }
@@ -256,9 +259,7 @@ export function EquiposPage(props: EquiposPageProps) {
               <Show
                 when={filteredEquipments().length > 0}
                 fallback={
-                  <p class="p-4 text-center text-xs text-stone-400">
-                    No se encontraron equipos.
-                  </p>
+                  <p class="p-4 text-center text-xs text-stone-400">No se encontraron equipos.</p>
                 }
               >
                 <div class="space-y-1">
@@ -357,7 +358,7 @@ export function EquiposPage(props: EquiposPageProps) {
             </div>
           </Show>
 
-          <form onSubmit={(e) => void handleSave(e)} class="mt-5 space-y-5">
+          <form id="admin-equipo-form" onSubmit={(e) => void handleSave(e)} class="mt-5 space-y-5">
             <section class="rounded-2xl border border-stone-200 bg-white p-5 shadow-2xs">
               <label
                 for="equipment-label"
@@ -415,8 +416,7 @@ export function EquiposPage(props: EquiposPageProps) {
                 >
                   <For each={installations()}>
                     {(inst) => {
-                      const centerInfo = () =>
-                        centers().find((c) => c.id === inst.centerId);
+                      const centerInfo = () => centers().find((c) => c.id === inst.centerId);
                       return (
                         <div class="rounded-xl border border-stone-200 bg-stone-50/60 p-4">
                           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -503,40 +503,19 @@ export function EquiposPage(props: EquiposPageProps) {
                 </Show>
               </div>
             </section>
-
-            <Show when={saveError()}>
-              {(err) => (
-                <div
-                  role="alert"
-                  class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700"
-                >
-                  {err()}
-                </div>
-              )}
-            </Show>
-
-            <Show when={saveSuccess()}>
-              {(msg) => (
-                <div
-                  role="status"
-                  class="rounded-xl border border-[#56ab29]/30 bg-[#f2f9ee] px-4 py-2.5 text-xs font-medium text-[#36671b]"
-                >
-                  {msg()}
-                </div>
-              )}
-            </Show>
-
-            <div class="flex justify-end">
-              <button
-                type="submit"
-                disabled={saving()}
-                class="cursor-pointer rounded-xl bg-[#56ab29] px-5 py-2.5 text-xs font-semibold tracking-wider text-white uppercase shadow-xs transition hover:bg-[#499322] disabled:opacity-50"
-              >
-                {saving() ? "Guardando..." : isCreating() ? "Crear equipo" : "Guardar cambios"}
-              </button>
-            </div>
           </form>
         </div>
+      }
+      detailFooter={
+        <AdminSaveBar
+          formId="admin-equipo-form"
+          saving={saving()}
+          disabled={!isDirty()}
+          onReset={() => hydrateForm(isCreating() ? null : selectedEquipment())}
+          label={isCreating() ? "Crear equipo" : "Guardar cambios"}
+          error={saveError()}
+          success={saveSuccess()}
+        />
       }
     />
   );

@@ -5,6 +5,7 @@ import {
   type AdminBonusTreatmentOption,
 } from "@in-and-out/domain";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { AdminSaveBar, createDirtyTracker } from "../components/shared/AdminSaveBar";
 import { CatalogMasterDetailLayout } from "../components/shared/CatalogMasterDetailLayout";
 import { LocaleTabs, type AdminEditorLocale } from "../components/shared/LocaleTabs";
 import { RichTextEditor } from "../components/shared/RichTextEditor";
@@ -92,6 +93,21 @@ export function BonosPage(props: BonosPageProps) {
     }, 0);
   });
 
+  const { isDirty, markClean } = createDirtyTracker(() =>
+    JSON.stringify({
+      title: title(),
+      price: price(),
+      credit: credit(),
+      position: position(),
+      fromDate: fromDate(),
+      toDate: toDate(),
+      includedTreatments: includedTreatments(),
+      description: description(),
+      enTitle: enTitle(),
+      enDescription: enDescription(),
+    }),
+  );
+
   const hydrateForm = (bonus: AdminBonusDetail | null) => {
     const today = todayIsoMadrid();
     setLocale("es");
@@ -111,6 +127,7 @@ export function BonosPage(props: BonosPageProps) {
     setConfirmDelete(false);
     setSaveError(null);
     setSaveSuccess(null);
+    markClean();
   };
 
   const selectBonus = (bonus: AdminBonusDetail) => {
@@ -394,7 +411,7 @@ export function BonosPage(props: BonosPageProps) {
             </div>
           </div>
 
-          <form onSubmit={(e) => void handleSave(e)} class="mt-5 space-y-5">
+          <form id="admin-bono-form" onSubmit={(e) => void handleSave(e)} class="mt-5 space-y-5">
             <Show
               when={locale() === "es"}
               fallback={
@@ -639,40 +656,19 @@ export function BonosPage(props: BonosPageProps) {
                 />
               </section>
             </Show>
-
-            <Show when={saveError()}>
-              {(err) => (
-                <div
-                  role="alert"
-                  class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700"
-                >
-                  {err()}
-                </div>
-              )}
-            </Show>
-
-            <Show when={saveSuccess()}>
-              {(msg) => (
-                <div
-                  role="status"
-                  class="rounded-xl border border-[#56ab29]/30 bg-[#f2f9ee] px-4 py-2.5 text-xs font-medium text-[#36671b]"
-                >
-                  {msg()}
-                </div>
-              )}
-            </Show>
-
-            <div class="flex justify-end">
-              <button
-                type="submit"
-                disabled={saving()}
-                class="cursor-pointer rounded-xl bg-[#56ab29] px-5 py-2.5 text-xs font-semibold tracking-wider text-white uppercase shadow-xs transition hover:bg-[#499322] disabled:opacity-50"
-              >
-                {saving() ? "Guardando..." : isCreating() ? "Crear bono" : "Guardar cambios"}
-              </button>
-            </div>
           </form>
         </div>
+      }
+      detailFooter={
+        <AdminSaveBar
+          formId="admin-bono-form"
+          saving={saving()}
+          disabled={!isDirty()}
+          onReset={() => hydrateForm(isCreating() ? null : selectedBonus())}
+          label={isCreating() ? "Crear bono" : "Guardar cambios"}
+          error={saveError()}
+          success={saveSuccess()}
+        />
       }
     />
   );

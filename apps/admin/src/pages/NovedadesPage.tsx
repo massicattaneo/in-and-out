@@ -1,6 +1,7 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
 import type { AdminNewsDetail } from "@in-and-out/domain";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { AdminSaveBar, createDirtyTracker } from "../components/shared/AdminSaveBar";
 import { CatalogMasterDetailLayout } from "../components/shared/CatalogMasterDetailLayout";
 import { LocaleTabs, type AdminEditorLocale } from "../components/shared/LocaleTabs";
 import { MediaImageUploader } from "../components/shared/MediaImageUploader";
@@ -46,12 +47,10 @@ export function NovedadesPage(props: NovedadesPageProps) {
 
   const isCreating = createMemo(() => selectedId() === NEW_ID);
   const selectedItem = createMemo(() =>
-    isCreating() ? null : items().find((i) => i.id === selectedId()) ?? null,
+    isCreating() ? null : (items().find((i) => i.id === selectedId()) ?? null),
   );
   const hasSelection = createMemo(() => isCreating() || Boolean(selectedItem()));
-  const hasEnglishContent = createMemo(() =>
-    Boolean(enTitle().trim() || enDescription().trim()),
-  );
+  const hasEnglishContent = createMemo(() => Boolean(enTitle().trim() || enDescription().trim()));
 
   const filteredItems = createMemo(() => {
     const q = search().trim().toLowerCase();
@@ -64,6 +63,17 @@ export function NovedadesPage(props: NovedadesPageProps) {
     );
   });
 
+  const { isDirty, markClean } = createDirtyTracker(() =>
+    JSON.stringify({
+      title: title(),
+      dateStr: dateStr(),
+      description: description(),
+      photo: photo(),
+      enTitle: enTitle(),
+      enDescription: enDescription(),
+    }),
+  );
+
   const hydrateForm = (item: AdminNewsDetail | null) => {
     setLocale("es");
     setTitle(item?.title ?? "");
@@ -75,6 +85,7 @@ export function NovedadesPage(props: NovedadesPageProps) {
     setConfirmDelete(false);
     setSaveError(null);
     setSaveSuccess(null);
+    markClean();
   };
 
   const selectItem = (item: AdminNewsDetail) => {
@@ -102,9 +113,7 @@ export function NovedadesPage(props: NovedadesPageProps) {
         selectItem(res.news[0]);
       }
     } catch (error) {
-      setLoadError(
-        error instanceof Error ? error.message : "No se pudieron cargar las novedades.",
-      );
+      setLoadError(error instanceof Error ? error.message : "No se pudieron cargar las novedades.");
     } finally {
       setLoading(false);
     }
@@ -151,9 +160,7 @@ export function NovedadesPage(props: NovedadesPageProps) {
           ...payload,
         });
         setItems((prev) =>
-          prev
-            .map((i) => (i.id === updated.id ? updated : i))
-            .sort((a, b) => b.date - a.date),
+          prev.map((i) => (i.id === updated.id ? updated : i)).sort((a, b) => b.date - a.date),
         );
         hydrateForm(updated);
         setSaveSuccess("Novedad actualizada correctamente.");
@@ -320,7 +327,7 @@ export function NovedadesPage(props: NovedadesPageProps) {
             </div>
           </div>
 
-          <form onSubmit={(e) => void handleSave(e)} class="mt-5 space-y-5">
+          <form id="admin-novedad-form" onSubmit={(e) => void handleSave(e)} class="mt-5 space-y-5">
             <Show
               when={locale() === "es"}
               fallback={
@@ -400,40 +407,19 @@ export function NovedadesPage(props: NovedadesPageProps) {
                 />
               </section>
             </Show>
-
-            <Show when={saveError()}>
-              {(err) => (
-                <div
-                  role="alert"
-                  class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700"
-                >
-                  {err()}
-                </div>
-              )}
-            </Show>
-
-            <Show when={saveSuccess()}>
-              {(msg) => (
-                <div
-                  role="status"
-                  class="rounded-xl border border-[#56ab29]/30 bg-[#f2f9ee] px-4 py-2.5 text-xs font-medium text-[#36671b]"
-                >
-                  {msg()}
-                </div>
-              )}
-            </Show>
-
-            <div class="flex justify-end">
-              <button
-                type="submit"
-                disabled={saving()}
-                class="cursor-pointer rounded-xl bg-[#56ab29] px-5 py-2.5 text-xs font-semibold tracking-wider text-white uppercase shadow-xs transition hover:bg-[#499322] disabled:opacity-50"
-              >
-                {saving() ? "Guardando..." : isCreating() ? "Crear novedad" : "Guardar cambios"}
-              </button>
-            </div>
           </form>
         </div>
+      }
+      detailFooter={
+        <AdminSaveBar
+          formId="admin-novedad-form"
+          saving={saving()}
+          disabled={!isDirty()}
+          onReset={() => hydrateForm(isCreating() ? null : selectedItem())}
+          label={isCreating() ? "Crear novedad" : "Guardar cambios"}
+          error={saveError()}
+          success={saveSuccess()}
+        />
       }
     />
   );

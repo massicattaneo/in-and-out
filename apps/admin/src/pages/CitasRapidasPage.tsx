@@ -1,6 +1,7 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
 import type { AdminProcessDetail, AdminProcessTreatmentOption } from "@in-and-out/domain";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { AdminSaveBar, createDirtyTracker } from "../components/shared/AdminSaveBar";
 import { CatalogMasterDetailLayout } from "../components/shared/CatalogMasterDetailLayout";
 
 export interface CitasRapidasPageProps {
@@ -31,9 +32,7 @@ export function CitasRapidasPage(props: CitasRapidasPageProps) {
 
   const isCreating = createMemo(() => selectedProcessId() === NEW_ID);
   const selectedProcess = createMemo(() =>
-    isCreating()
-      ? null
-      : processes().find((p) => p.processId === selectedProcessId()) ?? null,
+    isCreating() ? null : (processes().find((p) => p.processId === selectedProcessId()) ?? null),
   );
   const hasSelection = createMemo(() => isCreating() || Boolean(selectedProcess()));
 
@@ -41,8 +40,7 @@ export function CitasRapidasPage(props: CitasRapidasPageProps) {
     const q = search().trim().toLowerCase();
     if (!q) return processes();
     return processes().filter(
-      (p) =>
-        p.summary.toLowerCase().includes(q) || String(p.processId).includes(q),
+      (p) => p.summary.toLowerCase().includes(q) || String(p.processId).includes(q),
     );
   });
 
@@ -54,11 +52,18 @@ export function CitasRapidasPage(props: CitasRapidasPageProps) {
       .filter((t) =>
         !q
           ? true
-          : `${t.type}: ${t.title}`.toLowerCase().includes(q) ||
-            t.id.toLowerCase().includes(q),
+          : `${t.type}: ${t.title}`.toLowerCase().includes(q) || t.id.toLowerCase().includes(q),
       )
       .slice(0, 30);
   });
+
+  const { isDirty, markClean } = createDirtyTracker(() =>
+    JSON.stringify({
+      summary: summary(),
+      duration: duration(),
+      selectedTreatments: selectedTreatments(),
+    }),
+  );
 
   const hydrateForm = (proc: AdminProcessDetail | null) => {
     setSummary(proc?.summary ?? "");
@@ -68,6 +73,7 @@ export function CitasRapidasPage(props: CitasRapidasPageProps) {
     setConfirmDelete(false);
     setSaveError(null);
     setSaveSuccess(null);
+    markClean();
   };
 
   const selectProcess = (proc: AdminProcessDetail) => {
@@ -89,7 +95,8 @@ export function CitasRapidasPage(props: CitasRapidasPageProps) {
       setTreatments(res.treatments);
       const current = selectedProcessId();
       if (current !== null && current !== NEW_ID) {
-        const found = res.processes.find((p) => p.processId === current) ?? res.processes[0] ?? null;
+        const found =
+          res.processes.find((p) => p.processId === current) ?? res.processes[0] ?? null;
         if (found) selectProcess(found);
         else setSelectedProcessId(null);
       } else if (current === null && res.processes[0]) {
@@ -153,9 +160,7 @@ export function CitasRapidasPage(props: CitasRapidasPageProps) {
         setSaveSuccess("Cita rápida actualizada correctamente.");
       }
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "No se pudo guardar la cita rápida.",
-      );
+      setSaveError(error instanceof Error ? error.message : "No se pudo guardar la cita rápida.");
     } finally {
       setSaving(false);
     }
@@ -177,9 +182,7 @@ export function CitasRapidasPage(props: CitasRapidasPageProps) {
         setSelectedProcessId(null);
       }
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "No se pudo eliminar la cita rápida.",
-      );
+      setSaveError(error instanceof Error ? error.message : "No se pudo eliminar la cita rápida.");
     } finally {
       setDeleting(false);
     }
@@ -326,7 +329,11 @@ export function CitasRapidasPage(props: CitasRapidasPageProps) {
             </Show>
           </div>
 
-          <form onSubmit={(e) => void handleSave(e)} class="mt-5 space-y-5">
+          <form
+            id="admin-cita-rapida-form"
+            onSubmit={(e) => void handleSave(e)}
+            class="mt-5 space-y-5"
+          >
             <section class="grid grid-cols-1 gap-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-2xs sm:grid-cols-3">
               <div class="sm:col-span-2">
                 <label
@@ -385,9 +392,7 @@ export function CitasRapidasPage(props: CitasRapidasPageProps) {
                   <div class="mt-1.5 max-h-44 overflow-y-auto rounded-xl border border-stone-200 bg-white shadow-sm">
                     <Show
                       when={filteredTreatmentOptions().length > 0}
-                      fallback={
-                        <p class="p-3 text-xs text-stone-400">Sin resultados.</p>
-                      }
+                      fallback={<p class="p-3 text-xs text-stone-400">Sin resultados.</p>}
                     >
                       <For each={filteredTreatmentOptions()}>
                         {(trt) => (
@@ -411,18 +416,14 @@ export function CitasRapidasPage(props: CitasRapidasPageProps) {
               <div class="mt-3 flex flex-wrap gap-2">
                 <Show
                   when={selectedTreatments().length > 0}
-                  fallback={
-                    <p class="text-xs text-stone-400">Ningún tratamiento vinculado.</p>
-                  }
+                  fallback={<p class="text-xs text-stone-400">Ningún tratamiento vinculado.</p>}
                 >
                   <For each={selectedTreatments()}>
                     {(trtId) => {
                       const info = () => treatments().find((t) => t.id === trtId);
                       return (
                         <span class="inline-flex items-center gap-1.5 rounded-full border border-[#56ab29]/30 bg-[#f2f9ee] px-3 py-1 text-xs font-medium text-[#36671b]">
-                          <span>
-                            {info() ? `${info()!.type}: ${info()!.title}` : trtId}
-                          </span>
+                          <span>{info() ? `${info()!.type}: ${info()!.title}` : trtId}</span>
                           <button
                             type="button"
                             aria-label={`Quitar ${info()?.title ?? trtId}`}
@@ -438,40 +439,19 @@ export function CitasRapidasPage(props: CitasRapidasPageProps) {
                 </Show>
               </div>
             </section>
-
-            <Show when={saveError()}>
-              {(err) => (
-                <div
-                  role="alert"
-                  class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700"
-                >
-                  {err()}
-                </div>
-              )}
-            </Show>
-
-            <Show when={saveSuccess()}>
-              {(msg) => (
-                <div
-                  role="status"
-                  class="rounded-xl border border-[#56ab29]/30 bg-[#f2f9ee] px-4 py-2.5 text-xs font-medium text-[#36671b]"
-                >
-                  {msg()}
-                </div>
-              )}
-            </Show>
-
-            <div class="flex justify-end">
-              <button
-                type="submit"
-                disabled={saving()}
-                class="cursor-pointer rounded-xl bg-[#56ab29] px-5 py-2.5 text-xs font-semibold tracking-wider text-white uppercase shadow-xs transition hover:bg-[#499322] disabled:opacity-50"
-              >
-                {saving() ? "Guardando..." : isCreating() ? "Crear cita rápida" : "Guardar cambios"}
-              </button>
-            </div>
           </form>
         </div>
+      }
+      detailFooter={
+        <AdminSaveBar
+          formId="admin-cita-rapida-form"
+          saving={saving()}
+          disabled={!isDirty()}
+          onReset={() => hydrateForm(isCreating() ? null : selectedProcess())}
+          label={isCreating() ? "Crear cita rápida" : "Guardar cambios"}
+          error={saveError()}
+          success={saveSuccess()}
+        />
       }
     />
   );

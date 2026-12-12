@@ -5,6 +5,7 @@ export interface CatalogMasterDetailLayoutProps {
   onClearSelection?: () => void;
   sidebar: JSX.Element;
   detail: JSX.Element;
+  detailFooter?: JSX.Element;
   emptyState: JSX.Element;
   sidebarWidthClass?: string;
 }
@@ -40,6 +41,7 @@ export function CatalogMasterDetailLayout(props: CatalogMasterDetailLayoutProps)
             )}
           </Show>
           <div class="min-h-0 flex-1 overflow-y-auto">{props.detail}</div>
+          <Show when={props.detailFooter}>{(footer) => footer()}</Show>
         </Show>
       </section>
     </div>
