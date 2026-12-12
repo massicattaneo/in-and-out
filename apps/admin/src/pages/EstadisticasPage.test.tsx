@@ -3,6 +3,7 @@ import type {
   AdminDemandHeatmapResponse,
   AdminStatisticsOverviewResponse,
 } from "@in-and-out/domain";
+import { createMemoryHistory, MemoryRouter, Route } from "@solidjs/router";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-solid";
 import { EstadisticasPage } from "./EstadisticasPage";
@@ -51,8 +52,22 @@ const MOCK_OVERVIEW: AdminStatisticsOverviewResponse = {
     salesCount: 250,
   },
   timeline: [
-    { key: "2026-05-01", label: "1 May", revenueEur: 480, appointmentsCount: 8, salesCount: 8, avgTicketEur: 60 },
-    { key: "2026-05-02", label: "2 May", revenueEur: 620, appointmentsCount: 11, salesCount: 11, avgTicketEur: 56.36 },
+    {
+      key: "2026-05-01",
+      label: "1 May",
+      revenueEur: 480,
+      appointmentsCount: 8,
+      salesCount: 8,
+      avgTicketEur: 60,
+    },
+    {
+      key: "2026-05-02",
+      label: "2 May",
+      revenueEur: 620,
+      appointmentsCount: 11,
+      salesCount: 11,
+      avgTicketEur: 56.36,
+    },
   ],
   paymentMix: [
     { method: "tarjeta", label: "Tarjeta (TPV)", amountEur: 9200, sharePct: 63.4, count: 160 },
@@ -79,6 +94,36 @@ const MOCK_OVERVIEW: AdminStatisticsOverviewResponse = {
       appointmentsCount: 0,
       salesCount: 32,
       avgTicketEur: 68.75,
+    },
+  ],
+  workersRanking: [
+    {
+      workerId: "ana",
+      label: "Ana",
+      fullName: "Ana Pérez",
+      appointmentsCount: 150,
+      bookedHours: 120.5,
+      uniqueClients: 110,
+      onlineBookingsCount: 96,
+      onlineBookingRatePct: 64,
+      estimatedRevenueEur: 6400,
+      avgTicketEur: 42.67,
+      eurPerHour: 53.11,
+      sharePct: 63.7,
+    },
+    {
+      workerId: "lucia",
+      label: "Lucía",
+      fullName: "Lucía Gómez",
+      appointmentsCount: 100,
+      bookedHours: 78,
+      uniqueClients: 74,
+      onlineBookingsCount: 64,
+      onlineBookingRatePct: 64,
+      estimatedRevenueEur: 3650,
+      avgTicketEur: 36.5,
+      eurPerHour: 46.79,
+      sharePct: 36.3,
     },
   ],
   categories: [
@@ -124,10 +169,22 @@ const MOCK_OVERVIEW: AdminStatisticsOverviewResponse = {
     },
   ],
   topProducts: [
-    { id: "PRD-1", title: "Aceite Cutículas", category: "Uñas", count: 14, estimatedRevenueEur: 252 },
+    {
+      id: "PRD-1",
+      title: "Aceite Cutículas",
+      category: "Uñas",
+      count: 14,
+      estimatedRevenueEur: 252,
+    },
   ],
   topBonuses: [
-    { id: "TAR-1", title: "Bono 5 Manicuras", category: "Bono", count: 9, estimatedRevenueEur: 1080 },
+    {
+      id: "TAR-1",
+      title: "Bono 5 Manicuras",
+      category: "Bono",
+      count: 9,
+      estimatedRevenueEur: 1080,
+    },
   ],
   clients: {
     activeCount: 174,
@@ -207,10 +264,21 @@ function createMockClient() {
   return { client, overviewQuery, demandHeatmapQuery };
 }
 
+function renderWithRouter(client: AdminApiClient, initialUrl = "/estadisticas") {
+  const history = createMemoryHistory();
+  history.set({ value: initialUrl });
+  const screen = render(() => (
+    <MemoryRouter history={history}>
+      <Route path="/estadisticas" component={() => <EstadisticasPage adminClient={client} />} />
+    </MemoryRouter>
+  ));
+  return { screen, history };
+}
+
 describe("EstadisticasPage", () => {
   it("renders executive KPIs, trend chart, centers breakdown, and payment mix", async () => {
     const { client, overviewQuery } = createMockClient();
-    const screen = render(() => <EstadisticasPage adminClient={client} />);
+    const { screen } = renderWithRouter(client);
 
     await expect.element(screen.getByText("Estadísticas")).toBeVisible();
     await expect.element(screen.getByText("Evolución del periodo")).toBeVisible();
@@ -222,7 +290,7 @@ describe("EstadisticasPage", () => {
 
   it("loads demand heatmap on tab switch and filters by worker", async () => {
     const { client, demandHeatmapQuery } = createMockClient();
-    const screen = render(() => <EstadisticasPage adminClient={client} />);
+    const { screen, history } = renderWithRouter(client);
 
     await screen.getByRole("tab", { name: "Mapa de Demanda" }).click();
 
@@ -230,6 +298,7 @@ describe("EstadisticasPage", () => {
     await expect.element(screen.getByText("Jueves · 17:00–18:00")).toBeVisible();
     await expect.element(screen.getByText("Martes · 10:00–11:00")).toBeVisible();
     expect(demandHeatmapQuery).toHaveBeenCalledTimes(1);
+    expect(history.get()).toContain("tab=heatmap");
 
     await screen.getByRole("button", { name: "Ana" }).click();
     expect(demandHeatmapQuery).toHaveBeenCalledTimes(2);
@@ -238,16 +307,47 @@ describe("EstadisticasPage", () => {
 
   it("renders services profitability and clients retention tabs", async () => {
     const { client } = createMockClient();
-    const screen = render(() => <EstadisticasPage adminClient={client} />);
+    const { screen, history } = renderWithRouter(client);
 
     await screen.getByRole("tab", { name: "Servicios y Catálogo" }).click();
     await expect.element(screen.getByText("Higiene Facial")).toBeVisible();
     await expect.element(screen.getByText("Aceite Cutículas")).toBeVisible();
     await expect.element(screen.getByText("Bono 5 Manicuras")).toBeVisible();
+    expect(history.get()).toContain("tab=services");
 
     await screen.getByRole("tab", { name: "Clientas y Fidelización" }).click();
     await expect.element(screen.getByText("María López")).toBeVisible();
     await expect.element(screen.getByText("Elena Torres")).toBeVisible();
     await expect.element(screen.getByText("Hace 105 d")).toBeVisible();
+    expect(history.get()).toContain("tab=clients");
+  });
+
+  it("hydrates and syncs date range, center, and tab with URL query string and renders Ranking de Equipo", async () => {
+    const { client, overviewQuery } = createMockClient();
+    // Return a fresh clone on each call (like real network responses) to ensure select stays synced
+    overviewQuery.mockImplementation(() => Promise.resolve(structuredClone(MOCK_OVERVIEW)));
+
+    const { screen, history } = renderWithRouter(
+      client,
+      "/estadisticas?from=2026-01-01&to=2026-03-31&center=salitre&tab=team",
+    );
+
+    await expect.element(screen.getByRole("heading", { name: "Ranking de Equipo" })).toBeVisible();
+    await expect.element(screen.getByText("Ana Pérez")).toBeVisible();
+    await expect.element(screen.getByText("Lucía Gómez")).toBeVisible();
+    await expect.element(screen.getByText("6.400 €")).toBeVisible();
+    await expect.element(screen.getByLabelText("Filtrar por centro")).toHaveValue("salitre");
+    expect(overviewQuery).toHaveBeenCalledWith({
+      fromDate: "2026-01-01",
+      toDate: "2026-03-31",
+      centerId: "salitre",
+    });
+
+    await screen.getByLabelText("Filtrar por centro").selectOptions("buenaventura");
+    await expect.element(screen.getByLabelText("Filtrar por centro")).toHaveValue("buenaventura");
+    expect(history.get()).toContain("center=buenaventura");
+    expect(history.get()).toContain("from=2026-01-01");
+    expect(history.get()).toContain("to=2026-03-31");
+    expect(history.get()).toContain("tab=team");
   });
 });

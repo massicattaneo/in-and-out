@@ -158,7 +158,13 @@ function buildEmptyBuckets(
 }> {
   const map = new Map<
     string,
-    { key: string; label: string; revenueEur: number; appointmentsCount: number; salesCount: number }
+    {
+      key: string;
+      label: string;
+      revenueEur: number;
+      appointmentsCount: number;
+      salesCount: number;
+    }
   >();
   let cursor = fromDate;
   let guard = 0;
@@ -208,9 +214,18 @@ export async function getAdminStatisticsOverview(
   ] = await Promise.all([
     db.collection("centers").find({}).sort({ index: 1 }).toArray(),
     db.collection("workers").find({}).sort({ index: 1 }).toArray(),
-    db.collection("treatments").find({ deleted: { $ne: true } }).toArray(),
-    db.collection("products").find({ deleted: { $ne: true } }).toArray(),
-    db.collection("bonusCards").find({ deleted: { $ne: true } }).toArray(),
+    db
+      .collection("treatments")
+      .find({ deleted: { $ne: true } })
+      .toArray(),
+    db
+      .collection("products")
+      .find({ deleted: { $ne: true } })
+      .toArray(),
+    db
+      .collection("bonusCards")
+      .find({ deleted: { $ne: true } })
+      .toArray(),
     db.collection("calendars").find({}).sort({ from: -1 }).toArray(),
     db
       .collection("bookings")
@@ -303,7 +318,10 @@ export async function getAdminStatisticsOverview(
   let salesCount = 0;
   let previousSalesCount = 0;
 
-  const paymentTotals: Record<"tarjeta" | "efectivo" | "online", { amount: number; count: number }> = {
+  const paymentTotals: Record<
+    "tarjeta" | "efectivo" | "online",
+    { amount: number; count: number }
+  > = {
     tarjeta: { amount: 0, count: 0 },
     efectivo: { amount: 0, count: 0 },
     online: { amount: 0, count: 0 },
@@ -416,6 +434,18 @@ export async function getAdminStatisticsOverview(
     string,
     { appointmentsCount: number; estimatedRevenueEur: number; totalHours: number }
   >();
+  const workerStats = new Map<
+    string,
+    {
+      label: string;
+      fullName: string;
+      appointmentsCount: number;
+      bookedHours: number;
+      clients: Set<string>;
+      onlineBookingsCount: number;
+      estimatedRevenueEur: number;
+    }
+  >();
 
   for (const raw of rawBookings) {
     const parsed = bookingDocSchema.safeParse(raw);
@@ -499,10 +529,12 @@ export async function getAdminStatisticsOverview(
 
     const perTreatmentHours =
       booking.treatments.length > 0 ? hours / booking.treatments.length : hours;
+    let bookingEstimatedRevenueEur = 0;
 
     for (const tId of booking.treatments) {
       const tDoc = treatmentById.get(tId);
       const price = tDoc?.price ?? 0;
+      bookingEstimatedRevenueEur += price;
       const tHours =
         tDoc && tDoc.averageDuration > 0 ? tDoc.averageDuration / 60 : perTreatmentHours;
       const tEntry = treatmentStats.get(tId) ?? {
@@ -525,6 +557,24 @@ export async function getAdminStatisticsOverview(
       cEntry.estimatedRevenueEur += price;
       cEntry.totalHours += tHours;
       categoryStats.set(catKey, cEntry);
+    }
+
+    if (worker) {
+      const wEntry = workerStats.get(worker.id) ?? {
+        label: worker.label,
+        fullName: worker.fullName,
+        appointmentsCount: 0,
+        bookedHours: 0,
+        clients: new Set<string>(),
+        onlineBookingsCount: 0,
+        estimatedRevenueEur: 0,
+      };
+      wEntry.appointmentsCount += 1;
+      wEntry.bookedHours += hours;
+      if (clientKey) wEntry.clients.add(clientKey);
+      if (booking.source === "client") wEntry.onlineBookingsCount += 1;
+      wEntry.estimatedRevenueEur += bookingEstimatedRevenueEur;
+      workerStats.set(worker.id, wEntry);
     }
   }
 
@@ -583,7 +633,8 @@ export async function getAdminStatisticsOverview(
     });
   }
   atRiskClients.sort(
-    (a, b) => b.historicalVisits - a.historicalVisits || a.daysSinceLastVisit - b.daysSinceLastVisit,
+    (a, b) =>
+      b.historicalVisits - a.historicalVisits || a.daysSinceLastVisit - b.daysSinceLastVisit,
   );
 
   // Top clients in period
@@ -676,6 +727,45 @@ export async function getAdminStatisticsOverview(
   }
   centersBreakdown.sort((a, b) => b.revenueEur - a.revenueEur);
 
+  // Workers ranking
+  let totalWorkerEstimatedRevenue = 0;
+  let totalWorkerAppointments = 0;
+  for (const w of workerStats.values()) {
+    totalWorkerEstimatedRevenue += w.estimatedRevenueEur;
+    totalWorkerAppointments += w.appointmentsCount;
+  }
+  const workersRanking: AdminStatisticsOverviewResponse["workersRanking"] = [];
+  for (const [workerId, w] of workerStats.entries()) {
+    const shareBase =
+      totalWorkerEstimatedRevenue > 0
+        ? w.estimatedRevenueEur / totalWorkerEstimatedRevenue
+        : totalWorkerAppointments > 0
+          ? w.appointmentsCount / totalWorkerAppointments
+          : 0;
+    workersRanking.push({
+      workerId,
+      label: w.label,
+      fullName: w.fullName,
+      appointmentsCount: w.appointmentsCount,
+      bookedHours: round1(w.bookedHours),
+      uniqueClients: w.clients.size,
+      onlineBookingsCount: w.onlineBookingsCount,
+      onlineBookingRatePct:
+        w.appointmentsCount > 0 ? round1((w.onlineBookingsCount / w.appointmentsCount) * 100) : 0,
+      estimatedRevenueEur: round2(w.estimatedRevenueEur),
+      avgTicketEur:
+        w.appointmentsCount > 0 ? round2(w.estimatedRevenueEur / w.appointmentsCount) : 0,
+      eurPerHour: w.bookedHours > 0 ? round2(w.estimatedRevenueEur / w.bookedHours) : 0,
+      sharePct: round1(shareBase * 100),
+    });
+  }
+  workersRanking.sort(
+    (a, b) =>
+      b.estimatedRevenueEur - a.estimatedRevenueEur ||
+      b.appointmentsCount - a.appointmentsCount ||
+      a.label.localeCompare(b.label, "es"),
+  );
+
   // Categories
   const totalCategoryTreatments = Array.from(categoryStats.values()).reduce(
     (acc, v) => acc + v.appointmentsCount,
@@ -693,7 +783,10 @@ export async function getAdminStatisticsOverview(
           ? round1((stat.appointmentsCount / totalCategoryTreatments) * 100)
           : 0,
     }))
-    .sort((a, b) => b.estimatedRevenueEur - a.estimatedRevenueEur || b.appointmentsCount - a.appointmentsCount);
+    .sort(
+      (a, b) =>
+        b.estimatedRevenueEur - a.estimatedRevenueEur || b.appointmentsCount - a.appointmentsCount,
+    );
 
   // Top treatments
   const topTreatments = Array.from(treatmentStats.entries())
@@ -807,6 +900,7 @@ export async function getAdminStatisticsOverview(
     })),
     paymentMix,
     centersBreakdown,
+    workersRanking,
     categories,
     topTreatments: topTreatments.slice(0, 50),
     topProducts,
@@ -838,7 +932,10 @@ export async function getAdminDemandHeatmap(
   const [rawCenters, rawWorkers, rawTreatments, rawCalendars, rawBookings] = await Promise.all([
     db.collection("centers").find({}).sort({ index: 1 }).toArray(),
     db.collection("workers").find({}).sort({ index: 1 }).toArray(),
-    db.collection("treatments").find({ deleted: { $ne: true } }).toArray(),
+    db
+      .collection("treatments")
+      .find({ deleted: { $ne: true } })
+      .toArray(),
     db.collection("calendars").find({}).sort({ from: -1 }).toArray(),
     db
       .collection("bookings")
@@ -897,7 +994,11 @@ export async function getAdminDemandHeatmap(
     const worker = workerById.get(booking.workerId);
     if (worker?.isWaitingList) continue;
 
-    if (workerFilter && !workerFilter.has(booking.workerId) && !(worker && workerFilter.has(worker.id))) {
+    if (
+      workerFilter &&
+      !workerFilter.has(booking.workerId) &&
+      !(worker && workerFilter.has(worker.id))
+    ) {
       continue;
     }
 
@@ -1002,9 +1103,7 @@ export async function getAdminDemandHeatmap(
       : null;
 
   const busiestDay =
-    totalBookings > 0
-      ? byDay.reduce((best, cur) => (cur.count > best.count ? cur : best))
-      : null;
+    totalBookings > 0 ? byDay.reduce((best, cur) => (cur.count > best.count ? cur : best)) : null;
 
   return adminDemandHeatmapResponseSchema.parse({
     totalBookings,

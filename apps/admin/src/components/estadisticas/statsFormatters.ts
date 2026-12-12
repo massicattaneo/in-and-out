@@ -6,7 +6,8 @@ import {
   formatSpanishSignedPercent,
 } from "@in-and-out/domain";
 
-export type StatsPeriodPreset = "30d" | "thisMonth" | "90d" | "ytd" | "12m";
+export type StatsPeriodPreset =
+  "thisMonth" | "prevMonth" | "thisQuarter" | "prevQuarter" | "thisYear" | "lastYear";
 
 export function formatEur(value: number): string {
   return formatDomainEur(value, { decimals: 2 });
@@ -57,28 +58,36 @@ export function getPresetDateRange(
   preset: StatsPeriodPreset,
   now = new Date(),
 ): { fromDate: string; toDate: string } {
-  const toDate = toIsoDate(now);
-  if (preset === "thisMonth") {
-    const start = new Date(now.getFullYear(), now.getMonth(), 1);
-    return { fromDate: toIsoDate(start), toDate };
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const today = toIsoDate(now);
+
+  if (preset === "prevMonth") {
+    const start = new Date(year, month - 1, 1);
+    const end = new Date(year, month, 0);
+    return { fromDate: toIsoDate(start), toDate: toIsoDate(end) };
   }
-  if (preset === "ytd") {
-    const start = new Date(now.getFullYear(), 0, 1);
-    return { fromDate: toIsoDate(start), toDate };
+  if (preset === "thisQuarter") {
+    const qStartMonth = Math.floor(month / 3) * 3;
+    const start = new Date(year, qStartMonth, 1);
+    return { fromDate: toIsoDate(start), toDate: today };
   }
-  if (preset === "90d") {
-    const start = new Date(now);
-    start.setDate(start.getDate() - 89);
-    return { fromDate: toIsoDate(start), toDate };
+  if (preset === "prevQuarter") {
+    const qStartMonth = Math.floor(month / 3) * 3;
+    const start = new Date(year, qStartMonth - 3, 1);
+    const end = new Date(year, qStartMonth, 0);
+    return { fromDate: toIsoDate(start), toDate: toIsoDate(end) };
   }
-  if (preset === "12m") {
-    const start = new Date(now);
-    start.setFullYear(start.getFullYear() - 1);
-    start.setDate(start.getDate() + 1);
-    return { fromDate: toIsoDate(start), toDate };
+  if (preset === "thisYear") {
+    const start = new Date(year, 0, 1);
+    return { fromDate: toIsoDate(start), toDate: today };
   }
-  // 30d default
-  const start = new Date(now);
-  start.setDate(start.getDate() - 29);
-  return { fromDate: toIsoDate(start), toDate };
+  if (preset === "lastYear") {
+    const start = new Date(year - 1, 0, 1);
+    const end = new Date(year - 1, 11, 31);
+    return { fromDate: toIsoDate(start), toDate: toIsoDate(end) };
+  }
+  // thisMonth default
+  const start = new Date(year, month, 1);
+  return { fromDate: toIsoDate(start), toDate: today };
 }

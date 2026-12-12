@@ -4,11 +4,13 @@ import type {
   AdminStatisticsOverviewResponse,
   LegacyCenterId,
 } from "@in-and-out/domain";
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { useSearchParams } from "@solidjs/router";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { ClientsRetentionTab } from "../components/estadisticas/ClientsRetentionTab";
 import { DemandHeatmapTab } from "../components/estadisticas/DemandHeatmapTab";
 import { OverviewTrendTab } from "../components/estadisticas/OverviewTrendTab";
 import { ServicesCatalogTab } from "../components/estadisticas/ServicesCatalogTab";
+import { TeamRankingTab } from "../components/estadisticas/TeamRankingTab";
 import {
   getPresetDateRange,
   type StatsPeriodPreset,
@@ -18,31 +20,100 @@ interface EstadisticasPageProps {
   adminClient: AdminApiClient;
 }
 
-type EstadisticasTab = "overview" | "heatmap" | "services" | "clients";
+type EstadisticasTab = "overview" | "team" | "heatmap" | "services" | "clients";
 
 const PRESETS: Array<{ id: StatsPeriodPreset; label: string }> = [
-  { id: "30d", label: "30 días" },
   { id: "thisMonth", label: "Este mes" },
-  { id: "90d", label: "90 días" },
-  { id: "ytd", label: "Este año" },
-  { id: "12m", label: "12 meses" },
+  { id: "prevMonth", label: "Mes anterior" },
+  { id: "thisQuarter", label: "Este trimestre" },
+  { id: "prevQuarter", label: "Trimestre anterior" },
+  { id: "thisYear", label: "Este año" },
+  { id: "lastYear", label: "Año pasado" },
 ];
 
 const TABS: Array<{ id: EstadisticasTab; label: string }> = [
   { id: "overview", label: "Resumen y Tendencias" },
+  { id: "team", label: "Ranking de Equipo" },
   { id: "heatmap", label: "Mapa de Demanda" },
   { id: "services", label: "Servicios y Catálogo" },
   { id: "clients", label: "Clientas y Fidelización" },
 ];
 
+const VALID_PRESETS = new Set<StatsPeriodPreset>([
+  "thisMonth",
+  "prevMonth",
+  "thisQuarter",
+  "prevQuarter",
+  "thisYear",
+  "lastYear",
+]);
+const VALID_TABS = new Set<EstadisticasTab>(["overview", "team", "heatmap", "services", "clients"]);
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function readStringParam(value: string | string[] | undefined): string {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value[0] ?? "";
+  return "";
+}
+
 export function EstadisticasPage(props: EstadisticasPageProps) {
-  const initialRange = getPresetDateRange("30d");
-  const [activePreset, setActivePreset] = createSignal<StatsPeriodPreset | "custom">("30d");
-  const [fromDate, setFromDate] = createSignal(initialRange.fromDate);
-  const [toDate, setToDate] = createSignal(initialRange.toDate);
-  const [centerId, setCenterId] = createSignal<LegacyCenterId | "">("");
-  const [workerId, setWorkerId] = createSignal<string>("");
-  const [activeTab, setActiveTab] = createSignal<EstadisticasTab>("overview");
+  const [searchParams, setSearchParams] = useSearchParams<{
+    preset?: string;
+    from?: string;
+    to?: string;
+    center?: string;
+    tab?: string;
+  }>();
+
+  const defaultRange = getPresetDateRange("thisMonth");
+
+  const resolvedPeriod = createMemo(() => {
+    const rawPreset = readStringParam(searchParams.preset) as StatsPeriodPreset;
+    const rawFrom = readStringParam(searchParams.from);
+    const rawTo = readStringParam(searchParams.to);
+    const hasValidPreset = VALID_PRESETS.has(rawPreset);
+    const hasValidFrom = ISO_DATE_RE.test(rawFrom);
+    const hasValidTo = ISO_DATE_RE.test(rawTo);
+
+    if (hasValidFrom && hasValidTo) {
+      if (hasValidPreset) {
+        const expected = getPresetDateRange(rawPreset);
+        if (expected.fromDate === rawFrom && expected.toDate === rawTo) {
+          return {
+            preset: rawPreset as StatsPeriodPreset | "custom",
+            fromDate: rawFrom,
+            toDate: rawTo,
+          };
+        }
+      }
+      return { preset: "custom" as StatsPeriodPreset | "custom", fromDate: rawFrom, toDate: rawTo };
+    }
+
+    if (hasValidPreset) {
+      const range = getPresetDateRange(rawPreset);
+      return {
+        preset: rawPreset as StatsPeriodPreset | "custom",
+        fromDate: range.fromDate,
+        toDate: range.toDate,
+      };
+    }
+
+    return {
+      preset: "thisMonth" as StatsPeriodPreset | "custom",
+      fromDate: hasValidFrom ? rawFrom : defaultRange.fromDate,
+      toDate: hasValidTo ? rawTo : defaultRange.toDate,
+    };
+  });
+
+  const activePreset = () => resolvedPeriod().preset;
+  const fromDate = () => resolvedPeriod().fromDate;
+  const toDate = () => resolvedPeriod().toDate;
+  const centerId = (): LegacyCenterId | "" =>
+    readStringParam(searchParams.center) as LegacyCenterId | "";
+  const activeTab = (): EstadisticasTab => {
+    const raw = readStringParam(searchParams.tab) as EstadisticasTab;
+    return VALID_TABS.has(raw) ? raw : "overview";
+  };
 
   const [overview, setOverview] = createSignal<AdminStatisticsOverviewResponse | null>(null);
   const [loadingOverview, setLoadingOverview] = createSignal(true);
@@ -59,9 +130,7 @@ export function EstadisticasPage(props: EstadisticasPageProps) {
 
   const applyPreset = (preset: StatsPeriodPreset) => {
     const range = getPresetDateRange(preset);
-    setActivePreset(preset);
-    setFromDate(range.fromDate);
-    setToDate(range.toDate);
+    setSearchParams({ preset, from: range.fromDate, to: range.toDate }, { replace: true });
   };
 
   // Load overview whenever global filters change
@@ -69,7 +138,6 @@ export function EstadisticasPage(props: EstadisticasPageProps) {
     const from = fromDate();
     const to = toDate();
     const center = centerId() || undefined;
-    const worker = workerId() || undefined;
     if (!from || !to || from > to) return;
 
     const seq = ++overviewSeq;
@@ -77,7 +145,7 @@ export function EstadisticasPage(props: EstadisticasPageProps) {
     setOverviewError(null);
 
     void props.adminClient.statistics.overview
-      .query({ fromDate: from, toDate: to, centerId: center, workerId: worker })
+      .query({ fromDate: from, toDate: to, centerId: center })
       .then((res) => {
         if (seq !== overviewSeq) return;
         setOverview(res);
@@ -99,13 +167,7 @@ export function EstadisticasPage(props: EstadisticasPageProps) {
     const from = fromDate();
     const to = toDate();
     const center = centerId() || undefined;
-    const globalWorker = workerId();
-    const wIds =
-      heatmapWorkerIds().length > 0
-        ? heatmapWorkerIds()
-        : globalWorker
-          ? [globalWorker]
-          : undefined;
+    const wIds = heatmapWorkerIds().length > 0 ? heatmapWorkerIds() : undefined;
     const tIds = heatmapTreatmentIds().length > 0 ? heatmapTreatmentIds() : undefined;
     if (!from || !to || from > to) return;
 
@@ -179,8 +241,11 @@ export function EstadisticasPage(props: EstadisticasPageProps) {
                   aria-label="Fecha desde"
                   value={fromDate()}
                   onInput={(e) => {
-                    setActivePreset("custom");
-                    setFromDate(e.currentTarget.value);
+                    const nextFrom = e.currentTarget.value;
+                    setSearchParams(
+                      { preset: undefined, from: nextFrom || undefined, to: toDate() },
+                      { replace: true },
+                    );
                   }}
                   class="rounded-lg border border-stone-300 bg-stone-50/70 px-2.5 py-1 text-xs text-stone-900 focus:border-[#56ab29] focus:bg-white focus:outline-none"
                 />
@@ -193,8 +258,11 @@ export function EstadisticasPage(props: EstadisticasPageProps) {
                   aria-label="Fecha hasta"
                   value={toDate()}
                   onInput={(e) => {
-                    setActivePreset("custom");
-                    setToDate(e.currentTarget.value);
+                    const nextTo = e.currentTarget.value;
+                    setSearchParams(
+                      { preset: undefined, from: fromDate(), to: nextTo || undefined },
+                      { replace: true },
+                    );
                   }}
                   class="rounded-lg border border-stone-300 bg-stone-50/70 px-2.5 py-1 text-xs text-stone-900 focus:border-[#56ab29] focus:bg-white focus:outline-none"
                 />
@@ -203,24 +271,20 @@ export function EstadisticasPage(props: EstadisticasPageProps) {
               <select
                 aria-label="Filtrar por centro"
                 value={centerId()}
-                onChange={(e) => setCenterId(e.currentTarget.value as LegacyCenterId | "")}
+                onChange={(e) =>
+                  setSearchParams({ center: e.currentTarget.value || undefined }, { replace: true })
+                }
                 class="rounded-lg border border-stone-300 bg-stone-50/70 px-2.5 py-1 text-xs text-stone-900 focus:border-[#56ab29] focus:bg-white focus:outline-none"
               >
-                <option value="">Todos los centros</option>
+                <option value="" selected={centerId() === ""}>
+                  Todos los centros
+                </option>
                 <For each={overview()?.filters.centers ?? []}>
-                  {(c) => <option value={c.id}>{c.label}</option>}
-                </For>
-              </select>
-
-              <select
-                aria-label="Filtrar por empleada"
-                value={workerId()}
-                onChange={(e) => setWorkerId(e.currentTarget.value)}
-                class="rounded-lg border border-stone-300 bg-stone-50/70 px-2.5 py-1 text-xs text-stone-900 focus:border-[#56ab29] focus:bg-white focus:outline-none"
-              >
-                <option value="">Todo el equipo</option>
-                <For each={overview()?.filters.workers ?? []}>
-                  {(w) => <option value={w.id}>{w.label}</option>}
+                  {(c) => (
+                    <option value={c.id} selected={centerId() === c.id}>
+                      {c.label}
+                    </option>
+                  )}
                 </For>
               </select>
             </div>
@@ -232,7 +296,12 @@ export function EstadisticasPage(props: EstadisticasPageProps) {
                     type="button"
                     role="tab"
                     aria-selected={activeTab() === tab.id}
-                    onClick={() => setActiveTab(tab.id)}
+                    onClick={() =>
+                      setSearchParams(
+                        { tab: tab.id === "overview" ? undefined : tab.id },
+                        { replace: true },
+                      )
+                    }
                     class={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                       activeTab() === tab.id
                         ? "bg-[#56ab29] text-white shadow-2xs"
@@ -283,7 +352,11 @@ export function EstadisticasPage(props: EstadisticasPageProps) {
               {(data) => (
                 <div class={loadingOverview() ? "opacity-60 transition-opacity" : ""}>
                   <Show when={activeTab() === "overview"}>
-                    <OverviewTrendTab data={data()} hasWorkerFilter={Boolean(workerId())} />
+                    <OverviewTrendTab data={data()} hasWorkerFilter={false} />
+                  </Show>
+
+                  <Show when={activeTab() === "team"}>
+                    <TeamRankingTab data={data()} />
                   </Show>
 
                   <Show when={activeTab() === "heatmap"}>

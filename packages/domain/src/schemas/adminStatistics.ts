@@ -104,6 +104,22 @@ export const adminStatisticsCenterBreakdownSchema = z.object({
 });
 export type AdminStatisticsCenterBreakdown = z.infer<typeof adminStatisticsCenterBreakdownSchema>;
 
+export const adminStatisticsWorkerRankingRowSchema = z.object({
+  workerId: z.string(),
+  label: z.string(),
+  fullName: z.string(),
+  appointmentsCount: z.number().int(),
+  bookedHours: z.number(),
+  uniqueClients: z.number().int(),
+  onlineBookingsCount: z.number().int(),
+  onlineBookingRatePct: z.number(),
+  estimatedRevenueEur: z.number(),
+  avgTicketEur: z.number(),
+  eurPerHour: z.number(),
+  sharePct: z.number(),
+});
+export type AdminStatisticsWorkerRankingRow = z.infer<typeof adminStatisticsWorkerRankingRowSchema>;
+
 export const adminStatisticsCategoryItemSchema = z.object({
   type: z.string(),
   appointmentsCount: z.number().int(),
@@ -183,6 +199,7 @@ export const adminStatisticsOverviewResponseSchema = z.object({
   timeline: z.array(adminStatisticsTimelinePointSchema),
   paymentMix: z.array(adminStatisticsPaymentMixItemSchema),
   centersBreakdown: z.array(adminStatisticsCenterBreakdownSchema),
+  workersRanking: z.array(adminStatisticsWorkerRankingRowSchema),
   categories: z.array(adminStatisticsCategoryItemSchema),
   topTreatments: z.array(adminStatisticsTreatmentRowSchema),
   topProducts: z.array(adminStatisticsCatalogSaleRowSchema),

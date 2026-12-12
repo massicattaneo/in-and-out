@@ -1,8 +1,6 @@
-import type {
-  AdminDemandHeatmapCell,
-  AdminDemandHeatmapResponse,
-} from "@in-and-out/domain";
+import type { AdminDemandHeatmapCell, AdminDemandHeatmapResponse } from "@in-and-out/domain";
 import { createMemo, createSignal, For, Show } from "solid-js";
+import { StatsColumnTooltip } from "./StatsColumnTooltip";
 import { formatEurWhole, formatInt, formatPct } from "./statsFormatters";
 
 interface DemandHeatmapTabProps {
@@ -67,7 +65,10 @@ export function DemandHeatmapTab(props: DemandHeatmapTabProps) {
 
   const maxDayValue = createMemo(() => {
     const m = metric();
-    return Math.max(1, ...(props.data?.byDay ?? []).map((d) => (m === "count" ? d.count : d.hours)));
+    return Math.max(
+      1,
+      ...(props.data?.byDay ?? []).map((d) => (m === "count" ? d.count : d.hours)),
+    );
   });
 
   const maxHourValue = createMemo(() => {
@@ -158,7 +159,8 @@ export function DemandHeatmapTab(props: DemandHeatmapTabProps) {
                       {String(quiet().hour + 1).padStart(2, "0")}:00
                     </div>
                     <div class="mt-0.5 text-xs text-stone-600">
-                      Solo {formatInt(quiet().count)} citas ({formatPct(quiet().sharePct)}) · ideal para promos flash
+                      Solo {formatInt(quiet().count)} citas ({formatPct(quiet().sharePct)}) · ideal
+                      para promos flash
                     </div>
                   </>
                 )}
@@ -177,8 +179,8 @@ export function DemandHeatmapTab(props: DemandHeatmapTabProps) {
                   <>
                     <div class="mt-1 text-lg font-bold text-stone-950">{day().dayLabel}</div>
                     <div class="mt-0.5 text-xs text-stone-600">
-                      {formatInt(day().count)} citas · {day().hours.toFixed(1).replace(".", ",")} h (
-                      {formatPct(day().sharePct)})
+                      {formatInt(day().count)} citas · {day().hours.toFixed(1).replace(".", ",")} h
+                      ({formatPct(day().sharePct)})
                     </div>
                   </>
                 )}
@@ -359,9 +361,10 @@ export function DemandHeatmapTab(props: DemandHeatmapTabProps) {
             {(cell) => (
               <div class="rounded-xl border border-[#56ab29]/30 bg-[#f5faf2] px-3 py-1.5 text-xs text-stone-800">
                 <strong>{DAY_FULL[cell().dayOfWeek]}</strong> ·{" "}
-                {String(cell().hour).padStart(2, "0")}:00–{String(cell().hour + 1).padStart(2, "0")}:00{" "}
-                · <strong>{formatInt(cell().count)} citas</strong> ({formatPct(cell().sharePct)}) ·{" "}
-                {cell().hours.toFixed(1).replace(".", ",")} h · ~{formatEurWhole(cell().estimatedRevenueEur)}
+                {String(cell().hour).padStart(2, "0")}:00–{String(cell().hour + 1).padStart(2, "0")}
+                :00 · <strong>{formatInt(cell().count)} citas</strong> ({formatPct(cell().sharePct)}
+                ) · {cell().hours.toFixed(1).replace(".", ",")} h · ~
+                {formatEurWhole(cell().estimatedRevenueEur)}
               </div>
             )}
           </Show>
@@ -380,8 +383,11 @@ export function DemandHeatmapTab(props: DemandHeatmapTabProps) {
               <table class="w-full min-w-[640px] border-separate border-spacing-1">
                 <thead>
                   <tr>
-                    <th class="w-16 px-2 py-1 text-left text-[11px] font-semibold text-stone-500">
-                      Día
+                    <th class="w-20 px-2 py-1 text-left text-[11px] font-semibold text-stone-500">
+                      <span class="inline-flex items-center">
+                        Día
+                        <StatsColumnTooltip text="Día de la semana. Cada celda muestra la demanda acumulada en esa franja horaria." />
+                      </span>
                     </th>
                     <For each={hm().hours}>
                       {(hour) => (
@@ -395,7 +401,10 @@ export function DemandHeatmapTab(props: DemandHeatmapTabProps) {
                       )}
                     </For>
                     <th class="w-24 px-2 py-1 text-right text-[11px] font-semibold text-stone-500">
-                      Total
+                      <span class="inline-flex items-center justify-end">
+                        Total
+                        <StatsColumnTooltip text="Suma total de citas u horas de cabina registradas en ese día de la semana." />
+                      </span>
                     </th>
                   </tr>
                 </thead>
@@ -420,9 +429,7 @@ export function DemandHeatmapTab(props: DemandHeatmapTabProps) {
                             {(hour) => {
                               const cell = () => cellLookup().get(`${day}:${hour}`);
                               const val = () =>
-                                metric() === "count"
-                                  ? (cell()?.count ?? 0)
-                                  : (cell()?.hours ?? 0);
+                                metric() === "count" ? (cell()?.count ?? 0) : (cell()?.hours ?? 0);
                               const colors = () => getHeatColor(val() / maxCellValue());
                               return (
                                 <td class="p-0">

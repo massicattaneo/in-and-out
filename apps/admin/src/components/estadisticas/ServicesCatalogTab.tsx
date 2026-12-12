@@ -1,5 +1,6 @@
 import type { AdminStatisticsOverviewResponse } from "@in-and-out/domain";
 import { createMemo, createSignal, For, Show } from "solid-js";
+import { StatsColumnTooltip } from "./StatsColumnTooltip";
 import { formatEur, formatEurWhole, formatInt, formatPct } from "./statsFormatters";
 
 interface ServicesCatalogTabProps {
@@ -82,7 +83,9 @@ export function ServicesCatalogTab(props: ServicesCatalogTabProps) {
         <Show
           when={props.data.categories.length > 0}
           fallback={
-            <p class="mt-4 text-xs text-stone-500">No hay tratamientos registrados en el periodo.</p>
+            <p class="mt-4 text-xs text-stone-500">
+              No hay tratamientos registrados en el periodo.
+            </p>
           }
         >
           <div class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -93,7 +96,9 @@ export function ServicesCatalogTab(props: ServicesCatalogTabProps) {
                 return (
                   <button
                     type="button"
-                    onClick={() => setSelectedCategory((prev) => (prev === cat.type ? "" : cat.type))}
+                    onClick={() =>
+                      setSelectedCategory((prev) => (prev === cat.type ? "" : cat.type))
+                    }
                     class={`cursor-pointer rounded-xl border p-3.5 text-left transition ${
                       isSelected()
                         ? "border-[#56ab29] bg-[#f5faf2] ring-2 ring-[#56ab29]/20"
@@ -108,11 +113,14 @@ export function ServicesCatalogTab(props: ServicesCatalogTabProps) {
                     </div>
                     <div class="mt-2 flex items-baseline justify-between text-xs text-stone-600">
                       <span>
-                        <strong class="text-stone-950">{formatEurWhole(cat.estimatedRevenueEur)}</strong>{" "}
+                        <strong class="text-stone-950">
+                          {formatEurWhole(cat.estimatedRevenueEur)}
+                        </strong>{" "}
                         est.
                       </span>
                       <span>
-                        {formatInt(cat.appointmentsCount)} citas · {cat.totalHours.toFixed(1).replace(".", ",")} h
+                        {formatInt(cat.appointmentsCount)} citas ·{" "}
+                        {cat.totalHours.toFixed(1).replace(".", ",")} h
                       </span>
                     </div>
                     <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-stone-200/80">
@@ -159,52 +167,77 @@ export function ServicesCatalogTab(props: ServicesCatalogTabProps) {
           <table class="w-full min-w-[680px] text-left text-xs">
             <thead>
               <tr class="border-b border-stone-200 text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
-                <th class="py-2.5 pr-3">Tratamiento</th>
-                <th class="px-3 py-2.5">Categoría</th>
-                <th class="px-3 py-2.5 text-right">
-                  <button
-                    type="button"
-                    onClick={() => handleSort("count")}
-                    class="cursor-pointer hover:text-stone-900"
-                  >
-                    Citas{sortArrow("count")}
-                  </button>
+                <th class="py-2.5 pr-3">
+                  <span class="inline-flex items-center">
+                    Tratamiento
+                    <StatsColumnTooltip text="Nombre del servicio del catálogo realizado en cabina." />
+                  </span>
+                </th>
+                <th class="px-3 py-2.5">
+                  <span class="inline-flex items-center">
+                    Categoría
+                    <StatsColumnTooltip text="Familia o tipo de servicio al que pertenece el tratamiento." />
+                  </span>
                 </th>
                 <th class="px-3 py-2.5 text-right">
-                  <button
-                    type="button"
-                    onClick={() => handleSort("price")}
-                    class="cursor-pointer hover:text-stone-900"
-                  >
-                    Precio{sortArrow("price")}
-                  </button>
+                  <span class="inline-flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={() => handleSort("count")}
+                      class="cursor-pointer hover:text-stone-900"
+                    >
+                      Citas{sortArrow("count")}
+                    </button>
+                    <StatsColumnTooltip text="Veces que se incluyó este tratamiento en citas del periodo." />
+                  </span>
                 </th>
                 <th class="px-3 py-2.5 text-right">
-                  <button
-                    type="button"
-                    onClick={() => handleSort("durationMin")}
-                    class="cursor-pointer hover:text-stone-900"
-                  >
-                    Duración{sortArrow("durationMin")}
-                  </button>
+                  <span class="inline-flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={() => handleSort("price")}
+                      class="cursor-pointer hover:text-stone-900"
+                    >
+                      Precio{sortArrow("price")}
+                    </button>
+                    <StatsColumnTooltip text="Precio unitario de catálogo actual del tratamiento." />
+                  </span>
                 </th>
                 <th class="px-3 py-2.5 text-right">
-                  <button
-                    type="button"
-                    onClick={() => handleSort("eurPerHour")}
-                    class="cursor-pointer hover:text-stone-900"
-                  >
-                    €/Hora{sortArrow("eurPerHour")}
-                  </button>
+                  <span class="inline-flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={() => handleSort("durationMin")}
+                      class="cursor-pointer hover:text-stone-900"
+                    >
+                      Duración{sortArrow("durationMin")}
+                    </button>
+                    <StatsColumnTooltip text="Duración media configurada para realizar el tratamiento en cabina." />
+                  </span>
+                </th>
+                <th class="px-3 py-2.5 text-right">
+                  <span class="inline-flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={() => handleSort("eurPerHour")}
+                      class="cursor-pointer hover:text-stone-900"
+                    >
+                      €/Hora{sortArrow("eurPerHour")}
+                    </button>
+                    <StatsColumnTooltip text="Rentabilidad estimada por hora en cabina (precio ÷ duración en horas)." />
+                  </span>
                 </th>
                 <th class="py-2.5 pl-3 text-right">
-                  <button
-                    type="button"
-                    onClick={() => handleSort("estimatedRevenueEur")}
-                    class="cursor-pointer hover:text-stone-900"
-                  >
-                    Ingresos est.{sortArrow("estimatedRevenueEur")}
-                  </button>
+                  <span class="inline-flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={() => handleSort("estimatedRevenueEur")}
+                      class="cursor-pointer hover:text-stone-900"
+                    >
+                      Ingresos est.{sortArrow("estimatedRevenueEur")}
+                    </button>
+                    <StatsColumnTooltip text="Facturación estimada del tratamiento en el periodo (citas × precio de catálogo)." />
+                  </span>
                 </th>
               </tr>
             </thead>
@@ -262,7 +295,9 @@ export function ServicesCatalogTab(props: ServicesCatalogTabProps) {
       <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <section class="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-2xs">
           <h3 class="text-sm font-semibold text-stone-950">Top Productos Vendidos</h3>
-          <p class="mt-0.5 text-xs text-stone-500">Artículos retail con más salida en el periodo.</p>
+          <p class="mt-0.5 text-xs text-stone-500">
+            Artículos retail con más salida en el periodo.
+          </p>
 
           <div class="mt-4 space-y-2">
             <Show
@@ -286,7 +321,9 @@ export function ServicesCatalogTab(props: ServicesCatalogTabProps) {
                       </div>
                     </div>
                     <div class="shrink-0 text-right">
-                      <div class="font-bold text-stone-950">{formatEurWhole(p.estimatedRevenueEur)}</div>
+                      <div class="font-bold text-stone-950">
+                        {formatEurWhole(p.estimatedRevenueEur)}
+                      </div>
                       <div class="text-[11px] text-stone-500">{formatInt(p.count)} uds.</div>
                     </div>
                   </div>
@@ -322,7 +359,9 @@ export function ServicesCatalogTab(props: ServicesCatalogTabProps) {
                       </div>
                     </div>
                     <div class="shrink-0 text-right">
-                      <div class="font-bold text-stone-950">{formatEurWhole(b.estimatedRevenueEur)}</div>
+                      <div class="font-bold text-stone-950">
+                        {formatEurWhole(b.estimatedRevenueEur)}
+                      </div>
                       <div class="text-[11px] text-stone-500">{formatInt(b.count)} uds.</div>
                     </div>
                   </div>
