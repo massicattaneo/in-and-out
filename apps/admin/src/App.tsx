@@ -30,6 +30,11 @@ import { ProductosPage } from "./pages/ProductosPage";
 import { PromocionesPage } from "./pages/PromocionesPage";
 import { TratamientosPage } from "./pages/TratamientosPage";
 import { TrimestresPage } from "./pages/TrimestresPage";
+import { FinanceBbvaPage } from "./pages/finanzas/FinanceBbvaPage";
+import { FinanceBenefitsPage } from "./pages/finanzas/FinanceBenefitsPage";
+import { FinanceExpensesBreakdownPage } from "./pages/finanzas/FinanceExpensesBreakdownPage";
+import { FinanceIvaPage } from "./pages/finanzas/FinanceIvaPage";
+import { FinanceReceivedInvoicesPage } from "./pages/finanzas/FinanceReceivedInvoicesPage";
 
 /** Separate from center and worker keys: all apps share the same origin on the unified server. */
 const ADMIN_TOKEN_KEY = "inout_admin_bearer_token";
@@ -107,7 +112,7 @@ export function AdminApp(props: AdminAppProps = {}) {
   const [mobileNavOpen, setMobileNavOpen] = createSignal(false);
   const [openDropdown, setOpenDropdown] = createSignal<string | null>(null);
 
-  const dropdownGroupLabels = new Set(["Equipo", "Estudio", "Catálogo", "Marketing"]);
+  const dropdownGroupLabels = new Set(["Finanzas", "Equipo", "Estudio", "Catálogo", "Marketing"]);
 
   const navGroups: Array<{
     label: string;
@@ -120,9 +125,16 @@ export function AdminApp(props: AdminAppProps = {}) {
     {
       label: "Finanzas",
       items: [
-        { href: "/trimestres", label: "Trimestres" },
-        { href: "/estadisticas", label: "Estadísticas" },
+        { href: "/finanzas/bbva", label: "Gastos BBVA" },
+        { href: "/finanzas/iva", label: "Facturas e IVA" },
+        { href: "/finanzas/recibidas", label: "Facturas recibidas" },
+        { href: "/finanzas/gastos", label: "Dónde va el dinero" },
+        { href: "/finanzas/beneficios", label: "Beneficios" },
       ],
+    },
+    {
+      label: "Estadísticas",
+      items: [{ href: "/estadisticas", label: "Estadísticas" }],
     },
     {
       label: "Equipo",
@@ -800,8 +812,37 @@ export function AdminApp(props: AdminAppProps = {}) {
   const HomeShell = () => (
     <HomePage user={authState()?.user ?? null} adminClient={adminClient()} />
   );
-  const TrimestresShell = () => (
-    <TrimestresPage
+  const TrimestresShell = () => <TrimestresPage />;
+  const FinanceBbvaShell = () => (
+    <FinanceBbvaPage
+      adminClient={adminClient()}
+      apiBaseUrl={apiBaseUrl()}
+      getBearerToken={() => bearerToken()}
+    />
+  );
+  const FinanceIvaShell = () => (
+    <FinanceIvaPage
+      adminClient={adminClient()}
+      apiBaseUrl={apiBaseUrl()}
+      getBearerToken={() => bearerToken()}
+    />
+  );
+  const FinanceReceivedInvoicesShell = () => (
+    <FinanceReceivedInvoicesPage
+      adminClient={adminClient()}
+      apiBaseUrl={apiBaseUrl()}
+      getBearerToken={() => bearerToken()}
+    />
+  );
+  const FinanceExpensesBreakdownShell = () => (
+    <FinanceExpensesBreakdownPage
+      adminClient={adminClient()}
+      apiBaseUrl={apiBaseUrl()}
+      getBearerToken={() => bearerToken()}
+    />
+  );
+  const FinanceBenefitsShell = () => (
+    <FinanceBenefitsPage
       adminClient={adminClient()}
       apiBaseUrl={apiBaseUrl()}
       getBearerToken={() => bearerToken()}
@@ -862,6 +903,11 @@ export function AdminApp(props: AdminAppProps = {}) {
     <>
       <Route path="/" component={HomeShell} />
       <Route path="/trimestres" component={TrimestresShell} />
+      <Route path="/finanzas/bbva" component={FinanceBbvaShell} />
+      <Route path="/finanzas/iva" component={FinanceIvaShell} />
+      <Route path="/finanzas/recibidas" component={FinanceReceivedInvoicesShell} />
+      <Route path="/finanzas/gastos" component={FinanceExpensesBreakdownShell} />
+      <Route path="/finanzas/beneficios" component={FinanceBenefitsShell} />
       <Route path="/estadisticas" component={EstadisticasShell} />
       <Route path="/empleados" component={EmpleadosShell} />
       <Route path="/cierres" component={CierresShell} />

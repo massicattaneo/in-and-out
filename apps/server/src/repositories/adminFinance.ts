@@ -4,7 +4,6 @@ import {
   adminBbvaUploadResponseSchema,
   adminBenefitsResponseSchema,
   adminGenerateBillsResponseSchema,
-  adminQuarterComparisonResponseSchema,
   adminQuarterPreviewResponseSchema,
   adminQuarterTaxSettingsSchema,
   adminReclassifyBbvaResponseSchema,
@@ -20,13 +19,10 @@ import {
   type AdminBbvaUploadResponse,
   type AdminBenefitsInput,
   type AdminBenefitsResponse,
-  type AdminComparisonPeriod,
   type AdminDeleteVatRuleInput,
   type AdminFinancePeriodInput,
   type AdminGenerateBillsInput,
   type AdminGenerateBillsResponse,
-  type AdminQuarterComparisonInput,
-  type AdminQuarterComparisonResponse,
   type AdminQuarterPreviewInput,
   type AdminQuarterPreviewResponse,
   type AdminQuarterTaxSettings,
@@ -1558,194 +1554,6 @@ export function getAdminBenefitsPreview(
       bbva,
       cash,
       onlyEmitted: input.onlyEmitted,
-    });
-  });
-}
-
-const SPANISH_MONTH_NAMES = [
-  "Enero",
-  "Febrero",
-  "Marzo",
-  "Abril",
-  "Mayo",
-  "Junio",
-  "Julio",
-  "Agosto",
-  "Septiembre",
-  "Octubre",
-  "Noviembre",
-  "Diciembre",
-] as const;
-
-function buildComparisonPeriod(
-  title: string,
-  activeCenters: readonly FinanceCenterInfo[],
-  currentByCenter: Map<LegacyCenterId, number>,
-  previousByCenter: Map<LegacyCenterId, number>,
-): AdminComparisonPeriod {
-  let totalCurrent = 0;
-  let totalPrevious = 0;
-
-  const rows = activeCenters.map((center) => {
-    const currentEur = roundCurrency(currentByCenter.get(center.id) ?? 0);
-    const previousEur = roundCurrency(previousByCenter.get(center.id) ?? 0);
-    const deltaEur = roundCurrency(currentEur - previousEur);
-    const deltaPct =
-      previousEur !== 0 ? roundCurrency((deltaEur / Math.abs(previousEur)) * 100) : null;
-
-    totalCurrent += currentEur;
-    totalPrevious += previousEur;
-
-    return {
-      centerId: center.id,
-      label: center.label,
-      currentEur,
-      previousEur,
-      deltaEur,
-      deltaPct,
-    };
-  });
-
-  const totalCurrentEur = roundCurrency(totalCurrent);
-  const totalPreviousEur = roundCurrency(totalPrevious);
-  const totalDeltaEur = roundCurrency(totalCurrentEur - totalPreviousEur);
-  const totalDeltaPct =
-    totalPreviousEur !== 0
-      ? roundCurrency((totalDeltaEur / Math.abs(totalPreviousEur)) * 100)
-      : null;
-
-  return {
-    title,
-    rows,
-    totalCurrentEur,
-    totalPreviousEur,
-    totalDeltaEur,
-    totalDeltaPct,
-  };
-}
-
-/**
- * Pure server-side port of legacy `TrimestralSummary` + `ComparingSummary` using `Europe/Madrid`
- * calendar months and returning both monthly breakdowns and the full-quarter YoY total.
- */
-export function computeQuarterComparisonData(params: {
-  year: number;
-  quarter: 1 | 2 | 3 | 4;
-  centers: readonly FinanceCenterInfo[];
-  cash: readonly FinanceCashRow[];
-}): AdminQuarterComparisonResponse {
-  const { year, quarter, centers, cash } = params;
-  const previousYear = year - 1;
-  const startMonth = (quarter - 1) * 3; // 0, 3, 6, 9
-  const monthIndices = [startMonth, startMonth + 1, startMonth + 2] as const;
-
-  const activeCenters = centers
-    .filter((c) => !c.closed)
-    .sort((a, b) => a.label.localeCompare(b.label, "es"));
-
-  const validCash = cash.filter((item) => item.description !== BANK_DEPOSIT_DESCRIPTION);
-
-  // Bucket by "YYYY-MM" -> centerId -> sum
-  const buckets = new Map<string, Map<LegacyCenterId, number>>();
-  for (const row of validCash) {
-    const { dateStr } = getMadridDateParts(row.date);
-    const ym = dateStr.slice(0, 7); // "YYYY-MM"
-    let centerMap = buckets.get(ym);
-    if (!centerMap) {
-      centerMap = new Map();
-      buckets.set(ym, centerMap);
-    }
-    centerMap.set(row.user, (centerMap.get(row.user) ?? 0) + row.amount);
-  }
-
-  const quarterCurrentByCenter = new Map<LegacyCenterId, number>();
-  const quarterPreviousByCenter = new Map<LegacyCenterId, number>();
-
-  const months = monthIndices.map((monthIdx) => {
-    const mm = String(monthIdx + 1).padStart(2, "0");
-    const currMap = buckets.get(`${year}-${mm}`) ?? new Map<LegacyCenterId, number>();
-    const prevMap = buckets.get(`${previousYear}-${mm}`) ?? new Map<LegacyCenterId, number>();
-
-    for (const center of activeCenters) {
-      quarterCurrentByCenter.set(
-        center.id,
-        (quarterCurrentByCenter.get(center.id) ?? 0) + (currMap.get(center.id) ?? 0),
-      );
-      quarterPreviousByCenter.set(
-        center.id,
-        (quarterPreviousByCenter.get(center.id) ?? 0) + (prevMap.get(center.id) ?? 0),
-      );
-    }
-
-    return buildComparisonPeriod(
-      SPANISH_MONTH_NAMES[monthIdx] ?? mm,
-      activeCenters,
-      currMap,
-      prevMap,
-    );
-  });
-
-  const quarterTotal = buildComparisonPeriod(
-    `Total ${quarter}T`,
-    activeCenters,
-    quarterCurrentByCenter,
-    quarterPreviousByCenter,
-  );
-
-  return adminQuarterComparisonResponseSchema.parse({
-    year,
-    previousYear,
-    quarter,
-    months,
-    quarterTotal,
-  });
-}
-
-export function getAdminQuarterComparison(
-  db: Db,
-  input: AdminQuarterComparisonInput,
-): ResultAsync<AdminQuarterComparisonResponse, ApiError> {
-  const startMonth = (input.quarter - 1) * 3;
-  // Pad by 1 day on each side so Europe/Madrid month boundaries are always included
-  const padMs = ONE_DAY_MS;
-  const currFrom = new Date(Date.UTC(input.year, startMonth, 1)).getTime() - padMs;
-  const currTo = new Date(Date.UTC(input.year, startMonth + 3, 1)).getTime() + padMs;
-  const prevFrom = new Date(Date.UTC(input.year - 1, startMonth, 1)).getTime() - padMs;
-  const prevTo = new Date(Date.UTC(input.year - 1, startMonth + 3, 1)).getTime() + padMs;
-
-  return fromMongoPromise(
-    Promise.all([
-      db.collection<Record<string, unknown>>("centers").find({}).toArray(),
-      db
-        .collection<Record<string, unknown>>("cash")
-        .find({
-          description: { $ne: BANK_DEPOSIT_DESCRIPTION },
-          $or: [
-            { date: { $gte: currFrom, $lte: currTo } },
-            { date: { $gte: prevFrom, $lte: prevTo } },
-          ],
-        })
-        .toArray(),
-    ]),
-    "Failed to compute quarterly comparison",
-  ).map(([centerDocs, cashDocs]) => {
-    const centers: FinanceCenterInfo[] = [];
-    for (const doc of centerDocs) {
-      const c = normalizeCenterInfo(doc);
-      if (c) centers.push(c);
-    }
-
-    const cash: FinanceCashRow[] = [];
-    for (const doc of cashDocs) {
-      const row = normalizeCashRow(doc);
-      if (row) cash.push(row);
-    }
-
-    return computeQuarterComparisonData({
-      year: input.year,
-      quarter: input.quarter,
-      centers,
-      cash,
     });
   });
 }

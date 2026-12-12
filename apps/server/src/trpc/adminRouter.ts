@@ -7,7 +7,6 @@ import {
   adminHolidaySummaryInputSchema,
   adminHourBookInputSchema,
   adminListSupplierInvoicesInputSchema,
-  adminQuarterComparisonInputSchema,
   adminQuarterPreviewInputSchema,
   adminStatisticsOverviewInputSchema,
   adminSyncEmailInvoicesInputSchema,
@@ -72,7 +71,6 @@ import {
   deleteAdminVatRule,
   generateAdminQuarterBills,
   getAdminBenefitsPreview,
-  getAdminQuarterComparison,
   getAdminQuarterPreview,
   listAdminBbvaEntries,
   listAdminVatRules,
@@ -1247,19 +1245,6 @@ export const adminRouter = router({
             })
             .run()
             .map(({ benefitsPreview }) => benefitsPreview),
-        );
-      }),
-    quarterComparison: desktopAdminProcedure
-      .input(adminQuarterComparisonInputSchema)
-      .query(({ ctx, input }) => {
-        return unwrapOrThrowTRPC(
-          ctx.orchestrator
-            .step({
-              name: "quarterComparison",
-              execute: ({ mongodb }) => getAdminQuarterComparison(mongodb, input),
-            })
-            .run()
-            .map(({ quarterComparison }) => quarterComparison),
         );
       }),
     emailSyncStatus: desktopAdminProcedure.query(({ ctx }) => {

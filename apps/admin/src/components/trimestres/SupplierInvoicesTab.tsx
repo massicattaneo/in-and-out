@@ -19,6 +19,7 @@ export interface SupplierInvoicesTabProps {
   quarterKey?: string;
   periodLabel: string;
   refreshNonce: number;
+  fullWidth?: boolean;
   onInvoicesChanged: () => void;
 }
 
@@ -569,347 +570,378 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
         </select>
       </div>
 
-      {/* Invoices List */}
-      <Show
-        when={!loading()}
-        fallback={<p class="py-6 text-center text-xs text-stone-400">Cargando facturas...</p>}
-      >
-        <Show
-          when={filteredItems().length > 0}
-          fallback={
-            <div class="rounded-xl border border-dashed border-stone-200 px-4 py-6 text-center text-xs text-stone-500">
-              No hay facturas en esta vista para el periodo seleccionado. Pulsa{" "}
-              <strong>Sincronizar correos</strong> o sube una factura manualmente.
-            </div>
-          }
-        >
-          <div class="max-h-72 space-y-1.5 overflow-y-auto pr-1">
-            <For each={filteredItems()}>
-              {(inv) => {
-                const isSelected = () => selectedId() === inv.id;
-                return (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(isSelected() ? null : inv.id)}
-                    class={`w-full cursor-pointer rounded-xl border p-2.5 text-left transition ${
-                      isSelected()
-                        ? "border-[#56ab29] bg-[#56ab29]/5 ring-1 ring-[#56ab29]"
-                        : "border-stone-200 bg-white hover:border-stone-300"
-                    }`}
-                  >
-                    <div class="flex items-start justify-between gap-2">
-                      <div class="min-w-0 flex-1">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                          <span class="truncate text-xs font-semibold text-stone-900">
-                            {inv.supplierName || inv.fromName || inv.subject || "Sin emisor"}
-                          </span>
-                          <span class="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-medium text-stone-600">
-                            {MAILBOX_LABELS[inv.mailbox]}
-                          </span>
-                          <Show when={inv.linkedBbvaId}>
-                            <span class="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
-                              BBVA ✓
-                            </span>
-                          </Show>
-                          <Show when={inv.status === "missing_attachment"}>
-                            <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
-                              Falta PDF
-                            </span>
-                          </Show>
-                        </div>
-                        <p class="mt-0.5 truncate text-[11px] text-stone-500">
-                          {formatDateEs(inv.invoiceDateMs ?? inv.emailDateMs)}
-                          {inv.invoiceNumber ? ` · Nº ${inv.invoiceNumber}` : ""}
-                          {inv.supplierNif ? ` · ${inv.supplierNif}` : ""}
-                        </p>
-                      </div>
-                      <div class="shrink-0 text-right">
-                        <p class="text-xs font-bold text-stone-900">{formatEur(inv.totalEur)}</p>
-                        <p class="text-[10px] text-stone-500">
-                          IVA {formatEur(inv.vatEur)}
-                        </p>
-                      </div>
-                    </div>
-                  </button>
-                );
-              }}
-            </For>
-          </div>
-        </Show>
-      </Show>
-
-      {/* Selected Invoice Detail & Quick Review Panel */}
-      <Show when={selectedInvoice()}>
-        {(inv) => (
-          <div class="space-y-3 rounded-xl border border-stone-200 bg-stone-50 p-3.5">
-            <div class="flex items-center justify-between gap-2">
-              <div class="min-w-0">
-                <p class="truncate text-xs font-bold text-stone-900">
-                  Revisión: {inv().supplierName || inv().fromName || inv().fileName || "Factura"}
-                </p>
-                <p class="truncate text-[11px] text-stone-500">
-                  {inv().fromEmail || "Subida manual"} · {inv().subject}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedId(null)}
-                class="cursor-pointer rounded-md px-2 py-1 text-xs text-stone-500 hover:bg-stone-200"
-              >
-                Cerrar
-              </button>
-            </div>
-
-            {/* PDF Preview or Attach Missing PDF */}
+      {/* Invoices List + Detail Split Layout */}
+      <div class={props.fullWidth ? "grid grid-cols-1 gap-5 lg:grid-cols-12" : "space-y-4"}>
+        <div class={props.fullWidth ? "lg:col-span-5" : ""}>
+          <Show
+            when={!loading()}
+            fallback={<p class="py-6 text-center text-xs text-stone-400">Cargando facturas...</p>}
+          >
             <Show
-              when={inv().fileId}
+              when={filteredItems().length > 0}
               fallback={
-                <div class="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
-                  <span>Este correo no contenía un PDF adjunto.</span>
-                  <label class="cursor-pointer rounded-lg bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700">
-                    Adjuntar PDF
-                    <input
-                      type="file"
-                      accept=".pdf,image/jpeg,image/png"
-                      class="hidden"
-                      onChange={(e) => {
-                        const f = e.currentTarget.files?.[0];
-                        if (f) void handleUploadFile(f, inv().id);
-                        e.currentTarget.value = "";
-                      }}
-                    />
-                  </label>
+                <div class="rounded-xl border border-dashed border-stone-200 px-4 py-6 text-center text-xs text-stone-500">
+                  No hay facturas en esta vista para el periodo seleccionado. Pulsa{" "}
+                  <strong>Sincronizar correos</strong> o sube una factura manualmente.
                 </div>
               }
             >
-              <div class="space-y-1.5">
+              <div
+                class={`space-y-1.5 overflow-y-auto pr-1 ${
+                  props.fullWidth ? "max-h-[680px]" : "max-h-72"
+                }`}
+              >
+                <For each={filteredItems()}>
+                  {(inv) => {
+                    const isSelected = () => selectedId() === inv.id;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(isSelected() ? null : inv.id)}
+                        class={`w-full cursor-pointer rounded-xl border p-2.5 text-left transition ${
+                          isSelected()
+                            ? "border-[#56ab29] bg-[#56ab29]/5 ring-1 ring-[#56ab29]"
+                            : "border-stone-200 bg-white hover:border-stone-300"
+                        }`}
+                      >
+                        <div class="flex items-start justify-between gap-2">
+                          <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                              <span class="truncate text-xs font-semibold text-stone-900">
+                                {inv.supplierName || inv.fromName || inv.subject || "Sin emisor"}
+                              </span>
+                              <span class="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-medium text-stone-600">
+                                {MAILBOX_LABELS[inv.mailbox]}
+                              </span>
+                              <Show when={inv.linkedBbvaId}>
+                                <span class="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                                  BBVA ✓
+                                </span>
+                              </Show>
+                              <Show when={inv.status === "missing_attachment"}>
+                                <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                  Falta PDF
+                                </span>
+                              </Show>
+                            </div>
+                            <p class="mt-0.5 truncate text-[11px] text-stone-500">
+                              {formatDateEs(inv.invoiceDateMs ?? inv.emailDateMs)}
+                              {inv.invoiceNumber ? ` · Nº ${inv.invoiceNumber}` : ""}
+                              {inv.supplierNif ? ` · ${inv.supplierNif}` : ""}
+                            </p>
+                          </div>
+                          <div class="shrink-0 text-right">
+                            <p class="text-xs font-bold text-stone-900">
+                              {formatEur(inv.totalEur)}
+                            </p>
+                            <p class="text-[10px] text-stone-500">IVA {formatEur(inv.vatEur)}</p>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  }}
+                </For>
+              </div>
+            </Show>
+          </Show>
+        </div>
+
+        {/* Selected Invoice Detail & Quick Review Panel */}
+        <div class={props.fullWidth ? "lg:col-span-7" : ""}>
+          <Show
+            when={selectedInvoice()}
+            fallback={
+              <Show when={props.fullWidth}>
+                <div class="flex h-full min-h-[280px] flex-col items-center justify-center rounded-xl border border-dashed border-stone-200 bg-stone-50/60 p-8 text-center">
+                  <p class="text-sm font-semibold text-stone-700">
+                    Selecciona una factura para revisarla
+                  </p>
+                  <p class="mt-1 max-w-sm text-xs text-stone-500">
+                    Aquí verás la vista previa del PDF, los importes fiscales extraídos y las
+                    coincidencias automáticas con tus gastos BBVA.
+                  </p>
+                </div>
+              </Show>
+            }
+          >
+            {(inv) => (
+              <div class="space-y-3 rounded-xl border border-stone-200 bg-stone-50 p-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="truncate text-xs font-bold text-stone-900">
+                      Revisión: {inv().supplierName || inv().fromName || inv().fileName || "Factura"}
+                    </p>
+                    <p class="truncate text-[11px] text-stone-500">
+                      {inv().fromEmail || "Subida manual"} · {inv().subject}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(null)}
+                    class="cursor-pointer rounded-md px-2 py-1 text-xs text-stone-500 hover:bg-stone-200"
+                  >
+                    Cerrar
+                  </button>
+                </div>
+
+                {/* PDF Preview or Attach Missing PDF */}
                 <Show
-                  when={!loadingPdf() && pdfBlobUrl()}
+                  when={inv().fileId}
                   fallback={
-                    <div class="flex h-40 items-center justify-center rounded-lg border border-stone-200 bg-white text-xs text-stone-400">
-                      Cargando vista previa PDF...
+                    <div class="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
+                      <span>Este correo no contenía un PDF adjunto.</span>
+                      <label class="cursor-pointer rounded-lg bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700">
+                        Adjuntar PDF
+                        <input
+                          type="file"
+                          accept=".pdf,image/jpeg,image/png"
+                          class="hidden"
+                          onChange={(e) => {
+                            const f = e.currentTarget.files?.[0];
+                            if (f) void handleUploadFile(f, inv().id);
+                            e.currentTarget.value = "";
+                          }}
+                        />
+                      </label>
                     </div>
                   }
                 >
-                  {(url) => (
-                    <iframe
-                      title={`Vista previa ${inv().fileName ?? "factura"}`}
-                      src={url()}
-                      class="h-60 w-full rounded-lg border border-stone-200 bg-white"
+                  <div class="space-y-1.5">
+                    <Show
+                      when={!loadingPdf() && pdfBlobUrl()}
+                      fallback={
+                        <div class="flex h-40 items-center justify-center rounded-lg border border-stone-200 bg-white text-xs text-stone-400">
+                          Cargando vista previa PDF...
+                        </div>
+                      }
+                    >
+                      {(url) => (
+                        <iframe
+                          title={`Vista previa ${inv().fileName ?? "factura"}`}
+                          src={url()}
+                          class={`w-full rounded-lg border border-stone-200 bg-white ${
+                            props.fullWidth ? "h-[420px]" : "h-60"
+                          }`}
+                        />
+                      )}
+                    </Show>
+                    <Show when={pdfBlobUrl()}>
+                      {(url) => (
+                        <div class="flex justify-end">
+                          <a
+                            href={url()}
+                            target="_blank"
+                            rel="noreferrer"
+                            class="text-[11px] font-semibold text-[#3d7c1c] hover:underline"
+                          >
+                            Abrir PDF en nueva pestaña ↗
+                          </a>
+                        </div>
+                      )}
+                    </Show>
+                  </div>
+                </Show>
+
+                {/* Fiscal Metadata Form */}
+                <div class="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                  <label class="col-span-2 space-y-0.5 sm:col-span-2">
+                    <span class="text-[10px] font-semibold text-stone-500">Proveedor</span>
+                    <input
+                      type="text"
+                      value={formSupplier()}
+                      onInput={(e) => setFormSupplier(e.currentTarget.value)}
+                      class="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
                     />
-                  )}
-                </Show>
-                <Show when={pdfBlobUrl()}>
-                  {(url) => (
-                    <div class="flex justify-end">
-                      <a
-                        href={url()}
-                        target="_blank"
-                        rel="noreferrer"
-                        class="text-[11px] font-semibold text-[#3d7c1c] hover:underline"
+                  </label>
+
+                  <label class="space-y-0.5">
+                    <span class="text-[10px] font-semibold text-stone-500">NIF / CIF</span>
+                    <input
+                      type="text"
+                      value={formNif()}
+                      onInput={(e) => setFormNif(e.currentTarget.value)}
+                      class="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs uppercase"
+                    />
+                  </label>
+
+                  <label class="space-y-0.5">
+                    <span class="text-[10px] font-semibold text-stone-500">Nº Factura</span>
+                    <input
+                      type="text"
+                      value={formNumber()}
+                      onInput={(e) => setFormNumber(e.currentTarget.value)}
+                      class="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </label>
+
+                  <label class="space-y-0.5 sm:col-span-2">
+                    <span class="text-[10px] font-semibold text-stone-500">Fecha factura</span>
+                    <input
+                      type="date"
+                      value={formDate()}
+                      onInput={(e) => setFormDate(e.currentTarget.value)}
+                      class="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </label>
+
+                  <label class="space-y-0.5 sm:col-span-2">
+                    <span class="text-[10px] font-semibold text-stone-500">Perfil IVA</span>
+                    <select
+                      value={formProfile()}
+                      onChange={(e) => setFormProfile(e.currentTarget.value as BbvaVatProfile)}
+                      class="w-full rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs"
+                    >
+                      <For each={BBVA_VAT_PROFILES}>
+                        {(profile) => <option value={profile}>{VAT_PROFILE_LABELS[profile]}</option>}
+                      </For>
+                    </select>
+                  </label>
+
+                  <label class="space-y-0.5">
+                    <span class="text-[10px] font-semibold text-stone-500">Base (€)</span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={formBase()}
+                      onInput={(e) => setFormBase(e.currentTarget.value)}
+                      class="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </label>
+
+                  <label class="space-y-0.5">
+                    <span class="text-[10px] font-semibold text-stone-500">Cuota IVA (€)</span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={formVat()}
+                      onInput={(e) => setFormVat(e.currentTarget.value)}
+                      class="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </label>
+
+                  <label class="space-y-0.5">
+                    <span class="text-[10px] font-semibold text-stone-500">IRPF (€)</span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={formIrpf()}
+                      onInput={(e) => setFormIrpf(e.currentTarget.value)}
+                      class="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </label>
+
+                  <label class="space-y-0.5">
+                    <span class="text-[10px] font-semibold text-stone-500">Total (€)</span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={formTotal()}
+                      onInput={(e) => setFormTotal(e.currentTarget.value)}
+                      class="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                    />
+                  </label>
+                </div>
+
+                {/* BBVA Matching Section */}
+                <div class="rounded-lg border border-stone-200 bg-white p-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold text-stone-800">
+                      Vinculación con gasto BBVA
+                    </span>
+                    <Show when={inv().linkedBbvaId}>
+                      <button
+                        type="button"
+                        disabled={Boolean(savingId())}
+                        onClick={() => void handleLinkBbva(inv().id, null)}
+                        class="cursor-pointer text-[11px] font-semibold text-rose-600 hover:underline"
                       >
-                        Abrir PDF en nueva pestaña ↗
-                      </a>
-                    </div>
-                  )}
-                </Show>
-              </div>
-            </Show>
+                        Desvincular
+                      </button>
+                    </Show>
+                  </div>
 
-            {/* Fiscal Metadata Form */}
-            <div class="grid grid-cols-2 gap-2 text-xs">
-              <label class="col-span-2 space-y-0.5">
-                <span class="text-[10px] font-semibold text-stone-500">Proveedor</span>
-                <input
-                  type="text"
-                  value={formSupplier()}
-                  onInput={(e) => setFormSupplier(e.currentTarget.value)}
-                  class="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
-                />
-              </label>
+                  <Show
+                    when={!inv().linkedBbvaId}
+                    fallback={
+                      <p class="mt-1 text-[11px] font-medium text-emerald-700">
+                        ✓ Vinculada al movimiento BBVA. El cálculo IVA del trimestre usa esta
+                        factura.
+                      </p>
+                    }
+                  >
+                    <Show
+                      when={inv().suggestedBbvaMatches.length > 0}
+                      fallback={
+                        <p class="mt-1 text-[11px] text-stone-400">
+                          Sin coincidencias automáticas en BBVA (±18 días). Ajusta importe/fecha y
+                          guarda.
+                        </p>
+                      }
+                    >
+                      <div class="mt-1.5 space-y-1">
+                        <For each={inv().suggestedBbvaMatches}>
+                          {(match) => (
+                            <div class="flex items-center justify-between gap-2 rounded-lg bg-stone-50 px-2 py-1.5 text-[11px]">
+                              <div class="min-w-0 flex-1">
+                                <p class="truncate font-medium text-stone-800">
+                                  {match.description}
+                                </p>
+                                <p class="text-[10px] text-stone-500">
+                                  {formatDateEs(match.date)} · {formatEur(Math.abs(match.amount))}{" "}
+                                  · {match.reason}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={Boolean(savingId())}
+                                onClick={() => void handleLinkBbva(inv().id, match.bbvaId)}
+                                class="shrink-0 cursor-pointer rounded-md bg-emerald-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-emerald-700"
+                              >
+                                Vincular
+                              </button>
+                            </div>
+                          )}
+                        </For>
+                      </div>
+                    </Show>
+                  </Show>
+                </div>
 
-              <label class="space-y-0.5">
-                <span class="text-[10px] font-semibold text-stone-500">NIF / CIF</span>
-                <input
-                  type="text"
-                  value={formNif()}
-                  onInput={(e) => setFormNif(e.currentTarget.value)}
-                  class="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs uppercase"
-                />
-              </label>
-
-              <label class="space-y-0.5">
-                <span class="text-[10px] font-semibold text-stone-500">Nº Factura</span>
-                <input
-                  type="text"
-                  value={formNumber()}
-                  onInput={(e) => setFormNumber(e.currentTarget.value)}
-                  class="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
-                />
-              </label>
-
-              <label class="space-y-0.5">
-                <span class="text-[10px] font-semibold text-stone-500">Fecha factura</span>
-                <input
-                  type="date"
-                  value={formDate()}
-                  onInput={(e) => setFormDate(e.currentTarget.value)}
-                  class="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
-                />
-              </label>
-
-              <label class="space-y-0.5">
-                <span class="text-[10px] font-semibold text-stone-500">Perfil IVA</span>
-                <select
-                  value={formProfile()}
-                  onChange={(e) => setFormProfile(e.currentTarget.value as BbvaVatProfile)}
-                  class="w-full rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs"
-                >
-                  <For each={BBVA_VAT_PROFILES}>
-                    {(profile) => <option value={profile}>{VAT_PROFILE_LABELS[profile]}</option>}
-                  </For>
-                </select>
-              </label>
-
-              <label class="space-y-0.5">
-                <span class="text-[10px] font-semibold text-stone-500">Base (€)</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={formBase()}
-                  onInput={(e) => setFormBase(e.currentTarget.value)}
-                  class="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
-                />
-              </label>
-
-              <label class="space-y-0.5">
-                <span class="text-[10px] font-semibold text-stone-500">Cuota IVA (€)</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={formVat()}
-                  onInput={(e) => setFormVat(e.currentTarget.value)}
-                  class="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
-                />
-              </label>
-
-              <label class="space-y-0.5">
-                <span class="text-[10px] font-semibold text-stone-500">IRPF (€)</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={formIrpf()}
-                  onInput={(e) => setFormIrpf(e.currentTarget.value)}
-                  class="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
-                />
-              </label>
-
-              <label class="space-y-0.5">
-                <span class="text-[10px] font-semibold text-stone-500">Total (€)</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={formTotal()}
-                  onInput={(e) => setFormTotal(e.currentTarget.value)}
-                  class="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
-                />
-              </label>
-            </div>
-
-            {/* BBVA Matching Section */}
-            <div class="rounded-lg border border-stone-200 bg-white p-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-bold text-stone-800">
-                  Vinculación con gasto BBVA
-                </span>
-                <Show when={inv().linkedBbvaId}>
+                {/* Action Buttons */}
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <button
                     type="button"
                     disabled={Boolean(savingId())}
-                    onClick={() => void handleLinkBbva(inv().id, null)}
-                    class="cursor-pointer text-[11px] font-semibold text-rose-600 hover:underline"
+                    onClick={() => void handleSaveSelected("discarded", true)}
+                    class="cursor-pointer rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
                   >
-                    Desvincular
+                    Descartar
                   </button>
-                </Show>
-              </div>
 
-              <Show
-                when={!inv().linkedBbvaId}
-                fallback={
-                  <p class="mt-1 text-[11px] font-medium text-emerald-700">
-                    ✓ Vinculada al movimiento BBVA. El cálculo IVA del trimestre usa esta factura.
-                  </p>
-                }
-              >
-                <Show
-                  when={inv().suggestedBbvaMatches.length > 0}
-                  fallback={
-                    <p class="mt-1 text-[11px] text-stone-400">
-                      Sin coincidencias automáticas en BBVA (±18 días). Ajusta importe/fecha y guarda.
-                    </p>
-                  }
-                >
-                  <div class="mt-1.5 space-y-1">
-                    <For each={inv().suggestedBbvaMatches}>
-                      {(match) => (
-                        <div class="flex items-center justify-between gap-2 rounded-lg bg-stone-50 px-2 py-1.5 text-[11px]">
-                          <div class="min-w-0 flex-1">
-                            <p class="truncate font-medium text-stone-800">{match.description}</p>
-                            <p class="text-[10px] text-stone-500">
-                              {formatDateEs(match.date)} · {formatEur(Math.abs(match.amount))} ·{" "}
-                              {match.reason}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            disabled={Boolean(savingId())}
-                            onClick={() => void handleLinkBbva(inv().id, match.bbvaId)}
-                            class="shrink-0 cursor-pointer rounded-md bg-emerald-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-emerald-700"
-                          >
-                            Vincular
-                          </button>
-                        </div>
-                      )}
-                    </For>
+                  <div class="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={Boolean(savingId())}
+                      onClick={() => void handleSaveSelected(undefined, false)}
+                      class="cursor-pointer rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100"
+                    >
+                      Guardar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(savingId())}
+                      onClick={() => void handleSaveSelected("confirmed", true)}
+                      class="cursor-pointer rounded-lg bg-[#56ab29] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#499322]"
+                    >
+                      Confirmar y siguiente
+                    </button>
                   </div>
-                </Show>
-              </Show>
-            </div>
-
-            {/* Action Buttons */}
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <button
-                type="button"
-                disabled={Boolean(savingId())}
-                onClick={() => void handleSaveSelected("discarded", true)}
-                class="cursor-pointer rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
-              >
-                Descartar
-              </button>
-
-              <div class="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={Boolean(savingId())}
-                  onClick={() => void handleSaveSelected(undefined, false)}
-                  class="cursor-pointer rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100"
-                >
-                  Guardar
-                </button>
-                <button
-                  type="button"
-                  disabled={Boolean(savingId())}
-                  onClick={() => void handleSaveSelected("confirmed", true)}
-                  class="cursor-pointer rounded-lg bg-[#56ab29] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#499322]"
-                >
-                  Confirmar y siguiente
-                </button>
+                </div>
               </div>
-            </div>
-          </div>
-        )}
-      </Show>
+            )}
+          </Show>
+        </div>
+      </div>
     </div>
   );
 }

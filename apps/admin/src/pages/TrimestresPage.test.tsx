@@ -4,30 +4,44 @@ import type {
   AdminBenefitsResponse,
   AdminEmailSyncStatusResponse,
   AdminListSupplierInvoicesResponse,
-  AdminQuarterComparisonResponse,
   AdminQuarterPreviewResponse,
 } from "@in-and-out/domain";
 import { createMemoryHistory, MemoryRouter, Route } from "@solidjs/router";
 import { render } from "vitest-browser-solid";
 import { describe, expect, it, vi } from "vitest";
 import { TrimestresPage } from "./TrimestresPage";
+import { FinanceBbvaPage } from "./finanzas/FinanceBbvaPage";
+import { FinanceBenefitsPage } from "./finanzas/FinanceBenefitsPage";
+import { FinanceExpensesBreakdownPage } from "./finanzas/FinanceExpensesBreakdownPage";
+import { FinanceIvaPage } from "./finanzas/FinanceIvaPage";
+import { FinanceReceivedInvoicesPage } from "./finanzas/FinanceReceivedInvoicesPage";
 
-function renderTrimestresPage(adminClient: AdminApiClient, initialUrl = "/trimestres") {
+function renderFinanceRouter(adminClient: AdminApiClient, initialUrl = "/finanzas/bbva") {
   const history = createMemoryHistory();
   history.set({ value: initialUrl });
+  const sharedProps = {
+    adminClient,
+    apiBaseUrl: "http://localhost:4000",
+    getBearerToken: () => "test-token",
+  };
   return {
     history,
     ...render(() => (
       <MemoryRouter history={history}>
+        <Route path="/trimestres" component={() => <TrimestresPage />} />
+        <Route path="/finanzas/bbva" component={() => <FinanceBbvaPage {...sharedProps} />} />
+        <Route path="/finanzas/iva" component={() => <FinanceIvaPage {...sharedProps} />} />
         <Route
-          path="*"
-          component={() => (
-            <TrimestresPage
-              adminClient={adminClient}
-              apiBaseUrl="http://localhost:4000"
-              getBearerToken={() => "test-token"}
-            />
-          )}
+          path="/finanzas/recibidas"
+          component={() => <FinanceReceivedInvoicesPage {...sharedProps} />}
+        />
+        <Route
+          path="/finanzas/gastos"
+          component={() => <FinanceExpensesBreakdownPage {...sharedProps} />}
+        />
+        <Route
+          path="/finanzas/beneficios"
+          component={() => <FinanceBenefitsPage {...sharedProps} />}
         />
       </MemoryRouter>
     )),
@@ -50,48 +64,6 @@ const DEFAULT_BENEFITS: AdminBenefitsResponse = {
   totalOnlineRevenueEur: 200,
   totalExpensesEur: 500,
   totalNetProfitEur: 700,
-};
-
-const DEFAULT_COMPARISON: AdminQuarterComparisonResponse = {
-  year: 2026,
-  previousYear: 2025,
-  quarter: 2,
-  months: [
-    {
-      title: "Abril",
-      rows: [
-        {
-          centerId: "salitre",
-          label: "Salitre",
-          currentEur: 1200,
-          previousEur: 1000,
-          deltaEur: 200,
-          deltaPct: 20,
-        },
-      ],
-      totalCurrentEur: 1200,
-      totalPreviousEur: 1000,
-      totalDeltaEur: 200,
-      totalDeltaPct: 20,
-    },
-  ],
-  quarterTotal: {
-    title: "Total 2T",
-    rows: [
-      {
-        centerId: "salitre",
-        label: "Salitre",
-        currentEur: 1200,
-        previousEur: 1000,
-        deltaEur: 200,
-        deltaPct: 20,
-      },
-    ],
-    totalCurrentEur: 1200,
-    totalPreviousEur: 1000,
-    totalDeltaEur: 200,
-    totalDeltaPct: 20,
-  },
 };
 
 const DEFAULT_PREVIEW: AdminQuarterPreviewResponse = {
@@ -203,7 +175,6 @@ function createMockAdminClient(
   const quarterPreviewQuery = vi.fn(async () => preview);
   const generateBillsMutate = vi.fn(async () => ({ updatedEntries: 2, generatedBills: 2 }));
   const benefitsPreviewQuery = vi.fn(async () => DEFAULT_BENEFITS);
-  const quarterComparisonQuery = vi.fn(async () => DEFAULT_COMPARISON);
   const updateBbvaTaxMutate = vi.fn(async (input: { id: string; reconciled?: boolean }) => {
     const existing = currentEntries.find((e) => e.id === input.id)!;
     const updated: AdminBbvaEntry = {
@@ -333,9 +304,6 @@ function createMockAdminClient(
       benefitsPreview: {
         query: benefitsPreviewQuery,
       },
-      quarterComparison: {
-        query: quarterComparisonQuery,
-      },
       updateBbvaTax: {
         mutate: updateBbvaTaxMutate,
       },
@@ -375,7 +343,6 @@ function createMockAdminClient(
     quarterPreviewQuery,
     generateBillsMutate,
     benefitsPreviewQuery,
-    quarterComparisonQuery,
     updateBbvaTaxMutate,
     vatRulesListQuery,
     upsertVatRuleMutate,
@@ -424,9 +391,9 @@ describe("TrimestresPage (Milestone 1)", () => {
     const { adminClient, bbvaListQuery, updateBbvaTaxMutate, reclassifyBbvaMutate } =
       createMockAdminClient(entries);
 
-    const screen = renderTrimestresPage(adminClient);
+    const screen = renderFinanceRouter(adminClient, "/finanzas/bbva");
 
-    await expect.element(screen.getByRole("heading", { name: "Trimestres y BBVA" })).toBeVisible();
+    await expect.element(screen.getByRole("heading", { name: "Gastos BBVA", exact: true })).toBeVisible();
     await expect.element(screen.getByText("1 trimestre · Emisión habilitada")).toBeVisible();
 
     // Default expense types include credit-card-payment and wire-payment, excluding salary-payment and positive deposits
@@ -465,12 +432,11 @@ describe("TrimestresPage (Milestone 1)", () => {
     expect(bbvaListQuery.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
-  it("renders Facturas tab with VAT breakdown and confirms batch bill generation", async () => {
+  it("renders Facturas e IVA page with VAT breakdown and confirms batch bill generation", async () => {
     const { adminClient, generateBillsMutate } = createMockAdminClient([]);
 
-    const screen = renderTrimestresPage(adminClient);
+    const screen = renderFinanceRouter(adminClient, "/finanzas/iva");
 
-    await screen.getByRole("tab", { name: "Facturas", exact: true }).click();
     await expect.element(screen.getByText("Salitre")).toBeVisible();
     await expect.element(screen.getByText("Liquidación IVA (Modelo 303)")).toBeVisible();
     await expect.element(screen.getByText("Retención IRPF Alquileres (Mod. 115)")).toBeVisible();
@@ -485,30 +451,19 @@ describe("TrimestresPage (Milestone 1)", () => {
     expect(generateBillsMutate).toHaveBeenCalledWith({ ids: ["c1", "c2"] });
   });
 
-  it("renders Beneficios and Compara tabs with interactive filters", async () => {
-    const { adminClient, benefitsPreviewQuery, quarterComparisonQuery } = createMockAdminClient([]);
+  it("renders Beneficios page with interactive filters", async () => {
+    const { adminClient, benefitsPreviewQuery } = createMockAdminClient([]);
 
-    const screen = renderTrimestresPage(adminClient);
+    const screen = renderFinanceRouter(adminClient, "/finanzas/beneficios");
 
-    // Beneficios tab
-    await screen.getByRole("tab", { name: "Beneficios" }).click();
     await expect.element(screen.getByText("60,0% peso")).toBeVisible();
     await screen.getByLabelText("Solo facturas emitidas").click();
     expect(benefitsPreviewQuery).toHaveBeenLastCalledWith(
       expect.objectContaining({ onlyEmitted: true }),
     );
-
-    // Compara tab
-    await screen.getByRole("tab", { name: "Compara" }).click();
-    await expect.element(screen.getByText("Total 2T")).toBeVisible();
-    await expect.element(screen.getByText("Abril")).toBeVisible();
-    await screen.getByRole("button", { name: "1T (Ene–Mar)" }).click();
-    expect(quarterComparisonQuery).toHaveBeenLastCalledWith(
-      expect.objectContaining({ quarter: 1 }),
-    );
   });
 
-  it("restores and syncs quarter, tab, BBVA types, and VAT filter via URL query params", async () => {
+  it("redirects legacy /trimestres URLs and navigates between dedicated Finanzas pages", async () => {
     const entries: AdminBbvaEntry[] = [
       makeBbvaFixture({
         id: "bbva-1",
@@ -529,35 +484,27 @@ describe("TrimestresPage (Milestone 1)", () => {
     ];
 
     const { adminClient } = createMockAdminClient(entries);
-    const screen = renderTrimestresPage(
+    const screen = renderFinanceRouter(
       adminClient,
-      "/trimestres?tab=facturas&types=salary-payment&vat=zero",
+      "/trimestres?types=salary-payment&vat=zero",
     );
 
-    // Restores tab=facturas and types=salary-payment&vat=zero from URL
-    await expect.element(screen.getByText("Liquidación IVA (Modelo 303)")).toBeVisible();
+    // Redirects /trimestres to /finanzas/bbva preserving filters
     await expect.element(screen.getByText("PAGO NOMINA ABRIL")).toBeVisible();
     await expect.element(screen.getByText("PA CON TARJETA AMAZON SPAIN")).not.toBeInTheDocument();
+    expect(screen.history.get()).toContain("/finanzas/bbva");
 
-    // Switching tab updates URL query string
-    await screen.getByRole("tab", { name: "Beneficios" }).click();
-    expect(screen.history.get()).toContain("tab=beneficios");
-
-    // Switching to Dónde va el dinero shows breakdown and enables Vista Gastos
-    await screen.getByRole("tab", { name: "Dónde va el dinero" }).click();
-    expect(screen.history.get()).toContain("tab=gastos");
-    expect(screen.history.get()).toContain("view=gastos");
+    // Navigating to Dónde va el dinero shows full-width breakdown
+    await screen.getByRole("link", { name: "Dónde va el dinero" }).click();
+    expect(screen.history.get()).toContain("/finanzas/gastos");
     await expect.element(screen.getByText("¿Dónde va el dinero?")).toBeVisible();
     await expect.element(screen.getByRole("heading", { name: "Por tipo de gasto" })).toBeVisible();
   });
 
-  it("renders Facturas recibidas tab, syncs emails, and links suggested BBVA expense", async () => {
+  it("renders Facturas recibidas full-width page, syncs emails, and links suggested BBVA expense", async () => {
     const { adminClient, syncEmailInvoicesMutate, updateSupplierInvoiceMutate } =
       createMockAdminClient([]);
-    const screen = renderTrimestresPage(adminClient);
-
-    await screen.getByRole("tab", { name: "Facturas recibidas" }).click();
-    expect(screen.history.get()).toContain("tab=recibidas");
+    const screen = renderFinanceRouter(adminClient, "/finanzas/recibidas");
 
     await expect.element(screen.getByText("Facturas recibidas (Email)")).toBeVisible();
     await expect.element(screen.getByText("facturas@ conectada")).toBeVisible();

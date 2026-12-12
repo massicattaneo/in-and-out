@@ -2,7 +2,6 @@ import type { AdminBbvaEntry, BbvaEntryType } from "@in-and-out/domain";
 import { describe, expect, it } from "vitest";
 import {
   computeBenefitsPreviewData,
-  computeQuarterComparisonData,
   computeQuarterPreviewData,
   type FinanceCashRow,
   type FinanceCenterInfo,
@@ -312,63 +311,5 @@ describe("computeBenefitsPreviewData", () => {
     });
     expect(res.centers.every((c) => Number.isFinite(c.netProfitEur))).toBe(true);
     expect(res.totalNetProfitEur).toBe(-100);
-  });
-});
-
-describe("computeQuarterComparisonData", () => {
-  const centers: FinanceCenterInfo[] = [
-    { id: "salitre", label: "Salitre", physical: true, closed: false },
-    { id: "online", label: "Online", physical: false, closed: false },
-  ];
-
-  it("compares 3 months and quarter total YoY in Europe/Madrid timezone", () => {
-    const cash: FinanceCashRow[] = [
-      {
-        id: "c-2026-apr",
-        date: new Date(2026, 3, 15, 12, 0, 0).getTime(),
-        amount: 1200,
-        type: "tarjeta",
-        user: "salitre",
-        clientId: "",
-        description: "Ventas",
-        billNumber: null,
-      },
-      {
-        id: "c-2025-apr",
-        date: new Date(2025, 3, 15, 12, 0, 0).getTime(),
-        amount: 1000,
-        type: "tarjeta",
-        user: "salitre",
-        clientId: "",
-        description: "Ventas",
-        billNumber: null,
-      },
-      {
-        id: "c-2026-may",
-        date: new Date(2026, 4, 10, 12, 0, 0).getTime(),
-        amount: 300,
-        type: "sabadell",
-        user: "online",
-        clientId: "",
-        description: "Online",
-        billNumber: null,
-      },
-    ];
-
-    const comparison = computeQuarterComparisonData({
-      year: 2026,
-      quarter: 2,
-      centers,
-      cash,
-    });
-
-    expect(comparison.months.map((m) => m.title)).toEqual(["Abril", "Mayo", "Junio"]);
-    expect(comparison.months[0]?.totalCurrentEur).toBe(1200);
-    expect(comparison.months[0]?.totalPreviousEur).toBe(1000);
-    expect(comparison.months[0]?.totalDeltaPct).toBe(20);
-    expect(comparison.quarterTotal.totalCurrentEur).toBe(1500);
-    expect(comparison.quarterTotal.totalPreviousEur).toBe(1000);
-    expect(comparison.quarterTotal.totalDeltaEur).toBe(500);
-    expect(comparison.quarterTotal.totalDeltaPct).toBe(50);
   });
 });

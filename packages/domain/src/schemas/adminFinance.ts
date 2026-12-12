@@ -349,41 +349,6 @@ export const adminBenefitsResponseSchema = z.object({
 });
 export type AdminBenefitsResponse = z.infer<typeof adminBenefitsResponseSchema>;
 
-export const adminQuarterComparisonInputSchema = z.object({
-  year: z.number().int().min(2015).max(2100),
-  quarter: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
-});
-export type AdminQuarterComparisonInput = z.infer<typeof adminQuarterComparisonInputSchema>;
-
-export const adminComparisonCenterRowSchema = z.object({
-  centerId: legacyCenterIdSchema,
-  label: z.string(),
-  currentEur: z.number(),
-  previousEur: z.number(),
-  deltaEur: z.number(),
-  deltaPct: z.number().nullable(),
-});
-export type AdminComparisonCenterRow = z.infer<typeof adminComparisonCenterRowSchema>;
-
-export const adminComparisonPeriodSchema = z.object({
-  title: z.string(),
-  rows: z.array(adminComparisonCenterRowSchema),
-  totalCurrentEur: z.number(),
-  totalPreviousEur: z.number(),
-  totalDeltaEur: z.number(),
-  totalDeltaPct: z.number().nullable(),
-});
-export type AdminComparisonPeriod = z.infer<typeof adminComparisonPeriodSchema>;
-
-export const adminQuarterComparisonResponseSchema = z.object({
-  year: z.number().int(),
-  previousYear: z.number().int(),
-  quarter: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
-  months: z.array(adminComparisonPeriodSchema),
-  quarterTotal: adminComparisonPeriodSchema,
-});
-export type AdminQuarterComparisonResponse = z.infer<typeof adminQuarterComparisonResponseSchema>;
-
 // ---------------------------------------------------------------------------
 // Plan 2 — Supplier Invoices (Email IMAP extraction, GridFS, BBVA matching, Gestoría ZIP)
 // ---------------------------------------------------------------------------
