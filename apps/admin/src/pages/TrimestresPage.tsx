@@ -1,6 +1,6 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
 import type { AdminBbvaEntry } from "@in-and-out/domain";
-import { createEffect, createMemo, createSignal, For, Match, Switch } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import { BbvaExpensesPanel } from "../components/trimestres/BbvaExpensesPanel";
 import { BbvaUploadTab } from "../components/trimestres/BbvaUploadTab";
 import { BenefitsTab } from "../components/trimestres/BenefitsTab";
@@ -97,36 +97,47 @@ export function TrimestresPage(props: TrimestresPageProps) {
   });
 
   return (
-    <div class="space-y-4">
-      <QuarterSelectorBar
-        options={quarterOptions}
-        selectedIds={selectedIds()}
-        periodLabel={period().periodLabel}
-        onToggleQuarter={handleToggleQuarter}
-        onSelectSingle={handleSelectSingle}
-      />
+    <div class="flex h-full flex-col overflow-hidden bg-[#eeeeee]">
+      {/* Sticky Header & Global Quarter Filter Bar */}
+      <div class="shrink-0 border-b border-stone-200/90 bg-white px-5 py-4 shadow-2xs">
+        <div class="mx-auto max-w-7xl space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 class="text-lg font-bold tracking-tight text-stone-950">Trimestres y BBVA</h1>
+              <p class="text-xs text-stone-500">
+                Selecciona uno o varios trimestres para revisar gastos BBVA, IVA y beneficios
+              </p>
+            </div>
 
-      <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div class="lg:col-span-7">
-          <BbvaExpensesPanel
-            entries={bbvaEntries()}
-            loading={loadingBbva()}
-            error={bbvaError()}
-            periodLabel={period().periodLabel}
-            fromMs={period().fromMs}
-            toMs={period().toMs}
-            apiBaseUrl={props.apiBaseUrl}
-            getBearerToken={props.getBearerToken}
-          />
-        </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <Show when={period().periodLabel}>
+                <span class="rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-medium text-stone-700">
+                  {period().periodLabel}
+                </span>
+              </Show>
+              <span
+                class={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                  selectedIds().length === 1
+                    ? "bg-[#56ab29]/15 text-[#3d7c1c]"
+                    : "bg-amber-50 text-amber-800"
+                }`}
+              >
+                {selectedIds().length === 1
+                  ? "1 trimestre · Emisión habilitada"
+                  : `${selectedIds().length} trimestres · Modo consulta`}
+              </span>
+            </div>
+          </div>
 
-        <div class="lg:col-span-5">
-          <section class="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
-            <div
-              class="flex flex-wrap gap-1 border-b border-stone-200 pb-3"
-              role="tablist"
-              aria-label="Secciones de trimestres"
-            >
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-3">
+            <QuarterSelectorBar
+              options={quarterOptions}
+              selectedIds={selectedIds()}
+              onToggleQuarter={handleToggleQuarter}
+              onSelectSingle={handleSelectSingle}
+            />
+
+            <div class="flex flex-wrap gap-1" role="tablist" aria-label="Secciones de trimestres">
               <For each={TABS}>
                 {(tab) => {
                   const active = () => activeTab() === tab.id;
@@ -136,10 +147,10 @@ export function TrimestresPage(props: TrimestresPageProps) {
                       role="tab"
                       aria-selected={active()}
                       onClick={() => setActiveTab(tab.id)}
-                      class={`cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                      class={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                         active()
-                          ? "bg-stone-900 text-white"
-                          : "bg-stone-100 text-stone-600 hover:bg-stone-200 hover:text-stone-900"
+                          ? "bg-[#56ab29] text-white shadow-2xs"
+                          : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
                       }`}
                     >
                       {tab.label}
@@ -148,46 +159,68 @@ export function TrimestresPage(props: TrimestresPageProps) {
                 }}
               </For>
             </div>
+          </div>
+        </div>
+      </div>
 
-            <div class="mt-4">
-              <Switch>
-                <Match when={activeTab() === "extractos"}>
-                  <BbvaUploadTab
-                    apiBaseUrl={props.apiBaseUrl}
-                    getBearerToken={props.getBearerToken}
-                    onUploaded={() => setRefreshNonce((n) => n + 1)}
-                  />
-                </Match>
-                <Match when={activeTab() === "facturas"}>
-                  <QuarterBillsTab
-                    adminClient={props.adminClient}
-                    apiBaseUrl={props.apiBaseUrl}
-                    getBearerToken={props.getBearerToken}
-                    fromMs={period().fromMs}
-                    toMs={period().toMs}
-                    periodLabel={period().periodLabel}
-                    canEmit={selectedIds().length === 1}
-                    refreshNonce={refreshNonce()}
-                    onBillsUpdated={() => setRefreshNonce((n) => n + 1)}
-                  />
-                </Match>
-                <Match when={activeTab() === "beneficios"}>
-                  <BenefitsTab
-                    adminClient={props.adminClient}
-                    fromMs={period().fromMs}
-                    toMs={period().toMs}
-                    refreshNonce={refreshNonce()}
-                  />
-                </Match>
-                <Match when={activeTab() === "compara"}>
-                  <QuarterCompareTab
-                    adminClient={props.adminClient}
-                    refreshNonce={refreshNonce()}
-                  />
-                </Match>
-              </Switch>
+      {/* Main Scrollable Content */}
+      <div class="min-h-0 flex-1 overflow-y-auto p-5">
+        <div class="mx-auto max-w-7xl space-y-5">
+          <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <div class="lg:col-span-7">
+              <BbvaExpensesPanel
+                entries={bbvaEntries()}
+                loading={loadingBbva()}
+                error={bbvaError()}
+                periodLabel={period().periodLabel}
+                fromMs={period().fromMs}
+                toMs={period().toMs}
+                apiBaseUrl={props.apiBaseUrl}
+                getBearerToken={props.getBearerToken}
+              />
             </div>
-          </section>
+
+            <div class="lg:col-span-5">
+              <section class="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
+                <Switch>
+                  <Match when={activeTab() === "extractos"}>
+                    <BbvaUploadTab
+                      apiBaseUrl={props.apiBaseUrl}
+                      getBearerToken={props.getBearerToken}
+                      onUploaded={() => setRefreshNonce((n) => n + 1)}
+                    />
+                  </Match>
+                  <Match when={activeTab() === "facturas"}>
+                    <QuarterBillsTab
+                      adminClient={props.adminClient}
+                      apiBaseUrl={props.apiBaseUrl}
+                      getBearerToken={props.getBearerToken}
+                      fromMs={period().fromMs}
+                      toMs={period().toMs}
+                      periodLabel={period().periodLabel}
+                      canEmit={selectedIds().length === 1}
+                      refreshNonce={refreshNonce()}
+                      onBillsUpdated={() => setRefreshNonce((n) => n + 1)}
+                    />
+                  </Match>
+                  <Match when={activeTab() === "beneficios"}>
+                    <BenefitsTab
+                      adminClient={props.adminClient}
+                      fromMs={period().fromMs}
+                      toMs={period().toMs}
+                      refreshNonce={refreshNonce()}
+                    />
+                  </Match>
+                  <Match when={activeTab() === "compara"}>
+                    <QuarterCompareTab
+                      adminClient={props.adminClient}
+                      refreshNonce={refreshNonce()}
+                    />
+                  </Match>
+                </Switch>
+              </section>
+            </div>
+          </div>
         </div>
       </div>
     </div>
