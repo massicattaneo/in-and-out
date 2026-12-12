@@ -1,0 +1,187 @@
+#inout-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+}
+.inout-intro-bg {
+  position: absolute;
+  inset: 0;
+  background: #0a0a0a;
+  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.inout-intro-bg::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 460px;
+  height: 460px;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(86, 171, 41, 0.2) 0%,
+    rgba(211, 255, 0, 0.06) 38%,
+    rgba(10, 10, 10, 0) 72%
+  );
+  filter: blur(26px);
+  animation: inout-intro-glow 1.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  pointer-events: none;
+}
+.inout-intro-header {
+  position: relative;
+  z-index: 2;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  transition: border-color 260ms ease;
+}
+#inout-intro.is-leaving .inout-intro-header {
+  border-color: transparent;
+}
+.inout-intro-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  will-change: transform;
+}
+.inout-intro-icon {
+  width: 28px;
+  height: 28px;
+  color: #56ab29;
+  filter: drop-shadow(0 0 12px rgba(86, 171, 41, 0.35));
+  overflow: visible;
+}
+.inout-intro-apple-body {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: inout-intro-body 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.inout-intro-apple-leaf {
+  transform-box: fill-box;
+  transform-origin: bottom left;
+  animation: inout-intro-leaf 460ms cubic-bezier(0.34, 1.45, 0.64, 1) 120ms both;
+}
+.inout-intro-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+}
+.inout-intro-mask {
+  overflow: hidden;
+}
+.inout-intro-word {
+  display: block;
+  font-family: "HelveticaNeue", "Helvetica Neue", ui-sans-serif, system-ui, sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #eeeeee;
+  animation: inout-intro-rise 480ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+}
+.inout-intro-amp {
+  color: #56ab29;
+}
+.inout-intro-sub {
+  display: block;
+  margin-top: 2px;
+  font-family: "HelveticaNeue", "Helvetica Neue", ui-sans-serif, system-ui, sans-serif;
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  color: #a8a29e;
+  animation: inout-intro-sub 500ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+}
+.inout-intro-center {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  pointer-events: none;
+  transition:
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+#inout-intro.is-leaving .inout-intro-center.no-h1-target {
+  opacity: 0;
+  transform: translate3d(0, -10px, 0);
+}
+#inout-intro.is-leaving .inout-intro-bg {
+  opacity: 0;
+}
+.inout-intro-welcome-mask {
+  overflow: hidden;
+  padding: 4px 0;
+}
+.inout-intro-welcome {
+  display: block;
+  padding: 0 24px;
+  text-align: center;
+  font-family: "HelveticaNeue", "Helvetica Neue", ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(1.75rem, 4.5vw, 3.25rem);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #eeeeee;
+  animation: inout-intro-rise 560ms cubic-bezier(0.22, 1, 0.36, 1) 220ms both;
+}
+@keyframes inout-intro-glow {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.65);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+@keyframes inout-intro-body {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.84);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes inout-intro-leaf {
+  from {
+    opacity: 0;
+    transform: scale(0.55) rotate(-18deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+@keyframes inout-intro-rise {
+  from {
+    opacity: 0;
+    transform: translateY(108%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes inout-intro-sub {
+  from {
+    opacity: 0;
+    letter-spacing: 0.24em;
+  }
+  to {
+    opacity: 1;
+    letter-spacing: 0.14em;
+  }
+}
