@@ -7,7 +7,7 @@ import type {
   DesktopCommunicationDraft,
   LegacyCenterId,
 } from "@in-and-out/domain";
-import { A, useParams } from "@solidjs/router";
+import { A, useParams, useSearchParams } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { ConfirmActionDialog } from "./ClientActionDialogs";
 import { ClientFormModal } from "./ClientFormModal";
@@ -57,7 +57,12 @@ function getActionBadgeClass(action: DesktopCommunicationAction): string {
 /** Client email communications history & composer (`/clientes/:id/comunicaciones`). */
 export function ClientCommunicationsPage(props: ClientCommunicationsPageProps) {
   const params = useParams<{ id?: string }>();
+  const [searchParams] = useSearchParams<{ q?: string }>();
   const clientId = () => decodeURIComponent(params.id ?? "").trim();
+  const querySuffix = () => {
+    const q = typeof searchParams.q === "string" ? searchParams.q : "";
+    return q ? `?q=${encodeURIComponent(q)}` : "";
+  };
 
   const [client, setClient] = createSignal<DesktopClientDetail | null>(null);
   const [items, setItems] = createSignal<DesktopClientCommunicationItem[]>([]);
@@ -278,7 +283,7 @@ export function ClientCommunicationsPage(props: ClientCommunicationsPageProps) {
       <div class="flex shrink-0 items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">
           <A
-            href={`/clientes/${encodeURIComponent(clientId())}`}
+            href={`/clientes/${encodeURIComponent(clientId())}${querySuffix()}`}
             class="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 transition hover:bg-stone-50 hover:text-stone-900"
           >
             <span aria-hidden="true">←</span>

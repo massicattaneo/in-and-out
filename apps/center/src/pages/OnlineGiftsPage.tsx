@@ -85,8 +85,11 @@ export function OnlineGiftsPage(props: OnlineGiftsPageProps) {
     }
   };
 
+  let searchInputRef: HTMLInputElement | undefined;
+
   onMount(() => {
     void loadGifts();
+    queueMicrotask(() => searchInputRef?.focus());
   });
 
   const filteredGifts = createMemo(() => {
@@ -192,6 +195,7 @@ export function OnlineGiftsPage(props: OnlineGiftsPageProps) {
               />
             </svg>
             <input
+              ref={searchInputRef}
               type="search"
               aria-label="Buscar entre los regalos"
               value={searchQuery()}

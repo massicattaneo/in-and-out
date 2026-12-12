@@ -5,7 +5,7 @@ import {
   type DesktopClientBillDay,
   type DesktopClientDetail,
 } from "@in-and-out/domain";
-import { A, useParams } from "@solidjs/router";
+import { A, useParams, useSearchParams } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { ConfirmActionDialog } from "./ClientActionDialogs";
 import { ClientFormModal } from "./ClientFormModal";
@@ -37,7 +37,12 @@ function buildAbsolutePdfUrl(
 /** Client invoices workspace (`/clientes/:id/facturas`). */
 export function ClientBillsPage(props: ClientBillsPageProps) {
   const params = useParams<{ id?: string }>();
+  const [searchParams] = useSearchParams<{ q?: string }>();
   const clientId = () => decodeURIComponent(params.id ?? "").trim();
+  const querySuffix = () => {
+    const q = typeof searchParams.q === "string" ? searchParams.q : "";
+    return q ? `?q=${encodeURIComponent(q)}` : "";
+  };
 
   const [client, setClient] = createSignal<DesktopClientDetail | null>(null);
   const [days, setDays] = createSignal<DesktopClientBillDay[]>([]);
@@ -269,7 +274,7 @@ export function ClientBillsPage(props: ClientBillsPageProps) {
       <div class="flex shrink-0 items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">
           <A
-            href={`/clientes/${encodeURIComponent(clientId())}`}
+            href={`/clientes/${encodeURIComponent(clientId())}${querySuffix()}`}
             class="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 transition hover:bg-stone-50 hover:text-stone-900"
           >
             <span aria-hidden="true">←</span>

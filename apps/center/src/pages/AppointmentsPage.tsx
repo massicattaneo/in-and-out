@@ -177,7 +177,7 @@ export function AppointmentsPage(props: AppointmentsPageProps) {
 
   const selectDateInUrl = (nextDate: string) => {
     setMenuEvent(null);
-    setSearchParams({ date: nextDate });
+    setSearchParams({ date: nextDate }, { replace: true });
   };
 
   const anyModalOpen = () =>
@@ -640,8 +640,10 @@ export function AppointmentsPage(props: AppointmentsPageProps) {
     }
   };
 
-  const handleConfirmDelete = async (event: SubmitEvent) => {
-    event.preventDefault();
+  let deleteDetailsInputRef: HTMLInputElement | undefined;
+
+  const handleConfirmDelete = async (event?: SubmitEvent) => {
+    event?.preventDefault();
     const target = deleteTarget();
     const motivation = deleteMotivation().trim();
     if (!target || deleteBusy()) return;
@@ -660,6 +662,32 @@ export function AppointmentsPage(props: AppointmentsPageProps) {
       setDeleteBusy(false);
     }
   };
+
+  createEffect(() => {
+    if (!deleteTarget()) return;
+
+    queueMicrotask(() => {
+      deleteDetailsInputRef?.focus();
+    });
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === "Escape" && !deleteBusy()) {
+        event.preventDefault();
+        setDeleteTarget(null);
+        return;
+      }
+      if (event.key === "Enter" && !deleteBusy()) {
+        const targetEl = event.target as HTMLElement | null;
+        if (targetEl && (targetEl.tagName === "BUTTON" || targetEl.tagName === "A")) return;
+        event.preventDefault();
+        void handleConfirmDelete();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    onCleanup(() => window.removeEventListener("keydown", handleKeyDown));
+  });
 
   const openPayBookingModal = (ev: DesktopBookingEvent) => {
     const data = dayData();
@@ -1254,6 +1282,7 @@ export function AppointmentsPage(props: AppointmentsPageProps) {
         <form class="space-y-3.5 p-5" onSubmit={(e) => void handleConfirmDelete(e)}>
           <p class="text-xs text-stone-600">Añade tu nombre y mas detalles para eliminar la cita</p>
           <input
+            ref={deleteDetailsInputRef}
             type="text"
             aria-label="Detalles"
             placeholder="Detalles"

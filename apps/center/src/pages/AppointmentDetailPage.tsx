@@ -11,7 +11,7 @@ import {
   type DesktopClientSummary,
 } from "@in-and-out/domain";
 import { useNavigate, useParams, useSearchParams } from "@solidjs/router";
-import { createEffect, createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { BookingsGrid } from "./BookingsGrid";
 import { ClientSearchRail, formatClientPhone } from "./ClientSearchRail";
 import { MiniCalendar } from "./MiniCalendar";
@@ -309,6 +309,55 @@ export function AppointmentDetailPage(props: AppointmentDetailPageProps) {
     }
   };
 
+  let internalNotesRef: HTMLTextAreaElement | undefined;
+  let lastAutoFocusedKey: string | null = null;
+
+  createEffect(() => {
+    const sel = selection();
+    if (loading() || !sel || !dayData() || !canEdit()) return;
+    const focusKey = `${sel.id}:${bookDate()}`;
+    if (lastAutoFocusedKey === focusKey) return;
+    lastAutoFocusedKey = focusKey;
+    queueMicrotask(() => {
+      internalNotesRef?.focus();
+    });
+  });
+
+  const handleCancelBooking = () => {
+    if (saving()) return;
+    navigate(`/citas?date=${encodeURIComponent(bookDate())}`);
+  };
+
+  onMount(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (document.querySelector('[role="dialog"]')) return;
+
+      if (event.key === "Escape") {
+        event.preventDefault();
+        handleCancelBooking();
+        return;
+      }
+
+      if (event.key === "Enter") {
+        const target = event.target as HTMLElement | null;
+        if (target) {
+          const tag = target.tagName;
+          if (tag === "BUTTON" || tag === "A" || tag === "SELECT") return;
+          if (tag === "TEXTAREA" && event.shiftKey) return;
+          if (tag === "INPUT" && !target.closest('[aria-label="Formulario de cita"]')) return;
+        }
+        if (!loading() && selection() && canEdit() && !saving()) {
+          event.preventDefault();
+          void handleSaveBooking();
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    onCleanup(() => window.removeEventListener("keydown", handleKeyDown));
+  });
+
   const sel = () => selection()!;
   const data = () => dayData()!;
   const clientFullName = () =>
@@ -581,6 +630,7 @@ export function AppointmentDetailPage(props: AppointmentDetailPageProps) {
                   Notas internas ...
                 </label>
                 <textarea
+                  ref={internalNotesRef}
                   id="citas-internal-notes"
                   rows={2}
                   value={sel().summary}
@@ -628,6 +678,7 @@ export function AppointmentDetailPage(props: AppointmentDetailPageProps) {
                 <button
                   type="button"
                   disabled={!canEdit() || saving()}
+                  title="Guardar cita (Enter)"
                   onClick={() => void handleSaveBooking()}
                   class="cursor-pointer rounded-lg bg-[#56ab29] px-3.5 py-2 text-xs font-semibold tracking-wide text-white uppercase hover:bg-[#499322] disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -636,7 +687,8 @@ export function AppointmentDetailPage(props: AppointmentDetailPageProps) {
                 <button
                   type="button"
                   disabled={saving()}
-                  onClick={() => navigate(`/citas?date=${encodeURIComponent(bookDate())}`)}
+                  title="Anular (Esc)"
+                  onClick={handleCancelBooking}
                   class="cursor-pointer rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-medium text-stone-700 uppercase hover:bg-stone-50"
                 >
                   ANULAR

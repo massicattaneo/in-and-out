@@ -12,7 +12,7 @@ import {
   type DesktopBookingsDayResponse,
   type DesktopBookingWorker,
 } from "@in-and-out/domain";
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { formatClientPhone } from "./ClientSearchRail";
 import { getTodayMadridDateStr } from "./cashDateUtils";
 import { CLOSURE_TYPE_LABELS, normalizeSlotRange, WORKING_HOUR_SLOTS } from "./appointmentUtils";
@@ -20,6 +20,29 @@ import { CLOSURE_TYPE_LABELS, normalizeSlotRange, WORKING_HOUR_SLOTS } from "./a
 const NOTE_HEIGHT = 22;
 const WORKER_HEADER_HEIGHT = 28;
 const COLUMN_HEADER_TOTAL = NOTE_HEIGHT + WORKER_HEADER_HEIGHT;
+const TOOLTIP_DELAY_MS = 280;
+const TOOLTIP_WIDTH = 272;
+
+interface HoverTooltipState {
+  event: DesktopBookingEvent;
+  workerLabel: string;
+  rect: { top: number; left: number; right: number; bottom: number };
+}
+
+function formatTimeFromDecimalHour(dec: number): string {
+  const totalMinutes = Math.round(dec * 60);
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+function formatDurationLabel(durationHours: number): string {
+  const mins = Math.round(durationHours * 60);
+  if (mins < 60) return `${mins} min`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+}
 
 export interface BookingsGridProps {
   dayData: DesktopBookingsDayResponse;
@@ -60,6 +83,66 @@ export function BookingsGrid(props: BookingsGridProps) {
   const [selStartHour, setSelStartHour] = createSignal<number | null>(null);
   const [selEndHour, setSelEndHour] = createSignal<number | null>(null);
   const [hoverHour, setHoverHour] = createSignal<number | null>(null);
+  const [tooltip, setTooltip] = createSignal<HoverTooltipState | null>(null);
+  let tooltipTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const hideTooltip = () => {
+    if (tooltipTimer !== undefined) {
+      clearTimeout(tooltipTimer);
+      tooltipTimer = undefined;
+    }
+    setTooltip(null);
+  };
+
+  const scheduleTooltip = (ev: DesktopBookingEvent, workerLabel: string, anchorEl: HTMLElement) => {
+    if (props.draggingEvent || props.dragProcess || isPointerSelecting() || props.selectionEvent) {
+      hideTooltip();
+      return;
+    }
+    if (tooltipTimer !== undefined) clearTimeout(tooltipTimer);
+    tooltipTimer = setTimeout(() => {
+      tooltipTimer = undefined;
+      if (
+        props.draggingEvent ||
+        props.dragProcess ||
+        isPointerSelecting() ||
+        props.selectionEvent
+      ) {
+        return;
+      }
+      const rect = anchorEl.getBoundingClientRect();
+      setTooltip({
+        event: ev,
+        workerLabel,
+        rect: { top: rect.top, left: rect.left, right: rect.right, bottom: rect.bottom },
+      });
+    }, TOOLTIP_DELAY_MS);
+  };
+
+  createEffect(() => {
+    if (props.draggingEvent || props.dragProcess || isPointerSelecting() || props.selectionEvent) {
+      hideTooltip();
+    }
+  });
+
+  onCleanup(() => {
+    if (tooltipTimer !== undefined) clearTimeout(tooltipTimer);
+  });
+
+  const tooltipPosition = createMemo(() => {
+    const state = tooltip();
+    if (!state) return null;
+    const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
+    const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+    const gap = 8;
+    const fitsRight = state.rect.right + gap + TOOLTIP_WIDTH <= vw - 8;
+    const left = fitsRight
+      ? state.rect.right + gap
+      : Math.max(8, state.rect.left - gap - TOOLTIP_WIDTH);
+    const estimatedHeight = 200;
+    const top = Math.max(8, Math.min(state.rect.top, vh - estimatedHeight - 8));
+    return { left, top };
+  });
 
   onMount(() => {
     const updateHeight = () => {
@@ -116,9 +199,7 @@ export function BookingsGrid(props: BookingsGridProps) {
     return set;
   });
 
-  const currentSelectionRange = createMemo(() =>
-    normalizeSlotRange(selStartHour(), selEndHour()),
-  );
+  const currentSelectionRange = createMemo(() => normalizeSlotRange(selStartHour(), selEndHour()));
 
   const hoverRange = createMemo(() => normalizeSlotRange(hoverHour(), hoverHour()));
 
@@ -151,6 +232,7 @@ export function BookingsGrid(props: BookingsGridProps) {
   return (
     <div
       ref={containerRef}
+      onScroll={hideTooltip}
       class="isolate flex h-full min-h-0 w-full flex-1 overflow-auto rounded-xl border border-stone-200/80 bg-white shadow-xs select-none"
     >
       <div class="relative flex min-w-full text-xs">
@@ -187,9 +269,11 @@ export function BookingsGrid(props: BookingsGridProps) {
         <Show when={redLineTopPx() !== null}>
           <div
             aria-hidden="true"
-            class="pointer-events-none absolute right-0 left-[52px] z-[91] border-t border-rose-600"
+            class="pointer-events-none absolute right-0 left-[52px] z-[91] border-t-2 border-rose-500/90"
             style={{ top: `${redLineTopPx()}px` }}
-          />
+          >
+            <span class="absolute -top-[5px] -left-1 h-2 w-2 rounded-full bg-rose-500" />
+          </div>
         </Show>
 
         {/* Worker Columns */}
@@ -345,8 +429,8 @@ export function BookingsGrid(props: BookingsGridProps) {
                                 slotDisabled()
                                   ? "pointer-events-none border-t border-white"
                                   : isHourMark
-                                    ? "border-t border-stone-400"
-                                    : "border-t border-stone-200"
+                                    ? "border-t border-stone-300/95"
+                                    : "border-t border-stone-200/70"
                               }`}
                               onPointerDown={() => {
                                 if (props.isWorker || slotDisabled()) return;
@@ -406,13 +490,15 @@ export function BookingsGrid(props: BookingsGridProps) {
                     <For each={events()}>
                       {(ev) => {
                         const startDec = () => adminUtcMsToMadridDecimalHour(ev.start);
+                        const slotCount = () => Math.max(1, Math.round(ev.duration / 0.25));
                         const topPx = () =>
                           COLUMN_HEADER_TOTAL +
                           (startDec() - ADMIN_STARTING_HOUR) *
                             ADMIN_HOUR_TIME_SLOTS *
-                            slotHeight();
+                            slotHeight() +
+                          1;
                         const heightPx = () =>
-                          Math.max(slotHeight(), (ev.duration / 0.25) * slotHeight());
+                          Math.max(slotHeight() - 2, (ev.duration / 0.25) * slotHeight() - 2);
                         const isSelectionPreview = () =>
                           Boolean(props.selectionEvent && ev.id === props.selectionEvent.id);
                         const isFaded = () =>
@@ -432,52 +518,23 @@ export function BookingsGrid(props: BookingsGridProps) {
                             : `process-color-${ev.resolvedProcessId}`;
                         const clientFullName = () =>
                           [ev.clientName, ev.clientSurname].filter(Boolean).join(" ").trim();
+                        const treatmentTitles = () =>
+                          ev.treatments.map((tid) => treatmentTitleById().get(tid) ?? tid);
+                        const detailText = () => {
+                          if (ev.summary && ev.processId !== 97) return ev.summary.trim();
+                          return treatmentTitles().join(", ");
+                        };
+                        const formattedPhone = () =>
+                          ev.clientTel ? formatClientPhone(ev.clientTel) : "";
 
-                        return (
-                          <div
-                            data-booking-id={ev.id}
-                            data-occupied={isFaded() ? "true" : "false"}
-                            draggable={!props.isWorker && !props.selectionEvent}
-                            onDragStart={(e) => {
-                              if (props.isWorker || props.selectionEvent) {
-                                e.preventDefault();
-                                return;
-                              }
-                              e.dataTransfer?.setData("text/plain", ev.id);
-                              props.onDragEventStart?.(ev);
-                            }}
-                            onDragEnd={() => {
-                              setSelWorkerId(null);
-                              setSelStartHour(null);
-                              setSelEndHour(null);
-                              props.onDragEndAll?.();
-                            }}
-                            onClick={(e) => {
-                              if (props.isWorker || props.selectionEvent) return;
-                              e.stopPropagation();
-                              props.onEventClick?.(ev, e.currentTarget);
-                            }}
-                            style={{
-                              top: `${topPx()}px`,
-                              height: `${heightPx()}px`,
-                              "z-index": isSelectionPreview()
-                                ? 90
-                                : Math.max(10, Math.round(startDec() * 4)),
-                            }}
-                            class={`absolute right-0 left-0 overflow-hidden p-0.5 text-[11px] leading-tight shadow-xs ${colorClass()} ${
-                              isSelectionPreview()
-                                ? `pointer-events-none border border-white ring-2 shadow-md ${
-                                    hasPreviewOverlap() ? "ring-rose-600" : "ring-stone-900"
-                                  }`
-                                : isFaded()
-                                  ? "cursor-not-allowed border border-stone-400"
-                                  : props.isWorker
-                                    ? "cursor-default border border-white"
-                                    : "cursor-pointer border border-white"
-                            }`}
+                        const renderStatusIcons = () => (
+                          <Show
+                            when={
+                              ev.processId === 97 ||
+                              (ev.reminderSent !== "none" && !props.selectionEvent)
+                            }
                           >
-                            {/* Status Icons */}
-                            <div class="float-right flex flex-col items-end gap-0.5 pl-0.5">
+                            <span class="ml-auto flex shrink-0 items-center gap-0.5 opacity-90">
                               <Show when={ev.processId === 97}>
                                 <svg
                                   viewBox="0 0 24 24"
@@ -498,36 +555,170 @@ export function BookingsGrid(props: BookingsGridProps) {
                                   <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z" />
                                 </svg>
                               </Show>
-                            </div>
+                            </span>
+                          </Show>
+                        );
 
-                            <Show when={ev.blockedWith}>
-                              <span class="font-bold">** </span>
-                            </Show>
-                            <Show when={clientFullName()}>
-                              <div class="truncate text-[12px] font-semibold">
-                                {clientFullName()}
-                              </div>
-                            </Show>
-                            <Show when={ev.clientTel}>
-                              <div class="truncate text-[11px] tabular-nums opacity-90">
-                                {formatClientPhone(ev.clientTel)}
-                              </div>
-                            </Show>
-                            <Show
-                              when={ev.summary && ev.processId !== 97}
-                              fallback={
-                                <div class="space-y-0.5">
-                                  <For each={ev.treatments}>
-                                    {(tid) => (
-                                      <div class="truncate">
-                                        - {treatmentTitleById().get(tid) ?? tid}
-                                      </div>
-                                    )}
-                                  </For>
-                                </div>
-                              }
+                        const renderBlockedBadge = () => (
+                          <Show when={ev.blockedWith}>
+                            <span
+                              class="inline-flex shrink-0 items-center rounded bg-black/15 px-1 text-[9px] leading-tight font-bold tracking-tight"
+                              aria-label="Empleada fija"
                             >
-                              <div class="break-words">{ev.summary}</div>
+                              **
+                            </span>
+                          </Show>
+                        );
+
+                        return (
+                          <div
+                            data-booking-id={ev.id}
+                            data-occupied={isFaded() ? "true" : "false"}
+                            draggable={!props.isWorker && !props.selectionEvent}
+                            onMouseEnter={(e) => {
+                              if (isSelectionPreview() || isFaded()) return;
+                              scheduleTooltip(ev, worker.label, e.currentTarget);
+                            }}
+                            onMouseLeave={hideTooltip}
+                            onPointerDown={hideTooltip}
+                            onDragStart={(e) => {
+                              hideTooltip();
+                              if (props.isWorker || props.selectionEvent) {
+                                e.preventDefault();
+                                return;
+                              }
+                              e.dataTransfer?.setData("text/plain", ev.id);
+                              props.onDragEventStart?.(ev);
+                            }}
+                            onDragEnd={() => {
+                              hideTooltip();
+                              setSelWorkerId(null);
+                              setSelStartHour(null);
+                              setSelEndHour(null);
+                              props.onDragEndAll?.();
+                            }}
+                            onClick={(e) => {
+                              hideTooltip();
+                              if (props.isWorker || props.selectionEvent) return;
+                              e.stopPropagation();
+                              props.onEventClick?.(ev, e.currentTarget);
+                            }}
+                            style={{
+                              top: `${topPx()}px`,
+                              height: `${heightPx()}px`,
+                              "z-index": isSelectionPreview()
+                                ? 90
+                                : Math.max(10, Math.round(startDec() * 4)),
+                            }}
+                            class={`absolute right-[1.5px] left-[1.5px] overflow-hidden rounded-[5px] px-1.5 text-[11px] leading-tight transition-[filter,box-shadow] ${
+                              slotCount() === 1 ? "py-0" : "py-0.5"
+                            } ${colorClass()} ${
+                              isSelectionPreview()
+                                ? `pointer-events-none shadow-md ring-2 ${
+                                    hasPreviewOverlap() ? "ring-rose-600" : "ring-stone-900"
+                                  }`
+                                : isFaded()
+                                  ? "cursor-not-allowed ring-1 ring-stone-400/80"
+                                  : props.isWorker
+                                    ? "cursor-default shadow-[0_1px_2px_rgba(0,0,0,0.08)] ring-1 ring-black/10"
+                                    : "cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.08)] ring-1 ring-black/10 hover:shadow-sm hover:brightness-[0.96]"
+                            }`}
+                          >
+                            {/* 1-slot (15 min): single-line compact layout */}
+                            <Show when={slotCount() === 1}>
+                              <div class="flex h-full min-w-0 items-center gap-1">
+                                {renderBlockedBadge()}
+                                <Show
+                                  when={clientFullName()}
+                                  fallback={
+                                    <span class="min-w-0 truncate text-[11px] font-medium">
+                                      {detailText() || formattedPhone()}
+                                    </span>
+                                  }
+                                >
+                                  <span class="truncate text-[11px] font-semibold">
+                                    {clientFullName()}
+                                  </span>
+                                  <Show when={detailText() || formattedPhone()}>
+                                    <span class="min-w-0 truncate text-[10px] opacity-80">
+                                      · {detailText() || formattedPhone()}
+                                    </span>
+                                  </Show>
+                                </Show>
+                                {renderStatusIcons()}
+                              </div>
+                            </Show>
+
+                            {/* 2-slot (30 min): clean 2-line layout */}
+                            <Show when={slotCount() === 2}>
+                              <div class="flex h-full flex-col justify-center gap-0.5 overflow-hidden">
+                                <div class="flex min-w-0 items-center gap-1">
+                                  {renderBlockedBadge()}
+                                  <Show
+                                    when={clientFullName()}
+                                    fallback={
+                                      <span class="min-w-0 truncate text-[11px] font-semibold">
+                                        {detailText() || formattedPhone()}
+                                      </span>
+                                    }
+                                  >
+                                    <span class="min-w-0 truncate text-[11.5px] font-semibold">
+                                      {clientFullName()}
+                                    </span>
+                                  </Show>
+                                  {renderStatusIcons()}
+                                </div>
+                                <Show when={clientFullName() && (formattedPhone() || detailText())}>
+                                  <div class="truncate text-[10px] tabular-nums opacity-85">
+                                    {[formattedPhone(), detailText()].filter(Boolean).join(" · ")}
+                                  </div>
+                                </Show>
+                              </div>
+                            </Show>
+
+                            {/* 3+ slots (45 min+): full multi-line layout */}
+                            <Show when={slotCount() >= 3}>
+                              <div class="flex min-w-0 items-center gap-1">
+                                {renderBlockedBadge()}
+                                <Show
+                                  when={clientFullName()}
+                                  fallback={
+                                    <span class="min-w-0 truncate text-[11.5px] font-semibold">
+                                      {detailText() || formattedPhone()}
+                                    </span>
+                                  }
+                                >
+                                  <span class="min-w-0 truncate text-[11.5px] font-semibold">
+                                    {clientFullName()}
+                                  </span>
+                                </Show>
+                                {renderStatusIcons()}
+                              </div>
+
+                              <Show when={ev.clientTel}>
+                                <div class="mt-0.5 truncate text-[10.5px] tabular-nums opacity-85">
+                                  {formattedPhone()}
+                                </div>
+                              </Show>
+
+                              <Show when={clientFullName() || ev.clientTel}>
+                                <Show
+                                  when={ev.summary && ev.processId !== 97}
+                                  fallback={
+                                    <Show when={treatmentTitles().length > 0}>
+                                      <div class="mt-0.5 space-y-0.5 text-[10.5px] leading-snug opacity-90">
+                                        <For each={treatmentTitles()}>
+                                          {(title) => <div class="truncate">• {title}</div>}
+                                        </For>
+                                      </div>
+                                    </Show>
+                                  }
+                                >
+                                  <div class="mt-0.5 text-[10.5px] leading-snug break-words opacity-90">
+                                    {ev.summary}
+                                  </div>
+                                </Show>
+                              </Show>
                             </Show>
                           </div>
                         );
@@ -540,6 +731,98 @@ export function BookingsGrid(props: BookingsGridProps) {
           </div>
         </Show>
       </div>
+
+      {/* Drag-safe Hover Tooltip */}
+      <Show when={tooltipPosition()}>
+        {(pos) => {
+          const state = () => tooltip()!;
+          const ev = () => state().event;
+          const startDec = () => adminUtcMsToMadridDecimalHour(ev().start);
+          const endDec = () => startDec() + ev().duration;
+          const clientName = () =>
+            [ev().clientName, ev().clientSurname].filter(Boolean).join(" ").trim();
+          const treatments = () =>
+            ev().treatments.map((tid) => treatmentTitleById().get(tid) ?? tid);
+
+          return (
+            <div
+              role="tooltip"
+              style={{
+                top: `${pos().top}px`,
+                left: `${pos().left}px`,
+                width: `${TOOLTIP_WIDTH}px`,
+              }}
+              class="pointer-events-none fixed z-[200] overflow-hidden rounded-xl border border-stone-200/90 bg-white/98 text-xs text-stone-800 shadow-xl ring-1 ring-black/5 backdrop-blur-xs"
+            >
+              <div class={`h-1.5 w-full process-color-${ev().resolvedProcessId}`} />
+              <div class="space-y-1.5 p-2.5">
+                <div class="flex items-center justify-between gap-2 text-[11px] text-stone-500">
+                  <span class="font-semibold text-stone-800 tabular-nums">
+                    {formatTimeFromDecimalHour(startDec())} – {formatTimeFromDecimalHour(endDec())}
+                    <span class="ml-1 font-normal text-stone-500">
+                      ({formatDurationLabel(ev().duration)})
+                    </span>
+                  </span>
+                  <span class="truncate rounded-md bg-stone-100 px-1.5 py-0.5 text-[10px] font-medium text-stone-700">
+                    {state().workerLabel}
+                  </span>
+                </div>
+
+                <Show when={clientName()}>
+                  <div class="text-[13px] leading-snug font-bold text-stone-950">
+                    {clientName()}
+                  </div>
+                </Show>
+
+                <Show when={ev().clientTel}>
+                  <div class="text-[11px] font-medium text-stone-600 tabular-nums">
+                    {formatClientPhone(ev().clientTel)}
+                  </div>
+                </Show>
+
+                <Show
+                  when={ev().summary && ev().processId !== 97}
+                  fallback={
+                    <Show when={treatments().length > 0}>
+                      <ul class="space-y-0.5 border-t border-stone-100 pt-1.5 text-[11px] text-stone-700">
+                        <For each={treatments()}>
+                          {(title) => <li class="leading-snug">• {title}</li>}
+                        </For>
+                      </ul>
+                    </Show>
+                  }
+                >
+                  <div class="border-t border-stone-100 pt-1.5 text-[11px] leading-snug break-words whitespace-pre-wrap text-stone-700">
+                    {ev().summary}
+                  </div>
+                </Show>
+
+                <Show
+                  when={ev().blockedWith || ev().processId === 97 || ev().reminderSent !== "none"}
+                >
+                  <div class="flex flex-wrap gap-1 border-t border-stone-100 pt-1.5">
+                    <Show when={ev().blockedWith}>
+                      <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                        ** Empleada fija
+                      </span>
+                    </Show>
+                    <Show when={ev().processId === 97}>
+                      <span class="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-800">
+                        Reserva online
+                      </span>
+                    </Show>
+                    <Show when={ev().reminderSent !== "none"}>
+                      <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                        Recordatorio enviado
+                      </span>
+                    </Show>
+                  </div>
+                </Show>
+              </div>
+            </div>
+          );
+        }}
+      </Show>
     </div>
   );
 }

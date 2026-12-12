@@ -18,6 +18,9 @@ export interface ClientSearchRailProps {
   onError?: (message: string) => void;
   reloadTrigger?: number;
   topSlot?: JSX.Element;
+  autoFocusSearch?: boolean;
+  searchQuery?: string;
+  onSearchChange?: (value: string) => void;
 }
 
 /** Shared dark client search + infinite scroll left rail used in the clients and cash views. */
@@ -26,14 +29,19 @@ export function ClientSearchRail(props: ClientSearchRailProps) {
   const [nextOffset, setNextOffset] = createSignal<number | null>(null);
   const [loadingClients, setLoadingClients] = createSignal(true);
   const [loadingMore, setLoadingMore] = createSignal(false);
-  const [search, setSearch] = createSignal("");
+  const [internalSearch, setInternalSearch] = createSignal("");
   const [createOpen, setCreateOpen] = createSignal(false);
 
+  const search = () => (props.searchQuery !== undefined ? props.searchQuery : internalSearch());
+
+  let searchInputRef: HTMLInputElement | undefined;
   let clientsRequestSeq = 0;
+  let lastFetchedSearch: string | null = null;
   let searchDebounceTimer: ReturnType<typeof setTimeout> | undefined;
 
   const fetchClientsFirstPage = async (searchValue: string) => {
     const seq = ++clientsRequestSeq;
+    lastFetchedSearch = searchValue.trim();
     setLoadingClients(true);
     const trimmed = searchValue.trim();
     try {
@@ -83,6 +91,9 @@ export function ClientSearchRail(props: ClientSearchRailProps) {
 
   onMount(() => {
     void fetchClientsFirstPage(search());
+    if (props.autoFocusSearch) {
+      queueMicrotask(() => searchInputRef?.focus());
+    }
     onCleanup(() => {
       if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
     });
@@ -117,8 +128,23 @@ export function ClientSearchRail(props: ClientSearchRailProps) {
     }
   });
 
+  createEffect(() => {
+    if (props.searchQuery === undefined) return;
+    const trimmed = props.searchQuery.trim();
+    if (lastFetchedSearch !== null && trimmed !== lastFetchedSearch) {
+      if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => {
+        void fetchClientsFirstPage(props.searchQuery ?? "");
+      }, SEARCH_DEBOUNCE_MS);
+    }
+  });
+
   const handleSearchInput = (value: string) => {
-    setSearch(value);
+    if (props.onSearchChange) {
+      props.onSearchChange(value);
+    } else {
+      setInternalSearch(value);
+    }
     if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
     searchDebounceTimer = setTimeout(() => {
       void fetchClientsFirstPage(value);
@@ -154,6 +180,7 @@ export function ClientSearchRail(props: ClientSearchRailProps) {
             />
           </svg>
           <input
+            ref={searchInputRef}
             type="text"
             aria-label="Busca un cliente"
             placeholder="Busca un cliente ..."

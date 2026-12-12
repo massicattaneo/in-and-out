@@ -9,7 +9,7 @@ import type {
   DesktopClientOrderActiveTreatmentGroup,
   DesktopClientWorkspaceResponse,
 } from "@in-and-out/domain";
-import { useNavigate } from "@solidjs/router";
+import { useNavigate, useSearchParams } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import { CashEntryModal } from "./CashEntryModal";
 import {
@@ -82,6 +82,11 @@ export interface ClientDetailPanelProps {
 
 export function ClientDetailPanel(props: ClientDetailPanelProps) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams<{ q?: string }>();
+  const querySuffix = () => {
+    const q = typeof searchParams.q === "string" ? searchParams.q : "";
+    return q ? `?q=${encodeURIComponent(q)}` : "";
+  };
 
   const [client, setClient] = createSignal<DesktopClientDetail | null>(null);
   const [workspace, setWorkspace] = createSignal<DesktopClientWorkspaceResponse | null>(null);
@@ -401,7 +406,9 @@ export function ClientDetailPanel(props: ClientDetailPanelProps) {
           <Show when={client() && !props.isWorker}>
             <button
               type="button"
-              onClick={() => navigate(`/clientes/${encodeURIComponent(props.clientId)}/facturas`)}
+              onClick={() =>
+                navigate(`/clientes/${encodeURIComponent(props.clientId)}/facturas${querySuffix()}`)
+              }
               class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 transition hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900"
             >
               <svg
@@ -421,7 +428,9 @@ export function ClientDetailPanel(props: ClientDetailPanelProps) {
             <button
               type="button"
               onClick={() =>
-                navigate(`/clientes/${encodeURIComponent(props.clientId)}/comunicaciones`)
+                navigate(
+                  `/clientes/${encodeURIComponent(props.clientId)}/comunicaciones${querySuffix()}`,
+                )
               }
               class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 transition hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900"
             >

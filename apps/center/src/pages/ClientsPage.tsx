@@ -1,6 +1,6 @@
 import type { DesktopApiClient } from "@in-and-out/api-client";
 import type { DesktopClientDetail, DesktopTodayBookingsResponse } from "@in-and-out/domain";
-import { useNavigate, useParams } from "@solidjs/router";
+import { useNavigate, useParams, useSearchParams } from "@solidjs/router";
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { ClientDetailPanel } from "./ClientDetailPanel";
 import { ClientSearchRail } from "./ClientSearchRail";
@@ -12,7 +12,18 @@ export interface ClientsPageProps {
 
 export function ClientsPage(props: ClientsPageProps) {
   const params = useParams<{ id?: string }>();
+  const [searchParams, setSearchParams] = useSearchParams<{ q?: string }>();
   const navigate = useNavigate();
+
+  const searchQuery = () => {
+    const raw = searchParams.q;
+    return typeof raw === "string" ? raw : "";
+  };
+
+  const buildQuerySuffix = () => {
+    const q = searchQuery();
+    return q ? `?q=${encodeURIComponent(q)}` : "";
+  };
 
   const [todayData, setTodayData] = createSignal<DesktopTodayBookingsResponse>({
     centers: [],
@@ -53,7 +64,7 @@ export function ClientsPage(props: ClientsPageProps) {
   });
 
   const openClientDetail = (id: string) => {
-    navigate(`/clientes/${encodeURIComponent(id)}`);
+    navigate(`/clientes/${encodeURIComponent(id)}${buildQuerySuffix()}`);
   };
 
   const handleClientUpdated = (updated: DesktopClientDetail) => {
@@ -89,6 +100,9 @@ export function ClientsPage(props: ClientsPageProps) {
         selectedClientId={selectedClientId()}
         updatedClient={lastUpdatedClient()}
         reloadTrigger={reloadTrigger()}
+        autoFocusSearch
+        searchQuery={searchQuery()}
+        onSearchChange={(value) => setSearchParams({ q: value || undefined }, { replace: true })}
         onError={(msg) => setError(msg)}
         onClientSelect={(client) => openClientDetail(client.id)}
       />
@@ -256,7 +270,7 @@ export function ClientsPage(props: ClientsPageProps) {
               clientId={id()}
               desktopClient={props.desktopClient}
               isWorker={props.isWorker}
-              onBack={() => navigate("/clientes")}
+              onBack={() => navigate(`/clientes${buildQuerySuffix()}`)}
               onClientUpdated={handleClientUpdated}
             />
           )}
