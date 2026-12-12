@@ -9,7 +9,12 @@ import {
   getLocalizedBeautyPartyTitle,
 } from "./beautyPartyHelpers";
 import { useCart } from "./cartStore";
-import { getCenterSectionHref, getCenterTodayHours, isCenterOpenToday } from "./centerHelpers";
+import {
+  getCenterNextOpeningLabel,
+  getCenterSectionHref,
+  getCenterTodayHours,
+  isCenterOpenToday,
+} from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { DesktopCentersSection } from "./DesktopCentersSection";
 import { DesktopHighlightsSection } from "./DesktopHighlightsSection";
@@ -298,6 +303,8 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
                   {(center) => {
                     const todayHours = () => getCenterTodayHours(center, locale());
                     const openToday = () => isCenterOpenToday(center);
+                    const nextOpening = () =>
+                      openToday() === false ? getCenterNextOpeningLabel(center, locale()) : null;
                     return (
                       <a
                         href={getCenterSectionHref(center.id, locale())}
@@ -320,12 +327,19 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
                             {todayHours() ? t(COPY.hero.todayHoursLabel) : t(COPY.centers.phone)}
                           </div>
                           <div
-                            class={`font-display text-base font-bold tabular-nums ${
+                            class={`font-display text-base leading-tight font-bold tabular-nums ${
                               openToday() === false ? "text-stone-300" : "text-[#d3ff00]"
                             }`}
                           >
                             {todayHours() ?? center.phone}
                           </div>
+                          <Show when={nextOpening()}>
+                            {(label) => (
+                              <div class="text-[10px] leading-tight text-stone-400">
+                                {label()}
+                              </div>
+                            )}
+                          </Show>
                         </div>
                       </a>
                     );

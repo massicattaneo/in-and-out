@@ -9,7 +9,15 @@ import type {
   PublicTreatment,
 } from "@in-and-out/domain";
 import { RouterContext } from "@solidjs/router";
-import { createEffect, createSignal, onMount, Show, useContext, type ParentProps } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  onCleanup,
+  onMount,
+  Show,
+  useContext,
+  type ParentProps,
+} from "solid-js";
 import { isServer } from "solid-js/web";
 import { AppointmentFeedbackModal } from "./AppointmentFeedbackModal";
 import { AuthProvider, useAuth } from "./authStore";
@@ -24,6 +32,7 @@ import { HomeHighlightsProvider, useHomeHighlights } from "./homeHighlightsStore
 import { COPY, LocaleProvider, useLocale, type Locale } from "./i18n";
 import { MobileBottomBar } from "./MobileBottomBar";
 import { ProductsProvider } from "./productsStore";
+import { createRouteTitleTransitionController } from "./routeTitleTransition";
 import { SeoProvider, type SeoCollector } from "./seo";
 import { getAccountBasePath } from "./treatmentHelpers";
 import { TreatmentsProvider } from "./treatmentsStore";
@@ -75,6 +84,70 @@ function RouterLocaleSync() {
   });
 
   return null;
+}
+
+function RouteTitleTransitionMain(props: ParentProps) {
+  const router = useContext(RouterContext);
+  let mainRef: HTMLElement | undefined;
+
+  if (router && !isServer) {
+    const controller = createRouteTitleTransitionController();
+    let prevPathname: string | undefined;
+
+    const unsubscribe = router.beforeLeave.subscribe({
+      location: router.location,
+      navigate: router.navigatorFactory(),
+      listener: (e) => {
+        if (e.defaultPrevented) return;
+        if (typeof e.to === "string") {
+          try {
+            const targetUrl = new URL(e.to, window.location.origin);
+            if (targetUrl.pathname === e.from.pathname) return;
+          } catch {
+            return;
+          }
+        }
+        controller.captureOutgoing(mainRef);
+      },
+    });
+
+    createEffect(() => {
+      const pathname = router.location.pathname;
+      const routing = router.isRouting();
+      if (prevPathname === undefined) {
+        prevPathname = pathname;
+        return;
+      }
+      if (pathname !== prevPathname && !routing) {
+        prevPathname = pathname;
+        controller.playIncoming(mainRef);
+      }
+    });
+
+    onMount(() => {
+      if (!mainRef) return;
+      mainRef.addEventListener("click", controller.captureClickedCardImage, true);
+      onCleanup(() => {
+        mainRef?.removeEventListener("click", controller.captureClickedCardImage, true);
+      });
+    });
+
+    onCleanup(() => {
+      unsubscribe();
+      controller.dispose();
+    });
+  }
+
+  return (
+    <main
+      ref={(el) => {
+        mainRef = el;
+      }}
+      class="flex-1"
+    >
+      {props.children}
+    </main>
+  );
 }
 
 function NewsScrollRouteGuard() {
@@ -251,7 +324,7 @@ export function DesktopShell(props: DesktopShellProps) {
                             onAccountClick={props.onAccountClick}
                           />
                           <UpcomingBookingBanner />
-                          <main class="flex-1">{props.children}</main>
+                          <RouteTitleTransitionMain>{props.children}</RouteTitleTransitionMain>
                           <DesktopFooter />
                           <MobileBottomBar
                             onBookClick={props.onBookClick}

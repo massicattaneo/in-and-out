@@ -108,6 +108,52 @@ export function getCenterTodayHours(
   return `${entry.open} – ${entry.close}`;
 }
 
+/**
+ * Finds the first future opening day (skipping closed weekdays and active closures)
+ * and returns a compact localized label such as "Abre lunes" / "Opens Monday"
+ * (or "Abre 16 ago" / "Opens 16 Aug" when more than 6 days away).
+ */
+export function getCenterNextOpeningLabel(
+  center: PublicCenter,
+  locale: Locale,
+  date = new Date(),
+): string | null {
+  if (center.weeklyHours.length === 0) return null;
+
+  const [year, month, day] = getMadridDateStr(date).split("-").map(Number);
+  if (!year || !month || !day) return null;
+
+  const closures = center.closures ?? [];
+  const openDays = new Set(center.weeklyHours.map((h) => h.dayOfWeek));
+
+  for (let offset = 1; offset <= 60; offset += 1) {
+    const candidateUtc = new Date(Date.UTC(year, month - 1, day + offset));
+    const candidateStr = candidateUtc.toISOString().slice(0, 10);
+    if (closures.some((c) => c.from <= candidateStr && candidateStr <= c.to)) {
+      continue;
+    }
+
+    const candidateDow = candidateUtc.getUTCDay();
+    if (!openDays.has(candidateDow)) {
+      continue;
+    }
+
+    if (offset <= 6) {
+      const weekday = WEEKDAY_NAMES[candidateDow]!;
+      return locale === "es" ? `Abre ${weekday.es.toLowerCase()}` : `Opens ${weekday.en}`;
+    }
+
+    const shortDate = new Intl.DateTimeFormat(locale === "es" ? "es-ES" : "en-GB", {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }).format(candidateUtc);
+    return locale === "es" ? `Abre ${shortDate}` : `Opens ${shortDate}`;
+  }
+
+  return null;
+}
+
 /** Groups consecutive Mon–Sun days sharing identical hours into concise localized schedule rows. */
 export function getCenterScheduleRows(
   center: PublicCenter,

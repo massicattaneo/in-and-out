@@ -10,7 +10,7 @@ import { render } from "vitest-browser-solid";
 import { CustomerPlatformProvider } from "../CustomerHomePage";
 import { DesktopHomePage } from "./DesktopHomePage";
 import { DesktopShell } from "./DesktopShell";
-import { getMadridDateStr } from "./centerHelpers";
+import { getCenterNextOpeningLabel, getMadridDateStr } from "./centerHelpers";
 
 const SAMPLE_CENTERS: PublicCenter[] = [
   {
@@ -490,6 +490,10 @@ describe("DesktopHomePage + DesktopShell", () => {
 
     await expect.element(screen.getByText(/Cerrado hoy · Festivo local/i)).toBeVisible();
     await expect.element(screen.getByText("Cerrado").first()).toBeVisible();
+
+    const expectedNextOpening = getCenterNextOpeningLabel(centersWithHoliday[0]!, "es");
+    expect(expectedNextOpening).toMatch(/^Abre /);
+    await expect.element(screen.getByText(expectedNextOpening!).first()).toBeVisible();
   });
 
   it("renders English promotion title and description on /en when translations.en is present", async () => {

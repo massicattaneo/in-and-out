@@ -1,5 +1,16 @@
 import { InOutLogo } from "@in-and-out/ui";
-import { createMemo, createSignal, For, onCleanup, onMount, Show, Suspense } from "solid-js";
+import { RouterContext } from "@solidjs/router";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  onMount,
+  Show,
+  Suspense,
+  useContext,
+} from "solid-js";
 import { isServer } from "solid-js/web";
 import { useCustomerPlatform } from "../CustomerHomePage";
 import { useAuth } from "./authStore";
@@ -47,6 +58,7 @@ import {
   getBonusesBasePath,
   getBookingHref,
   getGiftBasePath,
+  getGiftCardBasePath,
   getLocaleBasePath,
   getLocalizedBonusDescription,
   getLocalizedBonusTitle,
@@ -111,6 +123,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
   const { highlights } = useHomeHighlights();
   const platform = useCustomerPlatform();
   const switchLocale = useLocaleSwitch();
+  const router = useContext(RouterContext);
 
   const [centersOpen, setCentersOpen] = createSignal(false);
   const [searchOpen, setSearchOpen] = createSignal(false);
@@ -119,6 +132,85 @@ export function DesktopHeader(props: DesktopHeaderProps) {
   let headerRef: HTMLElement | undefined;
   let centersRef: HTMLDivElement | undefined;
   let searchInputRef: HTMLInputElement | undefined;
+  let navRef: HTMLElement | undefined;
+
+  type NavKey = "treatments" | "bonuses" | "shop" | "gift";
+  const navItemRefs: Partial<Record<NavKey, HTMLAnchorElement>> = {};
+  const [navPill, setNavPill] = createSignal<{
+    left: number;
+    width: number;
+    visible: boolean;
+    animate: boolean;
+  }>({ left: 0, width: 0, visible: false, animate: false });
+
+  const matchesBasePath = (pathname: string, base: string) =>
+    pathname === base || pathname.startsWith(`${base}/`);
+
+  const activeNavKey = createMemo<NavKey | null>(() => {
+    const pathname = router?.location.pathname ?? "";
+    if (
+      matchesBasePath(pathname, getTreatmentsBasePath("es")) ||
+      matchesBasePath(pathname, getTreatmentsBasePath("en"))
+    ) {
+      return "treatments";
+    }
+    if (
+      matchesBasePath(pathname, getBonusesBasePath("es")) ||
+      matchesBasePath(pathname, getBonusesBasePath("en"))
+    ) {
+      return "bonuses";
+    }
+    if (
+      matchesBasePath(pathname, getProductsBasePath("es")) ||
+      matchesBasePath(pathname, getProductsBasePath("en"))
+    ) {
+      return "shop";
+    }
+    if (
+      matchesBasePath(pathname, getGiftBasePath("es")) ||
+      matchesBasePath(pathname, getGiftBasePath("en")) ||
+      matchesBasePath(pathname, getGiftCardBasePath("es")) ||
+      matchesBasePath(pathname, getGiftCardBasePath("en"))
+    ) {
+      return "gift";
+    }
+    return null;
+  });
+
+  const measureNavPill = (allowAnimate: boolean) => {
+    if (isServer) return;
+    const key = activeNavKey();
+    const el = key ? navItemRefs[key] : undefined;
+    if (!key || !el || !navRef) {
+      setNavPill((prev) => (prev.visible ? { ...prev, visible: false, animate: allowAnimate } : prev));
+      return;
+    }
+    const left = el.offsetLeft;
+    const width = el.offsetWidth;
+    setNavPill((prev) => ({
+      left,
+      width,
+      visible: true,
+      animate: allowAnimate && prev.visible,
+    }));
+  };
+
+  createEffect(() => {
+    const _key = activeNavKey();
+    const _loc = locale();
+    void _key;
+    void _loc;
+    if (isServer) return;
+    requestAnimationFrame(() => measureNavPill(true));
+  });
+
+  onMount(() => {
+    if (isServer) return;
+    measureNavPill(false);
+    const onResize = () => measureNavPill(false);
+    window.addEventListener("resize", onResize);
+    onCleanup(() => window.removeEventListener("resize", onResize));
+  });
 
   onMount(() => {
     if (isServer) return;
@@ -390,8 +482,8 @@ export function DesktopHeader(props: DesktopHeaderProps) {
       class="sticky top-0 z-40 border-b border-white/10 bg-[#111111]/95 text-[#eeeeee] backdrop-blur-md"
     >
       <div class="mx-auto flex h-18 max-w-[1440px] items-center justify-between gap-3 px-6 xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:px-8">
-        {/* Left: Brand logo */}
-        <div class="flex shrink-0 items-center justify-self-start">
+        {/* Left: Brand logo + Promos highlight */}
+        <div class="flex shrink-0 items-center gap-3 justify-self-start">
           <a
             href={getLocaleBasePath(locale())}
             class="shrink-0 transition-opacity hover:opacity-90"
@@ -399,40 +491,91 @@ export function DesktopHeader(props: DesktopHeaderProps) {
           >
             <InOutLogo tone="light" size="sm" />
           </a>
+
+          <a
+            href={`${getLocaleBasePath(locale())}#promotions`}
+            class="group relative hidden shrink-0 items-center gap-1.5 rounded-full border border-[#d3ff00]/45 bg-[#d3ff00]/12 px-3 py-1 text-xs font-bold tracking-wide text-[#d3ff00] uppercase transition-all duration-200 hover:border-[#d3ff00] hover:bg-[#d3ff00]/22 hover:shadow-[0_0_16px_rgba(211,255,0,0.22)] lg:inline-flex"
+          >
+            <span class="relative flex h-1.5 w-1.5">
+              <span class="animate-pulse-ring absolute inline-flex h-full w-full rounded-full bg-[#d3ff00]" />
+              <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#d3ff00]" />
+            </span>
+            <span>{t(COPY.nav.promos)}</span>
+          </a>
         </div>
 
-        {/* Center: Single-line navigation */}
+        {/* Center: Single-line navigation with animated active highlight */}
         <nav
-          class="hidden shrink-0 items-center gap-0.5 justify-self-center whitespace-nowrap lg:flex"
+          ref={navRef}
+          class="relative hidden shrink-0 items-center gap-0.5 justify-self-center whitespace-nowrap lg:flex"
           aria-label="Primary"
         >
+          <span
+            aria-hidden="true"
+            class="pointer-events-none absolute top-0 bottom-0 left-0 rounded-lg bg-white/12 ring-1 ring-[#d3ff00]/35"
+            style={{
+              transform: `translate3d(${navPill().left}px, 0, 0)`,
+              width: `${navPill().width}px`,
+              opacity: navPill().visible ? "1" : "0",
+              transition: navPill().animate
+                ? "transform 280ms cubic-bezier(0.22, 1, 0.36, 1), width 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease"
+                : "opacity 180ms ease",
+            }}
+          />
+
           <a
+            ref={(el) => {
+              navItemRefs.treatments = el;
+            }}
             href={getTreatmentsBasePath(locale())}
-            class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
+            aria-current={activeNavKey() === "treatments" ? "page" : undefined}
+            class={`relative z-10 rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap transition-colors ${
+              activeNavKey() === "treatments"
+                ? "text-[#d3ff00]"
+                : "text-stone-200 hover:bg-white/10 hover:text-white"
+            }`}
           >
             {t(COPY.nav.treatments)}
           </a>
           <a
+            ref={(el) => {
+              navItemRefs.bonuses = el;
+            }}
             href={getBonusesBasePath(locale())}
-            class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
+            aria-current={activeNavKey() === "bonuses" ? "page" : undefined}
+            class={`relative z-10 rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap transition-colors ${
+              activeNavKey() === "bonuses"
+                ? "text-[#d3ff00]"
+                : "text-stone-200 hover:bg-white/10 hover:text-white"
+            }`}
           >
             {t(COPY.nav.bonuses)}
           </a>
           <a
-            href={`${getLocaleBasePath(locale())}#promotions`}
-            class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
-          >
-            {t(COPY.nav.promos)}
-          </a>
-          <a
+            ref={(el) => {
+              navItemRefs.shop = el;
+            }}
             href={getProductsBasePath(locale())}
-            class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
+            aria-current={activeNavKey() === "shop" ? "page" : undefined}
+            class={`relative z-10 rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap transition-colors ${
+              activeNavKey() === "shop"
+                ? "text-[#d3ff00]"
+                : "text-stone-200 hover:bg-white/10 hover:text-white"
+            }`}
           >
             {t(COPY.nav.shop)}
           </a>
           <a
+            ref={(el) => {
+              navItemRefs.gift = el;
+            }}
             href={getGiftBasePath(locale())}
-            class="rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap text-stone-200 transition-colors hover:bg-white/10 hover:text-white"
+            aria-current={activeNavKey() === "gift" ? "page" : undefined}
+            class={`relative z-10 rounded-lg px-2.5 py-2 text-[13px] font-medium whitespace-nowrap transition-colors ${
+              activeNavKey() === "gift"
+                ? "text-[#d3ff00]"
+                : "text-stone-200 hover:bg-white/10 hover:text-white"
+            }`}
           >
             {t(COPY.nav.gift)}
           </a>
@@ -542,16 +685,23 @@ export function DesktopHeader(props: DesktopHeaderProps) {
           </button>
 
           <div
-            class="inline-flex h-9 shrink-0 items-center rounded-xl border border-white/15 bg-white/5 p-0.5 text-xs font-semibold"
+            class="relative inline-grid h-9 shrink-0 grid-cols-2 items-center rounded-xl border border-white/15 bg-white/5 p-0.5 text-xs font-semibold"
             role="group"
             aria-label="Language switcher"
           >
+            <span
+              aria-hidden="true"
+              class="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-lg bg-[#56ab29] transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              style={{
+                transform: locale() === "en" ? "translate3d(100%, 0, 0)" : "translate3d(0, 0, 0)",
+              }}
+            />
             <button
               type="button"
               onClick={() => switchLocale("es")}
               aria-pressed={locale() === "es"}
-              class={`cursor-pointer rounded-lg px-2 py-1 whitespace-nowrap transition-colors ${
-                locale() === "es" ? "bg-[#56ab29] text-white" : "text-stone-300 hover:text-white"
+              class={`relative z-10 cursor-pointer rounded-lg px-2 py-1 whitespace-nowrap transition-colors ${
+                locale() === "es" ? "text-white" : "text-stone-300 hover:text-white"
               }`}
             >
               ES
@@ -560,8 +710,8 @@ export function DesktopHeader(props: DesktopHeaderProps) {
               type="button"
               onClick={() => switchLocale("en")}
               aria-pressed={locale() === "en"}
-              class={`cursor-pointer rounded-lg px-2 py-1 whitespace-nowrap transition-colors ${
-                locale() === "en" ? "bg-[#56ab29] text-white" : "text-stone-300 hover:text-white"
+              class={`relative z-10 cursor-pointer rounded-lg px-2 py-1 whitespace-nowrap transition-colors ${
+                locale() === "en" ? "text-white" : "text-stone-300 hover:text-white"
               }`}
             >
               EN
