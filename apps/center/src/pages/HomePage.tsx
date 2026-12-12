@@ -70,9 +70,7 @@ function resolveCenterTodayHours(
   if (activeClosure) {
     return {
       open: false,
-      label: activeClosure.description
-        ? `Cerrado (${activeClosure.description})`
-        : "Cerrado hoy",
+      label: activeClosure.description ? `Cerrado (${activeClosure.description})` : "Cerrado hoy",
     };
   }
 
@@ -212,9 +210,7 @@ export function HomePage(props: HomePageProps) {
     pendingOrders().reduce((sum, order) => sum + order.pendingProductCount, 0),
   );
 
-  const todayCenterSummaries = createMemo(() =>
-    selectCenterCashSummaries(todayCash(), props.user),
-  );
+  const todayCenterSummaries = createMemo(() => selectCenterCashSummaries(todayCash(), props.user));
 
   const yesterdayCenterSummaries = createMemo(() =>
     selectCenterCashSummaries(yesterdayCash(), props.user),
@@ -223,10 +219,7 @@ export function HomePage(props: HomePageProps) {
   const isRefreshing = createMemo(() => loadingCenters() || loadingOrders() || loadingCash());
 
   return (
-    <section
-      aria-label="Inicio"
-      class="h-full w-full overflow-y-auto p-4 md:p-5"
-    >
+    <section aria-label="Inicio" class="h-full w-full overflow-y-auto p-4 md:p-5">
       <div class="mx-auto flex max-w-7xl flex-col gap-4">
         {/* Top bar */}
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200/80 bg-white px-4 py-3 shadow-xs">
@@ -265,16 +258,105 @@ export function HomePage(props: HomePageProps) {
           </div>
         </div>
 
-        {/* Main dashboard grid */}
-        <div
-          class={
-            isWorker()
-              ? "grid grid-cols-1 gap-4"
-              : "grid grid-cols-1 items-start gap-4 lg:grid-cols-12"
-          }
+        {/* Centers directory (full-width row right below greeting bar) */}
+        <section
+          aria-label="Directorio de centros"
+          class="rounded-xl border border-stone-200/80 bg-white shadow-xs"
         >
-          {/* Left column: Pending shipments (non-worker only) */}
-          <Show when={!isWorker()}>
+          <div class="flex items-center justify-between border-b border-stone-100 px-4 py-3">
+            <h2 class="text-sm font-semibold text-stone-900">Centros y teléfonos</h2>
+            <span class="text-[11px] text-stone-500">
+              {centers().length} {centers().length === 1 ? "centro" : "centros"}
+            </span>
+          </div>
+
+          <div class="p-4">
+            <Show when={centersError()}>
+              {(msg) => (
+                <p
+                  role="alert"
+                  class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+                >
+                  {msg()}
+                </p>
+              )}
+            </Show>
+
+            <Show
+              when={!loadingCenters()}
+              fallback={<p class="py-4 text-center text-xs text-stone-500">Cargando centros...</p>}
+            >
+              <div class="flex flex-col gap-3 md:flex-row">
+                <For each={centers()}>
+                  {(center) => {
+                    const todayHours = () => resolveCenterTodayHours(center, todayDateStr());
+                    return (
+                      <article class="min-w-0 flex-1 rounded-xl border border-stone-200/80 bg-stone-50/60 p-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <div class="flex items-center gap-2">
+                            <span
+                              class="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10"
+                              style={{ "background-color": center.color || "#56ab29" }}
+                              aria-hidden="true"
+                            />
+                            <h3 class="text-xs font-semibold text-stone-900">{center.label}</h3>
+                          </div>
+                          <span
+                            class={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              todayHours().open
+                                ? "bg-[#f2f9ee] text-[#36671b]"
+                                : "bg-stone-200/80 text-stone-600"
+                            }`}
+                          >
+                            {todayHours().label}
+                          </span>
+                        </div>
+
+                        <Show when={center.address}>
+                          <p class="mt-1.5 text-xs text-stone-600">{center.address}</p>
+                        </Show>
+
+                        <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                          <Show when={center.phone}>
+                            <div class="flex items-center gap-1">
+                              <span class="text-[10px] font-semibold text-stone-500 uppercase">
+                                TEL:
+                              </span>
+                              <a
+                                href={sanitizeTelHref(center.phone)}
+                                class="font-medium text-stone-800 hover:text-[#36671b] hover:underline"
+                              >
+                                {center.phone}
+                              </a>
+                            </div>
+                          </Show>
+                          <Show when={center.mobile}>
+                            <div class="flex items-center gap-1">
+                              <span class="text-[10px] font-semibold text-stone-500 uppercase">
+                                MÓVIL:
+                              </span>
+                              <a
+                                href={sanitizeTelHref(center.mobile)}
+                                class="font-medium text-stone-800 hover:text-[#36671b] hover:underline"
+                              >
+                                {center.mobile}
+                              </a>
+                            </div>
+                          </Show>
+                        </div>
+                      </article>
+                    );
+                  }}
+                </For>
+              </div>
+            </Show>
+          </div>
+        </section>
+
+        {/* Main dashboard grid (non-worker only) */}
+        <Show when={!isWorker()}>
+          <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+            {/* Left column: Pending shipments */}
             <section
               aria-label="Envíos pendientes"
               class="flex flex-col rounded-xl border border-stone-200/80 bg-white shadow-xs lg:col-span-7"
@@ -290,8 +372,7 @@ export function HomePage(props: HomePageProps) {
                           : "bg-[#f2f9ee] text-[#36671b]"
                       }`}
                     >
-                      {pendingOrders().length}{" "}
-                      {pendingOrders().length === 1 ? "pedido" : "pedidos"}
+                      {pendingOrders().length} {pendingOrders().length === 1 ? "pedido" : "pedidos"}
                     </span>
                     <Show when={totalPendingProducts() > 0}>
                       <span class="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-600">
@@ -338,9 +419,7 @@ export function HomePage(props: HomePageProps) {
                           <span class="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#f2f9ee] text-sm font-bold text-[#36671b]">
                             ✓
                           </span>
-                          <p class="text-sm font-medium text-stone-800">
-                            No hay envíos pendientes
-                          </p>
+                          <p class="text-sm font-medium text-stone-800">No hay envíos pendientes</p>
                           <p class="mt-0.5 text-xs text-stone-500">
                             Todos los pedidos online de productos han sido enviados.
                           </p>
@@ -376,7 +455,7 @@ export function HomePage(props: HomePageProps) {
                                 </p>
                               </div>
 
-                              <span class="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-stone-900 shadow-2xs ring-1 ring-stone-200/80 tabular-nums">
+                              <span class="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-stone-900 tabular-nums shadow-2xs ring-1 ring-stone-200/80">
                                 {formatCurrencyEur(order.amountEur)}
                               </span>
                             </div>
@@ -428,18 +507,9 @@ export function HomePage(props: HomePageProps) {
                 </Show>
               </div>
             </section>
-          </Show>
 
-          {/* Right column: Center Cash (Today & Yesterday) + Centers directory */}
-          <div
-            class={
-              isWorker()
-                ? "flex flex-col gap-4"
-                : "flex flex-col gap-4 lg:col-span-5"
-            }
-          >
-            {/* Cash summary card (non-worker only, center-only, today & yesterday) */}
-            <Show when={!isWorker()}>
+            {/* Right column: Center Cash (Today & Yesterday) */}
+            <div class="flex flex-col gap-4 lg:col-span-5">
               <section
                 aria-label="Resumen de caja del centro"
                 class="rounded-xl border border-stone-200/80 bg-white shadow-xs"
@@ -629,114 +699,9 @@ export function HomePage(props: HomePageProps) {
                   </Show>
                 </div>
               </section>
-            </Show>
-
-            {/* Centers directory */}
-            <section
-              aria-label="Directorio de centros"
-              class="rounded-xl border border-stone-200/80 bg-white shadow-xs"
-            >
-              <div class="flex items-center justify-between border-b border-stone-100 px-4 py-3">
-                <h2 class="text-sm font-semibold text-stone-900">Centros y teléfonos</h2>
-                <span class="text-[11px] text-stone-500">
-                  {centers().length} {centers().length === 1 ? "centro" : "centros"}
-                </span>
-              </div>
-
-              <div class="p-4">
-                <Show when={centersError()}>
-                  {(msg) => (
-                    <p
-                      role="alert"
-                      class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
-                    >
-                      {msg()}
-                    </p>
-                  )}
-                </Show>
-
-                <Show
-                  when={!loadingCenters()}
-                  fallback={
-                    <p class="py-4 text-center text-xs text-stone-500">Cargando centros...</p>
-                  }
-                >
-                  <div
-                    class={
-                      isWorker()
-                        ? "grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3"
-                        : "space-y-2.5"
-                    }
-                  >
-                    <For each={centers()}>
-                      {(center) => {
-                        const todayHours = () => resolveCenterTodayHours(center, todayDateStr());
-                        return (
-                          <article class="rounded-xl border border-stone-200/80 bg-stone-50/60 p-3">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                              <div class="flex items-center gap-2">
-                                <span
-                                  class="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10"
-                                  style={{ "background-color": center.color || "#56ab29" }}
-                                  aria-hidden="true"
-                                />
-                                <h3 class="text-xs font-semibold text-stone-900">
-                                  {center.label}
-                                </h3>
-                              </div>
-                              <span
-                                class={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                  todayHours().open
-                                    ? "bg-[#f2f9ee] text-[#36671b]"
-                                    : "bg-stone-200/80 text-stone-600"
-                                }`}
-                              >
-                                {todayHours().label}
-                              </span>
-                            </div>
-
-                            <Show when={center.address}>
-                              <p class="mt-1.5 text-xs text-stone-600">{center.address}</p>
-                            </Show>
-
-                            <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                              <Show when={center.phone}>
-                                <div class="flex items-center gap-1">
-                                  <span class="text-[10px] font-semibold text-stone-500 uppercase">
-                                    TEL:
-                                  </span>
-                                  <a
-                                    href={sanitizeTelHref(center.phone)}
-                                    class="font-medium text-stone-800 hover:text-[#36671b] hover:underline"
-                                  >
-                                    {center.phone}
-                                  </a>
-                                </div>
-                              </Show>
-                              <Show when={center.mobile}>
-                                <div class="flex items-center gap-1">
-                                  <span class="text-[10px] font-semibold text-stone-500 uppercase">
-                                    MÓVIL:
-                                  </span>
-                                  <a
-                                    href={sanitizeTelHref(center.mobile)}
-                                    class="font-medium text-stone-800 hover:text-[#36671b] hover:underline"
-                                  >
-                                    {center.mobile}
-                                  </a>
-                                </div>
-                              </Show>
-                            </div>
-                          </article>
-                        );
-                      }}
-                    </For>
-                  </div>
-                </Show>
-              </div>
-            </section>
+            </div>
           </div>
-        </div>
+        </Show>
       </div>
     </section>
   );
