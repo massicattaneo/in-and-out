@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { FtpBackupConfig } from "../jobs/mongoFtpBackup.js";
 
 const evenNodeAppConfigSchema = z.object({
   mongo: z
@@ -68,6 +69,9 @@ export interface ServerEnv {
   sabadellReconcileIntervalMinutes: number;
   clientStatsHour: number;
   clientStatsMinute: number;
+  mongoBackupHour: number;
+  mongoBackupMinute: number;
+  ftpBackup?: FtpBackupConfig;
   emailInvoices: EmailInvoicesEnvConfig;
 }
 
@@ -189,6 +193,40 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     clientStatsMinute: (() => {
       const parsed = Number(env.CLIENT_STATS_MINUTE ?? "0");
       return Number.isInteger(parsed) && parsed >= 0 && parsed <= 59 ? parsed : 0;
+    })(),
+    mongoBackupHour: (() => {
+      const parsed = Number(env.MONGO_BACKUP_HOUR ?? "2");
+      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 23 ? parsed : 2;
+    })(),
+    mongoBackupMinute: (() => {
+      const parsed = Number(env.MONGO_BACKUP_MINUTE ?? "0");
+      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 59 ? parsed : 0;
+    })(),
+    ftpBackup: (() => {
+      const host = optionalEnv(env.FTP_HOST);
+      const user = optionalEnv(env.FTP_USER);
+      const password = optionalEnv(env.FTP_PASS);
+      if (!host || !user || !password) return undefined;
+      const rawPort = Number(env.FTP_PORT ?? "21");
+      const port = Number.isInteger(rawPort) && rawPort > 0 ? rawPort : 21;
+      const rawSecure = optionalEnv(env.FTP_SECURE)?.toLowerCase();
+      const secure: boolean | "implicit" =
+        rawSecure === "implicit" ? "implicit" : rawSecure === "true";
+      const rawRetention = Number(env.FTP_BACKUP_RETENTION_DAYS ?? "14");
+      const retentionDays = Number.isInteger(rawRetention) && rawRetention >= 1 ? rawRetention : 14;
+      const rawMonthly = Number(env.FTP_BACKUP_MONTHLY_RETENTION ?? "6");
+      const monthlyRetentionMonths =
+        Number.isInteger(rawMonthly) && rawMonthly >= 0 ? rawMonthly : 6;
+      return {
+        host,
+        port,
+        user,
+        password,
+        secure,
+        remoteDir: optionalEnv(env.FTP_BACKUP_DIR) ?? "mongo-backup",
+        retentionDays,
+        monthlyRetentionMonths,
+      };
     })(),
     emailInvoices: (() => {
       const explicitProvider = optionalEnv(env.INVOICE_AI_PROVIDER)?.toLowerCase();

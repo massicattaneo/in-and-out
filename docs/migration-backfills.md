@@ -8,7 +8,7 @@ Guida operativa in ordine di esecuzione per tutti gli script di sanitizzazione, 
 
 ## 0. Prerequisiti & Backup
 
-- [ ] **Backup completo MongoDB produzione** (`mongodump` o snapshot EvenNode/provider) prima di avviare gli script.
+- [ ] **Backup completo MongoDB produzione** (`mongodump`, snapshot provider o `pnpm db:backup:ftp`) prima di avviare gli script.
 - [ ] **Verificare variabili d'ambiente** in produzione (`MONGODB_URI` / `APP_CONFIG` + `MONGO_PASSWORD`, `BETTER_AUTH_SECRET`, `SMTP_*`, `SABADELL_*`, `CRON_ENABLED=true`).
 - [ ] *(Opzionale — solo per test in locale)* Importare una copia fresca del DB di produzione in locale:
   ```bash
@@ -113,6 +113,7 @@ Al primo avvio del nuovo server (`createConfiguredServer` in [bootstrap.ts](file
   - `worker-hours` (ogni 30 min + sync istantaneo app Worker)
   - `sabadell-reconciliation` (ogni 15 min)
   - `client-stats` (22:00 `Europe/Madrid`)
+  - `mongo-ftp-backup` (02:00 `Europe/Madrid`, richiede `FTP_HOST`/`FTP_USER`/`FTP_PASS`)
 
 ---
 

@@ -16,7 +16,7 @@ Nel vecchio `apps/server/src/app/server.ts` erano attivi **7 cron job giornalier
 - [x] **Riconciliazione pagamenti Sabadell non completati (ogni 15 min)** — implementato in `apps/server/src/jobs/sabadellReconciliation.ts` (grace period 5 min per 3DS, retry fino a 2 ore prima di marcare `payedCheckTimestamp`, finestra lookback 7 giorni, riuso atomico di `confirmSabadellOrder` con verifica importo/valuta/terminale, ricevuta PDF + gift PDF, movimento `cash` e alert webmaster).
 - [x] **Aggiornamento `lastVisited` e statistiche clienti (ore 22:00 + script backfill)** — implementato in `apps/server/src/jobs/clientStats.ts` + CLI `pnpm --filter @in-and-out/server db:backfill:client-stats` (aggiornamento idempotente e monotonico di `lastVisited`, `lastVisitedCenterIndex` e `users.stats`: `firstVisited`, `visitsCount`/`visitsCountYear`, `avgDaysBetweenVisits`, `totalSpent`/`totalSpentYear`, `favoriteCenterIndex`, `lastWorkerId`/`favoriteWorkerId`, `favoriteTreatmentId`).
 - [ ] **Invio coda Newsletter (ore 08:00)** — vecchio `mailer.checkNewsletters()`: invio scaglionato delle campagne newsletter programmate.
-- [ ] **Backup MongoDB su FTP (ore 02:00)** — vecchio `ftp.ts` (`ftp.backUpMongoDb()`).
+- [x] **Backup MongoDB su FTP (ore 02:00)** — implementato in `apps/server/src/jobs/mongoFtpBackup.ts` + CLI `pnpm db:backup:ftp` (dump EJSON NDJSON compresso `.zip` senza dipendenze obsolete, upload FTP atomico `.tmp` -> rename, retention 14 giorni + snapshot mensili del 1° del mese, pulizia temp garantita e alert email su errore).
 - [ ] **Pulizia sessioni scadute > 1 anno (ore 03:00)** — vecchio `mongo.cleanSessions()`.
 
 ---
@@ -39,3 +39,4 @@ NUOVO:
 
 [ ] ENTRA CON GOOGLE
 [ ] ENTRA CON FACEBOOK
+[ ] explorer file FTP ... come un drive personale (app separata?)

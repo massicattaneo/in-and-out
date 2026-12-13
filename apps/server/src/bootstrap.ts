@@ -9,6 +9,7 @@ import { connectMongo } from "./db/mongo.js";
 import { runBookingReminders } from "./jobs/bookingReminders.js";
 import { updateDailyClientStats } from "./jobs/clientStats.js";
 import { createDailyMadridScheduler } from "./jobs/dailyScheduler.js";
+import { runMongoFtpBackup } from "./jobs/mongoFtpBackup.js";
 import {
   ensureSabadellReconciliationIndexes,
   reconcileSabadellPayments,
@@ -177,6 +178,20 @@ export async function createConfiguredServer(
         run: () =>
           updateDailyClientStats({
             db,
+            logger: schedulerLogger,
+          }),
+      },
+      {
+        kind: "daily",
+        name: "mongo-ftp-backup",
+        hour: env.mongoBackupHour,
+        minute: env.mongoBackupMinute,
+        run: () =>
+          runMongoFtpBackup({
+            db,
+            ftp: env.ftpBackup,
+            mailer,
+            webmasterEmail: env.webmasterEmail,
             logger: schedulerLogger,
           }),
       },

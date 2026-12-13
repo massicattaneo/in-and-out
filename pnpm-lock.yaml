@@ -505,6 +505,9 @@ importers:
       '@trpc/server':
         specifier: 'catalog:'
         version: 11.36.2(typescript@6.0.3)
+      basic-ftp:
+        specifier: ^6.2.6
+        version: 6.2.6
       better-auth:
         specifier: 'catalog:'
         version: 1.7.29(mongodb@6.9.0(socks@2.8.11))(solid-js@1.9.20)(vitest@4.1.12)
@@ -1853,6 +1856,10 @@ packages:
     resolution: {integrity: sha512-yjL/sZCpbpL0ocwmrUe1YFUelyMcifcByF4UYCBDyubFXQRs3lUjo9VoPKdjoFFhmzLAAGNJb1GBBCQJ6B4eyg==}
     engines: {node: '>=6.0.0'}
     hasBin: true
+
+  basic-ftp@6.2.6:
+    resolution: {integrity: sha512-0EjZCaodOz6yiokv2JA1VyKGNdGxULZ+GGlPgG9tm4d+T/bHtX1hUch8CumDneBfpIbiSdn7TaCGwpM+gwsOlw==}
+    engines: {node: '>=10.0.0'}
 
   better-auth@1.7.29:
     resolution: {integrity: sha512-UuLwvDBfg3dNMNfV8lubu13LNLhLtHMZbUVAn9nkTQ/a2pk+Keto+U7ZXbiP3k98GZ+fYWc/HX8Rv81iA+wGvg==}
@@ -4666,6 +4673,8 @@ snapshots:
   base64-js@1.5.1: {}
 
   baseline-browser-mapping@2.11.41: {}
+
+  basic-ftp@6.2.6: {}
 
   better-auth@1.7.29(mongodb@6.9.0(socks@2.8.11))(solid-js@1.9.20)(vitest@4.1.12):
     dependencies:
