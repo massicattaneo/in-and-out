@@ -273,7 +273,7 @@ function DesktopTreatmentsPageContent(props: DesktopTreatmentsPageProps) {
           class="pointer-events-none absolute -bottom-24 left-1/4 h-64 w-64 rounded-full bg-[#feaeff]/10 blur-3xl"
           aria-hidden="true"
         />
-        <div class="relative mx-auto max-w-7xl px-6 xl:px-8">
+        <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
           <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-stone-400">
             <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
               {t(COPY.categories.homeBreadcrumb)}
@@ -307,7 +307,7 @@ function DesktopTreatmentsPageContent(props: DesktopTreatmentsPageProps) {
         </div>
       </section>
 
-      <section class="mx-auto max-w-7xl px-6 py-14 xl:px-8">
+      <section class="mx-auto max-w-7xl px-2 sm:px-6 py-14 xl:px-8">
         <Show
           when={!hasError()}
           fallback={
@@ -430,7 +430,7 @@ function DesktopTreatmentsPageContent(props: DesktopTreatmentsPageProps) {
                     </p>
                   </div>
 
-                  <div class="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  <div class="mt-6 grid grid-cols-1 gap-3 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
                     <For each={categories()}>
                       {(category) => <CategoryShowcaseCard category={category} />}
                     </For>
@@ -452,7 +452,7 @@ export function DesktopTreatmentsPage(props: DesktopTreatmentsPageProps) {
     <div class="bg-[#eeeeee] text-[#111111]">
       <Suspense
         fallback={
-          <div class="mx-auto max-w-7xl px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
+          <div class="mx-auto max-w-7xl px-2 sm:px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
             {t(COPY.categories.loading)}
           </div>
         }

@@ -71,6 +71,9 @@ export interface DesktopShellProps extends ParentProps {
   onCheckoutClick?: () => void;
   showWelcomeModal?: boolean;
   showFeedbackModal?: boolean;
+  aiModeAvailable?: boolean;
+  aiModeOpen?: boolean;
+  onAiModeToggle?: () => void;
 }
 
 function RouterLocaleSync() {
@@ -230,7 +233,7 @@ function UpcomingBookingBanner() {
           aria-live="polite"
           class="border-b border-[#56ab29]/20 bg-[#e6f4dd] text-[#234510]"
         >
-          <div class="mx-auto flex max-w-[1440px] items-center justify-center gap-2 px-4 py-1 text-xs leading-tight sm:px-6">
+          <div class="mx-auto flex max-w-[1440px] items-center justify-center gap-2 px-2 py-1 text-xs leading-tight sm:px-6">
             <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-[#56ab29]" aria-hidden="true" />
             <p class="truncate">
               <span class="font-semibold">{t(COPY.account.upcomingReminderPrefix)}</span>{" "}
@@ -325,11 +328,14 @@ export function DesktopShell(props: DesktopShellProps) {
                       <CartProvider>
                         <div
                           id="top"
-                          class="flex min-h-dvh flex-col bg-[#eeeeee] pb-[calc(4.25rem+env(safe-area-inset-bottom))] text-[#111111] lg:pb-0"
+                          class="flex min-h-dvh min-w-[320px] flex-col overflow-x-clip bg-[#eeeeee] pb-[calc(4.25rem+env(safe-area-inset-bottom))] text-[#111111] lg:pb-0"
                         >
                           <DesktopHeader
                             onBookClick={props.onBookClick}
                             onAccountClick={props.onAccountClick}
+                            aiModeAvailable={props.aiModeAvailable}
+                            aiModeOpen={props.aiModeOpen}
+                            onAiModeToggle={props.onAiModeToggle}
                           />
                           <UpcomingBookingBanner />
                           <RouteTitleTransitionMain>{props.children}</RouteTitleTransitionMain>

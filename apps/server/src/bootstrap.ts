@@ -148,6 +148,7 @@ export async function createConfiguredServer(
       blocklistIps: env.wafBlocklistIps,
     },
     emailInvoices: env.emailInvoices,
+    aiChat: env.aiChat,
     brevo: env.brevo,
     newsletterDailyLimit: env.newsletterDailyLimit,
     ftpBackup: env.ftpBackup,

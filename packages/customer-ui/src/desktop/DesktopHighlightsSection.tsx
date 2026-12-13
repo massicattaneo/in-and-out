@@ -207,7 +207,7 @@ function DesktopHighlightsContent(props: { onOpenDetail: (item: HomeHighlightCar
     <Show
       when={cards().length > 0}
       fallback={
-        <div class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div class="mt-8 grid grid-cols-1 gap-3 sm:gap-6 lg:grid-cols-12">
           <For each={PROMO_ITEMS}>
             {(promo) => (
               <article
@@ -274,7 +274,7 @@ function DesktopHighlightsContent(props: { onOpenDetail: (item: HomeHighlightCar
         </div>
       }
     >
-      <div class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div class="mt-8 grid grid-cols-1 gap-3 sm:gap-6 lg:grid-cols-12">
         <For each={cards()}>
           {(card, index) => (
             <HighlightCard
@@ -296,7 +296,7 @@ export function DesktopHighlightsSection(props: DesktopHighlightsSectionProps) {
   const [selectedCard, setSelectedCard] = createSignal<HomeHighlightCardItem | null>(null);
 
   return (
-    <section id="promotions" class="mx-auto max-w-7xl px-6 py-20 xl:px-8">
+    <section id="promotions" class="mx-auto max-w-7xl px-2 sm:px-6 py-20 xl:px-8">
       <div class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
           <p class="text-xs font-semibold tracking-[0.2em] text-[#36671b] uppercase">
@@ -316,7 +316,7 @@ export function DesktopHighlightsSection(props: DesktopHighlightsSectionProps) {
 
       <Suspense
         fallback={
-          <div class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div class="mt-8 grid grid-cols-1 gap-3 sm:gap-6 lg:grid-cols-12">
             <div class="min-h-104 animate-pulse rounded-3xl bg-black/10 lg:col-span-6" />
             <div class="min-h-88 animate-pulse rounded-3xl bg-black/10 lg:col-span-3" />
             <div class="min-h-88 animate-pulse rounded-3xl bg-black/10 lg:col-span-3" />

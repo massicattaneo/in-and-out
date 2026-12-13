@@ -9,12 +9,20 @@ import {
   getLocaleBasePath,
 } from "@in-and-out/customer-ui/desktop/treatmentHelpers";
 import { Navigate, Route, Router, useLocation } from "@solidjs/router";
-import { createEffect, lazy, onCleanup, Suspense } from "solid-js";
+import { createEffect, createSignal, lazy, onCleanup, onMount, Show, Suspense } from "solid-js";
 import { isServer } from "solid-js/web";
+import type { AiChatMessage } from "./ai/AiModeOverlay";
+import { consumeAiOAuthResumeForApp } from "./ai/aiOAuthResume";
 import {
   syncSeasonalOverlay,
   teardownSeasonalOverlay,
 } from "./seasonal/scheduleSeasonalOverlay";
+
+const AiModeOverlay = lazy(() =>
+  import("./ai/AiModeOverlay").then((m) => ({
+    default: m.AiModeOverlay,
+  })),
+);
 
 const DesktopAccountPage = lazy(() =>
   import("@in-and-out/customer-ui/desktop/DesktopAccountPage").then((m) => ({
@@ -195,6 +203,50 @@ export function App(props: AppProps = {}) {
   const fallbackLocalePath = () =>
     getLocaleBasePath(props.preferredLocale ?? readPreferredLocale() ?? "es");
 
+  const [aiAvailable, setAiAvailable] = createSignal(false);
+  const [aiOpen, setAiOpen] = createSignal(false);
+  const [aiMounted, setAiMounted] = createSignal(false);
+  const [aiMessages, setAiMessages] = createSignal<AiChatMessage[]>([]);
+
+  const toggleAiMode = () => {
+    if (aiOpen()) {
+      setAiOpen(false);
+    } else {
+      setAiMounted(true);
+      setAiOpen(true);
+    }
+  };
+
+  if (!isServer) {
+    onMount(() => {
+      const resumed = consumeAiOAuthResumeForApp();
+      if (resumed && resumed.messages.length > 0) {
+        setAiMessages(resumed.messages);
+      }
+
+      const apiBase = resolvedApiBaseUrl.trim().replace(/\/+$/, "");
+      const statusUrl = apiBase ? `${apiBase}/api/ai/status` : "/api/ai/status";
+      let cancelled = false;
+      void fetch(statusUrl, { credentials: "include" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { enabled?: boolean } | null) => {
+          if (!cancelled && data?.enabled) {
+            setAiAvailable(true);
+            if (resumed) {
+              setAiMounted(true);
+              setAiOpen(true);
+            }
+          }
+        })
+        .catch(() => {
+          // Silently keep AI Mode hidden when status endpoint is unavailable.
+        });
+      onCleanup(() => {
+        cancelled = true;
+      });
+    });
+  }
+
   return (
     <CustomerPlatformProvider
       adapter={{ platform: "web", apiBaseUrl: resolvedApiBaseUrl, apiClient }}
@@ -206,9 +258,24 @@ export function App(props: AppProps = {}) {
             initialLocale={detectLocaleFromPath(resolvedUrl)}
             initialSelectedCenterId={extractCenterFromUrl(resolvedUrl)}
             seoCollector={props.seoCollector}
+            aiModeAvailable={aiAvailable()}
+            aiModeOpen={aiOpen()}
+            onAiModeToggle={toggleAiMode}
           >
             <SeasonalHomepageEffect apiClient={apiClient} />
             <Suspense>{routeProps.children}</Suspense>
+            <Show when={!isServer && aiAvailable() && aiMounted()}>
+              <Suspense>
+                <AiModeOverlay
+                  open={aiOpen()}
+                  apiBaseUrl={resolvedApiBaseUrl}
+                  messages={aiMessages}
+                  setMessages={setAiMessages}
+                  onClose={() => setAiOpen(false)}
+                  onExited={() => setAiMounted(false)}
+                />
+              </Suspense>
+            </Show>
           </DesktopShell>
         )}
       >

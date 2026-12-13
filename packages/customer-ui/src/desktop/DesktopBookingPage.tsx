@@ -708,7 +708,7 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
           aria-hidden="true"
         />
 
-        <div class="relative mx-auto max-w-7xl px-6 xl:px-8">
+        <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
           <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-stone-400">
             <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
               {t(COPY.categories.homeBreadcrumb)}
@@ -776,7 +776,7 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
       </section>
 
       {/* Main 2-Column Booking Flow or Confirmed State */}
-      <section class="mx-auto max-w-7xl px-6 py-10 xl:px-8">
+      <section class="mx-auto max-w-7xl px-2 sm:px-6 py-10 xl:px-8">
         <Show
           when={!confirmedBooking()}
           fallback={
@@ -858,7 +858,7 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
             </Show>
           }
         >
-          <div class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+          <div class="grid grid-cols-1 gap-3 sm:gap-8 lg:grid-cols-12 lg:items-start">
             {/* Left 7/8 cols: Clean 3-Step Progressive Flow */}
             <div class="space-y-5 lg:col-span-7 xl:col-span-8">
               {/* Step 1: Treatment Selection (auto-collapses after first selection with Edit toggle) */}
@@ -1806,7 +1806,7 @@ export function DesktopBookingPage(props: DesktopBookingPageProps) {
   return (
     <Suspense
       fallback={
-        <section class="mx-auto max-w-7xl px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
+        <section class="mx-auto max-w-7xl px-2 sm:px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
           {t(COPY.categories.loading)}
         </section>
       }

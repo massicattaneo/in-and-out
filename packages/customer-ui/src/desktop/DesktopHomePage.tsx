@@ -242,7 +242,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
         </picture>
 
         {/* Main overlaid content */}
-        <div class="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 items-center px-6 py-16 xl:px-8">
+        <div class="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 items-center px-2 sm:px-6 py-16 xl:px-8">
           <div class="max-w-2xl">
             <div class="flex items-center gap-4">
               <div class="animate-float flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 p-2.5 shadow-lg backdrop-blur-md">
@@ -299,7 +299,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
         <Suspense>
           <Show when={centers().length > 0}>
             <div class="relative z-10 border-t border-white/15 bg-black/45 backdrop-blur-md">
-              <div class="mx-auto grid max-w-[1440px] grid-cols-1 divide-y divide-white/10 px-6 sm:grid-cols-3 sm:divide-x sm:divide-y-0 xl:px-8">
+              <div class="mx-auto grid max-w-[1440px] grid-cols-1 divide-y divide-white/10 px-2 sm:px-6 sm:grid-cols-3 sm:divide-x sm:divide-y-0 xl:px-8">
                 <For each={centers()}>
                   {(center) => {
                     const todayHours = () => getCenterTodayHours(center, locale());
@@ -369,7 +369,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
           aria-hidden="true"
         />
 
-        <div class="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-6 lg:grid-cols-12 xl:px-8">
+        <div class="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-2 sm:px-6 lg:grid-cols-12 xl:px-8">
           <div class="lg:col-span-6">
             <span class="inline-block rounded-full border border-[#feaeff]/30 bg-[#feaeff]/10 px-3.5 py-1 text-xs font-semibold tracking-wider text-[#feaeff] uppercase">
               {t(COPY.gift.eyebrow)}
@@ -432,7 +432,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
 
       {/* 5. SHOP & BRANDS MARQUEE */}
       <section id="shop" class="py-20">
-        <div class="mx-auto max-w-7xl px-6 xl:px-8">
+        <div class="mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
           <div class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
               <p class="text-xs font-semibold tracking-[0.2em] text-[#36671b] uppercase">
@@ -471,7 +471,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
           <Show
             when={liveShowcaseProducts().length > 0}
             fallback={
-              <div class="mx-auto mt-10 grid max-w-7xl grid-cols-1 gap-6 px-6 sm:grid-cols-2 lg:grid-cols-4 xl:px-8">
+              <div class="mx-auto mt-10 grid max-w-7xl grid-cols-1 gap-3 sm:gap-6 px-2 sm:px-6 sm:grid-cols-2 lg:grid-cols-4 xl:px-8">
                 <For each={SHOP_PRODUCTS}>
                   {(product) => (
                     <article class="group flex flex-col overflow-hidden rounded-3xl border border-black/8 bg-white shadow-xs transition-shadow hover:shadow-md">
@@ -545,7 +545,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
               </div>
             }
           >
-            <div class="mx-auto mt-10 grid max-w-7xl grid-cols-1 gap-6 px-6 sm:grid-cols-2 lg:grid-cols-4 xl:px-8">
+            <div class="mx-auto mt-10 grid max-w-7xl grid-cols-1 gap-3 sm:gap-6 px-2 sm:px-6 sm:grid-cols-2 lg:grid-cols-4 xl:px-8">
               <For each={liveShowcaseProducts()}>
                 {(product, index) => <ProductCard product={product} rank={index() + 1} />}
               </For>
@@ -556,7 +556,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
 
       {/* 6. BEAUTY PARTIES & STUDIOS MOSAIC */}
       <section id="beauty-parties" class="bg-white py-20">
-        <div class="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-6 lg:grid-cols-12 xl:px-8">
+        <div class="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-2 sm:px-6 lg:grid-cols-12 xl:px-8">
           <div class="grid grid-cols-2 gap-4 lg:col-span-7">
             <Suspense
               fallback={

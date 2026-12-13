@@ -145,7 +145,7 @@ function DesktopCentersSectionContent(props: DesktopCentersSectionProps) {
               </div>
 
               <div class="flex flex-col justify-between p-8 lg:col-span-6 lg:p-10">
-                <div class="grid grid-cols-1 gap-8 sm:grid-cols-2">
+                <div class="grid grid-cols-1 gap-3 sm:gap-8 sm:grid-cols-2">
                   <div>
                     <h4 class="text-xs font-semibold tracking-widest text-[#7d7d7d] uppercase">
                       {t(COPY.centers.phone)}
@@ -233,7 +233,7 @@ export function DesktopCentersSection(props: DesktopCentersSectionProps) {
   const { t } = useLocale();
 
   return (
-    <section id="centers" class="mx-auto max-w-7xl px-6 py-20 xl:px-8">
+    <section id="centers" class="mx-auto max-w-7xl px-2 sm:px-6 py-20 xl:px-8">
       <Suspense
         fallback={
           <div>

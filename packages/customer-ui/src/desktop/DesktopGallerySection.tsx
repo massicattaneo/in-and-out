@@ -65,7 +65,7 @@ export function DesktopGallerySection() {
             aria-hidden="true"
           />
 
-          <div class="relative mx-auto max-w-7xl px-6 xl:px-8">
+          <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
             <div class="flex flex-col justify-between gap-6 md:flex-row md:items-end">
               <div class="max-w-2xl">
                 <span class="inline-block rounded-full border border-[#d3ff00]/30 bg-[#d3ff00]/10 px-3.5 py-1 text-xs font-semibold tracking-wider text-[#d3ff00] uppercase">

@@ -10,7 +10,7 @@ import {
   type DesktopSessionTokenService,
 } from "./auth/desktopSessionToken.js";
 import type { AuthMailer } from "./auth/mailer.js";
-import type { EmailInvoicesEnvConfig } from "./config/env.js";
+import type { AiChatEnvConfig, EmailInvoicesEnvConfig } from "./config/env.js";
 import type { BrevoConfig } from "./repositories/adminNewsletters.js";
 import type { SabadellClient } from "./payments/sabadell.js";
 import { createNewsletterTokenService, type NewsletterTokenService } from "./newsletter/tokens.js";
@@ -26,6 +26,7 @@ import { registerAdminMediaUploadRoute } from "./routes/adminMediaUpload.js";
 import { registerAdminWorkerDocumentsRoutes } from "./routes/adminWorkerDocuments.js";
 import { registerAdminWorkerHourBookRoute } from "./routes/adminWorkerHourBook.js";
 import { registerAdminWorkerPhotoRoute } from "./routes/adminWorkerPhoto.js";
+import { registerAiChatRoutes } from "./routes/aiChat.js";
 import { registerBillPdfRoutes } from "./routes/billPdf.js";
 import { registerCareersApplyRoute } from "./routes/careersApply.js";
 import { registerGiftPdfRoute } from "./routes/giftPdf.js";
@@ -59,6 +60,7 @@ export interface CreateAppOptions {
   apiOrigin?: string;
   waf?: Partial<WafConfig>;
   emailInvoices?: EmailInvoicesEnvConfig;
+  aiChat?: AiChatEnvConfig;
   brevo?: BrevoConfig;
   newsletterDailyLimit?: number;
   ftpBackup?: FtpBackupConfig;
@@ -198,6 +200,12 @@ export function createApp(options: CreateAppOptions = {}) {
     webOrigin,
     apiOrigin: options.apiOrigin,
     corsOrigins,
+    logger,
+  });
+  registerAiChatRoutes(app, {
+    db: options.db,
+    auth: options.auth,
+    aiChat: options.aiChat,
     logger,
   });
 

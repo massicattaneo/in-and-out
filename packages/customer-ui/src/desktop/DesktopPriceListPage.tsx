@@ -242,7 +242,7 @@ export function DesktopPriceListPage() {
           aria-hidden="true"
         />
 
-        <div class="relative mx-auto max-w-6xl px-6 xl:px-8">
+        <div class="relative mx-auto max-w-6xl px-2 sm:px-6 xl:px-8">
           <nav
             aria-label="Breadcrumb"
             class="flex items-center gap-2 text-xs text-stone-400 print:hidden"
@@ -283,7 +283,7 @@ export function DesktopPriceListPage() {
       </section>
 
       {/* Price list menu body */}
-      <section class="mx-auto max-w-6xl space-y-8 px-6 py-12 xl:px-8 print:space-y-6 print:py-4">
+      <section class="mx-auto max-w-6xl space-y-3 sm:space-y-8 px-2 sm:px-6 py-12 xl:px-8 print:space-y-6 print:py-4">
         <Suspense
           fallback={
             <div class="space-y-4">

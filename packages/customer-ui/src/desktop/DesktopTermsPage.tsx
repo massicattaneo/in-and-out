@@ -187,7 +187,7 @@ export function DesktopTermsPage() {
           aria-hidden="true"
         />
 
-        <div class="relative mx-auto max-w-4xl px-6 xl:px-8">
+        <div class="relative mx-auto max-w-4xl px-2 sm:px-6 xl:px-8">
           <div class="mb-4">
             <a
               href={getLocaleBasePath(locale())}
@@ -212,7 +212,7 @@ export function DesktopTermsPage() {
       </section>
 
       {/* Main Content */}
-      <section class="mx-auto max-w-4xl px-6 py-12 xl:px-8">
+      <section class="mx-auto max-w-4xl px-2 sm:px-6 py-12 xl:px-8">
         <TermsAndConditionsContent />
       </section>
     </div>

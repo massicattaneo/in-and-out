@@ -597,7 +597,7 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
     returnParams().status === "ok" && Boolean(returnParams().orderId);
 
   return (
-    <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+    <div class="mx-auto max-w-6xl px-2 py-8 sm:px-6 sm:py-12">
       <SeoHead
         title={t(COPY.checkout.seoTitle)}
         description={t(COPY.checkout.seoDesc)}
@@ -672,7 +672,7 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
               }
             >
               {(order) => (
-                <div class="space-y-6">
+                <div class="space-y-3 sm:space-y-6">
                   <div class="flex flex-wrap items-start justify-between gap-4 border-b border-stone-200 pb-6">
                     <div>
                       <span class="inline-flex items-center gap-1.5 rounded-full bg-[#d3edc4] px-3 py-1 text-xs font-semibold text-[#36671b]">
@@ -906,9 +906,9 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
             </div>
           </Show>
 
-          <div class="grid gap-8 lg:grid-cols-12 lg:items-start">
+          <div class="grid gap-3 sm:gap-8 lg:grid-cols-12 lg:items-start">
             {/* Left Column: Customer Details, Shipping, & Sabadell Payment */}
-            <div class="space-y-6 lg:col-span-7">
+            <div class="space-y-3 sm:space-y-6 lg:col-span-7">
               {/* 1. Contact */}
               <section class="rounded-3xl border border-black/8 bg-white p-6 shadow-xs">
                 <h2 class="text-lg font-bold text-[#111111]">

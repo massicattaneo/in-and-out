@@ -86,7 +86,7 @@ function DesktopBeautyPartiesPageContent(props: DesktopBeautyPartiesPageProps) {
           aria-hidden="true"
         />
 
-        <div class="relative mx-auto max-w-7xl px-6 xl:px-8">
+        <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
           <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-stone-400">
             <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
               {t(COPY.categories.homeBreadcrumb)}
@@ -139,7 +139,7 @@ function DesktopBeautyPartiesPageContent(props: DesktopBeautyPartiesPageProps) {
       </section>
 
       {/* Search + Packages Grid */}
-      <section class="mx-auto max-w-7xl px-6 py-12 xl:px-8">
+      <section class="mx-auto max-w-7xl px-2 sm:px-6 py-12 xl:px-8">
         <Show
           when={!hasError()}
           fallback={
@@ -214,7 +214,7 @@ function DesktopBeautyPartiesPageContent(props: DesktopBeautyPartiesPageProps) {
                 </div>
               }
             >
-              <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
+              <div class="mt-8 grid grid-cols-1 gap-3 sm:gap-6 md:grid-cols-2">
                 <For each={filteredParties()}>
                   {(party) => <BeautyPartyCard party={party} allParties={parties()} />}
                 </For>
@@ -261,7 +261,7 @@ export function DesktopBeautyPartiesPage(props: DesktopBeautyPartiesPageProps) {
     <div class="bg-[#eeeeee] text-[#111111]">
       <Suspense
         fallback={
-          <div class="mx-auto max-w-7xl px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
+          <div class="mx-auto max-w-7xl px-2 sm:px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
             {t(COPY.partiesPage.loading)}
           </div>
         }

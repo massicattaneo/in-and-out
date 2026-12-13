@@ -68,7 +68,7 @@ export function DesktopPrivacyPage() {
           aria-hidden="true"
         />
 
-        <div class="relative mx-auto max-w-4xl px-6 xl:px-8">
+        <div class="relative mx-auto max-w-4xl px-2 sm:px-6 xl:px-8">
           <div class="mb-4">
             <a
               href={getLocaleBasePath(locale())}
@@ -93,7 +93,7 @@ export function DesktopPrivacyPage() {
       </section>
 
       {/* Main Content */}
-      <section class="mx-auto max-w-4xl space-y-6 px-6 py-12 xl:px-8">
+      <section class="mx-auto max-w-4xl space-y-3 sm:space-y-6 px-2 sm:px-6 py-12 xl:px-8">
         {/* Section 1: Data processing information notice */}
         <article class="rounded-3xl border border-black/8 bg-white p-7 shadow-xs md:p-9">
           <h2 class="font-display text-xl font-bold tracking-tight text-[#111111] uppercase md:text-2xl">

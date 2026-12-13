@@ -22,6 +22,15 @@ export interface ImapMailboxConfig {
 
 export type InvoiceAiProvider = "gemini" | "ollama";
 
+export interface AiChatEnvConfig {
+  enabled: boolean;
+  provider: InvoiceAiProvider;
+  geminiApiKey?: string;
+  geminiModel: string;
+  ollamaBaseUrl?: string;
+  ollamaModel: string;
+}
+
 export interface EmailInvoicesEnvConfig {
   facturas?: ImapMailboxConfig;
   info?: ImapMailboxConfig;
@@ -85,6 +94,7 @@ export interface ServerEnv {
   brevo?: BrevoConfig;
   ftpBackup?: FtpBackupConfig;
   emailInvoices: EmailInvoicesEnvConfig;
+  aiChat: AiChatEnvConfig;
 }
 
 /** Builds a MongoDB connection URI from EvenNode's APP_CONFIG JSON and password. */
@@ -294,6 +304,33 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
         geminiModel: optionalEnv(env.GEMINI_MODEL) ?? "gemini-3.5-flash-lite",
         ollamaBaseUrl,
         ollamaModel: optionalEnv(env.OLLAMA_MODEL) ?? "qwen2.5:7b",
+      };
+    })(),
+    aiChat: (() => {
+      const explicitProvider = (
+        optionalEnv(env.AI_CHAT_PROVIDER) ?? optionalEnv(env.INVOICE_AI_PROVIDER)
+      )?.toLowerCase();
+      const ollamaBaseUrl =
+        optionalEnv(env.OLLAMA_BASE_URL) ??
+        (explicitProvider === "ollama" ? "http://127.0.0.1:11434" : undefined);
+      const provider: InvoiceAiProvider =
+        explicitProvider === "ollama" || (!explicitProvider && Boolean(ollamaBaseUrl))
+          ? "ollama"
+          : "gemini";
+      const geminiApiKey = optionalEnv(env.GEMINI_API_KEY);
+      const hasCredentials = provider === "ollama" ? Boolean(ollamaBaseUrl) : Boolean(geminiApiKey);
+      const enabled = env.AI_CHAT_ENABLED === "false" ? false : hasCredentials;
+      return {
+        enabled,
+        provider,
+        geminiApiKey,
+        geminiModel:
+          optionalEnv(env.AI_CHAT_GEMINI_MODEL) ??
+          optionalEnv(env.GEMINI_MODEL) ??
+          "gemini-3.5-flash-lite",
+        ollamaBaseUrl,
+        ollamaModel:
+          optionalEnv(env.AI_CHAT_OLLAMA_MODEL) ?? optionalEnv(env.OLLAMA_MODEL) ?? "qwen2.5:7b",
       };
     })(),
   };

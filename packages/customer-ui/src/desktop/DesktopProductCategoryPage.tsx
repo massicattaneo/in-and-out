@@ -123,7 +123,7 @@ function DesktopProductCategoryPageContent(props: DesktopProductCategoryPageProp
           class="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[#56ab29]/20 blur-3xl"
           aria-hidden="true"
         />
-        <div class="relative mx-auto max-w-7xl px-6 xl:px-8">
+        <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
           <nav
             aria-label="Breadcrumb"
             class="flex flex-wrap items-center gap-2 text-xs text-stone-400"
@@ -180,7 +180,7 @@ function DesktopProductCategoryPageContent(props: DesktopProductCategoryPageProp
         </div>
       </section>
 
-      <section class="mx-auto max-w-7xl px-6 py-12 xl:px-8">
+      <section class="mx-auto max-w-7xl px-2 sm:px-6 py-12 xl:px-8">
         <Show
           when={!hasError()}
           fallback={
@@ -392,7 +392,7 @@ export function DesktopProductCategoryPage(props: DesktopProductCategoryPageProp
     <div class="bg-[#eeeeee] text-[#111111]">
       <Suspense
         fallback={
-          <div class="mx-auto max-w-7xl px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
+          <div class="mx-auto max-w-7xl px-2 sm:px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
             {t(COPY.productsPage.loading)}
           </div>
         }

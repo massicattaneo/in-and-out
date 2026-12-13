@@ -353,7 +353,7 @@ function DesktopNewsPageContent(props: DesktopNewsPageProps) {
           aria-hidden="true"
         />
 
-        <div class="relative mx-auto max-w-5xl px-6 xl:px-8">
+        <div class="relative mx-auto max-w-5xl px-2 sm:px-6 xl:px-8">
           <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-stone-400">
             <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
               {t(COPY.categories.homeBreadcrumb)}
@@ -389,7 +389,7 @@ function DesktopNewsPageContent(props: DesktopNewsPageProps) {
       </section>
 
       {/* Infinite Scroll News List */}
-      <section class="mx-auto max-w-5xl px-6 py-12 xl:px-8">
+      <section class="mx-auto max-w-5xl px-2 sm:px-6 py-12 xl:px-8">
         <Show
           when={!hasInitialError()}
           fallback={
@@ -487,7 +487,7 @@ export function DesktopNewsPage(props: DesktopNewsPageProps) {
   return (
     <Suspense
       fallback={
-        <div class="mx-auto max-w-5xl px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
+        <div class="mx-auto max-w-5xl px-2 sm:px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
           {t(COPY.newsPage.loadingInitial)}
         </div>
       }

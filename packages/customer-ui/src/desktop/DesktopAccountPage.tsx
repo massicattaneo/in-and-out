@@ -144,7 +144,7 @@ function BookingListPanel(props: BookingListPanelProps) {
   const { locale, t } = useLocale();
 
   return (
-    <div class="rounded-3xl border border-stone-200 bg-white p-6 shadow-xs">
+    <div class="rounded-3xl border border-stone-200 bg-white p-3 shadow-xs sm:p-6">
       <Show when={props.allowCancel && props.cancelSuccess?.()}>
         <div class="mb-4 rounded-xl border border-[#82be63] bg-[#d3edc4]/40 px-4 py-3 text-sm text-[#2d5816]">
           {t(COPY.account.cancelSuccessNotice)}
@@ -238,7 +238,7 @@ function resolveAccountTab(raw: string): AccountTabId {
 
 function AccountLoadingSkeleton() {
   return (
-    <div class="space-y-6" aria-busy="true">
+    <div class="space-y-3 sm:space-y-6" aria-busy="true">
       <div class="rounded-3xl bg-[#111111] p-7 shadow-xl md:p-9">
         <div class="h-3 w-28 animate-pulse rounded bg-white/15" />
         <div class="mt-3 h-8 w-56 animate-pulse rounded-lg bg-white/20" />
@@ -683,9 +683,9 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
   };
 
   return (
-    <div class="space-y-6">
+    <div class="space-y-3 sm:space-y-6">
       {/* Account Header Banner */}
-      <div class="rounded-3xl bg-[#111111] p-7 text-white shadow-xl md:p-9">
+      <div class="rounded-3xl bg-[#111111] p-5 text-white shadow-xl sm:p-7 md:p-9">
         <div class="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div>
             <p class="text-xs font-semibold tracking-[0.2em] text-[#d3ff00] uppercase">
@@ -774,7 +774,7 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
 
       {/* Section Tabs */}
       <div
-        class="flex flex-wrap gap-2 rounded-2xl border border-stone-200 bg-white p-2 shadow-xs"
+        class="grid grid-cols-2 gap-1.5 rounded-2xl border border-stone-200 bg-white p-1.5 shadow-xs sm:flex sm:flex-wrap sm:gap-2 sm:p-2"
         role="tablist"
       >
         <For
@@ -793,16 +793,16 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
               role="tab"
               aria-selected={activeTab() === id}
               onClick={() => setActiveTab(id)}
-              class={`inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+              class={`flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-semibold whitespace-nowrap transition-colors sm:w-auto sm:gap-2 sm:px-4 sm:py-2 sm:text-sm ${
                 activeTab() === id
-                  ? "bg-[#111111] text-white"
-                  : "text-[#555555] hover:bg-[#eeeeee] hover:text-[#111111]"
+                  ? "bg-[#111111] text-white shadow-xs"
+                  : "bg-stone-50 text-[#555555] hover:bg-[#eeeeee] hover:text-[#111111] sm:bg-transparent"
               }`}
             >
-              <span>{t(label)}</span>
+              <span class="truncate">{t(label)}</span>
               <Show when={count !== null}>
                 <span
-                  class={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${
+                  class={`shrink-0 rounded-full px-1.5 py-0.5 text-[11px] tabular-nums sm:px-2 ${
                     activeTab() === id ? "bg-[#56ab29] text-white" : "bg-[#eeeeee] text-[#555555]"
                   }`}
                 >
@@ -839,7 +839,7 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
 
       {/* Orders Tab */}
       <Show when={activeTab() === "orders"}>
-        <div class="rounded-3xl border border-stone-200 bg-white p-6 shadow-xs">
+        <div class="rounded-3xl border border-stone-200 bg-white p-3 shadow-xs sm:p-6">
           <Show
             when={!overviewLoading()}
             fallback={<p class="text-sm text-[#7d7d7d]">{t(COPY.account.loadingOverview)}</p>}
@@ -1017,10 +1017,10 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
 
       {/* Profile Tab */}
       <Show when={activeTab() === "profile"}>
-        <div class="space-y-6">
+        <div class="space-y-3 sm:space-y-6">
           <form
             onSubmit={handleSaveProfile}
-            class="rounded-3xl border border-stone-200 bg-white p-6 shadow-xs md:p-8"
+            class="rounded-3xl border border-stone-200 bg-white p-4 shadow-xs sm:p-6 md:p-8"
           >
             <h2 class="text-lg font-semibold text-[#111111]">{t(COPY.account.profileTitle)}</h2>
 
@@ -1157,7 +1157,7 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
 
           {/* GDPR Account Deletion Card */}
           <Show when={user().role === "customer"}>
-            <div class="rounded-3xl border border-rose-200 bg-rose-50/40 p-6 shadow-xs md:p-8">
+            <div class="rounded-3xl border border-rose-200 bg-rose-50/40 p-4 shadow-xs sm:p-6 md:p-8">
               <h2 class="text-lg font-semibold text-rose-900">
                 {t(COPY.account.deleteSectionTitle)}
               </h2>
@@ -1651,8 +1651,8 @@ export function DesktopAccountPage(props: DesktopAccountPageProps) {
         alternates={{ es: "/es/mi-cuenta", en: "/en/account" }}
       />
 
-      <section class="bg-[#eeeeee] py-10 md:py-14">
-        <div class="mx-auto max-w-[1200px] px-6 xl:px-8">
+      <section class="bg-[#eeeeee] py-4 sm:py-10 md:py-14">
+        <div class="mx-auto max-w-[1200px] px-2 sm:px-6 xl:px-8">
           <Suspense fallback={<AccountLoadingSkeleton />}>
             <Show
               when={!accountDeleted()}

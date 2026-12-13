@@ -101,7 +101,7 @@ export function DesktopPhotosPage() {
           aria-hidden="true"
         />
 
-        <div class="relative mx-auto max-w-7xl px-6 xl:px-8">
+        <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
           <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-stone-400">
             <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
               {t(COPY.gallery.breadcrumbHome)}
@@ -166,7 +166,7 @@ export function DesktopPhotosPage() {
       </section>
 
       {/* Responsive Masonry gallery */}
-      <section class="mx-auto max-w-7xl px-6 py-12 xl:px-8">
+      <section class="mx-auto max-w-7xl px-2 sm:px-6 py-12 xl:px-8">
         <Suspense
           fallback={
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -246,7 +246,7 @@ export function DesktopPhotosPage() {
 
       {/* Bottom booking CTA */}
       <section class="border-t border-black/8 bg-white py-14">
-        <div class="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-6 md:flex-row md:items-center xl:px-8">
+        <div class="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-2 sm:px-6 md:flex-row md:items-center xl:px-8">
           <div>
             <h2 class="font-display text-2xl font-bold tracking-tight uppercase md:text-3xl">
               {t(COPY.gallery.bookBannerTitle)}

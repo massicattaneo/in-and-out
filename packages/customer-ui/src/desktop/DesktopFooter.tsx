@@ -54,7 +54,7 @@ export function DesktopFooter() {
 
   return (
     <footer class="bg-[#111111] text-[#eeeeee]">
-      <div class="mx-auto max-w-7xl px-6 py-16 xl:px-8">
+      <div class="mx-auto max-w-7xl px-2 sm:px-6 py-16 xl:px-8">
         <div class="grid grid-cols-1 gap-12 md:grid-cols-2 lg:grid-cols-12">
           <div class="lg:col-span-4">
             <InOutLogo tone="light" size="md" />

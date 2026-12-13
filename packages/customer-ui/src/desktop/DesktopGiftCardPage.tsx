@@ -142,7 +142,7 @@ function DesktopGiftCardPageContent(props: DesktopGiftCardPageProps) {
         image="/assets/images/promo-editorial.jpg"
       />
 
-      <section class="mx-auto max-w-4xl px-6 py-12 xl:px-8">
+      <section class="mx-auto max-w-4xl px-2 sm:px-6 py-12 xl:px-8">
         <Show
           when={!isLoading()}
           fallback={
@@ -196,7 +196,7 @@ function DesktopGiftCardPageContent(props: DesktopGiftCardPageProps) {
             }
           >
             {(currentGift) => (
-              <div class="space-y-8">
+              <div class="space-y-3 sm:space-y-8">
                 {/* Celebratory Gift Card Header */}
                 <div class="relative overflow-hidden rounded-3xl bg-[#111111] p-8 text-white shadow-xl md:p-10">
                   <div
@@ -428,7 +428,7 @@ export function DesktopGiftCardPage(props: DesktopGiftCardPageProps) {
     <div class="bg-[#eeeeee] text-[#111111]">
       <Suspense
         fallback={
-          <div class="mx-auto max-w-4xl px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
+          <div class="mx-auto max-w-4xl px-2 sm:px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
             {t(COPY.giftCardPage.loading)}
           </div>
         }

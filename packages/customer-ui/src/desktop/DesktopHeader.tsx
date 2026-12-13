@@ -1,4 +1,4 @@
-import { InOutLogo } from "@in-and-out/ui";
+import { AiAppleIcon, InOutLogo } from "@in-and-out/ui";
 import { RouterContext } from "@solidjs/router";
 import {
   createEffect,
@@ -81,6 +81,9 @@ import { useLocaleSwitch } from "./useLocaleSwitch";
 export interface DesktopHeaderProps {
   onBookClick?: () => void;
   onAccountClick?: () => void;
+  aiModeAvailable?: boolean;
+  aiModeOpen?: boolean;
+  onAiModeToggle?: () => void;
 }
 
 interface SearchHit {
@@ -484,7 +487,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
       ref={headerRef}
       class="sticky top-0 z-40 border-b border-white/10 bg-[#111111]/95 text-[#eeeeee] backdrop-blur-md"
     >
-      <div class="mx-auto flex h-18 max-w-[1440px] items-center justify-between gap-3 px-6 xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:px-8">
+      <div class="mx-auto flex h-18 max-w-[1440px] items-center justify-between gap-1.5 px-2 sm:gap-3 sm:px-6 xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:px-8">
         {/* Left: Brand logo + Promos highlight */}
         <div class="flex shrink-0 items-center gap-3 justify-self-start">
           <a
@@ -661,14 +664,36 @@ export function DesktopHeader(props: DesktopHeaderProps) {
         </nav>
 
         {/* Right: Actions cluster */}
-        <div class="flex shrink-0 items-center gap-1.5 justify-self-end whitespace-nowrap">
+        <div class="flex shrink-0 items-center gap-1 justify-self-end whitespace-nowrap sm:gap-1.5">
+          <Show when={!isServer && props.aiModeAvailable}>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchOpen(false);
+                setCentersOpen(false);
+                props.onAiModeToggle?.();
+              }}
+              aria-label="AI Mode"
+              aria-pressed={Boolean(props.aiModeOpen)}
+              title="AI Mode"
+              class={`group inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border text-xs font-bold tracking-wide transition-all duration-200 sm:h-9 sm:w-auto sm:px-2.5 ${
+                props.aiModeOpen
+                  ? "border-[#d3ff00] bg-[#d3ff00] text-[#111111] shadow-[0_0_20px_rgba(211,255,0,0.35)]"
+                  : "border-[#d3ff00]/45 bg-[#d3ff00]/12 text-[#d3ff00] hover:border-[#d3ff00] hover:bg-[#d3ff00]/22 hover:shadow-[0_0_16px_rgba(211,255,0,0.25)]"
+              }`}
+            >
+              <AiAppleIcon class="h-4.5 w-4.5 sm:h-4 sm:w-4" />
+              <span class="hidden sm:inline">AI Mode</span>
+            </button>
+          </Show>
+
           <button
             type="button"
             onClick={toggleSearch}
             aria-label={t(COPY.nav.searchPlaceholder)}
             aria-expanded={searchOpen()}
             title={t(COPY.nav.searchPlaceholder)}
-            class={`inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border transition-colors ${
+            class={`inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border transition-colors sm:h-9 sm:w-9 ${
               searchOpen()
                 ? "border-[#56ab29] bg-[#56ab29] text-white"
                 : "border-white/15 bg-white/5 text-stone-300 hover:border-white/30 hover:text-white"
@@ -688,7 +713,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
           </button>
 
           <div
-            class="relative inline-grid h-9 shrink-0 grid-cols-2 items-center rounded-xl border border-white/15 bg-white/5 p-0.5 text-xs font-semibold"
+            class="relative inline-grid h-8 shrink-0 grid-cols-2 items-center rounded-xl border border-white/15 bg-white/5 p-0.5 text-[11px] font-semibold sm:h-9 sm:text-xs"
             role="group"
             aria-label="Language switcher"
           >
@@ -703,7 +728,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
               type="button"
               onClick={() => switchLocale("es")}
               aria-pressed={locale() === "es"}
-              class={`relative z-10 cursor-pointer rounded-lg px-2 py-1 whitespace-nowrap transition-colors ${
+              class={`relative z-10 cursor-pointer rounded-lg px-1.5 py-1 whitespace-nowrap transition-colors sm:px-2 ${
                 locale() === "es" ? "text-white" : "text-stone-300 hover:text-white"
               }`}
             >
@@ -713,7 +738,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
               type="button"
               onClick={() => switchLocale("en")}
               aria-pressed={locale() === "en"}
-              class={`relative z-10 cursor-pointer rounded-lg px-2 py-1 whitespace-nowrap transition-colors ${
+              class={`relative z-10 cursor-pointer rounded-lg px-1.5 py-1 whitespace-nowrap transition-colors sm:px-2 ${
                 locale() === "en" ? "text-white" : "text-stone-300 hover:text-white"
               }`}
             >
@@ -773,7 +798,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
             type="button"
             onClick={openDrawer}
             aria-label={t(COPY.nav.cart)}
-            class="relative inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-white/10 px-2.5 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-white/20"
+            class="relative inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-white/10 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-white/20 sm:h-9 sm:w-auto sm:px-2.5"
           >
             <svg
               class="h-4 w-4 shrink-0"
@@ -789,7 +814,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
             </svg>
             <span class="hidden sm:inline">{t(COPY.nav.cart)}</span>
             <Show when={totalCount() > 0}>
-              <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#d3ff00] px-1.5 text-[11px] font-bold text-[#111111] tabular-nums">
+              <span class="absolute -top-1 -right-1 inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[#d3ff00] px-1 text-[10px] font-bold text-[#111111] tabular-nums ring-2 ring-[#111111] sm:static sm:h-5 sm:min-w-5 sm:px-1.5 sm:text-[11px] sm:ring-0">
                 {totalCount()}
               </span>
             </Show>
@@ -820,7 +845,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
         aria-hidden={!searchOpen()}
       >
         <div class="overflow-hidden">
-          <div class="mx-auto max-w-[1440px] px-6 py-5 xl:px-8">
+          <div class="mx-auto max-w-[1440px] px-2 py-4 sm:px-6 sm:py-5 xl:px-8">
             <div class="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/8 px-4 py-3 transition-colors focus-within:border-[#56ab29] focus-within:bg-white/12">
               <svg
                 class="h-5 w-5 shrink-0 text-[#56ab29]"

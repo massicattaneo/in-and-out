@@ -175,7 +175,7 @@ function DesktopBonusDetailPageContent(props: DesktopBonusDetailPageProps) {
           class="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[#56ab29]/20 blur-3xl"
           aria-hidden="true"
         />
-        <div class="relative mx-auto max-w-7xl px-6 xl:px-8">
+        <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
           <nav
             aria-label="Breadcrumb"
             class="flex flex-wrap items-center gap-2 text-xs text-stone-400"
@@ -218,11 +218,11 @@ function DesktopBonusDetailPageContent(props: DesktopBonusDetailPageProps) {
       </section>
 
       {/* Body */}
-      <section class="mx-auto max-w-7xl px-6 py-12 xl:px-8">
+      <section class="mx-auto max-w-7xl px-2 sm:px-6 py-12 xl:px-8">
         <Show
           when={!isLoading()}
           fallback={
-            <div class="grid grid-cols-1 gap-8 lg:grid-cols-12">
+            <div class="grid grid-cols-1 gap-3 sm:gap-8 lg:grid-cols-12">
               <div class="h-96 animate-pulse rounded-3xl bg-black/8 lg:col-span-6" />
               <div class="h-96 animate-pulse rounded-3xl bg-black/8 lg:col-span-6" />
             </div>
@@ -251,9 +251,9 @@ function DesktopBonusDetailPageContent(props: DesktopBonusDetailPageProps) {
           >
             {(current) => (
               <>
-                <div class="grid grid-cols-1 gap-8 lg:grid-cols-12">
+                <div class="grid grid-cols-1 gap-3 sm:gap-8 lg:grid-cols-12">
                   {/* Left: image & description */}
-                  <div class="space-y-6 lg:col-span-6">
+                  <div class="space-y-3 sm:space-y-6 lg:col-span-6">
                     <div class="overflow-hidden rounded-3xl border border-black/8 bg-[#111111] shadow-sm">
                       <img
                         src={imageSrc()}
@@ -275,7 +275,7 @@ function DesktopBonusDetailPageContent(props: DesktopBonusDetailPageProps) {
                   </div>
 
                   {/* Right: included sessions & purchase card */}
-                  <div class="space-y-6 lg:col-span-6">
+                  <div class="space-y-3 sm:space-y-6 lg:col-span-6">
                     <div class="rounded-3xl border border-black/8 bg-white p-6 shadow-sm sm:p-8">
                       <div class="flex flex-wrap items-baseline justify-between gap-4 border-b border-black/8 pb-6">
                         <div>

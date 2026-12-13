@@ -360,7 +360,7 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
             </span>
           </div>
 
-          <div class="relative mt-7 grid grid-cols-1 items-end gap-6 sm:grid-cols-12">
+          <div class="relative mt-7 grid grid-cols-1 items-end gap-3 sm:gap-6 sm:grid-cols-12">
             <div class="sm:col-span-8">
               <p class="text-[10px] font-semibold tracking-[0.22em] text-[#56ab29] uppercase">
                 {t(COPY.giftPage.coverTagline)}
@@ -521,7 +521,7 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
           aria-hidden="true"
         />
 
-        <div class="relative mx-auto max-w-7xl px-6 xl:px-8">
+        <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
           <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-stone-400">
             <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
               {t(COPY.categories.homeBreadcrumb)}
@@ -559,8 +559,8 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
       </section>
 
       {/* Main 2-Column Gift Studio */}
-      <section class="mx-auto max-w-7xl px-6 py-12 xl:px-8">
-        <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+      <section class="mx-auto max-w-7xl px-2 sm:px-6 py-12 xl:px-8">
+        <div class="grid grid-cols-1 items-start gap-3 sm:gap-8 lg:grid-cols-12">
           {/* Left Column: 3-Step Interactive Builder */}
           <div class="space-y-5 lg:col-span-7">
             {/* STEP 1: CHOOSE CREDIT & TREATMENTS */}
@@ -1303,7 +1303,7 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
           <h2 class="font-display text-2xl font-bold tracking-tight text-[#111111] uppercase md:text-3xl">
             {t(COPY.giftPage.howItWorksTitle)}
           </h2>
-          <div class="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
+          <div class="mt-6 grid grid-cols-1 gap-3 sm:gap-6 md:grid-cols-3">
             <div class="rounded-2xl bg-[#f7f7f6] p-5">
               <h3 class="font-display text-lg font-bold text-[#111111] uppercase">
                 {t(COPY.giftPage.how1Title)}
@@ -1336,7 +1336,7 @@ export function DesktopGiftPage(props: DesktopGiftPageProps) {
     <div class="bg-[#eeeeee] text-[#111111]">
       <Suspense
         fallback={
-          <div class="mx-auto max-w-7xl px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
+          <div class="mx-auto max-w-7xl px-2 sm:px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
             {t(COPY.categories.loading)}
           </div>
         }

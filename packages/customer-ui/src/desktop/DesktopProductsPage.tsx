@@ -49,7 +49,7 @@ function DesktopProductsPageContent(props: DesktopProductsPageProps) {
           class="pointer-events-none absolute -bottom-24 left-1/4 h-64 w-64 rounded-full bg-[#feaeff]/10 blur-3xl"
           aria-hidden="true"
         />
-        <div class="relative mx-auto max-w-7xl px-6 xl:px-8">
+        <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
           <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-stone-400">
             <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
               {t(COPY.categories.homeBreadcrumb)}
@@ -83,7 +83,7 @@ function DesktopProductsPageContent(props: DesktopProductsPageProps) {
         </div>
       </section>
 
-      <section class="mx-auto max-w-7xl px-6 py-14 xl:px-8">
+      <section class="mx-auto max-w-7xl px-2 sm:px-6 py-14 xl:px-8">
         <Show
           when={!hasError()}
           fallback={
@@ -227,7 +227,7 @@ export function DesktopProductsPage(props: DesktopProductsPageProps) {
     <div class="bg-[#eeeeee] text-[#111111]">
       <Suspense
         fallback={
-          <div class="mx-auto max-w-7xl px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
+          <div class="mx-auto max-w-7xl px-2 sm:px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
             {t(COPY.productsPage.loading)}
           </div>
         }

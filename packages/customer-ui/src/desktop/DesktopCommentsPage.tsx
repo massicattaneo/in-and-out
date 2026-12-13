@@ -276,7 +276,7 @@ function DesktopCommentsPageContent(props: DesktopCommentsPageProps) {
           aria-hidden="true"
         />
 
-        <div class="relative mx-auto max-w-5xl px-6 xl:px-8">
+        <div class="relative mx-auto max-w-5xl px-2 sm:px-6 xl:px-8">
           <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-stone-400">
             <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
               {t(COPY.categories.homeBreadcrumb)}
@@ -338,7 +338,7 @@ function DesktopCommentsPageContent(props: DesktopCommentsPageProps) {
       </section>
 
       {/* Reviews Grid */}
-      <section class="mx-auto max-w-5xl px-6 py-12 xl:px-8">
+      <section class="mx-auto max-w-5xl px-2 sm:px-6 py-12 xl:px-8">
         <Show
           when={!hasInitialError()}
           fallback={
@@ -452,7 +452,7 @@ export function DesktopCommentsPage(props: DesktopCommentsPageProps) {
   return (
     <Suspense
       fallback={
-        <section class="mx-auto max-w-5xl px-6 py-16 xl:px-8" aria-busy="true">
+        <section class="mx-auto max-w-5xl px-2 sm:px-6 py-16 xl:px-8" aria-busy="true">
           <div class="h-44 animate-pulse rounded-3xl bg-stone-200" />
         </section>
       }

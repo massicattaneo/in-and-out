@@ -168,7 +168,7 @@ export function DesktopCareersPage(props: DesktopCareersPageProps) {
           aria-hidden="true"
         />
 
-        <div class="relative mx-auto max-w-7xl px-6 xl:px-8">
+        <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
           <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-stone-400">
             <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
               {t(COPY.categories.homeBreadcrumb)}
@@ -190,10 +190,10 @@ export function DesktopCareersPage(props: DesktopCareersPageProps) {
       </section>
 
       {/* Main Content */}
-      <section class="mx-auto max-w-7xl px-6 py-12 xl:px-8">
-        <div class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+      <section class="mx-auto max-w-7xl px-2 sm:px-6 py-12 xl:px-8">
+        <div class="grid grid-cols-1 gap-3 sm:gap-8 lg:grid-cols-12 lg:items-start">
           {/* Left 5 cols: Studio Culture & Roles */}
-          <div class="space-y-6 lg:col-span-5">
+          <div class="space-y-3 sm:space-y-6 lg:col-span-5">
             <div class="rounded-3xl border border-black/8 bg-white p-6 shadow-xs md:p-7">
               <h2 class="font-display text-lg font-bold tracking-tight text-[#111111] uppercase">
                 {t(COPY.careers.whyHeading)}

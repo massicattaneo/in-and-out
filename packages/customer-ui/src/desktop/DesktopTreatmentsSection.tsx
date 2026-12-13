@@ -50,7 +50,7 @@ function DesktopTreatmentsSectionContent(props: DesktopTreatmentsSectionProps) {
       </div>
 
       {/* 4 Editorial Specialty Cards linking to the dedicated treatment catalog pages */}
-      <div class="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="mt-10 grid grid-cols-1 gap-3 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
         <For each={specialties()}>
           {(cat) => {
             const href = () => {
@@ -107,7 +107,7 @@ export function DesktopTreatmentsSection(props: DesktopTreatmentsSectionProps) {
   const { t } = useLocale();
   return (
     <section id="treatments" class="bg-white py-20">
-      <div class="mx-auto max-w-7xl px-6 xl:px-8">
+      <div class="mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
         <Suspense
           fallback={
             <div class="py-8 text-center text-sm text-[#7d7d7d]">{t(COPY.categories.loading)}</div>

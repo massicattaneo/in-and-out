@@ -167,7 +167,7 @@ function DesktopTreatmentDetailPageContent(props: DesktopTreatmentDetailPageProp
           class="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[#56ab29]/20 blur-3xl"
           aria-hidden="true"
         />
-        <div class="relative mx-auto max-w-7xl px-6 xl:px-8">
+        <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
           <nav
             aria-label="Breadcrumb"
             class="flex flex-wrap items-center gap-2 text-xs text-stone-400"
@@ -202,7 +202,7 @@ function DesktopTreatmentDetailPageContent(props: DesktopTreatmentDetailPageProp
         </div>
       </section>
 
-      <section class="mx-auto max-w-7xl px-6 py-12 xl:px-8">
+      <section class="mx-auto max-w-7xl px-2 sm:px-6 py-12 xl:px-8">
         <Show
           when={!hasError()}
           fallback={
@@ -262,7 +262,7 @@ function DesktopTreatmentDetailPageContent(props: DesktopTreatmentDetailPageProp
                 const backCategoryHref = () => getCategoryHref(current(), locale());
                 return (
                   <>
-                    <article class="grid grid-cols-1 gap-8 overflow-hidden rounded-3xl border border-black/8 bg-white p-6 shadow-xs md:p-10 lg:grid-cols-12">
+                    <article class="grid grid-cols-1 gap-3 sm:gap-8 overflow-hidden rounded-3xl border border-black/8 bg-white p-6 shadow-xs md:p-10 lg:grid-cols-12">
                       <div class="relative overflow-hidden rounded-2xl bg-[#111111] lg:col-span-5">
                         <img
                           src={resolveTreatmentImage(current())}
@@ -456,7 +456,7 @@ export function DesktopTreatmentDetailPage(props: DesktopTreatmentDetailPageProp
     <div class="bg-[#eeeeee] text-[#111111]">
       <Suspense
         fallback={
-          <div class="mx-auto max-w-7xl px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
+          <div class="mx-auto max-w-7xl px-2 sm:px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
             {t(COPY.categories.loading)}
           </div>
         }
