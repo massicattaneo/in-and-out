@@ -305,7 +305,7 @@ describe("EstadisticasPage", () => {
     expect(demandHeatmapQuery.mock.calls[1]?.[0]).toMatchObject({ workerIds: ["ana"] });
   });
 
-  it("renders services profitability and clients retention tabs", async () => {
+  it("renders services profitability tab", async () => {
     const { client } = createMockClient();
     const { screen, history } = renderWithRouter(client);
 
@@ -314,12 +314,6 @@ describe("EstadisticasPage", () => {
     await expect.element(screen.getByText("Aceite Cutículas")).toBeVisible();
     await expect.element(screen.getByText("Bono 5 Manicuras")).toBeVisible();
     expect(history.get()).toContain("tab=services");
-
-    await screen.getByRole("tab", { name: "Clientas y Fidelización" }).click();
-    await expect.element(screen.getByText("María López")).toBeVisible();
-    await expect.element(screen.getByText("Elena Torres")).toBeVisible();
-    await expect.element(screen.getByText("Hace 105 d")).toBeVisible();
-    expect(history.get()).toContain("tab=clients");
   });
 
   it("hydrates and syncs date range, center, and tab with URL query string and renders Ranking de Equipo", async () => {

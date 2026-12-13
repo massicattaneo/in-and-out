@@ -21,6 +21,7 @@ import { CalendarioPage } from "./pages/CalendarioPage";
 import { CentrosPage } from "./pages/CentrosPage";
 import { CierresPage } from "./pages/CierresPage";
 import { CitasRapidasPage } from "./pages/CitasRapidasPage";
+import { ClientesPage } from "./pages/ClientesPage";
 import { EmpleadosPage } from "./pages/EmpleadosPage";
 import { EquiposPage } from "./pages/EquiposPage";
 import { EstadisticasPage } from "./pages/EstadisticasPage";
@@ -143,6 +144,10 @@ export function AdminApp(props: AdminAppProps = {}) {
     {
       label: "Estadísticas",
       items: [{ href: "/estadisticas", label: "Estadísticas" }],
+    },
+    {
+      label: "Clientes",
+      items: [{ href: "/clientes", label: "Clientes" }],
     },
     {
       label: "Equipo",
@@ -913,6 +918,7 @@ export function AdminApp(props: AdminAppProps = {}) {
     />
   );
   const AjustesShell = () => <AjustesPage adminClient={adminClient()} />;
+  const ClientesShell = () => <ClientesPage adminClient={adminClient()} />;
   const SesionesShell = () => <SesionesPage adminClient={adminClient()} />;
 
   const renderRoutes = () => (
@@ -925,6 +931,7 @@ export function AdminApp(props: AdminAppProps = {}) {
       <Route path="/finanzas/gastos" component={FinanceExpensesBreakdownShell} />
       <Route path="/finanzas/beneficios" component={FinanceBenefitsShell} />
       <Route path="/estadisticas" component={EstadisticasShell} />
+      <Route path="/clientes" component={ClientesShell} />
       <Route path="/empleados" component={EmpleadosShell} />
       <Route path="/cierres" component={CierresShell} />
       <Route path="/calendario" component={CalendarioShell} />

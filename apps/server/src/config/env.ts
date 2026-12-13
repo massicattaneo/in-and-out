@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { FtpBackupConfig } from "../jobs/mongoFtpBackup.js";
+import type { BrevoConfig } from "../repositories/adminNewsletters.js";
 
 const evenNodeAppConfigSchema = z.object({
   mongo: z
@@ -74,6 +75,10 @@ export interface ServerEnv {
   sessionCleanupHour: number;
   sessionCleanupMinute: number;
   sessionCleanupRetentionDays: number;
+  newsletterCronHour: number;
+  newsletterCronMinute: number;
+  newsletterDailyLimit: number;
+  brevo?: BrevoConfig;
   ftpBackup?: FtpBackupConfig;
   emailInvoices: EmailInvoicesEnvConfig;
 }
@@ -216,6 +221,27 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     sessionCleanupRetentionDays: (() => {
       const parsed = Number(env.SESSION_CLEANUP_RETENTION_DAYS ?? "365");
       return Number.isInteger(parsed) && parsed >= 1 ? parsed : 365;
+    })(),
+    newsletterCronHour: (() => {
+      const parsed = Number(env.NEWSLETTER_CRON_HOUR ?? "8");
+      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 23 ? parsed : 8;
+    })(),
+    newsletterCronMinute: (() => {
+      const parsed = Number(env.NEWSLETTER_CRON_MINUTE ?? "0");
+      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 59 ? parsed : 0;
+    })(),
+    newsletterDailyLimit: (() => {
+      const parsed = Number(env.NEWSLETTER_DAILY_LIMIT ?? "285");
+      return Number.isInteger(parsed) && parsed >= 1 && parsed <= 10_000 ? parsed : 285;
+    })(),
+    brevo: (() => {
+      const apiKey = optionalEnv(env.BREVO_API_KEY);
+      if (!apiKey) return undefined;
+      return {
+        apiKey,
+        senderEmail: optionalEnv(env.BREVO_SENDER_EMAIL) ?? "no-reply@inandoutbelleza.es",
+        senderName: optionalEnv(env.BREVO_SENDER_NAME) ?? "In&Out Belleza",
+      };
     })(),
     ftpBackup: (() => {
       const host = optionalEnv(env.FTP_HOST);

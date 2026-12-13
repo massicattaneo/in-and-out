@@ -11,11 +11,16 @@ import { updateDailyClientStats } from "./jobs/clientStats.js";
 import { createDailyMadridScheduler } from "./jobs/dailyScheduler.js";
 import { runMongoFtpBackup } from "./jobs/mongoFtpBackup.js";
 import {
+  ensureNewsletterCampaignIndexes,
+  processNewsletterQueue,
+} from "./jobs/newsletterQueue.js";
+import {
   ensureSabadellReconciliationIndexes,
   reconcileSabadellPayments,
 } from "./jobs/sabadellReconciliation.js";
 import { cleanExpiredSessions, ensureSessionIndexes } from "./jobs/sessionCleanup.js";
 import { ensureWorktimeIndexes, syncCompletedWorkerHours } from "./jobs/workerHours.js";
+import { createNewsletterTokenService } from "./newsletter/tokens.js";
 import { createSabadellClient } from "./payments/sabadell.js";
 import { createOrderReceiptTokenService } from "./pdf/orderReceiptToken.js";
 import { ensureDesktopBookingsIndexes } from "./repositories/desktopBookings.js";
@@ -67,6 +72,9 @@ export async function createConfiguredServer(
   void ensureSessionIndexes(db).catch((error: unknown) => {
     console.warn("Failed to ensure session indexes:", error);
   });
+  void ensureNewsletterCampaignIndexes(db).catch((error: unknown) => {
+    console.warn("Failed to ensure newsletter campaign indexes:", error);
+  });
   const mailer = createAuthMailer({
     host: env.smtpHost,
     port: env.smtpPort,
@@ -107,6 +115,7 @@ export async function createConfiguredServer(
   });
 
   const orderReceiptTokens = createOrderReceiptTokenService(env.authSecret);
+  const newsletterTokens = createNewsletterTokenService(env.authSecret);
 
   const app = createApp({
     auth,
@@ -114,6 +123,7 @@ export async function createConfiguredServer(
     db,
     mailer,
     sabadell,
+    newsletterTokens,
     orderReceiptTokens,
     authSecret: env.authSecret,
     careersEmail: env.careersEmail,
@@ -128,6 +138,8 @@ export async function createConfiguredServer(
       blocklistIps: env.wafBlocklistIps,
     },
     emailInvoices: env.emailInvoices,
+    brevo: env.brevo,
+    newsletterDailyLimit: env.newsletterDailyLimit,
   });
 
   const schedulerLogger = getPinoLogger({ prettier: true });
@@ -208,6 +220,23 @@ export async function createConfiguredServer(
           cleanExpiredSessions({
             db,
             retentionDays: env.sessionCleanupRetentionDays,
+            logger: schedulerLogger,
+          }),
+      },
+      {
+        kind: "daily",
+        name: "newsletter-queue",
+        hour: env.newsletterCronHour,
+        minute: env.newsletterCronMinute,
+        run: () =>
+          processNewsletterQueue({
+            db,
+            mailer,
+            brevo: env.brevo,
+            newsletterTokens,
+            webOrigin: env.webOrigin,
+            apiOrigin: env.authBaseUrl,
+            dailyLimit: env.newsletterDailyLimit,
             logger: schedulerLogger,
           }),
       },

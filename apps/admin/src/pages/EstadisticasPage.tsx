@@ -6,7 +6,6 @@ import type {
 } from "@in-and-out/domain";
 import { useSearchParams } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
-import { ClientsRetentionTab } from "../components/estadisticas/ClientsRetentionTab";
 import { DemandHeatmapTab } from "../components/estadisticas/DemandHeatmapTab";
 import { OverviewTrendTab } from "../components/estadisticas/OverviewTrendTab";
 import { ServicesCatalogTab } from "../components/estadisticas/ServicesCatalogTab";
@@ -20,7 +19,7 @@ interface EstadisticasPageProps {
   adminClient: AdminApiClient;
 }
 
-type EstadisticasTab = "overview" | "team" | "heatmap" | "services" | "clients";
+type EstadisticasTab = "overview" | "team" | "heatmap" | "services";
 
 const PRESETS: Array<{ id: StatsPeriodPreset; label: string }> = [
   { id: "thisMonth", label: "Este mes" },
@@ -36,7 +35,6 @@ const TABS: Array<{ id: EstadisticasTab; label: string }> = [
   { id: "team", label: "Ranking de Equipo" },
   { id: "heatmap", label: "Mapa de Demanda" },
   { id: "services", label: "Servicios y Catálogo" },
-  { id: "clients", label: "Clientas y Fidelización" },
 ];
 
 const VALID_PRESETS = new Set<StatsPeriodPreset>([
@@ -47,7 +45,7 @@ const VALID_PRESETS = new Set<StatsPeriodPreset>([
   "thisYear",
   "lastYear",
 ]);
-const VALID_TABS = new Set<EstadisticasTab>(["overview", "team", "heatmap", "services", "clients"]);
+const VALID_TABS = new Set<EstadisticasTab>(["overview", "team", "heatmap", "services"]);
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function readStringParam(value: string | string[] | undefined): string {
@@ -374,10 +372,6 @@ export function EstadisticasPage(props: EstadisticasPageProps) {
 
                   <Show when={activeTab() === "services"}>
                     <ServicesCatalogTab data={data()} />
-                  </Show>
-
-                  <Show when={activeTab() === "clients"}>
-                    <ClientsRetentionTab data={data()} />
                   </Show>
                 </div>
               )}

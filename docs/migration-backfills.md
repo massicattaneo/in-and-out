@@ -109,6 +109,7 @@ Al primo avvio del nuovo server (`createConfiguredServer` in [bootstrap.ts](file
 - [ ] `worktime` unique index `worktime_worker_from_to` (`ensureWorktimeIndexes`)
 - [ ] `orders` compound index `orders_sabadell_reconcile` (`ensureSabadellReconciliationIndexes`)
 - [ ] `desktop_sessions` & `desktop_otp_challenges` indexes (`ensureSessionIndexes`)
+- [ ] `newsletter_campaigns` queue index (`ensureNewsletterCampaignIndexes`)
 - [ ] Verifica avvio scheduler cron (`CRON_ENABLED=true` in produzione):
   - `booking-reminders` (18:00 `Europe/Madrid`)
   - `worker-hours` (ogni 30 min + sync istantaneo app Worker)
@@ -116,6 +117,7 @@ Al primo avvio del nuovo server (`createConfiguredServer` in [bootstrap.ts](file
   - `client-stats` (22:00 `Europe/Madrid`)
   - `mongo-ftp-backup` (02:00 `Europe/Madrid`, richiede `FTP_HOST`/`FTP_USER`/`FTP_PASS`)
   - `session-cleanup` (03:00 `Europe/Madrid`, retention default 365 giorni)
+  - `newsletter-queue` (08:00 `Europe/Madrid`, Brevo API se `BREVO_API_KEY` è configurata, altrimenti fallback SMTP, default 285/giorno)
 
 ---
 

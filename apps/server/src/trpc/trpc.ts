@@ -22,6 +22,7 @@ import type { NewsletterTokenService } from "../newsletter/tokens.js";
 import type { BillTokenService } from "../pdf/billToken.js";
 import type { OrderReceiptTokenService } from "../pdf/orderReceiptToken.js";
 import type { SabadellClient } from "../payments/sabadell.js";
+import type { BrevoConfig } from "../repositories/adminNewsletters.js";
 import { resolveAuthenticatedCustomer } from "../repositories/customerAccount.js";
 import { resolveActiveDesktopSessionUser } from "../repositories/desktopAuth.js";
 
@@ -43,6 +44,8 @@ export interface TrpcContext {
   webOrigin?: string;
   apiOrigin?: string;
   emailInvoices?: EmailInvoicesEnvConfig;
+  brevo?: BrevoConfig;
+  newsletterDailyLimit?: number;
   requestId: string;
   logger: ReturnType<typeof pino>;
 }

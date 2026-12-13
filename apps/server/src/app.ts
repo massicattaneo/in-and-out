@@ -11,6 +11,7 @@ import {
 } from "./auth/desktopSessionToken.js";
 import type { AuthMailer } from "./auth/mailer.js";
 import type { EmailInvoicesEnvConfig } from "./config/env.js";
+import type { BrevoConfig } from "./repositories/adminNewsletters.js";
 import type { SabadellClient } from "./payments/sabadell.js";
 import { createNewsletterTokenService, type NewsletterTokenService } from "./newsletter/tokens.js";
 import { createBillTokenService, type BillTokenService } from "./pdf/billToken.js";
@@ -56,6 +57,8 @@ export interface CreateAppOptions {
   apiOrigin?: string;
   waf?: Partial<WafConfig>;
   emailInvoices?: EmailInvoicesEnvConfig;
+  brevo?: BrevoConfig;
+  newsletterDailyLimit?: number;
 }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -235,6 +238,8 @@ export function createApp(options: CreateAppOptions = {}) {
       webOrigin,
       apiOrigin: options.apiOrigin,
       emailInvoices: options.emailInvoices,
+      brevo: options.brevo,
+      newsletterDailyLimit: options.newsletterDailyLimit,
       logger,
       requestId: randomUUID(),
     };
