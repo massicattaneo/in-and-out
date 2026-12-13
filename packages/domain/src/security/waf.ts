@@ -1,5 +1,15 @@
 export type WafBucket = "auth" | "checkout" | "pdf" | "trpc" | "api" | "web" | "static";
 
+export type WafTrustProxyMode = "cloudflare" | "single-proxy" | "none";
+
+export function parseWafTrustProxyMode(value: string | undefined): WafTrustProxyMode {
+  const normalized = value?.trim().toLowerCase();
+  if (normalized === "cloudflare" || normalized === "none" || normalized === "single-proxy") {
+    return normalized;
+  }
+  return "single-proxy";
+}
+
 export interface RateLimitRule {
   id: string;
   /** Short burst limit to stop rapid back-to-back calls. */
@@ -12,6 +22,8 @@ export interface RateLimitRule {
 
 export interface WafConfig {
   enabled: boolean;
+  /** Controls which proxy headers are trusted when resolving client IPs. */
+  trustProxy: WafTrustProxyMode;
   allowlistIps: string[];
   blocklistIps: string[];
   maxUrlLength: number;
@@ -53,9 +65,9 @@ export interface WafVerdict {
 export const DEFAULT_WAF_RULES: Record<WafBucket, RateLimitRule> = {
   auth: {
     id: "rate-auth",
-    burstMax: 5,
+    burstMax: 15,
     burstWindowMs: 10_000,
-    sustainedMax: 15,
+    sustainedMax: 45,
     sustainedWindowMs: 60_000,
   },
   checkout: {
@@ -74,9 +86,9 @@ export const DEFAULT_WAF_RULES: Record<WafBucket, RateLimitRule> = {
   },
   trpc: {
     id: "rate-trpc",
-    burstMax: 30,
+    burstMax: 45,
     burstWindowMs: 10_000,
-    sustainedMax: 120,
+    sustainedMax: 180,
     sustainedWindowMs: 60_000,
   },
   api: {
@@ -88,22 +100,23 @@ export const DEFAULT_WAF_RULES: Record<WafBucket, RateLimitRule> = {
   },
   web: {
     id: "rate-web",
-    burstMax: 35,
+    burstMax: 40,
     burstWindowMs: 10_000,
-    sustainedMax: 120,
+    sustainedMax: 150,
     sustainedWindowMs: 60_000,
   },
   static: {
     id: "rate-static",
-    burstMax: 120,
+    burstMax: 150,
     burstWindowMs: 10_000,
-    sustainedMax: 400,
+    sustainedMax: 500,
     sustainedWindowMs: 60_000,
   },
 };
 
 export const DEFAULT_WAF_CONFIG: WafConfig = {
   enabled: true,
+  trustProxy: "single-proxy",
   allowlistIps: [],
   blocklistIps: [],
   maxUrlLength: 2048,
@@ -111,7 +124,7 @@ export const DEFAULT_WAF_CONFIG: WafConfig = {
   maxJsonDepth: 12,
   maxBodyBytes: 256 * 1024,
   maxUploadBytes: 6 * 1024 * 1024,
-  strikeThreshold: 4,
+  strikeThreshold: 6,
   strikeWindowMs: 5 * 60_000,
   banDurationMs: 15 * 60_000,
   maxTrackedKeys: 10_000,
@@ -143,7 +156,7 @@ const MALICIOUS_PATH_PATTERNS: readonly RegExp[] = [
 
 const SUSPICIOUS_QUERY_PATTERNS: readonly RegExp[] = [
   /\0|%00/i,
-  /<\s*script\b|javascript\s*:|on(error|load|mouseover|focus)\s*=/i,
+  /<\s*(script|iframe|object|embed|svg)\b|(javascript|vbscript)\s*:|data\s*:\s*text\/html|\bon[a-z]{2,20}\s*=/i,
   /\bunion\s+(all\s+)?select\b|\b(sleep|benchmark)\s*\(/i,
   /(^|[&?])[^=&]*\[(\$where|\$ne|\$gt|\$gte|\$lt|\$lte|\$regex|\$expr|\$function|\$in|\$nin)\]/i,
   /(^|[&?])(\$where|\$expr|\$function)=/i,
@@ -161,11 +174,16 @@ export function normalizeIp(rawIp: string): string {
   return trimmed;
 }
 
-/** Resolves the client IP address from common reverse-proxy headers. */
+/** Resolves the client IP address from reverse-proxy headers according to the configured trust mode. */
 export function extractClientIp(
   headers: Headers | Readonly<Record<string, string | undefined>>,
   fallbackIp = "unknown",
+  trustProxy: WafTrustProxyMode = "single-proxy",
 ): string {
+  if (trustProxy === "none") {
+    return normalizeIp(fallbackIp);
+  }
+
   const getHeader = (name: string): string | undefined => {
     if (headers instanceof Headers) {
       return headers.get(name) ?? undefined;
@@ -177,16 +195,24 @@ export function extractClientIp(
     return undefined;
   };
 
-  const cfIp = getHeader("cf-connecting-ip");
-  if (cfIp?.trim()) return normalizeIp(cfIp);
+  if (trustProxy === "cloudflare") {
+    const cfIp = getHeader("cf-connecting-ip");
+    if (cfIp?.trim()) return normalizeIp(cfIp);
+  }
 
   const realIp = getHeader("x-real-ip");
   if (realIp?.trim()) return normalizeIp(realIp);
 
   const forwardedFor = getHeader("x-forwarded-for");
   if (forwardedFor?.trim()) {
-    const first = forwardedFor.split(",")[0];
-    if (first?.trim()) return normalizeIp(first);
+    const hops = forwardedFor
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+    // In single-proxy deployments (e.g. EvenNode / Nginx), the proxy appends the real client IP at the end;
+    // reading the rightmost hop prevents clients from spoofing the leftmost entry.
+    const selected = hops[hops.length - 1];
+    if (selected) return normalizeIp(selected);
   }
 
   return normalizeIp(fallbackIp);
@@ -280,7 +306,12 @@ export function inspectWafRequest(
   let decodedPath: string;
   let decodedQuery: string;
   try {
-    decodedPath = decodeURIComponent(input.path);
+    const pass1 = decodeURIComponent(input.path);
+    try {
+      decodedPath = pass1.includes("%") ? decodeURIComponent(pass1) : pass1;
+    } catch {
+      decodedPath = pass1;
+    }
   } catch {
     return {
       blocked: true,
@@ -290,7 +321,17 @@ export function inspectWafRequest(
     };
   }
   try {
-    decodedQuery = query ? decodeURIComponent(query) : "";
+    if (query) {
+      const normalizedQuery = query.replace(/\+/g, " ");
+      const pass1 = decodeURIComponent(normalizedQuery);
+      try {
+        decodedQuery = pass1.includes("%") ? decodeURIComponent(pass1) : pass1;
+      } catch {
+        decodedQuery = pass1;
+      }
+    } else {
+      decodedQuery = "";
+    }
   } catch {
     return {
       blocked: true,
@@ -355,14 +396,29 @@ export function inspectWafRequest(
 /** Resolves which rate-limit bucket applies to an incoming request path. */
 export function resolveWafBucket(path: string): WafBucket {
   if (path.startsWith("/api/auth")) return "auth";
+  if (path === "/api/sabadell/notify") return "api";
   if (path.startsWith("/api/sabadell")) return "checkout";
-  if (path.startsWith("/api/gift-pdf") || path.startsWith("/api/careers/apply")) return "pdf";
+  if (
+    path.startsWith("/api/gift-pdf") ||
+    path.startsWith("/api/order-pdf") ||
+    path.startsWith("/api/pdf/") ||
+    path.startsWith("/api/bills/cash/") ||
+    path.startsWith("/api/careers/apply") ||
+    path.startsWith("/api/admin/finance/bills-pdf") ||
+    path.startsWith("/api/admin/finance/annual-report-pdf") ||
+    path.startsWith("/api/admin/worker-hour-book")
+  ) {
+    return "pdf";
+  }
   if (path.startsWith("/trpc")) return "trpc";
   if (path.startsWith("/api/")) return "api";
   if (
     path.startsWith("/assets/") ||
     path.startsWith("/public-fonts/") ||
-    path.startsWith("/icons/")
+    path.startsWith("/icons/") ||
+    path.startsWith("/google/drive/") ||
+    path.startsWith("/uploads/") ||
+    path.startsWith("/wp-uploads/")
   ) {
     return "static";
   }
@@ -403,6 +459,18 @@ export function createWafEngine(overrides: Partial<WafConfig> = {}) {
     }
   }
 
+  function pruneStrikeEntries(nowMs: number) {
+    if (strikes.size <= config.maxTrackedKeys) return;
+    // Evict expired strike entries first so active bans are not evicted by floods.
+    for (const [key, entry] of strikes.entries()) {
+      if (strikes.size <= config.maxTrackedKeys) return;
+      if (entry.bannedUntil <= nowMs) {
+        strikes.delete(key);
+      }
+    }
+    pruneOldMapEntries(strikes);
+  }
+
   function recordStrike(ip: string, nowMs: number): StrikeEntry {
     const existing = strikes.get(ip) ?? { timestamps: [], bannedUntil: 0 };
     const cutoff = nowMs - config.strikeWindowMs;
@@ -413,7 +481,7 @@ export function createWafEngine(overrides: Partial<WafConfig> = {}) {
     }
     strikes.delete(ip);
     strikes.set(ip, existing);
-    pruneOldMapEntries(strikes);
+    pruneStrikeEntries(nowMs);
     return existing;
   }
 
@@ -483,7 +551,12 @@ export function createWafEngine(overrides: Partial<WafConfig> = {}) {
     config,
     /** Evaluates static blocklist, temporary ban, request signatures, and tiered rate limits. */
     evaluate(
-      input: WafInspectionInput & { ip: string; bucket?: WafBucket; nowMs?: number },
+      input: WafInspectionInput & {
+        ip: string;
+        bucket?: WafBucket;
+        nowMs?: number;
+        skipRateLimit?: boolean;
+      },
     ): WafVerdict {
       if (!config.enabled) {
         return { blocked: false, status: 200 };
@@ -503,7 +576,7 @@ export function createWafEngine(overrides: Partial<WafConfig> = {}) {
 
       const isAllowlisted = allowlist.has(ip);
 
-      if (!isAllowlisted) {
+      if (!isAllowlisted && !input.skipRateLimit) {
         const strike = strikes.get(ip);
         if (strike && strike.bannedUntil > nowMs) {
           const retryAfterSeconds = Math.max(1, Math.ceil((strike.bannedUntil - nowMs) / 1000));
@@ -530,7 +603,7 @@ export function createWafEngine(overrides: Partial<WafConfig> = {}) {
         return inspection;
       }
 
-      if (isAllowlisted) {
+      if (isAllowlisted || input.skipRateLimit) {
         return { blocked: false, status: 200 };
       }
 

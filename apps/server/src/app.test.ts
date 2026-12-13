@@ -740,6 +740,29 @@ describe("server app", () => {
       body: JSON.stringify({ orderId: { $ne: "" }, index: 0 }),
     });
     expect(nosqlRes.status).toBe(403);
+
+    // Admin upload routes allow payloads > 256 KB (reaches auth check 401 instead of WAF 413)
+    const oversizedForJson = "a".repeat(300 * 1024);
+    const adminUploadRes = await app.request("/api/admin/media/upload", {
+      method: "POST",
+      headers: {
+        "content-type": "multipart/form-data; boundary=---test",
+        "x-forwarded-for": "198.51.100.22",
+      },
+      body: oversizedForJson,
+    });
+    expect(adminUploadRes.status).toBe(401);
+
+    // Non-upload routes still block payloads > 256 KB with 413
+    const normalOversizedRes = await app.request("/trpc/gifts.byId", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-forwarded-for": "198.51.100.23",
+      },
+      body: JSON.stringify({ orderId: oversizedForJson }),
+    });
+    expect(normalOversizedRes.status).toBe(413);
   });
 
   it("reports unauthenticated auth.me and blocks protected account routes when signed out", async () => {

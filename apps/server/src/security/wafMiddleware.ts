@@ -18,6 +18,24 @@ export interface RegisterWafMiddlewareOptions {
   skipRateLimitPaths?: readonly string[];
 }
 
+const UPLOAD_BODY_LIMITS_MB: Readonly<Record<string, number>> = {
+  "/api/careers/apply": 6,
+  "/api/admin/media/upload": 6,
+  "/api/admin/workers/photo": 6,
+  "/api/admin/gallery/upload": 12,
+  "/api/admin/finance/supplier-invoices/upload": 25,
+  "/api/admin/finance/bbva-upload": 50,
+  "/api/admin/worker-documents/preview": 50,
+  "/api/admin/worker-documents/send": 50,
+};
+
+function getSocketRemoteAddress(env: unknown): string | undefined {
+  if (!env || typeof env !== "object") return undefined;
+  const incoming = (env as { incoming?: { socket?: { remoteAddress?: unknown } } }).incoming;
+  const addr = incoming?.socket?.remoteAddress;
+  return typeof addr === "string" && addr.trim() ? addr : undefined;
+}
+
 /** Registers security headers, payload size bounds, signature inspection, and burst/sustained rate limiting. */
 export function registerWafMiddleware(app: Hono, options: RegisterWafMiddlewareOptions) {
   const engine = createWafEngine(options.wafConfig);
@@ -26,8 +44,12 @@ export function registerWafMiddleware(app: Hono, options: RegisterWafMiddlewareO
     engine.config.maxUploadBytes ??
     DEFAULT_WAF_CONFIG.maxUploadBytes ??
     MAX_CAREERS_UPLOAD_REQUEST_BYTES;
-  const isCareersUploadPath = (path: string, method: string) =>
-    path === "/api/careers/apply" && method.toUpperCase() === "POST";
+  const resolveMaxBodyBytes = (path: string, method: string): number => {
+    if (method.toUpperCase() !== "POST") return maxBodyBytes;
+    if (path === "/api/careers/apply") return maxUploadBytes;
+    const mb = UPLOAD_BODY_LIMITS_MB[path];
+    return mb !== undefined ? mb * 1024 * 1024 : maxBodyBytes;
+  };
   const skipRatePaths = new Set(options.skipRateLimitPaths ?? ["/health"]);
   const allowedFrameAncestors = ["'self'", ...options.corsOrigins].join(" ");
 
@@ -49,11 +71,14 @@ export function registerWafMiddleware(app: Hono, options: RegisterWafMiddlewareO
       c.req.path.startsWith("/wp-uploads/") ||
       c.req.path.startsWith("/api/qr-code/");
     c.header("Cross-Origin-Resource-Policy", isCrossOriginMedia ? "cross-origin" : "same-origin");
-    if (
+    const isEmbeddablePdf =
       c.req.path.startsWith("/api/gift-pdf") ||
       c.req.path.startsWith("/api/order-pdf") ||
-      c.req.path.startsWith("/api/pdf/")
-    ) {
+      c.req.path.startsWith("/api/pdf/") ||
+      c.req.path.startsWith("/api/bills/cash/") ||
+      (c.req.path.startsWith("/api/admin/finance/supplier-invoices/") &&
+        c.req.path.endsWith("/pdf"));
+    if (isEmbeddablePdf) {
       c.header("Content-Security-Policy", `frame-ancestors ${allowedFrameAncestors}`);
     } else {
       c.header("X-Frame-Options", "DENY");
@@ -62,7 +87,11 @@ export function registerWafMiddleware(app: Hono, options: RegisterWafMiddlewareO
   });
 
   const handleBodyLimitError = (c: Parameters<Parameters<Hono["use"]>[1]>[0]) => {
-    const ip = extractClientIp(c.req.raw.headers);
+    const ip = extractClientIp(
+      c.req.raw.headers,
+      getSocketRemoteAddress(c.env),
+      engine.config.trustProxy,
+    );
     options.logger.warn(
       { ip, path: c.req.path, method: c.req.method, status: 413, ruleId: "payload-too-large" },
       "WAF blocked oversized payload",
@@ -70,23 +99,20 @@ export function registerWafMiddleware(app: Hono, options: RegisterWafMiddlewareO
     return c.json({ error: "Payload too large", ruleId: "payload-too-large" }, 413);
   };
 
-  app.use(
-    "/api/careers/apply",
-    bodyLimit({ maxSize: maxUploadBytes, onError: handleBodyLimitError }),
-  );
-
   app.use("*", async (c, next) => {
-    if (isCareersUploadPath(c.req.path, c.req.method)) {
-      await next();
-      return;
-    }
-    return bodyLimit({ maxSize: maxBodyBytes, onError: handleBodyLimitError })(c, next);
+    const effectiveLimit = resolveMaxBodyBytes(c.req.path, c.req.method);
+    return bodyLimit({ maxSize: effectiveLimit, onError: handleBodyLimitError })(c, next);
   });
 
   app.use("*", async (c, next) => {
     const reqUrl = new URL(c.req.url);
-    const ip = extractClientIp(c.req.raw.headers);
+    const ip = extractClientIp(
+      c.req.raw.headers,
+      getSocketRemoteAddress(c.env),
+      engine.config.trustProxy,
+    );
     const method = c.req.method.toUpperCase();
+    const effectiveMaxBodyBytes = resolveMaxBodyBytes(reqUrl.pathname, method);
     const contentLengthHeader = c.req.header("content-length");
     const contentLength =
       contentLengthHeader !== undefined && Number.isFinite(Number(contentLengthHeader))
@@ -101,7 +127,7 @@ export function registerWafMiddleware(app: Hono, options: RegisterWafMiddlewareO
     ) {
       try {
         const rawText = await c.req.raw.clone().text();
-        if (Buffer.byteLength(rawText, "utf8") > maxBodyBytes) {
+        if (Buffer.byteLength(rawText, "utf8") > effectiveMaxBodyBytes) {
           options.logger.warn(
             { ip, path: c.req.path, method, status: 413, ruleId: "payload-too-large" },
             "WAF blocked oversized JSON body",
@@ -122,22 +148,18 @@ export function registerWafMiddleware(app: Hono, options: RegisterWafMiddlewareO
 
     const isHealthSkip = skipRatePaths.has(c.req.path);
     const verdict = engine.evaluate({
-      ip: isHealthSkip ? "__health_skip__" : ip,
+      ip,
       method,
       path: reqUrl.pathname,
       queryString: reqUrl.search ? reqUrl.search.slice(1) : "",
       userAgent: c.req.header("user-agent"),
       contentLength,
-      ...(isCareersUploadPath(reqUrl.pathname, method)
-        ? { maxBodyBytesOverride: maxUploadBytes }
+      ...(effectiveMaxBodyBytes !== maxBodyBytes
+        ? { maxBodyBytesOverride: effectiveMaxBodyBytes }
         : {}),
       body: parsedBody,
+      skipRateLimit: isHealthSkip,
     });
-
-    if (isHealthSkip && verdict.blocked && verdict.status === 429) {
-      await next();
-      return;
-    }
 
     if (verdict.rateLimit) {
       c.header("X-RateLimit-Limit", String(verdict.rateLimit.limit));

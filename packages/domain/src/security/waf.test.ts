@@ -3,25 +3,49 @@ import {
   createWafEngine,
   extractClientIp,
   inspectWafRequest,
+  parseWafTrustProxyMode,
   resolveWafBucket,
 } from "./waf.js";
 
 describe("WAF security engine", () => {
-  it("extracts and normalizes client IP from proxy headers", () => {
+  it("extracts and normalizes client IP according to trustProxy mode", () => {
+    // Default single-proxy mode ignores spoofed cf-connecting-ip and uses rightmost x-forwarded-for hop
     expect(
       extractClientIp({
         "cf-connecting-ip": "203.0.113.10",
-        "x-forwarded-for": "198.51.100.1",
+        "x-forwarded-for": "1.2.3.4, 198.51.100.1",
       }),
+    ).toBe("198.51.100.1");
+
+    // Cloudflare mode trusts cf-connecting-ip
+    expect(
+      extractClientIp(
+        {
+          "cf-connecting-ip": "203.0.113.10",
+          "x-forwarded-for": "198.51.100.1",
+        },
+        "unknown",
+        "cloudflare",
+      ),
     ).toBe("203.0.113.10");
 
+    // None mode ignores all proxy headers and uses socket fallback IP
     expect(
-      extractClientIp({
-        "x-forwarded-for": "::ffff:192.0.2.44, 10.0.0.1",
-      }),
+      extractClientIp(
+        {
+          "cf-connecting-ip": "203.0.113.10",
+          "x-real-ip": "198.51.100.7",
+          "x-forwarded-for": "198.51.100.1",
+        },
+        "::ffff:192.0.2.44",
+        "none",
+      ),
     ).toBe("192.0.2.44");
 
     expect(extractClientIp(new Headers({ "x-real-ip": "198.51.100.7" }))).toBe("198.51.100.7");
+    expect(parseWafTrustProxyMode("cloudflare")).toBe("cloudflare");
+    expect(parseWafTrustProxyMode("none")).toBe("none");
+    expect(parseWafTrustProxyMode("invalid")).toBe("single-proxy");
   });
 
   it("blocks vulnerability scanner paths, traversal, XSS, SQLi, and NoSQL query probes", () => {
@@ -73,10 +97,31 @@ describe("WAF security engine", () => {
       inspectWafRequest({
         method: "GET",
         path: "/api/gift-pdf/preview",
-        queryString: "name=Lucia&credit=80&lang=es",
+        queryString: "name=Lucia&credit=80&lang=es&discount=20%25",
         userAgent: "Mozilla/5.0",
       }),
     ).toEqual({ blocked: false, status: 200 });
+
+    // Double-encoded path traversal and + encoded SQLi / expanded XSS handlers
+    expect(
+      inspectWafRequest({ method: "GET", path: "/es/%252e%252e%252fetc/passwd" }),
+    ).toMatchObject({ blocked: true, status: 403, ruleId: "path-probe" });
+
+    expect(
+      inspectWafRequest({
+        method: "GET",
+        path: "/trpc/treatments.list",
+        queryString: "q=1+union+select+1,2",
+      }),
+    ).toMatchObject({ blocked: true, status: 403, ruleId: "query-injection" });
+
+    expect(
+      inspectWafRequest({
+        method: "GET",
+        path: "/es",
+        queryString: "q=x+onclick=alert(1)",
+      }),
+    ).toMatchObject({ blocked: true, status: 403, ruleId: "query-injection" });
   });
 
   it("blocks NoSQL operator keys, prototype pollution, scanner User-Agents, and bad methods", () => {
@@ -196,9 +241,36 @@ describe("WAF security engine", () => {
 
     expect(resolveWafBucket("/api/auth/sign-in")).toBe("auth");
     expect(resolveWafBucket("/api/sabadell/checkout")).toBe("checkout");
+    expect(resolveWafBucket("/api/sabadell/notify")).toBe("api");
     expect(resolveWafBucket("/api/gift-pdf/preview")).toBe("pdf");
+    expect(resolveWafBucket("/api/order-pdf/ord_123")).toBe("pdf");
+    expect(resolveWafBucket("/api/bills/cash/c1/2026-01-01")).toBe("pdf");
+    expect(resolveWafBucket("/api/admin/finance/annual-report-pdf")).toBe("pdf");
     expect(resolveWafBucket("/trpc/treatments.list")).toBe("trpc");
+    expect(resolveWafBucket("/trpc-admin/finance.list")).toBe("trpc");
     expect(resolveWafBucket("/assets/images/manzana.png")).toBe("static");
+    expect(resolveWafBucket("/google/drive/file123")).toBe("static");
+    expect(resolveWafBucket("/uploads/photo.jpg")).toBe("static");
+    expect(resolveWafBucket("/wp-uploads/2024/img.webp")).toBe("static");
     expect(resolveWafBucket("/es/regala")).toBe("web");
+
+    // skipRateLimit still enforces blocklist and signature inspection
+    expect(
+      waf.evaluate({
+        ip: "203.0.113.66",
+        method: "GET",
+        path: "/health",
+        skipRateLimit: true,
+      }),
+    ).toMatchObject({ blocked: true, status: 403, ruleId: "ip-blocklist" });
+
+    expect(
+      waf.evaluate({
+        ip: "198.51.100.50",
+        method: "GET",
+        path: "/health",
+        skipRateLimit: true,
+      }),
+    ).toEqual({ blocked: false, status: 200 });
   });
 });

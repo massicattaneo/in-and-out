@@ -143,6 +143,7 @@ export async function createConfiguredServer(
     apiOrigin: env.authBaseUrl,
     waf: {
       enabled: env.wafEnabled,
+      trustProxy: env.wafTrustProxy,
       allowlistIps: env.wafAllowlistIps,
       blocklistIps: env.wafBlocklistIps,
     },

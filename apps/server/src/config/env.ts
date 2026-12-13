@@ -1,3 +1,4 @@
+import { parseWafTrustProxyMode, type WafTrustProxyMode } from "@in-and-out/domain";
 import { z } from "zod";
 import type { FtpBackupConfig } from "../jobs/mongoFtpBackup.js";
 import type { BrevoConfig } from "../repositories/adminNewsletters.js";
@@ -62,6 +63,7 @@ export interface ServerEnv {
   sabadellTestMode: boolean;
   sabadellForceNonSecure: boolean;
   wafEnabled: boolean;
+  wafTrustProxy: WafTrustProxyMode;
   wafAllowlistIps: string[];
   wafBlocklistIps: string[];
   cronEnabled: boolean;
@@ -174,6 +176,7 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     sabadellTestMode: env.SABADELL_TEST_MODE === "true" || env.NODE_ENV !== "production",
     sabadellForceNonSecure: env.SABADELL_FORCE_NON_SECURE === "true",
     wafEnabled: env.WAF_ENABLED !== "false",
+    wafTrustProxy: parseWafTrustProxyMode(env.WAF_TRUST_PROXY),
     wafAllowlistIps: parseCsvList(env.WAF_ALLOWLIST_IPS),
     wafBlocklistIps: parseCsvList(env.WAF_BLOCKLIST_IPS),
     cronEnabled:
