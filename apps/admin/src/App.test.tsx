@@ -304,6 +304,7 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
       photo: "",
       breakTimeDuration: 0.5,
       autoAcceptHours: false,
+      accessBlocked: false,
       isWaitingList: false,
       deleted: false,
       treatments: [{ id: "TRT-1", duration: 30 }],

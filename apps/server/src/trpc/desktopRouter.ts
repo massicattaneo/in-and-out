@@ -28,6 +28,7 @@ import {
   desktopConvertOnlineGiftInputSchema,
   desktopMarkOrderProductsSentInputSchema,
   desktopOrderCartItemActionInputSchema,
+  extractClientIp,
   desktopOrderGiftToClientInputSchema,
   desktopOrderTreatmentActionInputSchema,
   desktopPreviewCommunicationInputSchema,
@@ -218,6 +219,8 @@ export const desktopRouter = router({
                   ctx.desktopSessionTokens ?? createDesktopSessionTokenService(ctx.authSecret),
                 webmasterEmail: ctx.webmasterEmail,
                 otpSecret: ctx.authSecret,
+                ip: extractClientIp(ctx.headers, ""),
+                userAgent: ctx.headers.get("user-agent") ?? undefined,
               }),
           })
           .run()

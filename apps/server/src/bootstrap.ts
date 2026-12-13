@@ -14,6 +14,7 @@ import {
   ensureSabadellReconciliationIndexes,
   reconcileSabadellPayments,
 } from "./jobs/sabadellReconciliation.js";
+import { cleanExpiredSessions, ensureSessionIndexes } from "./jobs/sessionCleanup.js";
 import { ensureWorktimeIndexes, syncCompletedWorkerHours } from "./jobs/workerHours.js";
 import { createSabadellClient } from "./payments/sabadell.js";
 import { createOrderReceiptTokenService } from "./pdf/orderReceiptToken.js";
@@ -62,6 +63,9 @@ export async function createConfiguredServer(
   });
   void ensureSabadellReconciliationIndexes(db).catch((error: unknown) => {
     console.warn("Failed to ensure orders reconciliation indexes:", error);
+  });
+  void ensureSessionIndexes(db).catch((error: unknown) => {
+    console.warn("Failed to ensure session indexes:", error);
   });
   const mailer = createAuthMailer({
     host: env.smtpHost,
@@ -192,6 +196,18 @@ export async function createConfiguredServer(
             ftp: env.ftpBackup,
             mailer,
             webmasterEmail: env.webmasterEmail,
+            logger: schedulerLogger,
+          }),
+      },
+      {
+        kind: "daily",
+        name: "session-cleanup",
+        hour: env.sessionCleanupHour,
+        minute: env.sessionCleanupMinute,
+        run: () =>
+          cleanExpiredSessions({
+            db,
+            retentionDays: env.sessionCleanupRetentionDays,
             logger: schedulerLogger,
           }),
       },

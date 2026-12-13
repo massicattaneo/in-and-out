@@ -21,6 +21,7 @@ interface WorkerFormState {
   photo: string;
   breakTimeDuration: number;
   autoAcceptHours: boolean;
+  accessBlocked: boolean;
   isWaitingList: boolean;
   deleted: boolean;
   treatments: Array<{ id: string; duration: number }>;
@@ -47,6 +48,7 @@ function createEmptyForm(): WorkerFormState {
     photo: "",
     breakTimeDuration: 0.5,
     autoAcceptHours: false,
+    accessBlocked: false,
     isWaitingList: false,
     deleted: false,
     treatments: [],
@@ -63,6 +65,7 @@ function workerToForm(worker: AdminWorkerDetail): WorkerFormState {
     photo: worker.photo,
     breakTimeDuration: worker.breakTimeDuration,
     autoAcceptHours: worker.autoAcceptHours,
+    accessBlocked: worker.accessBlocked,
     isWaitingList: worker.isWaitingList,
     deleted: worker.deleted,
     treatments: worker.treatments.map((t) => ({ id: t.id, duration: t.duration })),
@@ -289,6 +292,7 @@ export function WorkersTab(props: WorkersTabProps) {
         photo: current.photo.trim(),
         breakTimeDuration: current.breakTimeDuration,
         autoAcceptHours: current.autoAcceptHours,
+        accessBlocked: current.accessBlocked,
         isWaitingList: current.isWaitingList,
         treatments: current.treatments,
       };
@@ -303,7 +307,11 @@ export function WorkersTab(props: WorkersTabProps) {
           ...payload,
         });
         await loadWorkers(updated.id);
-        setSaveMessage("Cambios guardados correctamente");
+        setSaveMessage(
+          current.accessBlocked
+            ? "Cambios guardados y sesiones activas del empleado cerradas"
+            : "Cambios guardados correctamente",
+        );
       }
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "No se pudieron guardar los cambios");
@@ -405,6 +413,11 @@ export function WorkersTab(props: WorkersTabProps) {
                           <Show when={worker.isWaitingList}>
                             <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800">
                               Lista espera
+                            </span>
+                          </Show>
+                          <Show when={worker.accessBlocked}>
+                            <span class="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-medium text-red-700">
+                              Bloqueado
                             </span>
                           </Show>
                           <Show when={worker.deleted}>
@@ -640,6 +653,30 @@ export function WorkersTab(props: WorkersTabProps) {
                 />
                 Es una lista de espera
               </label>
+
+              <div class="group relative inline-flex items-center gap-1.5">
+                <label class="flex cursor-pointer items-center gap-2 text-xs font-medium text-rose-700">
+                  <input
+                    type="checkbox"
+                    checked={form().accessBlocked}
+                    onChange={(e) => updateField("accessBlocked", e.currentTarget.checked)}
+                    class="accent-rose-600"
+                  />
+                  Bloquear acceso
+                </label>
+                <span
+                  tabIndex={0}
+                  role="note"
+                  aria-label="Impide iniciar sesión en la app de empleados y cierra inmediatamente todas sus sesiones activas."
+                  title="Impide iniciar sesión en la app de empleados y cierra inmediatamente todas sus sesiones activas."
+                  class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-stone-300 bg-stone-100 text-[10px] font-bold text-stone-600 focus:outline-none focus:ring-2 focus:ring-rose-300"
+                >
+                  ?
+                </span>
+                <div class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden w-64 -translate-x-1/2 rounded-lg bg-stone-900 px-3 py-2 text-[11px] leading-snug text-white shadow-lg group-focus-within:block group-hover:block">
+                  Impide que el empleado inicie sesión en la app de empleados y cierra inmediatamente todas sus sesiones activas.
+                </div>
+              </div>
             </div>
 
             {/* Treatments Capabilities */}

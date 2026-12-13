@@ -28,6 +28,7 @@ import { HomePage } from "./pages/HomePage";
 import { NovedadesPage } from "./pages/NovedadesPage";
 import { ProductosPage } from "./pages/ProductosPage";
 import { PromocionesPage } from "./pages/PromocionesPage";
+import { SesionesPage } from "./pages/SesionesPage";
 import { TratamientosPage } from "./pages/TratamientosPage";
 import { TrimestresPage } from "./pages/TrimestresPage";
 import { FinanceBbvaPage } from "./pages/finanzas/FinanceBbvaPage";
@@ -112,7 +113,14 @@ export function AdminApp(props: AdminAppProps = {}) {
   const [mobileNavOpen, setMobileNavOpen] = createSignal(false);
   const [openDropdown, setOpenDropdown] = createSignal<string | null>(null);
 
-  const dropdownGroupLabels = new Set(["Finanzas", "Equipo", "Estudio", "Catálogo", "Marketing"]);
+  const dropdownGroupLabels = new Set([
+    "Finanzas",
+    "Equipo",
+    "Estudio",
+    "Catálogo",
+    "Marketing",
+    "Sistema",
+  ]);
 
   const navGroups: Array<{
     label: string;
@@ -170,7 +178,10 @@ export function AdminApp(props: AdminAppProps = {}) {
     },
     {
       label: "Sistema",
-      items: [{ href: "/ajustes", label: "Ajustes" }],
+      items: [
+        { href: "/ajustes", label: "Ajustes" },
+        { href: "/sesiones", label: "Sesiones" },
+      ],
     },
   ];
 
@@ -466,7 +477,11 @@ export function AdminApp(props: AdminAppProps = {}) {
                             <div
                               role="menu"
                               aria-label={group.label}
-                              class="absolute top-full left-0 z-50 mt-2 w-48 overflow-hidden rounded-xl border border-white/15 bg-[#1a1a1a] p-1.5 shadow-2xl"
+                              class={`absolute top-full z-50 mt-2 w-48 overflow-hidden rounded-xl border border-white/15 bg-[#1a1a1a] p-1.5 shadow-2xl ${
+                                group.label === "Sistema" || group.label === "Marketing"
+                                  ? "right-0"
+                                  : "left-0"
+                              }`}
                             >
                               <For each={group.items}>
                                 {(item) => (
@@ -898,6 +913,7 @@ export function AdminApp(props: AdminAppProps = {}) {
     />
   );
   const AjustesShell = () => <AjustesPage adminClient={adminClient()} />;
+  const SesionesShell = () => <SesionesPage adminClient={adminClient()} />;
 
   const renderRoutes = () => (
     <>
@@ -922,6 +938,7 @@ export function AdminApp(props: AdminAppProps = {}) {
       <Route path="/promociones" component={PromocionesShell} />
       <Route path="/novedades" component={NovedadesShell} />
       <Route path="/ajustes" component={AjustesShell} />
+      <Route path="/sesiones" component={SesionesShell} />
       <Route path="*" component={() => <Navigate href="/" />} />
     </>
   );

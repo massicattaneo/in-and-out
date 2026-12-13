@@ -43,6 +43,10 @@ import {
   deleteAdminWorkerInputSchema,
   deleteClosureInputSchema,
   deleteWorkerHolidayInputSchema,
+  extractClientIp,
+  listAdminDesktopSessionsInputSchema,
+  revokeAdminDesktopSessionInputSchema,
+  revokeBulkAdminDesktopSessionsInputSchema,
   desktopRequestOtpInputSchema,
   desktopVerifyOtpInputSchema,
   importLegacyWorkerHolidaysInputSchema,
@@ -179,9 +183,11 @@ import {
 import {
   findDesktopAdminUserById,
   listDesktopAdminUsers,
+  listDesktopSessions,
   requestDesktopOtp,
   resolveActiveDesktopSessionUser,
   revokeDesktopSession,
+  revokeDesktopSessionsBulk,
   verifyDesktopOtp,
 } from "../repositories/desktopAuth.js";
 import { fromMongoPromise } from "./helpers.js";
@@ -311,6 +317,8 @@ export const adminRouter = router({
                     ctx.desktopSessionTokens ?? createDesktopSessionTokenService(ctx.authSecret),
                   webmasterEmail: ctx.webmasterEmail,
                   otpSecret: ctx.authSecret,
+                  ip: extractClientIp(ctx.headers, ""),
+                  userAgent: ctx.headers.get("user-agent") ?? undefined,
                 });
               }),
           })
@@ -1366,6 +1374,68 @@ export const adminRouter = router({
           .map(({ dashboardOverview }) => dashboardOverview),
       );
     }),
+  }),
+  sessions: router({
+    list: desktopAdminProcedure
+      .input(listAdminDesktopSessionsInputSchema)
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "sessionsList",
+              execute: ({ mongodb }) =>
+                fromMongoPromise(
+                  listDesktopSessions(mongodb, {
+                    currentSid: ctx.desktopSession?.sid ?? null,
+                    status: input?.status ?? "active",
+                    kind: input?.kind,
+                    webmasterEmail: ctx.webmasterEmail,
+                  }),
+                  "Failed to load desktop sessions",
+                ),
+            })
+            .run()
+            .map(({ sessionsList }) => sessionsList),
+        );
+      }),
+    revoke: desktopAdminProcedure
+      .input(revokeAdminDesktopSessionInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "revokeSession",
+              execute: ({ mongodb }) =>
+                fromMongoPromise(
+                  revokeDesktopSession(mongodb, input.sid),
+                  "Failed to revoke session",
+                ),
+            })
+            .run()
+            .map(() => ({ revoked: true as const })),
+        );
+      }),
+    revokeBulk: desktopAdminProcedure
+      .input(revokeBulkAdminDesktopSessionsInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "revokeBulk",
+              execute: ({ mongodb }) =>
+                fromMongoPromise(
+                  revokeDesktopSessionsBulk(mongodb, {
+                    userId: input.userId,
+                    kind: input.kind,
+                    exceptSid: input.exceptCurrent ? (ctx.desktopSession?.sid ?? null) : null,
+                  }),
+                  "Failed to revoke sessions",
+                ),
+            })
+            .run()
+            .map(({ revokeBulk }) => ({ revokedCount: revokeBulk })),
+        );
+      }),
   }),
 });
 

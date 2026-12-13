@@ -10,6 +10,7 @@ export const adminWorkerDetailSchema = z.object({
   photo: z.string(),
   breakTimeDuration: z.number().min(0).max(4),
   autoAcceptHours: z.boolean(),
+  accessBlocked: z.boolean(),
   isWaitingList: z.boolean(),
   deleted: z.boolean(),
   treatments: z.array(workerTreatmentCapabilitySchema),
@@ -50,6 +51,7 @@ export const createAdminWorkerInputSchema = z.object({
   photo: z.string().trim().max(500).optional().default(""),
   breakTimeDuration: z.number().min(0).max(4).default(0.5),
   autoAcceptHours: z.boolean().default(false),
+  accessBlocked: z.boolean().default(false),
   isWaitingList: z.boolean().default(false),
   treatments: z.array(workerTreatmentCapabilitySchema).default([]),
 });

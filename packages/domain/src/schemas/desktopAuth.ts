@@ -73,3 +73,62 @@ export const desktopLogoutResponseSchema = z.object({
   loggedOut: z.literal(true),
 });
 export type DesktopLogoutResponse = z.infer<typeof desktopLogoutResponseSchema>;
+
+export const desktopSessionStatusSchema = z.enum(["active", "revoked", "expired"]);
+export type DesktopSessionStatus = z.infer<typeof desktopSessionStatusSchema>;
+
+export const adminDesktopSessionItemSchema = z.object({
+  sid: z.string().min(1),
+  userId: z.string().min(1),
+  userName: z.string().min(1),
+  kind: desktopActorKindSchema,
+  status: desktopSessionStatusSchema,
+  isCurrent: z.boolean(),
+  createdAtMs: z.number(),
+  expiresAtMs: z.number(),
+  revokedAtMs: z.number().nullable(),
+  lastSeenAtMs: z.number().nullable(),
+  ip: z.string().nullable(),
+  userAgent: z.string().nullable(),
+});
+export type AdminDesktopSessionItem = z.infer<typeof adminDesktopSessionItemSchema>;
+
+export const listAdminDesktopSessionsInputSchema = z
+  .object({
+    status: z.enum(["active", "all"]).optional().default("active"),
+    kind: desktopActorKindSchema.optional(),
+  })
+  .optional();
+export type ListAdminDesktopSessionsInput = z.infer<typeof listAdminDesktopSessionsInputSchema>;
+
+export const listAdminDesktopSessionsOutputSchema = z.object({
+  sessions: z.array(adminDesktopSessionItemSchema),
+  counts: z.object({
+    activeTotal: z.number().int().nonnegative(),
+    activeAdmin: z.number().int().nonnegative(),
+    activeCenter: z.number().int().nonnegative(),
+    activeWorker: z.number().int().nonnegative(),
+  }),
+});
+export type ListAdminDesktopSessionsOutput = z.infer<typeof listAdminDesktopSessionsOutputSchema>;
+
+export const revokeAdminDesktopSessionInputSchema = z.object({
+  sid: z.string().trim().min(1),
+});
+export type RevokeAdminDesktopSessionInput = z.infer<typeof revokeAdminDesktopSessionInputSchema>;
+
+export const revokeBulkAdminDesktopSessionsInputSchema = z.object({
+  userId: z.string().trim().min(1).optional(),
+  kind: desktopActorKindSchema.optional(),
+  exceptCurrent: z.boolean().optional().default(true),
+});
+export type RevokeBulkAdminDesktopSessionsInput = z.infer<
+  typeof revokeBulkAdminDesktopSessionsInputSchema
+>;
+
+export const revokeBulkAdminDesktopSessionsOutputSchema = z.object({
+  revokedCount: z.number().int().nonnegative(),
+});
+export type RevokeBulkAdminDesktopSessionsOutput = z.infer<
+  typeof revokeBulkAdminDesktopSessionsOutputSchema
+>;

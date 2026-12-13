@@ -12,6 +12,7 @@ import {
 } from "@in-and-out/domain";
 import { ObjectId, type Db } from "mongodb";
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
+import { revokeDesktopSessionsBulk } from "./desktopAuth.js";
 
 function toAdminWorkerDetail(raw: ReturnType<typeof workerDocSchema.parse>): AdminWorkerDetail {
   return {
@@ -23,6 +24,7 @@ function toAdminWorkerDetail(raw: ReturnType<typeof workerDocSchema.parse>): Adm
     photo: raw.photo,
     breakTimeDuration: raw.breakTimeDuration,
     autoAcceptHours: Boolean(raw.autoAcceptHours),
+    accessBlocked: Boolean(raw.accessBlocked),
     isWaitingList: Boolean(raw.isWaitingList),
     deleted: Boolean(raw.deleted),
     treatments: raw.treatments.map((t) => ({ id: t.id, duration: t.duration })),
@@ -100,6 +102,7 @@ export function createAdminWorker(
       photo: input.photo.trim(),
       breakTimeDuration: input.breakTimeDuration,
       autoAcceptHours: input.autoAcceptHours,
+      accessBlocked: input.accessBlocked,
       isWaitingList: input.isWaitingList,
       deleted: false,
       treatments: input.treatments.map((t) => ({ id: t.id, duration: t.duration })),
@@ -158,12 +161,18 @@ export function updateAdminWorker(
       photo: input.photo.trim(),
       breakTimeDuration: input.breakTimeDuration,
       autoAcceptHours: input.autoAcceptHours,
+      accessBlocked: input.accessBlocked,
       isWaitingList: input.isWaitingList,
       treatments: input.treatments.map((t) => ({ id: t.id, duration: t.duration })),
     };
 
     return ResultAsync.fromPromise(
-      workersCol.updateOne({ id: input.id }, { $set: updatedFields }),
+      (async () => {
+        await workersCol.updateOne({ id: input.id }, { $set: updatedFields });
+        if (input.accessBlocked) {
+          await revokeDesktopSessionsBulk(db, { userId: parsedExisting.data._id }).catch(() => {});
+        }
+      })(),
       (error) =>
         apiError({
           code: "INTERNAL_SERVER_ERROR",

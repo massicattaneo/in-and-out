@@ -84,6 +84,7 @@ export const workerDocSchema = z.object({
   breakTimeDuration: z.number(),
   isWaitingList: z.boolean(),
   autoAcceptHours: z.boolean().optional(),
+  accessBlocked: z.boolean().optional(),
   totalHolidays: z.number().optional(),
   deleted: z.boolean().optional(),
   ip: z.string().optional(),
@@ -101,6 +102,7 @@ export const desktopWorkerSchema = z.object({
   photo: z.string(),
   breakTimeDuration: z.number(),
   autoAcceptHours: z.boolean().optional(),
+  accessBlocked: z.boolean().optional(),
   totalHolidays: z.number().optional(),
   treatmentsCount: z.number().int().nonnegative(),
 });

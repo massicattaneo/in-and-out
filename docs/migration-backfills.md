@@ -108,12 +108,14 @@ Al primo avvio del nuovo server (`createConfiguredServer` in [bootstrap.ts](file
 - [ ] `bookings-logs` indexes (`ensureDesktopBookingsIndexes`)
 - [ ] `worktime` unique index `worktime_worker_from_to` (`ensureWorktimeIndexes`)
 - [ ] `orders` compound index `orders_sabadell_reconcile` (`ensureSabadellReconciliationIndexes`)
+- [ ] `desktop_sessions` & `desktop_otp_challenges` indexes (`ensureSessionIndexes`)
 - [ ] Verifica avvio scheduler cron (`CRON_ENABLED=true` in produzione):
   - `booking-reminders` (18:00 `Europe/Madrid`)
   - `worker-hours` (ogni 30 min + sync istantaneo app Worker)
   - `sabadell-reconciliation` (ogni 15 min)
   - `client-stats` (22:00 `Europe/Madrid`)
   - `mongo-ftp-backup` (02:00 `Europe/Madrid`, richiede `FTP_HOST`/`FTP_USER`/`FTP_PASS`)
+  - `session-cleanup` (03:00 `Europe/Madrid`, retention default 365 giorni)
 
 ---
 

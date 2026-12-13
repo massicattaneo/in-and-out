@@ -4,11 +4,15 @@ import {
   desktopUserSchema,
   formatDesktopSubject,
   resolveDesktopActorKind,
+  type AdminDesktopSessionItem,
   type ApiError,
+  type DesktopActorKind,
   type DesktopAdminLevel,
   type DesktopRequestOtpResponse,
+  type DesktopSessionStatus,
   type DesktopUser,
   type DesktopVerifyOtpResponse,
+  type ListAdminDesktopSessionsOutput,
 } from "@in-and-out/domain";
 import type { Db } from "mongodb";
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
@@ -20,10 +24,11 @@ import { buildDesktopAdminOtpEmailMessage, type AuthMailer } from "../auth/maile
 import { fetchActiveWorkers } from "./workers.js";
 
 export const DEFAULT_DESKTOP_WEBMASTER_EMAIL = "massi.cattaneo.it@gmail.com";
-const DESKTOP_OTP_CHALLENGES_COLLECTION = "desktop_otp_challenges";
-const DESKTOP_SESSIONS_COLLECTION = "desktop_sessions";
+export const DESKTOP_OTP_CHALLENGES_COLLECTION = "desktop_otp_challenges";
+export const DESKTOP_SESSIONS_COLLECTION = "desktop_sessions";
 const DESKTOP_OTP_TTL_MS = 10 * 60 * 1000;
 const DESKTOP_OTP_MAX_ATTEMPTS = 5;
+const LAST_SEEN_THROTTLE_MS = 5 * 60 * 1000;
 
 function buildDesktopUserRecord(params: {
   id: string;
@@ -97,6 +102,7 @@ export async function listDesktopAdminUsers(
 
   const workerUsers: DesktopUser[] = [];
   for (const worker of workers) {
+    if (worker.accessBlocked) continue;
     const email = worker.email?.trim().toLowerCase() ?? "";
     if (!email) continue;
     const candidate = desktopUserSchema.safeParse(
@@ -155,6 +161,9 @@ export interface DesktopSessionDoc {
   createdAtMs: number;
   expiresAtMs: number;
   revokedAtMs: number | null;
+  lastSeenAtMs?: number | null;
+  ip?: string | null;
+  userAgent?: string | null;
 }
 
 /** Generates a 6-digit OTP for the selected desktop account and emails it to the configured recipients. */
@@ -254,6 +263,8 @@ export function verifyDesktopOtp(
     webmasterEmail?: string;
     otpSecret?: string;
     nowMs?: number;
+    ip?: string;
+    userAgent?: string;
   },
 ): ResultAsync<DesktopVerifyOtpResponse, ApiError> {
   const webmasterEmail = options.webmasterEmail?.trim() || DEFAULT_DESKTOP_WEBMASTER_EMAIL;
@@ -343,6 +354,9 @@ export function verifyDesktopOtp(
         nowMs,
       );
 
+      const cleanIp = options.ip?.trim().slice(0, 64) || null;
+      const cleanUa = options.userAgent?.trim().slice(0, 256) || null;
+
       return ResultAsync.fromPromise(
         sessionsCol.insertOne({
           sid: signed.payload.sid,
@@ -353,6 +367,9 @@ export function verifyDesktopOtp(
           createdAtMs: signed.payload.iat,
           expiresAtMs: signed.payload.exp,
           revokedAtMs: null,
+          lastSeenAtMs: signed.payload.iat,
+          ...(cleanIp ? { ip: cleanIp } : {}),
+          ...(cleanUa ? { userAgent: cleanUa } : {}),
         }),
         (error) =>
           apiError({
@@ -391,6 +408,17 @@ export async function resolveActiveDesktopSessionUser(
     return null;
   }
 
+  // Best-effort throttled lastSeenAtMs update for admin session monitoring.
+  const prevSeen = typeof sessionDoc.lastSeenAtMs === "number" ? sessionDoc.lastSeenAtMs : 0;
+  if (nowMs - prevSeen >= LAST_SEEN_THROTTLE_MS) {
+    const col = db.collection<DesktopSessionDoc>(DESKTOP_SESSIONS_COLLECTION);
+    if (typeof col.updateOne === "function") {
+      void col
+        .updateOne({ sid: session.sid, revokedAtMs: null }, { $set: { lastSeenAtMs: nowMs } })
+        .catch(() => {});
+    }
+  }
+
   return adminUser;
 }
 
@@ -412,4 +440,119 @@ export async function revokeDesktopSession(db: Db, sid: string, nowMs = Date.now
   await db
     .collection<DesktopSessionDoc>(DESKTOP_SESSIONS_COLLECTION)
     .updateOne({ sid: trimmed }, { $set: { revokedAtMs: nowMs } });
+}
+
+/** Revokes active desktop sessions matching optional userId/kind filters (optionally keeping current session). */
+export async function revokeDesktopSessionsBulk(
+  db: Db,
+  options: {
+    userId?: string;
+    kind?: DesktopActorKind;
+    exceptSid?: string | null;
+    nowMs?: number;
+  } = {},
+): Promise<number> {
+  const nowMs = options.nowMs ?? Date.now();
+  const filter: Record<string, unknown> = {
+    revokedAtMs: null,
+    expiresAtMs: { $gte: nowMs },
+  };
+  if (options.userId) {
+    filter.userId = options.userId.trim();
+  }
+  if (options.kind) {
+    filter.kind = options.kind;
+  }
+  if (options.exceptSid) {
+    filter.sid = { $ne: options.exceptSid };
+  }
+  const res = await db
+    .collection<DesktopSessionDoc>(DESKTOP_SESSIONS_COLLECTION)
+    .updateMany(filter, { $set: { revokedAtMs: nowMs } });
+  return res.modifiedCount;
+}
+
+function resolveSessionStatus(doc: DesktopSessionDoc, nowMs: number): DesktopSessionStatus {
+  if (doc.revokedAtMs !== null && doc.revokedAtMs !== undefined) return "revoked";
+  if (doc.expiresAtMs < nowMs) return "expired";
+  return "active";
+}
+
+/** Lists desktop sessions (admin, centers, workers) with live counts and actor display names. */
+export async function listDesktopSessions(
+  db: Db,
+  options: {
+    currentSid?: string | null;
+    status?: "active" | "all";
+    kind?: DesktopActorKind;
+    webmasterEmail?: string;
+    nowMs?: number;
+    limit?: number;
+  } = {},
+): Promise<ListAdminDesktopSessionsOutput> {
+  const nowMs = options.nowMs ?? Date.now();
+  const statusFilter = options.status ?? "active";
+  const limit = Math.max(1, Math.min(500, options.limit ?? 200));
+  const sessionsCol = db.collection<DesktopSessionDoc>(DESKTOP_SESSIONS_COLLECTION);
+
+  const queryFilter: Record<string, unknown> = {};
+  if (statusFilter === "active") {
+    queryFilter.revokedAtMs = null;
+    queryFilter.expiresAtMs = { $gte: nowMs };
+  }
+  if (options.kind) {
+    queryFilter.kind = options.kind;
+  }
+
+  const [rawSessions, activeDocs, accounts] = await Promise.all([
+    sessionsCol.find(queryFilter).sort({ createdAtMs: -1 }).limit(limit).toArray(),
+    sessionsCol
+      .find({ revokedAtMs: null, expiresAtMs: { $gte: nowMs } }, { projection: { kind: 1 } })
+      .toArray(),
+    listDesktopAdminUsers(db, options.webmasterEmail).catch(() => [] as DesktopUser[]),
+  ]);
+
+  const nameByUserId = new Map<string, string>();
+  for (const acc of accounts) {
+    nameByUserId.set(acc.id, acc.name);
+  }
+
+  const counts = {
+    activeTotal: activeDocs.length,
+    activeAdmin: 0,
+    activeCenter: 0,
+    activeWorker: 0,
+  };
+  for (const doc of activeDocs) {
+    if (doc.kind === "admin") counts.activeAdmin += 1;
+    else if (doc.kind === "center") counts.activeCenter += 1;
+    else if (doc.kind === "worker") counts.activeWorker += 1;
+  }
+
+  const sessions: AdminDesktopSessionItem[] = rawSessions
+    .map((doc) => ({
+      sid: doc.sid,
+      userId: doc.userId,
+      userName: nameByUserId.get(doc.userId) ?? doc.userId,
+      kind: doc.kind,
+      status: resolveSessionStatus(doc, nowMs),
+      isCurrent: Boolean(options.currentSid && doc.sid === options.currentSid),
+      createdAtMs: doc.createdAtMs,
+      expiresAtMs: doc.expiresAtMs,
+      revokedAtMs: doc.revokedAtMs ?? null,
+      lastSeenAtMs: typeof doc.lastSeenAtMs === "number" ? doc.lastSeenAtMs : null,
+      ip: typeof doc.ip === "string" && doc.ip.trim() ? doc.ip.trim() : null,
+      userAgent:
+        typeof doc.userAgent === "string" && doc.userAgent.trim() ? doc.userAgent.trim() : null,
+    }))
+    .sort((a, b) => {
+      // Active sessions first, then most recently seen/created
+      if (a.status === "active" && b.status !== "active") return -1;
+      if (a.status !== "active" && b.status === "active") return 1;
+      const aActivity = a.lastSeenAtMs ?? a.createdAtMs;
+      const bActivity = b.lastSeenAtMs ?? b.createdAtMs;
+      return bActivity - aActivity;
+    });
+
+  return { sessions, counts };
 }

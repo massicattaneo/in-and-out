@@ -71,6 +71,9 @@ export interface ServerEnv {
   clientStatsMinute: number;
   mongoBackupHour: number;
   mongoBackupMinute: number;
+  sessionCleanupHour: number;
+  sessionCleanupMinute: number;
+  sessionCleanupRetentionDays: number;
   ftpBackup?: FtpBackupConfig;
   emailInvoices: EmailInvoicesEnvConfig;
 }
@@ -201,6 +204,18 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     mongoBackupMinute: (() => {
       const parsed = Number(env.MONGO_BACKUP_MINUTE ?? "0");
       return Number.isInteger(parsed) && parsed >= 0 && parsed <= 59 ? parsed : 0;
+    })(),
+    sessionCleanupHour: (() => {
+      const parsed = Number(env.SESSION_CLEANUP_HOUR ?? "3");
+      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 23 ? parsed : 3;
+    })(),
+    sessionCleanupMinute: (() => {
+      const parsed = Number(env.SESSION_CLEANUP_MINUTE ?? "0");
+      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 59 ? parsed : 0;
+    })(),
+    sessionCleanupRetentionDays: (() => {
+      const parsed = Number(env.SESSION_CLEANUP_RETENTION_DAYS ?? "365");
+      return Number.isInteger(parsed) && parsed >= 1 ? parsed : 365;
     })(),
     ftpBackup: (() => {
       const host = optionalEnv(env.FTP_HOST);
