@@ -53,7 +53,7 @@ describe("DesktopAuthPage", () => {
     const fetchAuth = vi.fn(async (): Promise<AuthMeResponse> => ({
       authenticated: false,
       user: null,
-      providers: { google: false, apple: false },
+      providers: { google: false, apple: false, facebook: false },
     }));
 
     const screen = render(() => (
@@ -121,7 +121,7 @@ describe("DesktopAuthPage", () => {
               initialAuth={{
                 authenticated: false,
                 user: null,
-                providers: { google: true, apple: true },
+                providers: { google: true, apple: true, facebook: true },
               }}
               initialCenters={[]}
               initialTreatments={[]}
@@ -139,6 +139,9 @@ describe("DesktopAuthPage", () => {
 
     await expect
       .element(screen.getByRole("button", { name: /Continuar con Google/i }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: /Continuar con Facebook/i }))
       .toBeVisible();
     await expect
       .element(screen.getByRole("button", { name: /Continuar con Apple/i }))

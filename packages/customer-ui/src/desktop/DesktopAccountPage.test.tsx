@@ -76,7 +76,7 @@ describe("DesktopAccountPage", () => {
               initialAuth={{
                 authenticated: false,
                 user: null,
-                providers: { google: false, apple: false },
+                providers: { google: false, apple: false, facebook: false },
               }}
               initialCenters={[]}
               initialTreatments={[]}
@@ -122,7 +122,7 @@ describe("DesktopAccountPage", () => {
               initialAuth={{
                 authenticated: true,
                 user: SAMPLE_USER,
-                providers: { google: false, apple: false },
+                providers: { google: false, apple: false, facebook: false },
               }}
               initialCenters={[]}
               initialTreatments={[]}
@@ -248,7 +248,7 @@ describe("DesktopAccountPage", () => {
               initialAuth={{
                 authenticated: true,
                 user: SAMPLE_USER,
-                providers: { google: false, apple: false },
+                providers: { google: false, apple: false, facebook: false },
               }}
               initialCenters={[]}
               initialTreatments={[]}
@@ -343,7 +343,7 @@ describe("DesktopAccountPage", () => {
               initialAuth={{
                 authenticated: true,
                 user: SAMPLE_USER,
-                providers: { google: false, apple: false },
+                providers: { google: false, apple: false, facebook: false },
               }}
               initialCenters={[]}
               initialTreatments={[]}
@@ -408,7 +408,7 @@ describe("DesktopAccountPage", () => {
               initialAuth={{
                 authenticated: true,
                 user: SAMPLE_USER,
-                providers: { google: false, apple: false },
+                providers: { google: false, apple: false, facebook: false },
               }}
               initialCenters={[]}
               initialTreatments={[]}
@@ -464,7 +464,7 @@ describe("DesktopAccountPage", () => {
               initialAuth={{
                 authenticated: true,
                 user: SAMPLE_USER,
-                providers: { google: false, apple: false },
+                providers: { google: false, apple: false, facebook: false },
               }}
               initialCenters={[]}
               initialTreatments={[]}
@@ -532,7 +532,7 @@ describe("DesktopAccountPage", () => {
               initialAuth={{
                 authenticated: true,
                 user: SAMPLE_USER,
-                providers: { google: false, apple: false },
+                providers: { google: false, apple: false, facebook: false },
               }}
               initialCenters={[]}
               initialTreatments={[]}
@@ -610,7 +610,7 @@ describe("DesktopAccountPage", () => {
               initialAuth={{
                 authenticated: true,
                 user: SAMPLE_USER,
-                providers: { google: false, apple: false },
+                providers: { google: false, apple: false, facebook: false },
               }}
               initialCenters={[]}
               initialTreatments={[]}
@@ -661,7 +661,7 @@ describe("DesktopAccountPage", () => {
               initialAuth={{
                 authenticated: true,
                 user: SAMPLE_USER,
-                providers: { google: false, apple: false },
+                providers: { google: false, apple: false, facebook: false },
               }}
               initialCenters={[]}
               initialTreatments={[]}
@@ -717,7 +717,7 @@ describe("DesktopAccountPage", () => {
               initialAuth={{
                 authenticated: true,
                 user: SAMPLE_USER,
-                providers: { google: false, apple: false },
+                providers: { google: false, apple: false, facebook: false },
               }}
               initialCenters={[]}
               initialTreatments={[]}

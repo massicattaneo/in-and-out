@@ -44,6 +44,8 @@ export interface ServerEnv {
   googleClientSecret?: string;
   appleClientId?: string;
   appleClientSecret?: string;
+  facebookClientId?: string;
+  facebookClientSecret?: string;
   smtpHost?: string;
   smtpPort: number;
   smtpSecure: boolean;
@@ -149,6 +151,8 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     googleClientSecret: optionalEnv(env.GOOGLE_CLIENT_SECRET),
     appleClientId: optionalEnv(env.APPLE_CLIENT_ID),
     appleClientSecret: optionalEnv(env.APPLE_CLIENT_SECRET),
+    facebookClientId: optionalEnv(env.FACEBOOK_CLIENT_ID),
+    facebookClientSecret: optionalEnv(env.FACEBOOK_CLIENT_SECRET),
     smtpHost: optionalEnv(env.SMTP_HOST),
     smtpPort: Number.isFinite(smtpPort) && smtpPort > 0 ? smtpPort : 587,
     smtpSecure: env.SMTP_SECURE === "true" || smtpPort === 465,

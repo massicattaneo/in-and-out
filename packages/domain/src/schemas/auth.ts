@@ -5,6 +5,7 @@ import { desktopBillInfoSchema } from "./desktopBills.js";
 export const authProvidersSchema = z.object({
   google: z.boolean(),
   apple: z.boolean(),
+  facebook: z.boolean(),
 });
 export type AuthProviders = z.infer<typeof authProvidersSchema>;
 

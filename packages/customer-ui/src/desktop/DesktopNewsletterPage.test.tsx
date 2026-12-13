@@ -30,7 +30,7 @@ function renderWithShell(
   initialAuth?: {
     authenticated: boolean;
     user: AuthSessionUser | null;
-    providers: { google: boolean; apple: boolean };
+    providers: { google: boolean; apple: boolean; facebook: boolean };
   },
 ) {
   const history = createMemoryHistory();
@@ -193,7 +193,7 @@ describe("DesktopNewsletterPage & DesktopFooter newsletter form", () => {
     const screen = renderWithShell("/es/newsletter", "es", apiClient, {
       authenticated: true,
       user: SAMPLE_USER,
-      providers: { google: false, apple: false },
+      providers: { google: false, apple: false, facebook: false },
     });
 
     await expect

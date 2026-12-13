@@ -27,7 +27,7 @@ export function fromMongoPromise<T>(
 export function createAuthRouter() {
   return router({
     me: publicProcedure.query(async ({ ctx }): Promise<AuthMeResponse> => {
-      const providers = ctx.authProviders ?? { google: false, apple: false };
+      const providers = ctx.authProviders ?? { google: false, apple: false, facebook: false };
       const sessionUser = ctx.session?.user;
       if (!sessionUser) {
         return {

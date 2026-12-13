@@ -32,16 +32,18 @@ export interface CreateAuthOptions {
   trustedOrigins?: string[];
   google?: OAuthProviderCredentials;
   apple?: OAuthProviderCredentials;
+  facebook?: OAuthProviderCredentials;
   mailer?: AuthMailer;
 }
 
 /** Resolves which OAuth providers are enabled from environment/options. */
 export function resolveAuthProviders(
-  options?: Pick<CreateAuthOptions, "google" | "apple">,
+  options?: Pick<CreateAuthOptions, "google" | "apple" | "facebook">,
 ): AuthProviders {
   return {
     google: Boolean(options?.google?.clientId && options?.google?.clientSecret),
     apple: Boolean(options?.apple?.clientId && options?.apple?.clientSecret),
+    facebook: Boolean(options?.facebook?.clientId && options?.facebook?.clientSecret),
   };
 }
 
@@ -167,6 +169,14 @@ export function createAuth(options: CreateAuthOptions) {
             apple: {
               clientId: options.apple.clientId,
               clientSecret: options.apple.clientSecret,
+            },
+          }
+        : {}),
+      ...(providers.facebook && options.facebook
+        ? {
+            facebook: {
+              clientId: options.facebook.clientId,
+              clientSecret: options.facebook.clientSecret,
             },
           }
         : {}),

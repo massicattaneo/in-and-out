@@ -68,7 +68,7 @@ describe("AppointmentFeedbackModal", () => {
               initialAuth={{
                 authenticated: true,
                 user: VERIFIED_USER,
-                providers: { google: false, apple: false },
+                providers: { google: false, apple: false, facebook: false },
               }}
               initialCenters={[]}
               initialTreatments={[]}
@@ -135,7 +135,7 @@ describe("AppointmentFeedbackModal", () => {
               initialAuth={{
                 authenticated: true,
                 user: VERIFIED_USER,
-                providers: { google: false, apple: false },
+                providers: { google: false, apple: false, facebook: false },
               }}
               initialCenters={[]}
               initialTreatments={[]}

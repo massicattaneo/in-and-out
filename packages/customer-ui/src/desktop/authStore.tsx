@@ -51,7 +51,7 @@ export interface AuthContextValue {
   signOut: () => Promise<void>;
 }
 
-const DEFAULT_PROVIDERS: AuthProviders = { google: false, apple: false };
+const DEFAULT_PROVIDERS: AuthProviders = { google: false, apple: false, facebook: false };
 
 const DEFAULT_AUTH_RESPONSE: AuthMeResponse = {
   authenticated: false,

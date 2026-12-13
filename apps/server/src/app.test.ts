@@ -746,13 +746,14 @@ describe("server app", () => {
     const caller = createTestCaller(createFakeDb(), {
       authProviders: resolveAuthProviders({
         google: { clientId: "gid", clientSecret: "gsec" },
+        facebook: { clientId: "fbid", clientSecret: "fbsec" },
       }),
     });
 
     await expect(caller.auth.me()).resolves.toEqual({
       authenticated: false,
       user: null,
-      providers: { google: true, apple: false },
+      providers: { google: true, apple: false, facebook: true },
     });
 
     await expect(caller.account.overview()).rejects.toThrow("Authentication required");

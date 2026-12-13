@@ -139,7 +139,7 @@ describe("DesktopCommentsPage", () => {
             initialAuth={{
               authenticated: false,
               user: null,
-              providers: { google: false, apple: false },
+              providers: { google: false, apple: false, facebook: false },
             }}
             initialCenters={[]}
             initialTreatments={[]}
@@ -188,7 +188,7 @@ describe("DesktopCommentsPage", () => {
             initialAuth={{
               authenticated: true,
               user: VERIFIED_USER,
-              providers: { google: false, apple: false },
+              providers: { google: false, apple: false, facebook: false },
             }}
             initialCenters={[]}
             initialTreatments={[]}

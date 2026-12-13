@@ -82,6 +82,7 @@ MONGODB_URI=mongodb://127.0.0.1:27017/in_and_out
 | `CORS_ORIGINS`                                                  | Yes                    | Comma-separated allowed client origins (`http://localhost:3000,http://localhost:5174,http://localhost:5175`). |
 | `APP_CONFIG` / `MONGO_PASSWORD`                                 | Prod only              | EvenNode injects `APP_CONFIG` JSON; set `MONGO_PASSWORD` in EvenNode dashboard instead of `MONGODB_URI`.      |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`                     | When OAuth enabled     | Google OAuth credentials for Better Auth.                                                                     |
+| `FACEBOOK_CLIENT_ID` / `FACEBOOK_CLIENT_SECRET`                 | When OAuth enabled     | Facebook OAuth credentials for Better Auth.                                                                   |
 | `APPLE_CLIENT_ID` / `APPLE_CLIENT_SECRET`                       | When OAuth enabled     | Apple Sign-In credentials for Better Auth.                                                                    |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | When Email/OTP enabled | SMTP transport for email verification, password reset, and Email OTP.                                         |
 | `FCM_*` / `APNS_*`                                              | When Push enabled      | Firebase Cloud Messaging (Android) and Apple Push Notification service (iOS) credentials.                     |

@@ -75,7 +75,7 @@ export function createApp(options: CreateAppOptions = {}) {
     "http://localhost:5177",
   ];
   const webOrigin = options.webOrigin ?? corsOrigins[0] ?? "http://localhost:3000";
-  const authProviders = options.authProviders ?? { google: false, apple: false };
+  const authProviders = options.authProviders ?? { google: false, apple: false, facebook: false };
   const newsletterTokens =
     options.newsletterTokens ?? createNewsletterTokenService(options.authSecret);
   const orderReceiptTokens =

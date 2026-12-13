@@ -122,7 +122,7 @@ describe("DesktopBookingPage", () => {
         return {
           authenticated: false,
           user: null,
-          providers: { google: false, apple: false },
+          providers: { google: false, apple: false, facebook: false },
         };
       }
       return {
@@ -139,7 +139,7 @@ describe("DesktopBookingPage", () => {
           preferredLocale: "es",
           notifications: null,
         },
-        providers: { google: false, apple: false },
+        providers: { google: false, apple: false, facebook: false },
       };
     });
 
@@ -342,7 +342,7 @@ describe("DesktopBookingPage", () => {
     const fetchAuth = vi.fn(async (): Promise<AuthMeResponse> => ({
       authenticated: false,
       user: null,
-      providers: { google: false, apple: false },
+      providers: { google: false, apple: false, facebook: false },
     }));
 
     const history = createMemoryHistory();
@@ -403,7 +403,7 @@ describe("DesktopBookingPage", () => {
         preferredLocale: "es",
         notifications: null,
       },
-      providers: { google: false, apple: false },
+      providers: { google: false, apple: false, facebook: false },
     }));
 
     const fetchAvailability = vi.fn(

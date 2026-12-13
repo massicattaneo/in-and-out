@@ -148,7 +148,7 @@ const AUTH_STATE: AuthMeResponse = {
     preferredLocale: "es",
     notifications: null,
   },
-  providers: { google: false, apple: false },
+  providers: { google: false, apple: false, facebook: false },
 };
 
 describe("DesktopProductsPage + DesktopProductCategoryPage + DesktopProductDetailPage", () => {

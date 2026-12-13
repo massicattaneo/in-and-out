@@ -1211,6 +1211,7 @@ export const COPY = {
     createAccountButton: { es: "Crear mi cuenta", en: "Create my account" },
     socialDivider: { es: "O continúa con", en: "Or continue with" },
     continueWithGoogle: { es: "Continuar con Google", en: "Continue with Google" },
+    continueWithFacebook: { es: "Continuar con Facebook", en: "Continue with Facebook" },
     continueWithApple: { es: "Continuar con Apple", en: "Continue with Apple" },
     alreadySignedInTitle: { es: "Sesión iniciada", en: "You are signed in" },
     goToAccount: { es: "Ir a Mi Cuenta", en: "Go to My Account" },

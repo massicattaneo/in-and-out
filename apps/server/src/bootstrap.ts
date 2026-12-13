@@ -95,6 +95,10 @@ export async function createConfiguredServer(
     env.appleClientId && env.appleClientSecret
       ? { clientId: env.appleClientId, clientSecret: env.appleClientSecret }
       : undefined;
+  const facebook =
+    env.facebookClientId && env.facebookClientSecret
+      ? { clientId: env.facebookClientId, clientSecret: env.facebookClientSecret }
+      : undefined;
   const trustedOrigins = Array.from(new Set([...env.corsOrigins, env.webOrigin, env.authBaseUrl]));
 
   const auth = createAuth({
@@ -104,6 +108,7 @@ export async function createConfiguredServer(
     trustedOrigins,
     google,
     apple,
+    facebook,
     mailer,
   });
 
@@ -123,7 +128,7 @@ export async function createConfiguredServer(
 
   const app = createApp({
     auth,
-    authProviders: resolveAuthProviders({ google, apple }),
+    authProviders: resolveAuthProviders({ google, apple, facebook }),
     db,
     mailer,
     sabadell,

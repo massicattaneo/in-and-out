@@ -288,7 +288,7 @@ async function createAdminCaller(db: Db, authenticated = true) {
     headers: new Headers(),
     session: null,
     desktopSession,
-    authProviders: { google: false, apple: false },
+    authProviders: { google: false, apple: false, facebook: false },
     db,
     desktopSessionTokens: tokenService,
     authSecret: secret,
