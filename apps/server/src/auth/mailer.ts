@@ -312,6 +312,99 @@ export function buildBookingConfirmationEmailMessage(params: {
   };
 }
 
+/** Builds a bilingual (ES/EN) next-day appointment reminder email with center details, manage link, and `.ics` invite. */
+export function buildBookingReminderEmailMessage(params: {
+  bookingId: string;
+  email: string;
+  clientName: string;
+  summary: string;
+  centerLabel: string;
+  centerAddress: string;
+  centerPhone?: string;
+  startMs: number;
+  endMs: number;
+  timeLabel: string;
+  endTimeLabel: string;
+  webOrigin?: string;
+  locale?: "es" | "en" | null;
+}): SendEmailPayload {
+  const safeClientName = params.clientName.trim() || "Cliente";
+  const safeSummary = params.summary.trim() || "Cita en In&Out Belleza";
+  const dateFormatter = new Intl.DateTimeFormat(params.locale === "en" ? "en-GB" : "es-ES", {
+    timeZone: "Europe/Madrid",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const formattedDate = dateFormatter.format(new Date(params.startMs));
+  const manageUrl = params.webOrigin
+    ? `${params.webOrigin.replace(/\/+$/, "")}${params.locale === "en" ? "/en/account" : "/es/mi-cuenta"}`
+    : undefined;
+  const phoneLine = params.centerPhone?.trim() ? ` · Tel. ${params.centerPhone.trim()}` : "";
+
+  const icsContent = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "METHOD:PUBLISH",
+    "CALSCALE:GREGORIAN",
+    "BEGIN:VEVENT",
+    `DTSTART;TZID=Europe/Madrid:${formatIcsMadridDate(params.startMs)}`,
+    `DTEND;TZID=Europe/Madrid:${formatIcsMadridDate(params.endMs)}`,
+    `UID:${params.bookingId}`,
+    "ORGANIZER;CN=InAndOut:MAILTO:info@inandoutbelleza.es",
+    `SUMMARY:${safeSummary}`,
+    `LOCATION:In&Out Belleza - ${params.centerAddress}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+
+  const textLines = [
+    `Hola ${safeClientName},`,
+    "",
+    "Te recordamos que MAÑANA tienes una cita en In&Out Belleza:",
+    `- Tratamientos: ${safeSummary}`,
+    `- Fecha: ${formattedDate}`,
+    `- Horario: ${params.timeLabel} - ${params.endTimeLabel}`,
+    `- Centro: ${params.centerLabel} (${params.centerAddress}${phoneLine})`,
+    "",
+    "Si no puedes acudir, por favor anúlala con antelación.",
+    ...(manageUrl ? [`Gestiona tu cita: ${manageUrl}`] : []),
+    "",
+    "---",
+    `Hi ${safeClientName}, reminder: your appointment at In&Out Belleza is tomorrow (${params.timeLabel} - ${params.endTimeLabel}).`,
+  ];
+
+  const html = wrapEmailLayout(
+    `Mañana a las ${params.timeLabel} · Appointment reminder`,
+    `
+      <p style="margin:0 0 10px;font-size:15px;line-height:1.6;">Hola <strong>${escapeHtml(safeClientName)}</strong>, te recordamos que <strong>MAÑANA</strong> tienes una cita en In&amp;Out Belleza:</p>
+      <p style="margin:0 0 18px;font-size:13px;color:#555555;line-height:1.5;">Just a friendly reminder that you have an appointment tomorrow.</p>
+      <div style="margin:18px 0;padding:18px;border-radius:14px;background:#f5f9f2;border:1px solid #d3edc4;">
+        <div style="font-size:15px;font-weight:700;color:#111111;">${escapeHtml(safeSummary)}</div>
+        <div style="margin-top:8px;font-size:14px;color:#36671b;"><strong>${escapeHtml(formattedDate)}</strong> · <strong>${escapeHtml(params.timeLabel)} – ${escapeHtml(params.endTimeLabel)}</strong></div>
+        <div style="margin-top:6px;font-size:13px;color:#555555;">${escapeHtml(params.centerLabel)} · ${escapeHtml(params.centerAddress)}${escapeHtml(phoneLine)}</div>
+      </div>
+      <p style="margin:0 0 18px;font-size:14px;color:#333333;line-height:1.6;">No olvides anularla si no puedes acudir.</p>
+      ${
+        manageUrl
+          ? `<div style="margin:0 0 8px;">
+              <a href="${escapeHtml(manageUrl)}" style="display:inline-block;padding:11px 20px;border-radius:999px;background:#56ab29;color:#ffffff;font-size:13px;font-weight:700;text-decoration:none;">Gestionar mi cita</a>
+            </div>`
+          : ""
+      }
+    `,
+  );
+
+  return {
+    to: params.email,
+    subject: `Mañana a las ${params.timeLabel} · Recordatorio de cita In&Out`,
+    text: textLines.join("\n"),
+    html,
+    attachments: [{ filename: "Cita.ics", content: icsContent, contentType: "text/calendar" }],
+  };
+}
+
 /** Builds the internal HR notification email (with CV attached) and candidate confirmation email. */
 export function buildCareersApplicationEmails(params: {
   applicationId: string;

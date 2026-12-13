@@ -1,0 +1,40 @@
+# Funzionalità mancanti rispetto alla vecchia app (`in-and-out-belleza`)
+
+Confronto tra la vecchia applicazione (`../in-and-out-belleza`) e la nuova (`in-and-out`).  
+Il core operativo (catalogo, prenotazioni, cassa, clienti/bonos, ordini online e regali, fatturazione trimestrale/BBVA, buste paga con split PDF, app worker, statistiche) è già migrato. Di seguito le funzionalità ancora assenti nella nuova app, suddivise per area.
+
+---
+
+## 1. Backend: Job pianificati (Cron) e Real-time
+
+Nel vecchio `apps/server/src/app/server.ts` erano attivi **7 cron job giornalieri** e un **server WebSocket**, attualmente non presenti in `apps/server/src/bootstrap.ts` / `apps/server/src/index.ts`.
+
+### Job pianificati
+
+- [x] **Promemoria appuntamenti (ore 18:00)** — implementato in `apps/server/src/jobs/bookingReminders.ts` + `apps/server/src/jobs/dailyScheduler.ts` (scheduler `Europe/Madrid` DST-safe, claim atomico idempotente, template HTML+testo+`.ics`, configurabile via env).
+- [ ] **Inserimento automatico ore dipendenti (ore 07:00)** — vecchio `insertWorkerHours`: generazione automatica giornaliera dei record `worktime` che le dipendenti confermano dall'app Worker.
+- [ ] **Riconciliazione pagamenti Sabadell non completati (ore 04:00)** — vecchio `validateSabadellPayments`: verifica degli ordini rimasti in sospeso su Sabadell, aggiornamento a pagato e invio email di conferma ordine.
+- [ ] **Aggiornamento `lastVisited` clienti (ore 22:00)** — vecchio `updateUsersLastVisited`: aggiornamento automatico dell'ultima visita sui profili cliente in base agli appuntamenti svolti.
+- [ ] **Invio coda Newsletter (ore 08:00)** — vecchio `mailer.checkNewsletters()`: invio scaglionato delle campagne newsletter programmate.
+- [ ] **Backup MongoDB su FTP (ore 02:00)** — vecchio `ftp.ts` (`ftp.backUpMongoDb()`).
+- [ ] **Pulizia sessioni scadute > 1 anno (ore 03:00)** — vecchio `mongo.cleanSessions()`.
+
+---
+
+## 2. Admin / Back-office
+
+- [ ] **Invio campagne Newsletter (Editor + Coda)** — nella vecchia app esisteva il modulo completo (`Newsletter.tsx`, `NewsletterEditor.tsx`, `POST /api/newsletter`) per comporre newsletter con anteprima e inviarle a blocchi ai clienti iscritti. Nella nuova app esiste solo la gestione iscrizione/disiscrizione lato cliente (`DesktopNewsletterPage.tsx`), ma manca la parte di invio lato Admin.
+- [ ] **Cloud / File Manager interno (`/es/nube/`)** — vecchio `CloudPage.tsx` + `StorageManager` (navigazione cartelle, anteprima file e upload su storage personale).
+- [ ] **Controller Musica del centro (`/es/musica/`)** — vecchio `MusicPage.tsx` + integrazione desktop Electron con **Sonos** (`sonos.ts`) e **Chromecast** (`chromecast.ts`) per gestire la radio/musica nei centri.
+
+---
+
+## 3. Sito Web Clienti (`apps/web` vs vecchio `apps/client`)
+
+- [ ] **Galleria Foto (`/es/fotos/`)** — presente nel vecchio `apps/client/src/app/components/Photos`, assente nella nuova web.
+- [ ] **Listino prezzi PDF (`tarifa_de_precios.pdf`)** — visualizzatore PDF integrato (`PdfDocument.tsx`) assente nella nuova web.
+
+NUOVO:
+
+[ ] ENTRA CON GOOGLE
+[ ] ENTRA CON FACEBOOK

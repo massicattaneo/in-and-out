@@ -60,6 +60,10 @@ export interface ServerEnv {
   wafEnabled: boolean;
   wafAllowlistIps: string[];
   wafBlocklistIps: string[];
+  cronEnabled: boolean;
+  bookingReminderHour: number;
+  bookingReminderMinute: number;
+  bookingReminderDevAllowlist: string[];
   emailInvoices: EmailInvoicesEnvConfig;
 }
 
@@ -152,6 +156,20 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     wafEnabled: env.WAF_ENABLED !== "false",
     wafAllowlistIps: parseCsvList(env.WAF_ALLOWLIST_IPS),
     wafBlocklistIps: parseCsvList(env.WAF_BLOCKLIST_IPS),
+    cronEnabled:
+      env.CRON_ENABLED === "true" ||
+      (env.CRON_ENABLED !== "false" && env.NODE_ENV === "production"),
+    bookingReminderHour: (() => {
+      const parsed = Number(env.BOOKING_REMINDER_HOUR ?? "18");
+      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 23 ? parsed : 18;
+    })(),
+    bookingReminderMinute: (() => {
+      const parsed = Number(env.BOOKING_REMINDER_MINUTE ?? "0");
+      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 59 ? parsed : 0;
+    })(),
+    bookingReminderDevAllowlist: parseCsvList(env.BOOKING_REMINDER_DEV_ALLOWLIST).map((e) =>
+      e.toLowerCase(),
+    ),
     emailInvoices: (() => {
       const explicitProvider = optionalEnv(env.INVOICE_AI_PROVIDER)?.toLowerCase();
       const ollamaBaseUrl =

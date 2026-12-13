@@ -2,7 +2,7 @@ import { serve } from "@hono/node-server";
 import { createConfiguredServer } from "./bootstrap.js";
 
 async function bootstrap() {
-  const { app, client, env } = await createConfiguredServer();
+  const { app, client, env, stopSchedulers } = await createConfiguredServer();
 
   const server = serve(
     {
@@ -15,6 +15,7 @@ async function bootstrap() {
   );
 
   const shutdown = async () => {
+    stopSchedulers();
     server.close();
     await client.close();
     process.exit(0);

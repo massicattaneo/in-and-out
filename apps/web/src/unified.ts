@@ -27,7 +27,11 @@ async function startUnifiedServer() {
   const resolvedPort = Number.isFinite(port) && port > 0 ? port : 3000;
   const localOrigin = `http://localhost:${resolvedPort}`;
 
-  const { app: apiApp, client } = await createConfiguredServer({
+  const {
+    app: apiApp,
+    client,
+    stopSchedulers,
+  } = await createConfiguredServer({
     portOverride: resolvedPort,
     extraCorsOrigins: [localOrigin],
   });
@@ -71,6 +75,7 @@ async function startUnifiedServer() {
   });
 
   const shutdown = async () => {
+    stopSchedulers();
     server.close();
     await client.close();
     process.exit(0);

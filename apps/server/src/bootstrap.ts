@@ -1,3 +1,4 @@
+import { getPinoLogger } from "@in-and-out/domain";
 import type { Hono } from "hono";
 import type { Db, MongoClient } from "mongodb";
 import { createApp } from "./app.js";
@@ -5,6 +6,8 @@ import { createAuth, type AuthInstance, resolveAuthProviders } from "./auth/auth
 import { createAuthMailer } from "./auth/mailer.js";
 import { loadServerEnv, type ServerEnv } from "./config/env.js";
 import { connectMongo } from "./db/mongo.js";
+import { runBookingReminders } from "./jobs/bookingReminders.js";
+import { createDailyMadridScheduler } from "./jobs/dailyScheduler.js";
 import { createSabadellClient } from "./payments/sabadell.js";
 import { ensureDesktopBookingsIndexes } from "./repositories/desktopBookings.js";
 
@@ -12,6 +15,7 @@ export interface BootstrapServerOptions {
   portOverride?: number;
   extraCorsOrigins?: string[];
   wafEnabled?: boolean;
+  cronEnabled?: boolean;
 }
 
 export interface BootstrappedServer {
@@ -20,6 +24,7 @@ export interface BootstrappedServer {
   client: MongoClient;
   db: Db;
   env: ServerEnv;
+  stopSchedulers: () => void;
 }
 
 /** Connects to MongoDB, configures Better Auth, Mailer, WAF, and returns a ready Hono API app. */
@@ -36,6 +41,7 @@ export async function createConfiguredServer(
     port,
     corsOrigins,
     wafEnabled: options.wafEnabled ?? loaded.wafEnabled,
+    cronEnabled: options.cronEnabled ?? loaded.cronEnabled,
   };
 
   const { client, db } = await connectMongo(env.mongoUri, env.mongoDbName);
@@ -103,5 +109,30 @@ export async function createConfiguredServer(
     emailInvoices: env.emailInvoices,
   });
 
-  return { app, auth, client, db, env };
+  const schedulerLogger = getPinoLogger({ prettier: true });
+  const isProduction = process.env.NODE_ENV === "production";
+  const scheduler = createDailyMadridScheduler(
+    [
+      {
+        name: "booking-reminders",
+        hour: env.bookingReminderHour,
+        minute: env.bookingReminderMinute,
+        run: () =>
+          runBookingReminders({
+            db,
+            mailer,
+            webOrigin: env.webOrigin,
+            logger: schedulerLogger,
+            devAllowlistEmails: isProduction ? undefined : env.bookingReminderDevAllowlist,
+          }),
+      },
+    ],
+    { logger: schedulerLogger },
+  );
+
+  if (env.cronEnabled) {
+    scheduler.start();
+  }
+
+  return { app, auth, client, db, env, stopSchedulers: () => scheduler.stop() };
 }
