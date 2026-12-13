@@ -1,0 +1,119 @@
+# Checklist Migrazione & Backfill DB (Cutover da `in-and-out-belleza`)
+
+Guida operativa in ordine di esecuzione per tutti gli script di sanitizzazione, migrazione e backfill da lanciare sul database MongoDB al momento del passaggio dalla vecchia app alla nuova.
+
+> **Regola generale**: prima di eseguire qualsiasi script in scrittura su produzione, effettuare un **backup completo di MongoDB** e lanciare sempre prima il comando con `--dry-run` (dove supportato) per verificare i volumi impattati.
+
+---
+
+## 0. Prerequisiti & Backup
+
+- [ ] **Backup completo MongoDB produzione** (`mongodump` o snapshot EvenNode/provider) prima di avviare gli script.
+- [ ] **Verificare variabili d'ambiente** in produzione (`MONGODB_URI` / `APP_CONFIG` + `MONGO_PASSWORD`, `BETTER_AUTH_SECRET`, `SMTP_*`, `SABADELL_*`, `CRON_ENABLED=true`).
+- [ ] *(Opzionale — solo per test in locale)* Importare una copia fresca del DB di produzione in locale:
+  ```bash
+  pnpm db:import:prod
+  ```
+
+---
+
+## 1. Sanitizzazione dati legacy
+
+Normalizza campi sporchi o incompatibili con gli schemi Zod della nuova app sulle collection `bookings`, `bookings-logs`, `users`, `orders`, `bonus`, `cash` (es. `sabadellUserId: null`, tipi incoerenti, riferimenti vuoti).
+
+- [ ] **Dry-run**:
+  ```bash
+  pnpm db:sanitize:legacy -- --dry-run
+  ```
+- [ ] **Esecuzione** *(aggiungere `--allow-non-local-target` quando si punta a un DB remoto/produzione)*:
+  ```bash
+  pnpm db:sanitize:legacy -- --allow-non-local-target
+  ```
+- **Idempotente**: sì.
+- **Sorgente**: [sanitize-legacy-db.ts](file:///Users/massimilianocattaneo/workspace/in-and-out/apps/server/src/scripts/sanitize-legacy-db.ts) / [sanitize-legacy.ts](file:///Users/massimilianocattaneo/workspace/in-and-out/apps/server/src/db/sanitize-legacy.ts).
+
+---
+
+## 2. Migrazione ferie dipendenti (`worker-holidays`)
+
+Importa le ferie legacy dei dipendenti nel nuovo modello `worker-holidays` per l'anno corrente (e, se necessario, per l'anno successivo).
+
+- [ ] **Anno corrente** (default: anno attuale `Europe/Madrid`):
+  ```bash
+  pnpm --filter @in-and-out/server migrate:worker-holidays
+  ```
+- [ ] **Eventuale anno specifico** (es. anno successivo se già pianificato):
+  ```bash
+  pnpm --filter @in-and-out/server migrate:worker-holidays -- --year 2027
+  ```
+- **Idempotente**: sì (salta duplicati già importati).
+- **Sorgente**: [migrate-worker-holidays.ts](file:///Users/massimilianocattaneo/workspace/in-and-out/apps/server/src/db/migrate-worker-holidays.ts).
+
+---
+
+## 3. Backfill traduzioni EN (catalogo e contenuti web)
+
+Popola il campo `translations.en` sui documenti MongoDB per la versione inglese del sito web (`apps/web`). Tutti gli script supportano `--dry-run` e sono idempotenti.
+
+- [ ] **Trattamenti** (`treatments`):
+  ```bash
+  pnpm db:translate:treatments -- --dry-run
+  pnpm db:translate:treatments
+  ```
+- [ ] **Prodotti** (`products`):
+  ```bash
+  pnpm db:translate:products -- --dry-run
+  pnpm db:translate:products
+  ```
+- [ ] **Bonos** (`bonusCards`):
+  ```bash
+  pnpm db:translate:bonuses -- --dry-run
+  pnpm db:translate:bonuses
+  ```
+- [ ] **Beauty Parties** (`beautyParties`):
+  ```bash
+  pnpm db:translate:beauty-parties -- --dry-run
+  pnpm db:translate:beauty-parties
+  ```
+- [ ] **News / Articoli** (`news`):
+  ```bash
+  pnpm db:translate:news -- --dry-run
+  pnpm db:translate:news
+  ```
+
+---
+
+## 4. Backfill `lastVisited` e statistiche clienti (`users.stats`)
+
+Ricalcola dallo storico completo (`bookings`, `cash`, `bonus`) i campi `lastVisited`, `lastVisitedCenterIndex` e il blocco `stats` (`firstVisited`, `visitsCount`, `visitsCountYear`, `avgDaysBetweenVisits`, `totalSpent`, `totalSpentYear`, `favoriteCenterIndex`, `lastWorkerId`, `favoriteWorkerId`, `favoriteTreatmentId`, `updatedAt`) su tutti i clienti storici. Dopo il cutover viene mantenuto aggiornato automaticamente ogni sera alle 22:00 dal cron `client-stats`.
+
+- [ ] **Dry-run** (opzionale `--limit 50` per un test veloce):
+  ```bash
+  pnpm db:backfill:client-stats -- --dry-run
+  ```
+- [ ] **Esecuzione completa**:
+  ```bash
+  pnpm db:backfill:client-stats
+  ```
+- **Opzioni utili**: `--batch-size <n>` (default `200`), `--limit <n>`.
+- **Idempotente**: sì (ricalcolo esatto + `lastVisited` monotonico).
+- **Sorgente**: [backfill-client-stats.ts](file:///Users/massimilianocattaneo/workspace/in-and-out/apps/server/src/scripts/backfill-client-stats.ts) / [clientStats.ts](file:///Users/massimilianocattaneo/workspace/in-and-out/apps/server/src/jobs/clientStats.ts).
+
+---
+
+## 5. Verifica post-avvio (automatico allo startup del server)
+
+Al primo avvio del nuovo server (`createConfiguredServer` in [bootstrap.ts](file:///Users/massimilianocattaneo/workspace/in-and-out/apps/server/src/bootstrap.ts)) vengono creati automaticamente in background i seguenti indici MongoDB (non serve lanciarli manualmente, basta verificare nei log che non ci siano warning):
+
+- [ ] `bookings-logs` indexes (`ensureDesktopBookingsIndexes`)
+- [ ] `worktime` unique index `worktime_worker_from_to` (`ensureWorktimeIndexes`)
+- [ ] `orders` compound index `orders_sabadell_reconcile` (`ensureSabadellReconciliationIndexes`)
+- [ ] Verifica avvio scheduler cron (`CRON_ENABLED=true` in produzione):
+  - `booking-reminders` (18:00 `Europe/Madrid`)
+  - `worker-hours` (ogni 30 min + sync istantaneo app Worker)
+  - `sabadell-reconciliation` (ogni 15 min)
+  - `client-stats` (22:00 `Europe/Madrid`)
+
+---
+
+> *(Aggiornare questo file ogni volta che viene aggiunto un nuovo backfill o una nuova migrazione dati prima del cutover.)*

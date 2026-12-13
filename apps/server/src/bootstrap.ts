@@ -7,6 +7,7 @@ import { createAuthMailer } from "./auth/mailer.js";
 import { loadServerEnv, type ServerEnv } from "./config/env.js";
 import { connectMongo } from "./db/mongo.js";
 import { runBookingReminders } from "./jobs/bookingReminders.js";
+import { updateDailyClientStats } from "./jobs/clientStats.js";
 import { createDailyMadridScheduler } from "./jobs/dailyScheduler.js";
 import {
   ensureSabadellReconciliationIndexes,
@@ -165,6 +166,17 @@ export async function createConfiguredServer(
             webOrigin: env.webOrigin,
             apiOrigin: env.authBaseUrl,
             webmasterEmail: env.webmasterEmail,
+            logger: schedulerLogger,
+          }),
+      },
+      {
+        kind: "daily",
+        name: "client-stats",
+        hour: env.clientStatsHour,
+        minute: env.clientStatsMinute,
+        run: () =>
+          updateDailyClientStats({
+            db,
             logger: schedulerLogger,
           }),
       },

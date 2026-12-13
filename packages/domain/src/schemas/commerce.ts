@@ -12,6 +12,21 @@ export const legacyUserNotificationsSchema = z.object({
   news: z.string().optional(),
 });
 
+export const clientStatsSchema = z.object({
+  firstVisited: z.number().optional(),
+  visitsCount: z.number().int().nonnegative(),
+  visitsCountYear: z.number().int().nonnegative(),
+  avgDaysBetweenVisits: z.number().nonnegative().optional(),
+  totalSpent: z.number(),
+  totalSpentYear: z.number(),
+  favoriteCenterIndex: z.number().int().optional(),
+  lastWorkerId: z.string().optional(),
+  favoriteWorkerId: z.string().optional(),
+  favoriteTreatmentId: z.string().optional(),
+  updatedAt: z.number(),
+});
+export type ClientStats = z.infer<typeof clientStatsSchema>;
+
 /** Document schema for the legacy `users` collection. */
 export const legacyUserDocSchema = z.object({
   _id: mongoIdSchema,
@@ -39,6 +54,7 @@ export const legacyUserDocSchema = z.object({
   lastBookOnline: z.number().optional(),
   lastVisited: z.number().optional(),
   lastVisitedCenterIndex: z.number().optional(),
+  stats: clientStatsSchema.optional(),
 });
 export type LegacyUserDoc = z.infer<typeof legacyUserDocSchema>;
 

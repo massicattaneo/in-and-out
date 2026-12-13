@@ -14,7 +14,7 @@ Nel vecchio `apps/server/src/app/server.ts` erano attivi **7 cron job giornalier
 - [x] **Promemoria appuntamenti (ore 18:00)** — implementato in `apps/server/src/jobs/bookingReminders.ts` + `apps/server/src/jobs/dailyScheduler.ts` (scheduler `Europe/Madrid` DST-safe, claim atomico idempotente, template HTML+testo+`.ics`, configurabile via env).
 - [x] **Inserimento automatico ore dipendenti (ogni 30 min + sync istantaneo)** — implementato in `apps/server/src/jobs/workerHours.ts` (`syncCompletedWorkerHours` con filtro `to <= nowMs`, catch-up di ieri, upsert idempotente `$setOnInsert`, cron ogni 30 min + trigger immediato all'apertura dell'app Worker).
 - [x] **Riconciliazione pagamenti Sabadell non completati (ogni 15 min)** — implementato in `apps/server/src/jobs/sabadellReconciliation.ts` (grace period 5 min per 3DS, retry fino a 2 ore prima di marcare `payedCheckTimestamp`, finestra lookback 7 giorni, riuso atomico di `confirmSabadellOrder` con verifica importo/valuta/terminale, ricevuta PDF + gift PDF, movimento `cash` e alert webmaster).
-- [ ] **Aggiornamento `lastVisited` clienti (ore 22:00)** — vecchio `updateUsersLastVisited`: aggiornamento automatico dell'ultima visita sui profili cliente in base agli appuntamenti svolti.
+- [x] **Aggiornamento `lastVisited` e statistiche clienti (ore 22:00 + script backfill)** — implementato in `apps/server/src/jobs/clientStats.ts` + CLI `pnpm --filter @in-and-out/server db:backfill:client-stats` (aggiornamento idempotente e monotonico di `lastVisited`, `lastVisitedCenterIndex` e `users.stats`: `firstVisited`, `visitsCount`/`visitsCountYear`, `avgDaysBetweenVisits`, `totalSpent`/`totalSpentYear`, `favoriteCenterIndex`, `lastWorkerId`/`favoriteWorkerId`, `favoriteTreatmentId`).
 - [ ] **Invio coda Newsletter (ore 08:00)** — vecchio `mailer.checkNewsletters()`: invio scaglionato delle campagne newsletter programmate.
 - [ ] **Backup MongoDB su FTP (ore 02:00)** — vecchio `ftp.ts` (`ftp.backUpMongoDb()`).
 - [ ] **Pulizia sessioni scadute > 1 anno (ore 03:00)** — vecchio `mongo.cleanSessions()`.
@@ -26,6 +26,7 @@ Nel vecchio `apps/server/src/app/server.ts` erano attivi **7 cron job giornalier
 - [ ] **Invio campagne Newsletter (Editor + Coda)** — nella vecchia app esisteva il modulo completo (`Newsletter.tsx`, `NewsletterEditor.tsx`, `POST /api/newsletter`) per comporre newsletter con anteprima e inviarle a blocchi ai clienti iscritti. Nella nuova app esiste solo la gestione iscrizione/disiscrizione lato cliente (`DesktopNewsletterPage.tsx`), ma manca la parte di invio lato Admin.
 - [ ] **Cloud / File Manager interno (`/es/nube/`)** — vecchio `CloudPage.tsx` + `StorageManager` (navigazione cartelle, anteprima file e upload su storage personale).
 - [ ] **Controller Musica del centro (`/es/musica/`)** — vecchio `MusicPage.tsx` + integrazione desktop Electron con **Sonos** (`sonos.ts`) e **Chromecast** (`chromecast.ts`) per gestire la radio/musica nei centri.
+- [ ] **Scheda cliente: visualizzazione statistiche (`users.stats`)** — mostrare nella scheda cliente di `apps/center` (`ClientDetailPanel.tsx`) le nuove metriche calcolate (`firstVisited`, `visitsCount`/`visitsCountYear`, `avgDaysBetweenVisits`, `totalSpent`/`totalSpentYear`, `favoriteCenterIndex`, `lastWorkerId`/`favoriteWorkerId`, `favoriteTreatmentId`).
 
 ---
 
