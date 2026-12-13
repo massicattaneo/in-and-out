@@ -65,6 +65,7 @@ export interface ServerEnv {
   bookingReminderMinute: number;
   bookingReminderDevAllowlist: string[];
   workerHoursIntervalMinutes: number;
+  sabadellReconcileIntervalMinutes: number;
   emailInvoices: EmailInvoicesEnvConfig;
 }
 
@@ -174,6 +175,10 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     workerHoursIntervalMinutes: (() => {
       const parsed = Number(env.WORKER_HOURS_INTERVAL_MINUTES ?? "30");
       return Number.isInteger(parsed) && parsed >= 1 && parsed <= 1440 ? parsed : 30;
+    })(),
+    sabadellReconcileIntervalMinutes: (() => {
+      const parsed = Number(env.SABADELL_RECONCILE_INTERVAL_MINUTES ?? "15");
+      return Number.isInteger(parsed) && parsed >= 1 && parsed <= 1440 ? parsed : 15;
     })(),
     emailInvoices: (() => {
       const explicitProvider = optionalEnv(env.INVOICE_AI_PROVIDER)?.toLowerCase();

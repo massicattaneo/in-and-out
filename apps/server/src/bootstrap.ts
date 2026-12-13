@@ -8,8 +8,13 @@ import { loadServerEnv, type ServerEnv } from "./config/env.js";
 import { connectMongo } from "./db/mongo.js";
 import { runBookingReminders } from "./jobs/bookingReminders.js";
 import { createDailyMadridScheduler } from "./jobs/dailyScheduler.js";
+import {
+  ensureSabadellReconciliationIndexes,
+  reconcileSabadellPayments,
+} from "./jobs/sabadellReconciliation.js";
 import { ensureWorktimeIndexes, syncCompletedWorkerHours } from "./jobs/workerHours.js";
 import { createSabadellClient } from "./payments/sabadell.js";
+import { createOrderReceiptTokenService } from "./pdf/orderReceiptToken.js";
 import { ensureDesktopBookingsIndexes } from "./repositories/desktopBookings.js";
 
 export interface BootstrapServerOptions {
@@ -53,6 +58,9 @@ export async function createConfiguredServer(
   void ensureWorktimeIndexes(db).catch((error: unknown) => {
     console.warn("Failed to ensure worktime indexes:", error);
   });
+  void ensureSabadellReconciliationIndexes(db).catch((error: unknown) => {
+    console.warn("Failed to ensure orders reconciliation indexes:", error);
+  });
   const mailer = createAuthMailer({
     host: env.smtpHost,
     port: env.smtpPort,
@@ -92,12 +100,15 @@ export async function createConfiguredServer(
     tokenSecret: env.authSecret,
   });
 
+  const orderReceiptTokens = createOrderReceiptTokenService(env.authSecret);
+
   const app = createApp({
     auth,
     authProviders: resolveAuthProviders({ google, apple }),
     db,
     mailer,
     sabadell,
+    orderReceiptTokens,
     authSecret: env.authSecret,
     careersEmail: env.careersEmail,
     webmasterEmail: env.webmasterEmail,
@@ -138,6 +149,22 @@ export async function createConfiguredServer(
         run: () =>
           syncCompletedWorkerHours({
             db,
+            logger: schedulerLogger,
+          }),
+      },
+      {
+        kind: "interval",
+        name: "sabadell-reconciliation",
+        intervalMinutes: env.sabadellReconcileIntervalMinutes,
+        run: () =>
+          reconcileSabadellPayments({
+            db,
+            sabadell,
+            mailer,
+            orderReceiptTokens,
+            webOrigin: env.webOrigin,
+            apiOrigin: env.authBaseUrl,
+            webmasterEmail: env.webmasterEmail,
             logger: schedulerLogger,
           }),
       },
