@@ -245,7 +245,10 @@ export async function resolveNewsletterAudience(
   filter: NewsletterAudienceFilter,
   nowMs = Date.now(),
 ): Promise<NewsletterRecipient[]> {
-  const [rawUsers, rawSubscribers] = await Promise.all([
+  const needLiveMetrics = filter.segment === "vip" || filter.segment === "at_risk";
+  const yearCutoffMs = nowMs - 365 * DAY_MS;
+
+  const [rawUsers, rawSubscribers, rawRecentBookings, rawRecentCash] = await Promise.all([
     db
       .collection("users")
       .find(
@@ -255,6 +258,7 @@ export async function resolveNewsletterAudience(
         },
         {
           projection: {
+            _id: 1,
             email: 1,
             name: 1,
             lang: 1,
@@ -269,7 +273,47 @@ export async function resolveNewsletterAudience(
       .collection("newsletter_subscribers")
       .find({}, { projection: { email: 1, status: 1, locale: 1 } })
       .toArray(),
+    needLiveMetrics
+      ? db
+          .collection("bookings")
+          .find(
+            {
+              start: { $gte: yearCutoffMs, $lte: nowMs },
+              processId: { $ne: 96 },
+            },
+            { projection: { clientId: 1, start: 1 } },
+          )
+          .toArray()
+      : Promise.resolve([]),
+    filter.segment === "vip"
+      ? db
+          .collection("cash")
+          .find(
+            { date: { $gte: yearCutoffMs, $lte: nowMs } },
+            { projection: { clientId: 1, amount: 1 } },
+          )
+          .toArray()
+      : Promise.resolve([]),
   ]);
+
+  const liveVisitsByClient = new Map<string, number>();
+  const liveLastVisitByClient = new Map<string, number>();
+  for (const b of rawRecentBookings) {
+    const cid = b.clientId ? String(b.clientId).trim() : "";
+    const start = typeof b.start === "number" ? b.start : 0;
+    if (!cid || start <= 0) continue;
+    liveVisitsByClient.set(cid, (liveVisitsByClient.get(cid) ?? 0) + 1);
+    const prev = liveLastVisitByClient.get(cid) ?? 0;
+    if (start > prev) liveLastVisitByClient.set(cid, start);
+  }
+
+  const liveSpentByClient = new Map<string, number>();
+  for (const c of rawRecentCash) {
+    const cid = c.clientId ? String(c.clientId).trim() : "";
+    const amount = typeof c.amount === "number" && Number.isFinite(c.amount) ? c.amount : 0;
+    if (!cid || amount <= 0) continue;
+    liveSpentByClient.set(cid, (liveSpentByClient.get(cid) ?? 0) + amount);
+  }
 
   const explicitlyUnsubscribed = new Set<string>();
   const webSubscribers: Array<{ email: string; locale: "es" | "en" }> = [];
@@ -294,6 +338,7 @@ export async function resolveNewsletterAudience(
     const email = typeof u.email === "string" ? u.email.trim().toLowerCase() : "";
     if (!email || !BASIC_EMAIL_RE.test(email) || explicitlyUnsubscribed.has(email)) continue;
 
+    const userId = u._id ? String(u._id) : "";
     const stats =
       u.stats && typeof u.stats === "object"
         ? (u.stats as {
@@ -302,7 +347,16 @@ export async function resolveNewsletterAudience(
             favoriteCenterIndex?: number;
           })
         : undefined;
-    const lastVisited = typeof u.lastVisited === "number" ? u.lastVisited : 0;
+    const docLastVisited = typeof u.lastVisited === "number" ? u.lastVisited : 0;
+    const lastVisited = Math.max(docLastVisited, liveLastVisitByClient.get(userId) ?? 0);
+    const visitsCountYear = Math.max(
+      stats?.visitsCountYear ?? 0,
+      liveVisitsByClient.get(userId) ?? 0,
+    );
+    const totalSpentYear = Math.max(
+      stats?.totalSpentYear ?? 0,
+      liveSpentByClient.get(userId) ?? 0,
+    );
     const lastCenterIndex =
       typeof u.lastVisitedCenterIndex === "number" ? u.lastVisitedCenterIndex : undefined;
 
@@ -313,14 +367,11 @@ export async function resolveNewsletterAudience(
         stats?.favoriteCenterIndex === filter.centerIndex;
       if (!matchesCenter) continue;
     } else if (filter.segment === "vip") {
-      const isVip =
-        (stats?.visitsCountYear ?? 0) >= 5 || (stats?.totalSpentYear ?? 0) >= 400;
+      const isVip = visitsCountYear >= 5 || totalSpentYear >= 400;
       if (!isVip) continue;
     } else if (filter.segment === "at_risk") {
       const isAtRisk =
-        (stats?.visitsCountYear ?? 0) >= 2 &&
-        lastVisited >= atRiskMinMs &&
-        lastVisited <= atRiskMaxMs;
+        visitsCountYear >= 2 && lastVisited >= atRiskMinMs && lastVisited <= atRiskMaxMs;
       if (!isAtRisk) continue;
     }
 

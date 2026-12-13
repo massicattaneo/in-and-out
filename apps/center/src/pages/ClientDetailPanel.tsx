@@ -613,6 +613,101 @@ export function ClientDetailPanel(props: ClientDetailPanelProps) {
                         </span>
                       </Show>
                     </div>
+
+                    <Show when={detail().stats}>
+                      {(st) => {
+                        const tierMeta = () => {
+                          switch (st().tier) {
+                            case "vip":
+                              return {
+                                label: "Clienta VIP",
+                                cls: "bg-stone-900 text-amber-300 border-stone-900",
+                              };
+                            case "frequent":
+                              return {
+                                label: "Frecuente",
+                                cls: "bg-[#f2f9ee] text-[#2d5717] border-[#56ab29]/30",
+                              };
+                            case "regular":
+                              return {
+                                label: "Habitual",
+                                cls: "bg-stone-100 text-stone-700 border-stone-200",
+                              };
+                            case "new":
+                              return {
+                                label: "Nueva",
+                                cls: "bg-sky-50 text-sky-700 border-sky-200",
+                              };
+                            default:
+                              return null;
+                          }
+                        };
+                        return (
+                          <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-stone-100 pt-2 text-[11px] text-stone-600">
+                            <Show when={tierMeta()}>
+                              {(meta) => (
+                                <span
+                                  class={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${meta().cls}`}
+                                >
+                                  {meta().label}
+                                </span>
+                              )}
+                            </Show>
+                            <Show when={st().atRisk}>
+                              <span
+                                title="Clienta habitual que lleva más de 60 días sin venir"
+                                class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800"
+                              >
+                                Hace tiempo sin venir
+                              </span>
+                            </Show>
+                            <span>
+                              <strong class="font-medium text-stone-700">Visitas:</strong>{" "}
+                              {st().visitsCountYear} año · {st().visitsCount} total
+                            </span>
+                            <Show when={st().avgDaysBetweenVisits !== null}>
+                              <span>
+                                <strong class="font-medium text-stone-700">Cadencia:</strong> cada{" "}
+                                {String(st().avgDaysBetweenVisits).replace(".", ",")} días
+                              </span>
+                            </Show>
+                            <Show when={st().firstVisited}>
+                              <span>
+                                <strong class="font-medium text-stone-700">Primera visita:</strong>{" "}
+                                {formatCompactDate(st().firstVisited)}
+                              </span>
+                            </Show>
+                            <Show when={st().favoriteCenterLabel}>
+                              <span>
+                                <strong class="font-medium text-stone-700">Centro habitual:</strong>{" "}
+                                {st().favoriteCenterLabel}
+                              </span>
+                            </Show>
+                            <Show when={st().favoriteWorkerName}>
+                              <span>
+                                <strong class="font-medium text-stone-700">Esteticista:</strong>{" "}
+                                {st().favoriteWorkerName}
+                                <Show
+                                  when={
+                                    st().lastWorkerName &&
+                                    st().lastWorkerName !== st().favoriteWorkerName
+                                  }
+                                >
+                                  {" "}
+                                  (última: {st().lastWorkerName})
+                                </Show>
+                              </span>
+                            </Show>
+                            <Show when={st().favoriteTreatmentTitle}>
+                              <span class="truncate max-w-xs" title={st().favoriteTreatmentTitle ?? undefined}>
+                                <strong class="font-medium text-stone-700">Favorito:</strong>{" "}
+                                {st().favoriteTreatmentTitle}
+                              </span>
+                            </Show>
+                          </div>
+                        );
+                      }}
+                    </Show>
                   </section>
 
                   {/* Upcoming appointments banner */}

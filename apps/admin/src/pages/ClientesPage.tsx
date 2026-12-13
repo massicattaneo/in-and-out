@@ -2,6 +2,7 @@ import type { AdminApiClient } from "@in-and-out/api-client";
 import type { AdminStatisticsOverviewResponse, LegacyCenterId } from "@in-and-out/domain";
 import { useSearchParams } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { ClientPortfolioTab } from "../components/clientes/ClientPortfolioTab";
 import { NewslettersTab } from "../components/clientes/NewslettersTab";
 import { ClientsRetentionTab } from "../components/estadisticas/ClientsRetentionTab";
 import {
@@ -13,10 +14,11 @@ export interface ClientesPageProps {
   adminClient: AdminApiClient;
 }
 
-type ClientesTabId = "estadisticas" | "newsletters";
+type ClientesTabId = "estadisticas" | "cartera" | "newsletters";
 
 const TABS: ReadonlyArray<{ id: ClientesTabId; label: string }> = [
-  { id: "estadisticas", label: "Estadísticas y Fidelización" },
+  { id: "estadisticas", label: "Fidelización" },
+  { id: "cartera", label: "Cartera y Stats" },
   { id: "newsletters", label: "Newsletters" },
 ];
 
@@ -51,7 +53,8 @@ export function ClientesPage(props: ClientesPageProps) {
 
   const activeTab = (): ClientesTabId => {
     const raw = readStringParam(searchParams.tab);
-    return raw === "newsletters" ? "newsletters" : "estadisticas";
+    if (raw === "cartera" || raw === "newsletters") return raw;
+    return "estadisticas";
   };
 
   const resolvedPeriod = createMemo(() => {
@@ -101,6 +104,16 @@ export function ClientesPage(props: ClientesPageProps) {
   const [overview, setOverview] = createSignal<AdminStatisticsOverviewResponse | null>(null);
   const [loadingOverview, setLoadingOverview] = createSignal(true);
   const [overviewError, setOverviewError] = createSignal<string | null>(null);
+  let centerSelectRef: HTMLSelectElement | undefined;
+
+  // Keep <select> visually synced with ?center= when options re-render after overview() loads.
+  createEffect(() => {
+    const selected = centerId();
+    void overview();
+    if (centerSelectRef) {
+      centerSelectRef.value = selected;
+    }
+  });
 
   let overviewSeq = 0;
 
@@ -234,6 +247,7 @@ export function ClientesPage(props: ClientesPageProps) {
                   class="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs text-stone-800"
                 />
                 <select
+                  ref={centerSelectRef}
                   aria-label="Filtrar por centro"
                   value={centerId()}
                   onChange={(e) =>
@@ -241,9 +255,15 @@ export function ClientesPage(props: ClientesPageProps) {
                   }
                   class="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs text-stone-800"
                 >
-                  <option value="">Todos los centros</option>
+                  <option value="" selected={centerId() === ""}>
+                    Todos los centros
+                  </option>
                   <For each={overview()?.filters.centers ?? []}>
-                    {(c) => <option value={c.id}>{c.label}</option>}
+                    {(c) => (
+                      <option value={c.id} selected={centerId() === c.id}>
+                        {c.label}
+                      </option>
+                    )}
                   </For>
                 </select>
               </div>
@@ -270,6 +290,10 @@ export function ClientesPage(props: ClientesPageProps) {
               {(data) => <ClientsRetentionTab data={data()} />}
             </Show>
           </Show>
+        </Show>
+
+        <Show when={activeTab() === "cartera"}>
+          <ClientPortfolioTab adminClient={props.adminClient} centers={centerOptions()} />
         </Show>
 
         <Show when={activeTab() === "newsletters"}>

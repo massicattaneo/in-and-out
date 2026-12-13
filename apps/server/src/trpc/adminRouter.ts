@@ -1,5 +1,6 @@
 import {
   adminBenefitsInputSchema,
+  adminClientPortfolioInputSchema,
   adminDeleteVatRuleInputSchema,
   adminDemandHeatmapInputSchema,
   adminExtractSupplierInvoiceAiInputSchema,
@@ -185,6 +186,7 @@ import {
   updateAdminWorker,
 } from "../repositories/adminWorkers.js";
 import { processNewsletterQueue } from "../jobs/newsletterQueue.js";
+import { getAdminClientPortfolio } from "../repositories/adminClients.js";
 import {
   cancelNewsletterCampaign,
   createNewsletterCampaign,
@@ -1563,6 +1565,25 @@ export const adminRouter = router({
           .map(({ processQueue }) => processQueue),
       );
     }),
+  }),
+  clients: router({
+    portfolio: desktopAdminProcedure
+      .input(adminClientPortfolioInputSchema)
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "clientPortfolio",
+              execute: ({ mongodb }) =>
+                fromMongoPromise(
+                  getAdminClientPortfolio(mongodb, input),
+                  "Failed to load client portfolio statistics",
+                ),
+            })
+            .run()
+            .map(({ clientPortfolio }) => clientPortfolio),
+        );
+      }),
   }),
 });
 

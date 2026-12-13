@@ -69,6 +69,24 @@ export const desktopClientDeleteInputSchema = z.object({
 });
 export type DesktopClientDeleteInput = z.infer<typeof desktopClientDeleteInputSchema>;
 
+export const desktopClientLoyaltyTierSchema = z.enum(["vip", "frequent", "regular", "new"]);
+export type DesktopClientLoyaltyTier = z.infer<typeof desktopClientLoyaltyTierSchema>;
+
+/** Non-monetary client statistics summary safe to display in center reception UI. */
+export const desktopClientStatsSummarySchema = z.object({
+  tier: desktopClientLoyaltyTierSchema.nullable(),
+  atRisk: z.boolean(),
+  firstVisited: z.number().nullable(),
+  visitsCount: z.number().int().nonnegative(),
+  visitsCountYear: z.number().int().nonnegative(),
+  avgDaysBetweenVisits: z.number().nullable(),
+  favoriteCenterLabel: z.string().nullable(),
+  favoriteWorkerName: z.string().nullable(),
+  lastWorkerName: z.string().nullable(),
+  favoriteTreatmentTitle: z.string().nullable(),
+});
+export type DesktopClientStatsSummary = z.infer<typeof desktopClientStatsSummarySchema>;
+
 export const desktopClientDetailSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
@@ -83,6 +101,7 @@ export const desktopClientDetailSchema = z.object({
   lastVisited: z.number().nullable(),
   lastVisitedCenterLabel: z.string().nullable(),
   lastActionOnline: z.number().nullable(),
+  stats: desktopClientStatsSummarySchema.optional(),
 });
 export type DesktopClientDetail = z.infer<typeof desktopClientDetailSchema>;
 

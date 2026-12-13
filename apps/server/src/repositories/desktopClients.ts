@@ -195,6 +195,136 @@ export async function fetchDesktopClientById(
     return row.id === userSource;
   }) as Record<string, unknown> | undefined;
 
+  const rawStats =
+    doc.stats !== null && typeof doc.stats === "object"
+      ? (doc.stats as {
+          firstVisited?: unknown;
+          visitsCount?: unknown;
+          visitsCountYear?: unknown;
+          avgDaysBetweenVisits?: unknown;
+          totalSpentYear?: unknown;
+          favoriteCenterIndex?: unknown;
+          lastWorkerId?: unknown;
+          favoriteWorkerId?: unknown;
+          favoriteTreatmentId?: unknown;
+          updatedAt?: unknown;
+        })
+      : null;
+
+  let statsSummary: DesktopClientDetail["stats"];
+  if (rawStats && typeof rawStats.updatedAt === "number" && rawStats.updatedAt > 0) {
+    const visitsCount =
+      typeof rawStats.visitsCount === "number" && rawStats.visitsCount >= 0
+        ? Math.trunc(rawStats.visitsCount)
+        : 0;
+    const visitsCountYear =
+      typeof rawStats.visitsCountYear === "number" && rawStats.visitsCountYear >= 0
+        ? Math.trunc(rawStats.visitsCountYear)
+        : 0;
+    const totalSpentYear =
+      typeof rawStats.totalSpentYear === "number" && Number.isFinite(rawStats.totalSpentYear)
+        ? rawStats.totalSpentYear
+        : 0;
+
+    // Qualitative loyalty indicator only — monetary spend is intentionally never exposed to center UI.
+    const tier: NonNullable<DesktopClientDetail["stats"]>["tier"] =
+      visitsCountYear >= 5 || totalSpentYear >= 400
+        ? "vip"
+        : visitsCountYear >= 3 || totalSpentYear >= 200
+          ? "frequent"
+          : visitsCount >= 2
+            ? "regular"
+            : visitsCount === 1
+              ? "new"
+              : null;
+
+    const lastVisitedMs = asOptionalTimestamp(doc.lastVisited);
+    const daysSinceLastVisit = lastVisitedMs
+      ? (Date.now() - lastVisitedMs) / (24 * 60 * 60 * 1000)
+      : null;
+    const atRisk = Boolean(
+      visitsCountYear >= 2 &&
+        daysSinceLastVisit !== null &&
+        daysSinceLastVisit >= 60 &&
+        daysSinceLastVisit <= 180,
+    );
+
+    const favCenterIdx =
+      typeof rawStats.favoriteCenterIndex === "number" ? rawStats.favoriteCenterIndex : undefined;
+    const favCenter =
+      favCenterIdx !== undefined
+        ? (rawCenters.find(
+            (center) => (center as Record<string, unknown>).index === favCenterIdx,
+          ) as Record<string, unknown> | undefined)
+        : undefined;
+
+    const favWorkerId =
+      typeof rawStats.favoriteWorkerId === "string" && rawStats.favoriteWorkerId.trim()
+        ? rawStats.favoriteWorkerId.trim()
+        : null;
+    const lastWorkerId =
+      typeof rawStats.lastWorkerId === "string" && rawStats.lastWorkerId.trim()
+        ? rawStats.lastWorkerId.trim()
+        : null;
+    const favTreatmentId =
+      typeof rawStats.favoriteTreatmentId === "string" && rawStats.favoriteTreatmentId.trim()
+        ? rawStats.favoriteTreatmentId.trim()
+        : null;
+
+    const workerIdsToLookup = Array.from(
+      new Set([favWorkerId, lastWorkerId].filter((v): v is string => Boolean(v))),
+    );
+
+    const [workerDocs, treatmentDoc] = await Promise.all([
+      workerIdsToLookup.length > 0
+        ? db
+            .collection("workers")
+            .find({ id: { $in: workerIdsToLookup } })
+            .toArray()
+            .catch(() => [])
+        : Promise.resolve([]),
+      favTreatmentId
+        ? db
+            .collection("treatments")
+            .findOne({ id: favTreatmentId })
+            .catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    const workerNameById = new Map<string, string>();
+    for (const w of workerDocs) {
+      const wid = typeof w.id === "string" ? w.id : "";
+      if (!wid) continue;
+      const display =
+        typeof w.label === "string" && w.label.trim()
+          ? w.label.trim()
+          : typeof w.fullName === "string" && w.fullName.trim()
+            ? w.fullName.trim()
+            : wid;
+      workerNameById.set(wid, display);
+    }
+
+    statsSummary = {
+      tier,
+      atRisk,
+      firstVisited: asOptionalTimestamp(rawStats.firstVisited),
+      visitsCount,
+      visitsCountYear,
+      avgDaysBetweenVisits:
+        typeof rawStats.avgDaysBetweenVisits === "number" &&
+        Number.isFinite(rawStats.avgDaysBetweenVisits)
+          ? rawStats.avgDaysBetweenVisits
+          : null,
+      favoriteCenterLabel: typeof favCenter?.label === "string" ? favCenter.label : null,
+      favoriteWorkerName: favWorkerId ? (workerNameById.get(favWorkerId) ?? favWorkerId) : null,
+      lastWorkerName: lastWorkerId ? (workerNameById.get(lastWorkerId) ?? lastWorkerId) : null,
+      favoriteTreatmentTitle:
+        treatmentDoc && typeof treatmentDoc.title === "string" && treatmentDoc.title.trim()
+          ? treatmentDoc.title.trim()
+          : favTreatmentId,
+    };
+  }
+
   return desktopClientDetailSchema.parse({
     id,
     name: typeof doc.name === "string" ? doc.name : "",
@@ -209,6 +339,7 @@ export async function fetchDesktopClientById(
     lastVisited: asOptionalTimestamp(doc.lastVisited),
     lastVisitedCenterLabel: typeof matchedCenter?.label === "string" ? matchedCenter.label : null,
     lastActionOnline: asOptionalTimestamp(doc.lastActionOnline),
+    ...(statsSummary ? { stats: statsSummary } : {}),
   });
 }
 

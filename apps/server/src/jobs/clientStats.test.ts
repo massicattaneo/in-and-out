@@ -173,6 +173,27 @@ describe("computeClientSnapshot", () => {
     expect(snapshot.lastVisited).toBe(newerLegacy);
     expect(snapshot.lastVisitedCenterIndex).toBe(2);
   });
+
+  it("weights recent visits higher when computing favoriteCenterIndex", () => {
+    // 5 old visits (> 1 year ago) at center 0 = 5 points
+    // 2 recent visits (within 90 days) at center 3 = 8 points -> center 3 wins
+    const snapshot = computeClientSnapshot({
+      nowMs: NOW,
+      visits: [
+        { timestamp: NOW - 500 * DAY, dateStr: "2025-01-30", centerIndex: 0 },
+        { timestamp: NOW - 480 * DAY, dateStr: "2025-02-19", centerIndex: 0 },
+        { timestamp: NOW - 460 * DAY, dateStr: "2025-03-11", centerIndex: 0 },
+        { timestamp: NOW - 440 * DAY, dateStr: "2025-03-31", centerIndex: 0 },
+        { timestamp: NOW - 420 * DAY, dateStr: "2025-04-20", centerIndex: 0 },
+        { timestamp: NOW - 30 * DAY, dateStr: "2026-05-16", centerIndex: 3 },
+        { timestamp: NOW - 10 * DAY, dateStr: "2026-06-05", centerIndex: 3 },
+      ],
+      bookings: [],
+      cash: [],
+    });
+
+    expect(snapshot.stats.favoriteCenterIndex).toBe(3);
+  });
 });
 
 describe("updateDailyClientStats & backfillAllClientStats", () => {

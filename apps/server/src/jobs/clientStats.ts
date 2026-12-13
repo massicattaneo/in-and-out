@@ -113,7 +113,27 @@ function normalizeClientId(raw: unknown): string | null {
   if (raw instanceof ObjectId) {
     return raw.toHexString();
   }
+  if (
+    raw &&
+    typeof raw === "object" &&
+    "toHexString" in raw &&
+    typeof (raw as { toHexString?: unknown }).toHexString === "function"
+  ) {
+    return (raw as { toHexString: () => string }).toHexString();
+  }
   return null;
+}
+
+/** Matches legacy/new docs where `clientId` may be stored as either string or ObjectId. */
+function buildClientIdMatchList(clientIds: string[]): Array<string | ObjectId> {
+  const values: Array<string | ObjectId> = [];
+  for (const id of clientIds) {
+    values.push(id);
+    if (ObjectId.isValid(id)) {
+      values.push(new ObjectId(id));
+    }
+  }
+  return values;
 }
 
 function buildUserIdFilter(clientIds: string[]): Record<string, unknown> {
@@ -254,15 +274,26 @@ export function computeClientSnapshot(params: {
     avgDaysBetweenVisits = roundOneDecimal(spanDays / (distinctDays.length - 1));
   }
 
-  const centerCounts = new Map<number, { count: number; latestTs: number }>();
+  // Recency-weighted score per center so recent visits (last 90d = 4x, last 365d = 3x)
+  // outweigh older historical visits (1x) when a client switches their usual center.
+  const recent90CutoffMs = nowMs - 90 * DAY_MS;
+  const centerScores = new Map<number, { count: number; latestTs: number }>();
   for (const [centerIndex, dayMap] of centerDays.entries()) {
     let latestTs = 0;
+    let weightedScore = 0;
     for (const ts of dayMap.values()) {
       if (ts > latestTs) latestTs = ts;
+      if (ts >= recent90CutoffMs) {
+        weightedScore += 4;
+      } else if (ts >= yearCutoffMs) {
+        weightedScore += 3;
+      } else {
+        weightedScore += 1;
+      }
     }
-    centerCounts.set(centerIndex, { count: dayMap.size, latestTs });
+    centerScores.set(centerIndex, { count: weightedScore, latestTs });
   }
-  const favoriteCenterIndex = pickTopWithRecency(centerCounts);
+  const favoriteCenterIndex = pickTopWithRecency(centerScores);
 
   // 2. Worker & treatment preferences from bookings
   let lastWorkerId: string | undefined;
@@ -427,6 +458,8 @@ export async function recomputeClientStatsForBatch(params: {
   const { db, ctx, clientIds, nowMs, dryRun } = params;
   if (clientIds.length === 0) return 0;
 
+  const clientIdValues = buildClientIdMatchList(clientIds);
+
   const [rawUsers, rawBookings, rawCash, rawBonuses] = await Promise.all([
     db
       .collection("users")
@@ -438,7 +471,7 @@ export async function recomputeClientStatsForBatch(params: {
       .collection("bookings")
       .find(
         {
-          clientId: { $in: clientIds },
+          clientId: { $in: clientIdValues },
           start: { $lte: nowMs },
         },
         {
@@ -457,7 +490,7 @@ export async function recomputeClientStatsForBatch(params: {
       .collection("cash")
       .find(
         {
-          clientId: { $in: clientIds },
+          clientId: { $in: clientIdValues },
           date: { $lte: nowMs },
         },
         {
@@ -468,7 +501,7 @@ export async function recomputeClientStatsForBatch(params: {
     db
       .collection("bonus")
       .find(
-        { clientId: { $in: clientIds } },
+        { clientId: { $in: clientIdValues } },
         {
           projection: { clientId: 1, transactions: 1 },
         },

@@ -26,7 +26,7 @@ Nel vecchio `apps/server/src/app/server.ts` erano attivi **7 cron job giornalier
 - [x] **Invio campagne Newsletter (Editor + Coda)** — implementato nella nuova pagina `Clientes` (`/clientes`) di `apps/admin` (`ClientesPage.tsx` + `NewslettersTab.tsx`) con editor, anteprima live, segmentazione pubblico (`all`/`center`/`vip`/`at_risk`), email di prova, coda programmata e spostamento della tab `Estadísticas y Fidelización`.
 - [ ] **Cloud / File Manager interno (`/es/nube/`)** — vecchio `CloudPage.tsx` + `StorageManager` (navigazione cartelle, anteprima file e upload su storage personale).
 - [ ] **Controller Musica del centro (`/es/musica/`)** — vecchio `MusicPage.tsx` + integrazione desktop Electron con **Sonos** (`sonos.ts`) e **Chromecast** (`chromecast.ts`) per gestire la radio/musica nei centri.
-- [ ] **Scheda cliente: visualizzazione statistiche (`users.stats`)** — mostrare nella scheda cliente di `apps/center` (`ClientDetailPanel.tsx`) le nuove metriche calcolate (`firstVisited`, `visitsCount`/`visitsCountYear`, `avgDaysBetweenVisits`, `totalSpent`/`totalSpentYear`, `favoriteCenterIndex`, `lastWorkerId`/`favoriteWorkerId`, `favoriteTreatmentId`).
+- [x] **Scheda cliente: visualizzazione statistiche (`users.stats`)** — mostrare nella scheda cliente di `apps/center` (`ClientDetailPanel.tsx`) le nuove metriche non monetarie (`tier` qualitativo VIP/Frecuente/Habitual/Nueva senza cifre in €, `atRisk`, `firstVisited`, `visitsCount`/`visitsCountYear`, `avgDaysBetweenVisits`, `favoriteCenterLabel`, `favoriteWorkerName`/`lastWorkerName`, `favoriteTreatmentTitle`).
 
 ---
 
