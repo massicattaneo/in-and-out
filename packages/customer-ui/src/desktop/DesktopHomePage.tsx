@@ -17,6 +17,7 @@ import {
 } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { DesktopCentersSection } from "./DesktopCentersSection";
+import { DesktopGallerySection } from "./DesktopGallerySection";
 import { DesktopHighlightsSection } from "./DesktopHighlightsSection";
 import { DesktopTreatmentsSection } from "./DesktopTreatmentsSection";
 import { COPY, useLocale } from "./i18n";
@@ -655,7 +656,10 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
         </div>
       </section>
 
-      {/* 7. 3 MÁLAGA CENTERS SWITCHER */}
+      {/* 7. EDITORIAL PHOTO GALLERY SHOWCASE */}
+      <DesktopGallerySection />
+
+      {/* 8. 3 MÁLAGA CENTERS SWITCHER */}
       <DesktopCentersSection onBookCenter={(slug) => handleBookClick(slug)} />
     </div>
   );

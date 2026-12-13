@@ -16,6 +16,7 @@ import {
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { AjustesPage } from "./pages/AjustesPage";
 import { BeautyPartiesPage } from "./pages/BeautyPartiesPage";
+import { FotosPage } from "./pages/FotosPage";
 import { BonosPage } from "./pages/BonosPage";
 import { CalendarioPage } from "./pages/CalendarioPage";
 import { CentrosPage } from "./pages/CentrosPage";
@@ -172,6 +173,7 @@ export function AdminApp(props: AdminAppProps = {}) {
         { href: "/productos", label: "Productos" },
         { href: "/bonos", label: "Bonos" },
         { href: "/beauty-parties", label: "Beauty Parties" },
+        { href: "/fotos", label: "Fotos" },
       ],
     },
     {
@@ -903,6 +905,13 @@ export function AdminApp(props: AdminAppProps = {}) {
       getBearerToken={() => bearerToken()}
     />
   );
+  const FotosShell = () => (
+    <FotosPage
+      adminClient={adminClient()}
+      apiBaseUrl={apiBaseUrl()}
+      getBearerToken={() => bearerToken()}
+    />
+  );
   const PromocionesShell = () => (
     <PromocionesPage
       adminClient={adminClient()}
@@ -942,6 +951,7 @@ export function AdminApp(props: AdminAppProps = {}) {
       <Route path="/productos" component={ProductosShell} />
       <Route path="/bonos" component={BonosShell} />
       <Route path="/beauty-parties" component={BeautyPartiesShell} />
+      <Route path="/fotos" component={FotosShell} />
       <Route path="/promociones" component={PromocionesShell} />
       <Route path="/novedades" component={NovedadesShell} />
       <Route path="/ajustes" component={AjustesShell} />

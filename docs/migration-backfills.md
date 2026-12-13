@@ -101,6 +101,23 @@ Ricalcola dallo storico completo (`bookings`, `cash`, `bonus`) i campi `lastVisi
 
 ---
 
+## 4b. Backfill Galleria Foto (`gallery_photos`)
+
+Importa nella collezione `gallery_photos` le **87 foto legacy** (con le 3 risoluzioni `mobile`/`tablet`/`desktop`, categorie, titoli ES/EN e le 6 foto iniziali marcate come `featured` per la portada). Dopo l'importazione la galleria si gestisce direttamente da `apps/admin` (**Catálogo → Fotos**), con upload che genera automaticamente le 3 risoluzioni via `sharp` e cancellazione con pulizia `media_assets` + FTP.
+
+- [ ] **Dry-run**:
+  ```bash
+  pnpm db:backfill:gallery-photos -- --dry-run
+  ```
+- [ ] **Esecuzione completa**:
+  ```bash
+  pnpm db:backfill:gallery-photos
+  ```
+- **Idempotente**: sì (`$setOnInsert` su `id`, non sovrascrive eventuali modifiche fatte in Admin).
+- **Sorgente**: [backfill-gallery-photos.ts](file:///Users/massimilianocattaneo/workspace/in-and-out/apps/server/src/scripts/backfill-gallery-photos.ts).
+
+---
+
 ## 5. Verifica post-avvio (automatico allo startup del server)
 
 Al primo avvio del nuovo server (`createConfiguredServer` in [bootstrap.ts](file:///Users/massimilianocattaneo/workspace/in-and-out/apps/server/src/bootstrap.ts)) vengono creati automaticamente in background i seguenti indici MongoDB (non serve lanciarli manualmente, basta verificare nei log che non ci siano warning):
@@ -110,6 +127,7 @@ Al primo avvio del nuovo server (`createConfiguredServer` in [bootstrap.ts](file
 - [ ] `orders` compound index `orders_sabadell_reconcile` (`ensureSabadellReconciliationIndexes`)
 - [ ] `desktop_sessions` & `desktop_otp_challenges` indexes (`ensureSessionIndexes`)
 - [ ] `newsletter_campaigns` queue index (`ensureNewsletterCampaignIndexes`)
+- [ ] `gallery_photos` indexes (`ensureGalleryPhotoIndexes`)
 - [ ] Verifica avvio scheduler cron (`CRON_ENABLED=true` in produzione):
   - `booking-reminders` (18:00 `Europe/Madrid`)
   - `worker-hours` (ogni 30 min + sync istantaneo app Worker)

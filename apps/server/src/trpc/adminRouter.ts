@@ -1,6 +1,7 @@
 import {
   adminBenefitsInputSchema,
   adminClientPortfolioInputSchema,
+  adminDeleteGalleryPhotoInputSchema,
   adminDeleteVatRuleInputSchema,
   adminDemandHeatmapInputSchema,
   adminExtractSupplierInvoiceAiInputSchema,
@@ -13,6 +14,7 @@ import {
   adminStatisticsOverviewInputSchema,
   adminSyncEmailInvoicesInputSchema,
   adminUpdateBbvaEntryTaxInputSchema,
+  adminUpdateGalleryPhotoInputSchema,
   adminUpdateQuarterTaxSettingsInputSchema,
   adminUpdateSupplierInvoiceInputSchema,
   adminUpsertVatRuleInputSchema,
@@ -76,7 +78,7 @@ import {
   updateWorkerHolidayInputSchema,
   type DesktopAuthMeResponse,
 } from "@in-and-out/domain";
-import { errAsync } from "neverthrow";
+import { errAsync, okAsync } from "neverthrow";
 import {
   deleteAdminVatRule,
   generateAdminQuarterBills,
@@ -187,6 +189,12 @@ import {
 } from "../repositories/adminWorkers.js";
 import { processNewsletterQueue } from "../jobs/newsletterQueue.js";
 import { getAdminClientPortfolio } from "../repositories/adminClients.js";
+import {
+  buildGalleryFtpDeleteConfig,
+  deleteAdminGalleryPhoto,
+  listAdminGalleryPhotos,
+  updateAdminGalleryPhoto,
+} from "../repositories/galleryPhotos.js";
 import {
   cancelNewsletterCampaign,
   createNewsletterCampaign,
@@ -1582,6 +1590,79 @@ export const adminRouter = router({
             })
             .run()
             .map(({ clientPortfolio }) => clientPortfolio),
+        );
+      }),
+  }),
+  gallery: router({
+    list: desktopAdminProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "galleryPhotos",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                listAdminGalleryPhotos(mongodb),
+                "Failed to load gallery photos",
+              ),
+          })
+          .run()
+          .map(({ galleryPhotos }) => galleryPhotos),
+      );
+    }),
+    update: desktopAdminProcedure
+      .input(adminUpdateGalleryPhotoInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "updatedPhoto",
+              execute: ({ mongodb }) =>
+                fromMongoPromise(
+                  updateAdminGalleryPhoto(mongodb, input),
+                  "Failed to update gallery photo",
+                ).andThen((photo) =>
+                  photo
+                    ? okAsync(photo)
+                    : errAsync(
+                        apiError({
+                          message: "Foto no encontrada.",
+                          code: "NOT_FOUND",
+                          service: "Gallery",
+                        }),
+                      ),
+                ),
+            })
+            .run()
+            .map(({ updatedPhoto }) => updatedPhoto),
+        );
+      }),
+    delete: desktopAdminProcedure
+      .input(adminDeleteGalleryPhotoInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "deletedPhoto",
+              execute: ({ mongodb }) =>
+                fromMongoPromise(
+                  deleteAdminGalleryPhoto(mongodb, input.id, {
+                    ftp: buildGalleryFtpDeleteConfig(ctx.ftpBackup),
+                  }),
+                  "Failed to delete gallery photo",
+                ).andThen((result) =>
+                  result
+                    ? okAsync(result)
+                    : errAsync(
+                        apiError({
+                          message: "Foto no encontrada.",
+                          code: "NOT_FOUND",
+                          service: "Gallery",
+                        }),
+                      ),
+                ),
+            })
+            .run()
+            .map(({ deletedPhoto }) => deletedPhoto),
         );
       }),
   }),

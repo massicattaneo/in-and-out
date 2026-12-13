@@ -67,6 +67,7 @@ import {
   getLocalizedTreatmentTitle,
   getLocalizedTreatmentType,
   getLoginBasePath,
+  getPhotosBasePath,
   getTreatmentHref,
   getTreatmentsBasePath,
   resolveBonusImage,
@@ -865,25 +866,45 @@ export function DesktopHeader(props: DesktopHeaderProps) {
             <Show
               when={searchQuery().trim().length > 0}
               fallback={
-                <div class="mt-3 flex flex-wrap items-center gap-2">
-                  <span class="mr-1 text-xs font-medium text-stone-400">
-                    {t(COPY.nav.searchSuggestions)}:
-                  </span>
-                  <For each={QUICK_TAGS}>
-                    {(tag) => (
-                      <button
-                        type="button"
-                        tabIndex={searchOpen() ? 0 : -1}
-                        onClick={() => {
-                          setSearchQuery(t(tag));
-                          searchInputRef?.focus();
-                        }}
-                        class="cursor-pointer rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-stone-200 transition-colors hover:border-[#56ab29] hover:bg-[#56ab29]/20 hover:text-white"
-                      >
-                        {t(tag)}
-                      </button>
-                    )}
-                  </For>
+                <div class="mt-3 space-y-2.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="mr-1 text-xs font-medium text-stone-400">
+                      {t(COPY.nav.searchSuggestions)}:
+                    </span>
+                    <For each={QUICK_TAGS}>
+                      {(tag) => (
+                        <button
+                          type="button"
+                          tabIndex={searchOpen() ? 0 : -1}
+                          onClick={() => {
+                            setSearchQuery(t(tag));
+                            searchInputRef?.focus();
+                          }}
+                          class="cursor-pointer rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-stone-200 transition-colors hover:border-[#56ab29] hover:bg-[#56ab29]/20 hover:text-white"
+                        >
+                          {t(tag)}
+                        </button>
+                      )}
+                    </For>
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-2 border-t border-white/8 pt-2.5">
+                    <a
+                      href={getPhotosBasePath(locale())}
+                      tabIndex={searchOpen() ? 0 : -1}
+                      onClick={() => {
+                        setSearchOpen(false);
+                        setSearchQuery("");
+                      }}
+                      class="group relative inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#d3ff00]/45 bg-[#d3ff00]/12 px-3 py-1 text-xs font-bold tracking-wide text-[#d3ff00] uppercase transition-all duration-200 hover:border-[#d3ff00] hover:bg-[#d3ff00]/22 hover:shadow-[0_0_16px_rgba(211,255,0,0.22)]"
+                    >
+                      <span class="relative flex h-1.5 w-1.5">
+                        <span class="animate-pulse-ring absolute inline-flex h-full w-full rounded-full bg-[#d3ff00]" />
+                        <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#d3ff00]" />
+                      </span>
+                      <span>{t(COPY.nav.gallery)}</span>
+                    </a>
+                  </div>
                 </div>
               }
             >

@@ -289,6 +289,56 @@ export function registerLocaleRedirects(hono: Hono) {
     return c.redirect(`/es${parsed.pathname}${parsed.search}`, 301);
   });
 
+  hono.get("/fotos", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/fotos${search}`, 301);
+  });
+
+  hono.get("/fotos/", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/fotos${search}`, 301);
+  });
+
+  hono.get("/es/fotos/", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/fotos${search}`, 301);
+  });
+
+  hono.get("/galeria", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/fotos${search}`, 301);
+  });
+
+  hono.get("/es/galeria", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/fotos${search}`, 301);
+  });
+
+  hono.get("/photos", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/photos${search}`, 301);
+  });
+
+  hono.get("/photos/", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/photos${search}`, 301);
+  });
+
+  hono.get("/en/photos/", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/photos${search}`, 301);
+  });
+
+  hono.get("/gallery", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/photos${search}`, 301);
+  });
+
+  hono.get("/en/gallery", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/photos${search}`, 301);
+  });
+
   hono.get("/trabaja-con-nosotros", (c) => {
     const search = new URL(c.req.url).search;
     return c.redirect(`/es/trabaja-con-nosotros${search}`, 301);

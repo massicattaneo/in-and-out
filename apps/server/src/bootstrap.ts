@@ -24,6 +24,7 @@ import { createNewsletterTokenService } from "./newsletter/tokens.js";
 import { createSabadellClient } from "./payments/sabadell.js";
 import { createOrderReceiptTokenService } from "./pdf/orderReceiptToken.js";
 import { ensureDesktopBookingsIndexes } from "./repositories/desktopBookings.js";
+import { ensureGalleryPhotoIndexes } from "./repositories/galleryPhotos.js";
 
 export interface BootstrapServerOptions {
   portOverride?: number;
@@ -74,6 +75,9 @@ export async function createConfiguredServer(
   });
   void ensureNewsletterCampaignIndexes(db).catch((error: unknown) => {
     console.warn("Failed to ensure newsletter campaign indexes:", error);
+  });
+  void ensureGalleryPhotoIndexes(db).catch((error: unknown) => {
+    console.warn("Failed to ensure gallery_photos indexes:", error);
   });
   const mailer = createAuthMailer({
     host: env.smtpHost,
@@ -140,6 +144,7 @@ export async function createConfiguredServer(
     emailInvoices: env.emailInvoices,
     brevo: env.brevo,
     newsletterDailyLimit: env.newsletterDailyLimit,
+    ftpBackup: env.ftpBackup,
   });
 
   const schedulerLogger = getPinoLogger({ prettier: true });

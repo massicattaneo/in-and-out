@@ -5,17 +5,14 @@ import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from 
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
 import { getBeautyPartiesBasePath } from "./beautyPartyHelpers";
-import { getProductsBasePath } from "./productHelpers";
 import {
-  getBonusesBasePath,
   getCareersBasePath,
   getCommentsBasePath,
-  getGiftBasePath,
   getLocaleBasePath,
   getNewsletterBasePath,
+  getPhotosBasePath,
   getPrivacyBasePath,
   getTermsBasePath,
-  getTreatmentsBasePath,
 } from "./treatmentHelpers";
 
 type FooterNewsletterState = "idle" | "submitting" | "subscribed" | "pending" | "error";
@@ -79,22 +76,6 @@ export function DesktopFooter() {
             <ul class="mt-4 space-y-2.5 text-sm text-stone-300">
               <li>
                 <a
-                  href={getTreatmentsBasePath(locale())}
-                  class="transition-colors hover:text-[#56ab29]"
-                >
-                  {t(COPY.nav.treatments)}
-                </a>
-              </li>
-              <li>
-                <a
-                  href={getBonusesBasePath(locale())}
-                  class="transition-colors hover:text-[#56ab29]"
-                >
-                  {t(COPY.nav.bonuses)}
-                </a>
-              </li>
-              <li>
-                <a
                   href={`${getLocaleBasePath(locale())}#promotions`}
                   class="transition-colors hover:text-[#56ab29]"
                 >
@@ -103,23 +84,18 @@ export function DesktopFooter() {
               </li>
               <li>
                 <a
-                  href={getProductsBasePath(locale())}
-                  class="transition-colors hover:text-[#56ab29]"
-                >
-                  {t(COPY.nav.shop)}
-                </a>
-              </li>
-              <li>
-                <a href={getGiftBasePath(locale())} class="transition-colors hover:text-[#56ab29]">
-                  {t(COPY.nav.gift)}
-                </a>
-              </li>
-              <li>
-                <a
                   href={getBeautyPartiesBasePath(locale())}
                   class="transition-colors hover:text-[#56ab29]"
                 >
                   Beauty Parties
+                </a>
+              </li>
+              <li>
+                <a
+                  href={getPhotosBasePath(locale())}
+                  class="transition-colors hover:text-[#56ab29]"
+                >
+                  {t(COPY.nav.gallery)}
                 </a>
               </li>
               <li>

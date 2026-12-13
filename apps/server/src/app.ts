@@ -20,6 +20,8 @@ import {
   type OrderReceiptTokenService,
 } from "./pdf/orderReceiptToken.js";
 import { registerAdminFinanceRoutes } from "./routes/adminFinanceRoutes.js";
+import type { FtpBackupConfig } from "./jobs/mongoFtpBackup.js";
+import { registerAdminGalleryUploadRoute } from "./routes/adminGalleryUpload.js";
 import { registerAdminMediaUploadRoute } from "./routes/adminMediaUpload.js";
 import { registerAdminWorkerDocumentsRoutes } from "./routes/adminWorkerDocuments.js";
 import { registerAdminWorkerHourBookRoute } from "./routes/adminWorkerHourBook.js";
@@ -59,6 +61,7 @@ export interface CreateAppOptions {
   emailInvoices?: EmailInvoicesEnvConfig;
   brevo?: BrevoConfig;
   newsletterDailyLimit?: number;
+  ftpBackup?: FtpBackupConfig;
 }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -142,6 +145,12 @@ export function createApp(options: CreateAppOptions = {}) {
     logger,
   });
   registerAdminMediaUploadRoute(app, {
+    db: options.db,
+    desktopSessionTokens,
+    webmasterEmail: options.webmasterEmail,
+    logger,
+  });
+  registerAdminGalleryUploadRoute(app, {
     db: options.db,
     desktopSessionTokens,
     webmasterEmail: options.webmasterEmail,
@@ -240,6 +249,7 @@ export function createApp(options: CreateAppOptions = {}) {
       emailInvoices: options.emailInvoices,
       brevo: options.brevo,
       newsletterDailyLimit: options.newsletterDailyLimit,
+      ftpBackup: options.ftpBackup,
       logger,
       requestId: randomUUID(),
     };

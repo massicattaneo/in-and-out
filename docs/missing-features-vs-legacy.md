@@ -32,7 +32,7 @@ Nel vecchio `apps/server/src/app/server.ts` erano attivi **7 cron job giornalier
 
 ## 3. Sito Web Clienti (`apps/web` vs vecchio `apps/client`)
 
-- [ ] **Galleria Foto (`/es/fotos/`)** — presente nel vecchio `apps/client/src/app/components/Photos`, assente nella nuova web.
+- [x] **Galleria Foto (`/es/fotos/` e `/en/photos`) + Gestione in Admin (`Catálogo → Fotos`)** — collezione MongoDB `gallery_photos` + backfill CLI (`pnpm db:backfill:gallery-photos`), upload multi-risoluzione automatico (`sharp`: 480px/960px/1600px) e cancellazione con pulizia `media_assets` + FTP (`apps/server/src/routes/adminGalleryUpload.ts`, `apps/server/src/repositories/galleryPhotos.ts`), gestione in `apps/admin/src/pages/FotosPage.tsx`, sezione Bento editoriale in homepage, pill rapido in search header, link nel Footer e pagina Masonry + Lightbox in `packages/customer-ui/src/desktop/DesktopPhotosPage.tsx`.
 - [ ] **Listino prezzi PDF (`tarifa_de_precios.pdf`)** — visualizzatore PDF integrato (`PdfDocument.tsx`) assente nella nuova web.
 
 NUOVO:

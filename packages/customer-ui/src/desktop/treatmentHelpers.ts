@@ -283,6 +283,11 @@ export function getCommentsBasePath(locale: Locale): string {
   return locale === "en" ? "/en/comments" : "/es/comentarios";
 }
 
+/** Returns the localized photo gallery path (`/es/fotos` or `/en/photos`). */
+export function getPhotosBasePath(locale: Locale): string {
+  return locale === "en" ? "/en/photos" : "/es/fotos";
+}
+
 /** Returns the localized gift card creator path (`/es/regala-belleza` or `/en/gift-beauty`). */
 export function getGiftBasePath(locale: Locale): string {
   return locale === "en" ? "/en/gift-beauty" : "/es/regala-belleza";
@@ -720,6 +725,15 @@ export function buildAlternateLocalePath(
     section === "reviews"
   ) {
     return `${getCommentsBasePath(targetLocale)}${search}${hash}`;
+  }
+
+  if (
+    section === "fotos" ||
+    section === "galeria" ||
+    section === "photos" ||
+    section === "gallery"
+  ) {
+    return `${getPhotosBasePath(targetLocale)}${search}${hash}`;
   }
 
   if (section === "trabaja-con-nosotros" || section === "work-with-us" || section === "careers") {

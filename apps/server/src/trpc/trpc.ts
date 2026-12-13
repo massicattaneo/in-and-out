@@ -18,6 +18,7 @@ import type {
 } from "../auth/desktopSessionToken.js";
 import type { AuthMailer } from "../auth/mailer.js";
 import type { EmailInvoicesEnvConfig } from "../config/env.js";
+import type { FtpBackupConfig } from "../jobs/mongoFtpBackup.js";
 import type { NewsletterTokenService } from "../newsletter/tokens.js";
 import type { BillTokenService } from "../pdf/billToken.js";
 import type { OrderReceiptTokenService } from "../pdf/orderReceiptToken.js";
@@ -46,6 +47,7 @@ export interface TrpcContext {
   emailInvoices?: EmailInvoicesEnvConfig;
   brevo?: BrevoConfig;
   newsletterDailyLimit?: number;
+  ftpBackup?: FtpBackupConfig;
   requestId: string;
   logger: ReturnType<typeof pino>;
 }

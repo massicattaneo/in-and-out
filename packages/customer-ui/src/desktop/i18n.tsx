@@ -66,6 +66,7 @@ export const COPY = {
     bonuses: { es: "Bonos", en: "Packs" },
     careers: { es: "Trabaja con nosotros", en: "Work with us" },
     comments: { es: "Comentarios", en: "Comments" },
+    gallery: { es: "Galería de fotos", en: "Photo gallery" },
     centers: { es: "Centros", en: "Centers" },
     more: { es: "Más", en: "More" },
     searchPlaceholder: {
@@ -2224,6 +2225,50 @@ export const COPY = {
       es: ". Puedes darte de baja en cualquier momento.",
       en: ". You can unsubscribe at any time.",
     },
+  },
+  gallery: {
+    eyebrow: { es: "Galería · Resultados y centros", en: "Gallery · Results & studios" },
+    homeTitle: {
+      es: "Resultados reales y espacios con alma",
+      en: "Real results and spaces with soul",
+    },
+    homeSubtitle: {
+      es: "Un vistazo a nuestros trabajos de microblading, depilación con hilo, cabinas de alta cosmética y manicura en Málaga.",
+      en: "A glimpse into our microblading, threading, haute skincare cabins, and signature manicures in Málaga.",
+    },
+    homeCta: { es: "Ver galería completa", en: "Explore full gallery" },
+    photosCountSuffix: { es: "fotos", en: "photos" },
+    pageTitle: { es: "Galería de fotos", en: "Photo gallery" },
+    pageSubtitle: {
+      es: "Descubre nuestros resultados reales de diseño de cejas, microblading, tratamientos faciales, manicura y el interior de nuestros centros en Málaga.",
+      en: "Discover our real results in brow design, microblading, facial treatments, manicure, and the interior of our Málaga studios.",
+    },
+    seoTitle: {
+      es: "Galería de fotos · Resultados y Centros | In&Out Belleza Málaga",
+      en: "Photo Gallery · Results & Studios | In&Out Belleza Málaga",
+    },
+    seoDesc: {
+      es: "Explora la galería de fotos de In&Out Belleza en Málaga: resultados de microblading y nanobrows, cabinas faciales Indiba y Biologique Recherche, manicura y Beauty Parties.",
+      en: "Explore In&Out Belleza's photo gallery in Málaga: microblading and nanobrows results, Indiba and Biologique Recherche facial suites, manicure, and Beauty Parties.",
+    },
+    allFilter: { es: "Todas", en: "All" },
+    loadMore: { es: "Mostrar más fotos", en: "Load more photos" },
+    showingLabel: { es: "Mostrando", en: "Showing" },
+    ofLabel: { es: "de", en: "of" },
+    openPhotoAria: { es: "Ampliar foto", en: "Enlarge photo" },
+    closeLightbox: { es: "Cerrar visor", en: "Close viewer" },
+    prevPhoto: { es: "Foto anterior", en: "Previous photo" },
+    nextPhoto: { es: "Siguiente foto", en: "Next photo" },
+    bookCta: { es: "Reservar cita", en: "Book now" },
+    bookBannerTitle: {
+      es: "¿Te gustaría vivir la experiencia In&Out?",
+      en: "Ready to experience In&Out?",
+    },
+    bookBannerSubtitle: {
+      es: "Elige tu centro en Málaga y reserva tu tratamiento online en menos de un minuto.",
+      en: "Choose your Málaga studio and book your treatment online in under a minute.",
+    },
+    breadcrumbHome: { es: "Inicio", en: "Home" },
   },
 } as const;
 

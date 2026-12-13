@@ -43,6 +43,7 @@ export const STATIC_SITEMAP_ROUTES: readonly SitemapRoutePair[] = [
   { es: "/es/reservar", en: "/en/book", changefreq: "weekly", priority: "0.8" },
   { es: "/es/novedades", en: "/en/news", changefreq: "weekly", priority: "0.7" },
   { es: "/es/comentarios", en: "/en/comments", changefreq: "weekly", priority: "0.7" },
+  { es: "/es/fotos", en: "/en/photos", changefreq: "monthly", priority: "0.7" },
   {
     es: "/es/trabaja-con-nosotros",
     en: "/en/work-with-us",

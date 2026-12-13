@@ -5,6 +5,7 @@ import type {
   PublicBeautyParty,
   PublicBonus,
   PublicCenter,
+  PublicGalleryPhoto,
   PublicProduct,
   PublicTreatment,
 } from "@in-and-out/domain";
@@ -28,6 +29,7 @@ import { CartProvider } from "./cartStore";
 import { CentersProvider } from "./centersStore";
 import { DesktopFooter } from "./DesktopFooter";
 import { DesktopHeader } from "./DesktopHeader";
+import { GalleryPhotosProvider } from "./galleryPhotosStore";
 import { HomeHighlightsProvider, useHomeHighlights } from "./homeHighlightsStore";
 import { COPY, LocaleProvider, useLocale, type Locale } from "./i18n";
 import { MobileBottomBar } from "./MobileBottomBar";
@@ -59,6 +61,8 @@ export interface DesktopShellProps extends ParentProps {
   fetchBonuses?: () => Promise<PublicBonus[]>;
   initialBeautyParties?: PublicBeautyParty[];
   fetchBeautyParties?: () => Promise<PublicBeautyParty[]>;
+  initialGalleryPhotos?: PublicGalleryPhoto[];
+  fetchGalleryPhotos?: () => Promise<PublicGalleryPhoto[]>;
   initialHighlights?: HomeHighlights;
   fetchHighlights?: () => Promise<HomeHighlights>;
   seoCollector?: SeoCollector;
@@ -303,7 +307,11 @@ export function DesktopShell(props: DesktopShellProps) {
                   initialBeautyParties={props.initialBeautyParties}
                   fetchBeautyParties={props.fetchBeautyParties}
                 >
-                  <ProductsProvider
+                  <GalleryPhotosProvider
+                    initialGalleryPhotos={props.initialGalleryPhotos}
+                    fetchGalleryPhotos={props.fetchGalleryPhotos}
+                  >
+                    <ProductsProvider
                     initialProducts={props.initialProducts}
                     fetchProducts={props.fetchProducts}
                     initialBestSellers={props.initialBestSellers}
@@ -343,6 +351,7 @@ export function DesktopShell(props: DesktopShellProps) {
                       </CartProvider>
                     </HomeHighlightsProvider>
                   </ProductsProvider>
+                  </GalleryPhotosProvider>
                 </BeautyPartiesProvider>
               </BonusesProvider>
             </TreatmentsProvider>

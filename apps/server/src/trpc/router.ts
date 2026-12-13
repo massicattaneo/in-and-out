@@ -57,6 +57,7 @@ import {
   updateCustomerProfile,
 } from "../repositories/customerAccount.js";
 import { fetchPublicGiftByOrderAndIndex } from "../repositories/gifts.js";
+import { listPublicGalleryPhotos } from "../repositories/galleryPhotos.js";
 import { findNewsBySlug, listHomeHighlights, listNewsPage } from "../repositories/highlights.js";
 import {
   confirmNewsletterSubscription,
@@ -737,6 +738,23 @@ export const appRouter = router({
             .map(({ unsubscribed }) => unsubscribed),
         );
       }),
+  }),
+  gallery: router({
+    list: publicProcedure.query(({ ctx }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "galleryPhotos",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                listPublicGalleryPhotos(mongodb),
+                "Failed to load gallery photos",
+              ),
+          })
+          .run()
+          .map(({ galleryPhotos }) => galleryPhotos),
+      );
+    }),
   }),
 });
 
