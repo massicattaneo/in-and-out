@@ -8,6 +8,7 @@ import {
 } from "@in-and-out/customer-ui/desktop/treatmentHelpers";
 import type { CreatedBookingResponse } from "@in-and-out/domain";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { Portal } from "solid-js/web";
 import {
   clearAiOAuthResume,
   consumePendingAiBooking,
@@ -523,37 +524,39 @@ export function AiBookingCard(props: AiBookingCardProps) {
         </div>
       </Show>
 
-      {/* Inline AuthModal when user needs to sign in before confirming */}
+      {/* Inline AuthModal mounted via Portal so transform/overflow ancestors never clip it */}
       <Show when={authModalOpen()}>
-        <div class="relative z-[60]">
-          <AuthModal
-            open={authModalOpen()}
-            onClose={() => {
-              clearAiOAuthResume();
-              setAuthModalOpen(false);
-            }}
-            onAuthenticated={() => {
-              clearAiOAuthResume();
-              setAuthModalOpen(false);
-              void executeBooking();
-            }}
-            redirectTarget={
-              typeof window !== "undefined"
-                ? `${window.location.pathname}${window.location.search}`
-                : "/es"
-            }
-            summary={
-              selectedSlot() && activeCenter()
-                ? {
-                    treatmentsLabel: treatmentsSummary(),
-                    centerLabel: activeCenter()!.centerLabel,
-                    dateTimeLabel: `${formatReadableDate(proposal().date, locale())} · ${selectedSlot()!.timeLabel}`,
-                    priceLabel: formatEuroPrice(proposal().totalPrice),
-                  }
-                : null
-            }
-          />
-        </div>
+        <Portal>
+          <div class="relative z-[70]">
+            <AuthModal
+              open={authModalOpen()}
+              onClose={() => {
+                clearAiOAuthResume();
+                setAuthModalOpen(false);
+              }}
+              onAuthenticated={() => {
+                clearAiOAuthResume();
+                setAuthModalOpen(false);
+                void executeBooking();
+              }}
+              redirectTarget={
+                typeof window !== "undefined"
+                  ? `${window.location.pathname}${window.location.search}`
+                  : "/es"
+              }
+              summary={
+                selectedSlot() && activeCenter()
+                  ? {
+                      treatmentsLabel: treatmentsSummary(),
+                      centerLabel: activeCenter()!.centerLabel,
+                      dateTimeLabel: `${formatReadableDate(proposal().date, locale())} · ${selectedSlot()!.timeLabel}`,
+                      priceLabel: formatEuroPrice(proposal().totalPrice),
+                    }
+                  : null
+              }
+            />
+          </div>
+        </Portal>
       </Show>
     </div>
   );

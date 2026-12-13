@@ -82,6 +82,22 @@ export interface AiBookingProposal {
   centers: AiBookingProposalCenter[];
 }
 
+export interface AiGiftProposalTreatment {
+  id: string;
+  title: string;
+  subtitle: string;
+  price: number;
+  durationMinutes: number;
+}
+
+export interface AiGiftProposal {
+  treatments: AiGiftProposalTreatment[];
+  credit: number;
+  recipientName: string;
+  message: string;
+  totalPrice: number;
+}
+
 export interface AiChatResponsePayload {
   reply: string;
   cards: AiChatCard[];
@@ -89,6 +105,7 @@ export interface AiChatResponsePayload {
   showBookingCta: boolean;
   showAccountCta?: boolean;
   bookingProposal?: AiBookingProposal;
+  giftProposal?: AiGiftProposal;
 }
 
 export interface RegisterAiChatRouteOptions {
@@ -131,6 +148,13 @@ const bookingLookupSchema = z.object({
   timePreference: z.enum(["morning", "afternoon", "evening", "any"]).nullish(),
 });
 
+const giftProposalInputSchema = z.object({
+  treatmentIds: optionalStringArray,
+  credit: z.number().finite().min(0).max(2000).nullish(),
+  recipientName: z.string().trim().max(80).nullish(),
+  message: z.string().trim().max(240).nullish(),
+});
+
 const llmMetaOnlySchema = z.object({
   recommendedIds: z
     .object({
@@ -142,6 +166,7 @@ const llmMetaOnlySchema = z.object({
     })
     .nullish(),
   bookingLookup: bookingLookupSchema.nullish(),
+  giftProposal: giftProposalInputSchema.nullish(),
   suggestedPrompts: optionalStringArray,
   showBookingCta: z.boolean().nullish(),
   showAccountCta: z.boolean().nullish(),
@@ -377,19 +402,21 @@ function buildSystemInstruction(
     ? [
         "5. Write your natural, helpful response directly in plain text / light Markdown (use **bold** and - bullet lists). Do NOT wrap your reply in JSON.",
         `6. Immediately after your response, on a new line, output the exact marker ${META_DELIMITER} followed by a single compact JSON object with this shape:`,
-        '{"recommendedIds":{"treatments":["id"],"products":["id"],"bonuses":["id"],"centers":["id"],"beautyParties":["id"]},"bookingLookup":{"treatmentIds":["TRT-1"],"date":"YYYY-MM-DD","centerId":"optional-center-id","timePreference":"morning|afternoon|evening|any"},"suggestedPrompts":["short follow-up 1","short follow-up 2"],"showBookingCta":true,"showAccountCta":false}',
+        '{"recommendedIds":{"treatments":["id"],"products":["id"],"bonuses":["id"],"centers":["id"],"beautyParties":["id"]},"bookingLookup":{"treatmentIds":["TRT-1"],"date":"YYYY-MM-DD","centerId":"optional-center-id","timePreference":"morning|afternoon|evening|any"},"giftProposal":{"treatmentIds":["TRT-1"],"credit":0,"recipientName":"optional","message":"short warm dedication"},"suggestedPrompts":["short follow-up 1","short follow-up 2"],"showBookingCta":true,"showAccountCta":false}',
         `7. NEVER write bracketed IDs like [TAR-35] or [TRT-1] inside the visible text before ${META_DELIMITER} — mention only human-readable names and put IDs exclusively inside the JSON after ${META_DELIMITER}.`,
         "8. LIVE BOOKING: If the user wants to book an appointment or check availability for one or more online-bookable treatments (marked online:yes) AND you know both the treatment(s) and the target date (compute YYYY-MM-DD from Today in Málaga), populate 'bookingLookup' in the metadata JSON with those exact treatmentIds, the YYYY-MM-DD date, optional centerId (only if user named a center), and optional timePreference. Do NOT invent time slots in your text; tell the user to pick one of the live slots shown below to confirm. If either treatment or date is missing, omit bookingLookup and briefly ask for the missing detail.",
-        "9. CANCELLATIONS & PERSONAL ACCOUNT: If the user asks to cancel or reschedule/modify an existing appointment, or check their own bookings/bonuses/orders, explain politely that they can cancel or manage their appointments directly from 'Mi Cuenta' (ES) / 'My Account' (EN), and set \"showAccountCta\": true.",
-        "10. Include 2-3 short, helpful follow-up questions in suggestedPrompts in the same language as your reply.",
+        "9. GIFT CARDS (REGALA BELLEZA): If the user asks for gift ideas or wants to prepare/buy a gift card for someone (e.g. a budget, occasion, or specific treatments to gift), populate 'giftProposal' with 1-3 real treatmentIds matching their request/budget and/or a flexible 'credit' amount in EUR (e.g. 50, 80, 100), plus optional 'recipientName' if mentioned and a warm short 'message' dedication in the user's language. Tell the user they can customize and add the gift card right below.",
+        "10. CANCELLATIONS & PERSONAL ACCOUNT: If the user asks to cancel or reschedule/modify an existing appointment, or check their own bookings/bonuses/orders, explain politely that they can cancel or manage their appointments directly from 'Mi Cuenta' (ES) / 'My Account' (EN), and set \"showAccountCta\": true.",
+        "11. Include 2-3 short, helpful follow-up questions EXCLUSIVELY in 'suggestedPrompts' (in the exact same language you used in your reply). NEVER list or repeat those follow-up questions inside the visible text before <<<META>>> — the UI automatically renders them as clickable chips below your reply.",
       ]
     : [
         "5. Always return a single valid JSON object with this exact shape:",
-        '{"reply":"string","recommendedIds":{"treatments":["id"],"products":["id"],"bonuses":["id"],"centers":["id"],"beautyParties":["id"]},"bookingLookup":{"treatmentIds":["TRT-1"],"date":"YYYY-MM-DD","centerId":"optional-center-id","timePreference":"morning|afternoon|evening|any"},"suggestedPrompts":["short follow-up 1","short follow-up 2"],"showBookingCta":true,"showAccountCta":false}',
+        '{"reply":"string","recommendedIds":{"treatments":["id"],"products":["id"],"bonuses":["id"],"centers":["id"],"beautyParties":["id"]},"bookingLookup":{"treatmentIds":["TRT-1"],"date":"YYYY-MM-DD","centerId":"optional-center-id","timePreference":"morning|afternoon|evening|any"},"giftProposal":{"treatmentIds":["TRT-1"],"credit":0,"recipientName":"optional","message":"short warm dedication"},"suggestedPrompts":["short follow-up 1","short follow-up 2"],"showBookingCta":true,"showAccountCta":false}',
         "6. In recommendedIds, include ONLY exact IDs from the bracketed [id] tags in the catalog below (up to 4 items per category that are directly relevant to your answer). NEVER write bracketed IDs like [TAR-35] or [TRT-1] inside the 'reply' text — mention only the human-readable names and put IDs exclusively in recommendedIds.",
         "7. LIVE BOOKING: If the user wants to book an appointment or check availability for one or more online-bookable treatments (marked online:yes) AND you know both the treatment(s) and the target date (compute YYYY-MM-DD from Today in Málaga), populate 'bookingLookup' with those exact treatmentIds, the YYYY-MM-DD date, optional centerId (only if user named a center), and optional timePreference. Do NOT invent time slots in 'reply'; tell the user to pick one of the live slots shown below to confirm. If either treatment or date is missing, omit bookingLookup and briefly ask for the missing detail.",
-        "8. CANCELLATIONS & PERSONAL ACCOUNT: If the user asks to cancel or reschedule/modify an existing appointment, or check their own bookings/bonuses/orders, explain politely that they can cancel or manage their appointments directly from 'Mi Cuenta' (ES) / 'My Account' (EN), and set \"showAccountCta\": true.",
-        "9. Include 2-3 short, helpful follow-up questions in suggestedPrompts in the same language as your reply.",
+        "8. GIFT CARDS (REGALA BELLEZA): If the user asks for gift ideas or wants to prepare/buy a gift card for someone (e.g. a budget, occasion, or specific treatments to gift), populate 'giftProposal' with 1-3 real treatmentIds matching their request/budget and/or a flexible 'credit' amount in EUR (e.g. 50, 80, 100), plus optional 'recipientName' if mentioned and a warm short 'message' dedication in the user's language.",
+        "9. CANCELLATIONS & PERSONAL ACCOUNT: If the user asks to cancel or reschedule/modify an existing appointment, or check their own bookings/bonuses/orders, explain politely that they can cancel or manage their appointments directly from 'Mi Cuenta' (ES) / 'My Account' (EN), and set \"showAccountCta\": true.",
+        "10. Include 2-3 short, helpful follow-up questions EXCLUSIVELY in 'suggestedPrompts' (in the exact same language you used in your reply). NEVER list or repeat those follow-up questions inside 'reply' — the UI automatically renders them as clickable chips below your reply.",
       ];
 
   return [
@@ -436,6 +463,14 @@ function parseLlmJson(rawText: string): z.infer<typeof llmOutputSchema> {
               date: validated.data.bookingLookup.date ?? undefined,
               centerId: validated.data.bookingLookup.centerId ?? undefined,
               timePreference: validated.data.bookingLookup.timePreference ?? undefined,
+            }
+          : undefined,
+        giftProposal: validated.data.giftProposal
+          ? {
+              treatmentIds: validated.data.giftProposal.treatmentIds.slice(0, 6),
+              credit: validated.data.giftProposal.credit ?? 0,
+              recipientName: validated.data.giftProposal.recipientName ?? undefined,
+              message: validated.data.giftProposal.message ?? undefined,
             }
           : undefined,
         suggestedPrompts: validated.data.suggestedPrompts.slice(0, 3).map((s) => s.slice(0, 120)),
@@ -833,6 +868,14 @@ function parseLlmMetaOnly(rawMeta: string): z.infer<typeof llmMetaOnlySchema> {
               timePreference: validated.data.bookingLookup.timePreference ?? undefined,
             }
           : undefined,
+        giftProposal: validated.data.giftProposal
+          ? {
+              treatmentIds: validated.data.giftProposal.treatmentIds.slice(0, 6),
+              credit: validated.data.giftProposal.credit ?? 0,
+              recipientName: validated.data.giftProposal.recipientName ?? undefined,
+              message: validated.data.giftProposal.message ?? undefined,
+            }
+          : undefined,
         suggestedPrompts: validated.data.suggestedPrompts.slice(0, 3).map((s) => s.slice(0, 120)),
         showBookingCta: Boolean(validated.data.showBookingCta),
         showAccountCta: Boolean(validated.data.showAccountCta),
@@ -988,6 +1031,46 @@ function formatSseEvent(event: string, data: unknown): Uint8Array {
   return new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
+function resolveGiftProposal(
+  rawGift: z.infer<typeof llmMetaOnlySchema>["giftProposal"],
+  snapshot: CatalogSnapshot,
+  locale: AppLocale,
+): AiGiftProposal | undefined {
+  if (!rawGift) return undefined;
+  const treatmentById = new Map<string, PublicTreatment>(
+    snapshot.treatments.map((t) => [t.id, t]),
+  );
+
+  const treatments: AiGiftProposalTreatment[] = [];
+  for (const id of rawGift.treatmentIds) {
+    const item = treatmentById.get(id);
+    if (!item) continue;
+    treatments.push({
+      id: item.id,
+      title: pickLocalized(item.title, item.translations?.en.title, locale),
+      subtitle: pickLocalized(item.type, item.translations?.en.type, locale),
+      price: item.promoPrice ?? item.price,
+      durationMinutes: item.averageDuration,
+    });
+  }
+
+  const credit =
+    typeof rawGift.credit === "number" && Number.isFinite(rawGift.credit) && rawGift.credit > 0
+      ? Math.round(rawGift.credit)
+      : 0;
+
+  if (treatments.length === 0 && credit < 10) return undefined;
+
+  const totalPrice = treatments.reduce((sum, tr) => sum + tr.price, 0) + credit;
+  return {
+    treatments,
+    credit,
+    recipientName: rawGift.recipientName?.trim() ?? "",
+    message: rawGift.message?.trim() ?? "",
+    totalPrice,
+  };
+}
+
 /** Registers public AI Mode status and chat endpoints backed by the configured LLM (Gemini or Ollama) and real catalog data. */
 export function registerAiChatRoutes(app: Hono, options: RegisterAiChatRouteOptions): void {
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -1130,6 +1213,7 @@ export function registerAiChatRoutes(app: Hono, options: RegisterAiChatRouteOpti
 
               const meta = metaBuffer.trim() ? parseLlmMetaOnly(metaBuffer) : parseLlmMetaOnly("");
               const cards = resolveCards(meta.recommendedIds, snapshot, locale, authenticated);
+              const giftProposal = resolveGiftProposal(meta.giftProposal, snapshot, locale);
               let bookingProposal: AiBookingProposal | undefined;
               if (meta.bookingLookup && availabilityLoader) {
                 try {
@@ -1151,6 +1235,7 @@ export function registerAiChatRoutes(app: Hono, options: RegisterAiChatRouteOpti
                   showBookingCta: Boolean(meta.showBookingCta),
                   showAccountCta: Boolean(meta.showAccountCta),
                   ...(bookingProposal ? { bookingProposal } : {}),
+                  ...(giftProposal ? { giftProposal } : {}),
                 }),
               );
             } catch (err) {
@@ -1189,6 +1274,7 @@ export function registerAiChatRoutes(app: Hono, options: RegisterAiChatRouteOpti
 
       const structured = parseLlmJson(rawLlmText);
       const cards = resolveCards(structured.recommendedIds, snapshot, locale, authenticated);
+      const giftProposal = resolveGiftProposal(structured.giftProposal, snapshot, locale);
 
       let bookingProposal: AiBookingProposal | undefined;
       if (structured.bookingLookup && availabilityLoader) {
@@ -1211,6 +1297,7 @@ export function registerAiChatRoutes(app: Hono, options: RegisterAiChatRouteOpti
         showBookingCta: Boolean(structured.showBookingCta),
         showAccountCta: Boolean(structured.showAccountCta),
         ...(bookingProposal ? { bookingProposal } : {}),
+        ...(giftProposal ? { giftProposal } : {}),
       };
 
       return c.json(payload, 200);

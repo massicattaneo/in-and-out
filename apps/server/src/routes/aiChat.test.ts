@@ -328,6 +328,80 @@ describe("aiChat routes", () => {
     expect(donePayload?.showBookingCta).toBe(true);
   });
 
+  it("resolves giftProposal with credit in SSE done event", async () => {
+    const sseChunk = `data: ${JSON.stringify({
+      candidates: [
+        {
+          content: {
+            parts: [
+              {
+                text: `Te he preparado una tarjeta regalo para Laura.\n<<<META>>>{"giftProposal":{"treatmentIds":[],"credit":80,"recipientName":"Laura","message":"¡Feliz cumpleaños!"},"suggestedPrompts":["Añadir un facial"],"showBookingCta":false}`,
+              },
+            ],
+          },
+        },
+      ],
+    })}\n\n`;
+
+    const streamBody = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(sseChunk));
+        controller.close();
+      },
+    });
+
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(streamBody, {
+        status: 200,
+        headers: { "Content-Type": "text/event-stream" },
+      }),
+    );
+
+    const app = new Hono();
+    registerAiChatRoutes(app, {
+      aiChat: {
+        enabled: true,
+        provider: "gemini",
+        geminiApiKey: "secret-key",
+        geminiModel: "gemini-3.5-flash-lite",
+        ollamaModel: "qwen2.5:7b",
+      },
+      fetchImpl: fetchMock,
+    });
+
+    const res = await app.request("/api/ai/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        locale: "es",
+        stream: true,
+        messages: [{ role: "user", content: "Quiero un regalo de 80€ para Laura" }],
+      }),
+    });
+
+    expect(res.status).toBe(200);
+    const rawSse = await res.text();
+    const doneBlock = rawSse
+      .split("\n\n")
+      .find((b) => b.includes("event: done"));
+    const dataLine = doneBlock
+      ?.split("\n")
+      .find((l) => l.startsWith("data:"))
+      ?.slice(5)
+      .trim();
+    const donePayload = JSON.parse(dataLine ?? "{}") as {
+      giftProposal?: { credit: number; recipientName: string; message: string; totalPrice: number };
+    };
+
+    expect(donePayload.giftProposal).toEqual({
+      treatments: [],
+      credit: 80,
+      recipientName: "Laura",
+      message: "¡Feliz cumpleaños!",
+      totalPrice: 80,
+    });
+  });
+
   it("returns 400 on invalid payloads", async () => {
     const app = new Hono();
     registerAiChatRoutes(app, {

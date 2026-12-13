@@ -19,6 +19,7 @@ import {
   type Setter,
 } from "solid-js";
 import { AiBookingCard, type AiBookingProposal } from "./AiBookingCard";
+import { AiGiftCard, type AiGiftProposal } from "./AiGiftCard";
 import { saveAiOAuthResume } from "./aiOAuthResume";
 
 export interface AiChatCard {
@@ -53,6 +54,7 @@ export interface AiChatMessage {
   content: string;
   cards?: AiChatCard[];
   bookingProposal?: AiBookingProposal;
+  giftProposal?: AiGiftProposal;
   suggestedPrompts?: string[];
   showBookingCta?: boolean;
   showAccountCta?: boolean;
@@ -134,17 +136,19 @@ function getKindBadge(kind: AiChatCard["kind"], locale: Locale): string {
   }
 }
 
-function renderInlineBold(text: string) {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+function renderInlineMarkdown(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return (
     <For each={parts}>
-      {(part) =>
-        part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
-          <strong class="font-semibold text-white">{part.slice(2, -2)}</strong>
-        ) : (
-          part
-        )
-      }
+      {(part) => {
+        if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+          return <strong class="font-semibold text-white">{part.slice(2, -2)}</strong>;
+        }
+        if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+          return <em class="text-stone-200 italic">{part.slice(1, -1)}</em>;
+        }
+        return part;
+      }}
     </For>
   );
 }
@@ -152,36 +156,58 @@ function renderInlineBold(text: string) {
 function FormattedReply(props: { text: string }) {
   const blocks = () => props.text.split(/\n{2,}/).filter((b) => b.trim().length > 0);
   return (
-    <div class="space-y-2.5">
+    <div class="space-y-3.5">
       <For each={blocks()}>
         {(block) => {
-          const lines = block
-            .split("\n")
-            .map((l) => l.trim())
-            .filter(Boolean);
-          const isList = lines.length > 0 && lines.every((l) => /^[-*•]\s+/.test(l));
-          if (isList) {
+          const rawLines = block.split("\n").filter((l) => l.trim().length > 0);
+          if (rawLines.length === 1 && /^#{1,3}\s+/.test(rawLines[0]!.trim())) {
             return (
-              <ul class="space-y-1.5 pl-4">
-                <For each={lines}>
-                  {(line) => (
-                    <li class="list-disc marker:text-[#d3ff00]">
-                      {renderInlineBold(line.replace(/^[-*•]\s+/, ""))}
-                    </li>
-                  )}
+              <h3 class="pt-1 text-base font-semibold tracking-tight text-[#e8ff75]">
+                {renderInlineMarkdown(rawLines[0]!.trim().replace(/^#{1,3}\s+/, ""))}
+              </h3>
+            );
+          }
+          const isList = rawLines.length > 0 && rawLines.every((l) => /^\s*[-*•]\s+/.test(l));
+          if (isList) {
+            const hasNested = rawLines.some((l) => /^\s{2,}[-*•]\s+/.test(l));
+            return (
+              <ul class={hasNested ? "space-y-1.5" : "space-y-2"}>
+                <For each={rawLines}>
+                  {(rawLine, idx) => {
+                    const isSubItem = /^\s{2,}[-*•]\s+/.test(rawLine);
+                    const content = rawLine.trim().replace(/^[-*•]\s+/, "");
+                    return (
+                      <li
+                        class={
+                          isSubItem
+                            ? "pl-4 text-[14.5px] leading-[1.65] text-stone-300"
+                            : hasNested
+                              ? `${idx() > 0 ? "pt-2.5" : ""} leading-[1.65] text-white`
+                              : "flex items-start gap-2.5 leading-[1.7] text-stone-100/95"
+                        }
+                      >
+                        <Show when={!isSubItem && !hasNested}>
+                          <span aria-hidden="true" class="shrink-0 text-[#d3ff00]/75 select-none">
+                            —
+                          </span>
+                        </Show>
+                        <span class="min-w-0 flex-1">{renderInlineMarkdown(content)}</span>
+                      </li>
+                    );
+                  }}
                 </For>
               </ul>
             );
           }
           return (
-            <p class="leading-relaxed">
-              <For each={lines}>
+            <p class="leading-[1.72] text-stone-100/95">
+              <For each={rawLines}>
                 {(line, lineIdx) => (
                   <>
                     <Show when={lineIdx() > 0}>
                       <br />
                     </Show>
-                    {renderInlineBold(line)}
+                    {renderInlineMarkdown(line.trim())}
                   </>
                 )}
               </For>
@@ -189,6 +215,187 @@ function FormattedReply(props: { text: string }) {
           );
         }}
       </For>
+    </div>
+  );
+}
+
+function AiCardsCarousel(props: {
+  cards: AiChatCard[];
+  apiBaseUrl: string;
+  locale: Locale;
+  isEn: boolean;
+  addedIds: Accessor<Record<string, boolean>>;
+  onNavigate: (href: string) => void;
+  onAddToCart: (card: AiChatCard) => void;
+}) {
+  let trackRef: HTMLDivElement | undefined;
+  const isMulti = () => props.cards.length > 1;
+
+  const scrollTrack = (direction: -1 | 1) => {
+    trackRef?.scrollBy({ left: direction * 312, behavior: "smooth" });
+  };
+
+  return (
+    <div class="mt-4 w-full pl-0 sm:pl-5">
+      <Show when={isMulti()}>
+        <div
+          class="ai-stagger-item mb-2 flex items-center justify-between px-1"
+          style={{ "animation-delay": "20ms" }}
+        >
+          <span class="text-[11px] font-medium tracking-wide text-stone-400">
+            {props.cards.length}{" "}
+            {props.isEn ? "recommendations" : "recomendaciones"}
+          </span>
+          <div class="hidden items-center gap-1 sm:flex">
+            <button
+              type="button"
+              onClick={() => scrollTrack(-1)}
+              aria-label={props.isEn ? "Scroll left" : "Desplazar izquierda"}
+              class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-white/12 bg-white/5 text-stone-300 transition-colors hover:border-[#d3ff00]/50 hover:bg-white/10 hover:text-white"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollTrack(1)}
+              aria-label={props.isEn ? "Scroll right" : "Desplazar derecha"}
+              class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-white/12 bg-white/5 text-stone-300 transition-colors hover:border-[#d3ff00]/50 hover:bg-white/10 hover:text-white"
+            >
+              ›
+            </button>
+          </div>
+        </div>
+      </Show>
+
+      <div
+        ref={trackRef}
+        class={
+          isMulti()
+            ? "flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [scrollbar-width:thin] [scrollbar-color:rgba(211,255,0,0.28)_transparent]"
+            : "flex"
+        }
+      >
+        <For each={props.cards}>
+          {(card, cardIdx) => {
+            const imgSrc = resolveCardPhoto(card.photo, props.apiBaseUrl);
+            const isAdded = () => Boolean(props.addedIds()[`${card.kind}:${card.id}`]);
+            return (
+              <div
+                class={`ai-stagger-item flex flex-col justify-between overflow-hidden rounded-2xl border border-white/12 bg-[#161916]/95 shadow-[0_10px_28px_rgba(0,0,0,0.32)] transition-all hover:border-[#d3ff00]/45 ${
+                  isMulti() ? "w-[272px] shrink-0 snap-start sm:w-[300px]" : "w-full max-w-sm"
+                }`}
+                style={{ "animation-delay": `${40 + cardIdx() * 85}ms` }}
+              >
+                <div class="flex gap-3 p-3.5">
+                  <Show
+                    when={imgSrc}
+                    fallback={
+                      <div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-white/8 text-[#d3ff00]">
+                        <Show
+                          when={card.kind === "center"}
+                          fallback={<AiAppleIcon class="h-8 w-8" />}
+                        >
+                          <svg
+                            class="h-6 w-6"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            aria-hidden="true"
+                          >
+                            <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10Z" />
+                            <circle cx="12" cy="11" r="2" />
+                          </svg>
+                        </Show>
+                      </div>
+                    }
+                  >
+                    {(src) => (
+                      <img
+                        src={src()}
+                        alt={card.title}
+                        loading="lazy"
+                        class="h-16 w-16 shrink-0 rounded-xl object-cover"
+                      />
+                    )}
+                  </Show>
+
+                  <div class="min-w-0 flex-1">
+                    <span class="inline-block rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#d3ff00] uppercase">
+                      {getKindBadge(card.kind, props.locale)}
+                    </span>
+                    <h3 class="mt-1 truncate text-sm font-semibold text-white">{card.title}</h3>
+                    <p class="truncate text-xs text-stone-400">{card.subtitle}</p>
+
+                    <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                      <Show when={card.price != null}>
+                        <span class="font-bold text-[#d3ff00]">
+                          {formatEuroPrice(card.price!)}
+                        </span>
+                      </Show>
+                      <Show when={card.originalPrice != null}>
+                        <span class="text-stone-500 line-through">
+                          {formatEuroPrice(card.originalPrice!)}
+                        </span>
+                      </Show>
+                      <Show when={card.priceRequiresAuth}>
+                        <span class="text-stone-400 italic">
+                          {props.isEn ? "Sign in for price" : "Inicia sesión para ver precio"}
+                        </span>
+                      </Show>
+                      <Show when={card.durationMinutes}>
+                        {(mins) => <span class="text-stone-400">· {mins()} min</span>}
+                      </Show>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2 border-t border-white/8 bg-white/[0.03] px-3.5 py-2.5">
+                  <button
+                    type="button"
+                    onClick={() => props.onNavigate(card.href)}
+                    class="flex-1 cursor-pointer rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-center text-xs font-medium text-stone-200 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white"
+                  >
+                    {props.isEn ? "View" : "Ver detalle"}
+                  </button>
+
+                  <Show when={card.bookingHref}>
+                    {(bookingUrl) => (
+                      <button
+                        type="button"
+                        onClick={() => props.onNavigate(bookingUrl())}
+                        class="flex-1 cursor-pointer rounded-lg bg-[#56ab29] px-2.5 py-1.5 text-center text-xs font-semibold text-white transition-colors hover:bg-[#3f821c]"
+                      >
+                        {props.isEn ? "Book" : "Reservar"}
+                      </button>
+                    )}
+                  </Show>
+
+                  <Show when={card.canAddToCart && card.cartItem}>
+                    <button
+                      type="button"
+                      onClick={() => props.onAddToCart(card)}
+                      class={`flex-1 cursor-pointer rounded-lg px-2.5 py-1.5 text-center text-xs font-semibold transition-colors ${
+                        isAdded()
+                          ? "bg-[#d3ff00] text-[#111111]"
+                          : "bg-[#56ab29] text-white hover:bg-[#3f821c]"
+                      }`}
+                    >
+                      {isAdded()
+                        ? props.isEn
+                          ? "Added ✓"
+                          : "Añadido ✓"
+                        : props.isEn
+                          ? "Add to bag"
+                          : "Añadir"}
+                    </button>
+                  </Show>
+                </div>
+              </div>
+            );
+          }}
+        </For>
+      </div>
     </div>
   );
 }
@@ -418,6 +625,7 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
                   text?: string;
                   cards?: AiChatCard[];
                   bookingProposal?: AiBookingProposal;
+                  giftProposal?: AiGiftProposal;
                   suggestedPrompts?: string[];
                   showBookingCta?: boolean;
                   showAccountCta?: boolean;
@@ -437,6 +645,7 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
                     streaming: false,
                     cards: Array.isArray(eventPayload.cards) ? eventPayload.cards : [],
                     bookingProposal: eventPayload.bookingProposal,
+                    giftProposal: eventPayload.giftProposal,
                     suggestedPrompts: Array.isArray(eventPayload.suggestedPrompts)
                       ? eventPayload.suggestedPrompts
                       : [],
@@ -474,6 +683,7 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
           reply?: string;
           cards?: AiChatCard[];
           bookingProposal?: AiBookingProposal;
+          giftProposal?: AiGiftProposal;
           suggestedPrompts?: string[];
           showBookingCta?: boolean;
           showAccountCta?: boolean;
@@ -496,6 +706,7 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
           streaming: false,
           cards: Array.isArray(data.cards) ? data.cards : [],
           bookingProposal: data.bookingProposal,
+          giftProposal: data.giftProposal,
           suggestedPrompts: Array.isArray(data.suggestedPrompts) ? data.suggestedPrompts : [],
           showBookingCta: Boolean(data.showBookingCta),
           showAccountCta: Boolean(data.showAccountCta),
@@ -718,178 +929,110 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
               </div>
             }
           >
-            <div class="flex flex-col gap-6 pb-4">
+            <div class="flex flex-col gap-7 pb-6 sm:gap-8">
               <For each={props.messages()}>
                 {(msg, idx) => (
                   <div
                     class={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
                   >
-                    <div
-                      class={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed sm:max-w-[82%] sm:text-[15px] ${
-                        msg.role === "user"
-                          ? "rounded-br-sm bg-[#56ab29] font-medium whitespace-pre-wrap text-white shadow-md"
-                          : msg.error
-                            ? "rounded-bl-sm border border-red-400/35 bg-red-950/40 whitespace-pre-wrap text-red-200"
-                            : "rounded-bl-sm border border-white/12 bg-white/6 text-stone-100"
-                      }`}
-                    >
-                      <Show
-                        when={msg.role === "assistant" && !msg.error}
-                        fallback={msg.content}
-                      >
-                        <FormattedReply text={msg.content} />
-                        <Show when={msg.streaming}>
-                          <span
-                            aria-hidden="true"
-                            class="mt-1 inline-block h-3.5 w-1.5 animate-pulse rounded-xs bg-[#d3ff00] align-middle"
-                          />
-                        </Show>
-                      </Show>
-                    </div>
+                    <Show
+                      when={msg.role === "user"}
+                      fallback={
+                        <div class="w-full max-w-[66ch]">
+                          {/* Editorial Concierge header */}
+                          <div class="mb-2 flex items-center gap-2">
+                            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#d3ff00]/30 bg-[#d3ff00]/10">
+                              <AiAppleIcon class="h-4 w-4" />
+                            </span>
+                            <span class="text-[11px] font-semibold tracking-[0.14em] text-[#d3ff00]/90 uppercase">
+                              In&amp;Out Concierge
+                            </span>
+                          </div>
 
-                    {/* Interactive catalog cards */}
-                    <Show when={msg.role === "assistant" && msg.cards && msg.cards.length > 0}>
-                      <div class="mt-3 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
-                        <For each={msg.cards}>
-                          {(card) => {
-                            const imgSrc = resolveCardPhoto(card.photo, props.apiBaseUrl);
-                            const isAdded = () => Boolean(addedIds()[`${card.kind}:${card.id}`]);
-                            return (
-                              <div class="flex flex-col justify-between overflow-hidden rounded-2xl border border-white/12 bg-[#161816] transition-colors hover:border-[#d3ff00]/45">
-                                <div class="flex gap-3 p-3.5">
-                                  <Show
-                                    when={imgSrc}
-                                    fallback={
-                                      <div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-white/8 text-[#d3ff00]">
-                                        <svg
-                                          class="h-6 w-6"
-                                          viewBox="0 0 24 24"
-                                          fill="none"
-                                          stroke="currentColor"
-                                          stroke-width="1.8"
-                                          aria-hidden="true"
-                                        >
-                                          <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10Z" />
-                                          <circle cx="12" cy="11" r="2" />
-                                        </svg>
-                                      </div>
-                                    }
-                                  >
-                                    {(src) => (
-                                      <img
-                                        src={src()}
-                                        alt={card.title}
-                                        loading="lazy"
-                                        class="h-16 w-16 shrink-0 rounded-xl object-cover"
-                                      />
-                                    )}
-                                  </Show>
-
-                                  <div class="min-w-0 flex-1">
-                                    <span class="inline-block rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#d3ff00] uppercase">
-                                      {getKindBadge(card.kind, locale())}
-                                    </span>
-                                    <h3 class="mt-1 truncate text-sm font-semibold text-white">
-                                      {card.title}
-                                    </h3>
-                                    <p class="truncate text-xs text-stone-400">{card.subtitle}</p>
-
-                                    <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-                                      <Show when={card.price != null}>
-                                        <span class="font-bold text-[#d3ff00]">
-                                          {formatEuroPrice(card.price!)}
-                                        </span>
-                                      </Show>
-                                      <Show when={card.originalPrice != null}>
-                                        <span class="text-stone-500 line-through">
-                                          {formatEuroPrice(card.originalPrice!)}
-                                        </span>
-                                      </Show>
-                                      <Show when={card.priceRequiresAuth}>
-                                        <span class="text-stone-400 italic">
-                                          {isEn() ? "Sign in for price" : "Inicia sesión para ver precio"}
-                                        </span>
-                                      </Show>
-                                      <Show when={card.durationMinutes}>
-                                        {(mins) => (
-                                          <span class="text-stone-400">· {mins()} min</span>
-                                        )}
-                                      </Show>
-                                    </div>
-                                  </div>
-                                </div>
-
-                                <div class="flex items-center gap-2 border-t border-white/8 bg-white/[0.03] px-3.5 py-2.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => navigateAndClose(card.href)}
-                                    class="flex-1 cursor-pointer rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-center text-xs font-medium text-stone-200 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white"
-                                  >
-                                    {isEn() ? "View" : "Ver detalle"}
-                                  </button>
-
-                                  <Show when={card.bookingHref}>
-                                    {(bookingUrl) => (
-                                      <button
-                                        type="button"
-                                        onClick={() => navigateAndClose(bookingUrl())}
-                                        class="flex-1 cursor-pointer rounded-lg bg-[#56ab29] px-2.5 py-1.5 text-center text-xs font-semibold text-white transition-colors hover:bg-[#3f821c]"
-                                      >
-                                        {isEn() ? "Book" : "Reservar"}
-                                      </button>
-                                    )}
-                                  </Show>
-
-                                  <Show when={card.canAddToCart && card.cartItem}>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleAddCardToCart(card)}
-                                      class={`flex-1 cursor-pointer rounded-lg px-2.5 py-1.5 text-center text-xs font-semibold transition-colors ${
-                                        isAdded()
-                                          ? "bg-[#d3ff00] text-[#111111]"
-                                          : "bg-[#56ab29] text-white hover:bg-[#3f821c]"
-                                      }`}
-                                    >
-                                      {isAdded()
-                                        ? isEn()
-                                          ? "Added ✓"
-                                          : "Añadido ✓"
-                                        : isEn()
-                                          ? "Add to bag"
-                                          : "Añadir"}
-                                    </button>
-                                  </Show>
-                                </div>
+                          <Show
+                            when={!msg.error}
+                            fallback={
+                              <div class="rounded-2xl border border-red-400/35 bg-red-950/40 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap text-red-200">
+                                {msg.content}
                               </div>
-                            );
-                          }}
-                        </For>
+                            }
+                          >
+                            <div class="border-l-2 border-[#d3ff00]/35 pl-4 text-[15.5px] sm:pl-5 sm:text-[16px]">
+                              <FormattedReply text={msg.content} />
+                              <Show when={msg.streaming}>
+                                <span
+                                  aria-hidden="true"
+                                  class="mt-1 inline-block h-4 w-1.5 animate-pulse rounded-xs bg-[#d3ff00] align-middle"
+                                />
+                              </Show>
+                            </div>
+                          </Show>
+                        </div>
+                      }
+                    >
+                      <div class="max-w-[86%] rounded-2xl rounded-br-sm bg-gradient-to-br from-[#5cb82c] to-[#3f821c] px-4 py-3 text-[15px] leading-snug font-medium whitespace-pre-wrap text-white shadow-[0_8px_24px_rgba(86,171,41,0.22)] ring-1 ring-white/15 sm:max-w-[78%]">
+                        {msg.content}
                       </div>
+                    </Show>
+
+                    {/* Interactive catalog cards (horizontal carousel when multiple) */}
+                    <Show when={msg.role === "assistant" && msg.cards && msg.cards.length > 0}>
+                      <AiCardsCarousel
+                        cards={msg.cards!}
+                        apiBaseUrl={props.apiBaseUrl}
+                        locale={locale()}
+                        isEn={isEn()}
+                        addedIds={addedIds}
+                        onNavigate={navigateAndClose}
+                        onAddToCart={handleAddCardToCart}
+                      />
+                    </Show>
+
+                    {/* Interactive Gift Card ("Regala Belleza") builder */}
+                    <Show when={msg.role === "assistant" && msg.giftProposal}>
+                      {(gift) => (
+                        <div
+                          class="ai-stagger-item w-full pl-0 sm:pl-5"
+                          style={{ "animation-delay": "70ms" }}
+                        >
+                          <AiGiftCard proposal={gift()} onNavigate={navigateAndClose} />
+                        </div>
+                      )}
                     </Show>
 
                     {/* Live booking slot picker & in-chat confirmation */}
                     <Show when={msg.role === "assistant" && msg.bookingProposal}>
                       {(proposal) => (
-                        <AiBookingCard
-                          proposal={proposal()}
-                          onNavigate={navigateAndClose}
-                          onPrepareOAuthResume={(pending) =>
-                            saveAiOAuthResume(props.messages(), pending)
-                          }
-                        />
+                        <div
+                          class="ai-stagger-item w-full"
+                          style={{ "animation-delay": "60ms" }}
+                        >
+                          <AiBookingCard
+                            proposal={proposal()}
+                            onNavigate={navigateAndClose}
+                            onPrepareOAuthResume={(pending) =>
+                              saveAiOAuthResume(props.messages(), pending)
+                            }
+                          />
+                        </div>
                       )}
                     </Show>
 
                     {/* Optional quick account button (e.g. for cancellations / managing appointments) */}
                     <Show when={msg.role === "assistant" && msg.showAccountCta}>
-                      <button
-                        type="button"
-                        onClick={() => navigateAndClose(getAccountBasePath(locale()))}
-                        class="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#d3ff00]/45 bg-[#d3ff00]/14 px-4 py-2 text-xs font-semibold text-[#d3ff00] transition-colors hover:border-[#d3ff00] hover:bg-[#d3ff00]/22"
+                      <div
+                        class="ai-stagger-item mt-4 pl-4 sm:pl-5"
+                        style={{ "animation-delay": "90ms" }}
                       >
-                        <span>{isEn() ? "Go to My Account" : "Ir a Mi Cuenta"}</span>
-                        <span>→</span>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => navigateAndClose(getAccountBasePath(locale()))}
+                          class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#d3ff00]/45 bg-[#d3ff00]/14 px-4 py-2.5 text-xs font-semibold text-[#d3ff00] transition-all hover:border-[#d3ff00] hover:bg-[#d3ff00]/22 hover:shadow-[0_0_20px_rgba(211,255,0,0.18)]"
+                        >
+                          <span>{isEn() ? "Go to My Account" : "Ir a Mi Cuenta"}</span>
+                          <span>→</span>
+                        </button>
+                      </div>
                     </Show>
 
                     {/* Optional quick booking button */}
@@ -901,14 +1044,19 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
                         !(msg.cards?.some((c) => c.bookingHref))
                       }
                     >
-                      <button
-                        type="button"
-                        onClick={() => navigateAndClose(getBookingHref(locale()))}
-                        class="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#56ab29] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#3f821c]"
+                      <div
+                        class="ai-stagger-item mt-4 pl-4 sm:pl-5"
+                        style={{ "animation-delay": "90ms" }}
                       >
-                        <span>{isEn() ? "Book an appointment" : "Pedir cita online"}</span>
-                        <span>→</span>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => navigateAndClose(getBookingHref(locale()))}
+                          class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-[#56ab29] to-[#469120] px-4 py-2.5 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(86,171,41,0.25)] transition-all hover:brightness-110"
+                        >
+                          <span>{isEn() ? "Book an appointment" : "Pedir cita online"}</span>
+                          <span>→</span>
+                        </button>
+                      </div>
                     </Show>
 
                     {/* Follow-up chips on latest assistant message */}
@@ -921,17 +1069,26 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
                         msg.suggestedPrompts.length > 0
                       }
                     >
-                      <div class="mt-3 flex flex-wrap gap-2">
+                      <div class="mt-4 flex flex-wrap gap-2 pl-4 sm:pl-5">
                         <For each={msg.suggestedPrompts}>
-                          {(prompt) => (
-                            <button
-                              type="button"
-                              onClick={() => void sendMessage(prompt)}
-                              class="cursor-pointer rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-stone-200 transition-colors hover:border-[#d3ff00]/50 hover:bg-white/10 hover:text-white"
-                            >
-                              {prompt}
-                            </button>
-                          )}
+                          {(prompt, promptIdx) => {
+                            const cardsBaseDelay = (msg.cards?.length ?? 0) > 0 ? 180 : 80;
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => void sendMessage(prompt)}
+                                class="ai-stagger-item group inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-3.5 py-2 text-xs font-medium text-stone-100 transition-all hover:border-[#d3ff00]/55 hover:bg-white/12 hover:text-white"
+                                style={{
+                                  "animation-delay": `${cardsBaseDelay + promptIdx() * 75}ms`,
+                                }}
+                              >
+                                <span class="text-[#d3ff00]/80 transition-transform group-hover:translate-x-0.5">
+                                  ↳
+                                </span>
+                                <span>{prompt}</span>
+                              </button>
+                            );
+                          }}
                         </For>
                       </div>
                     </Show>
@@ -945,8 +1102,11 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
                   sending() && !props.messages()[props.messages().length - 1]?.streaming
                 }
               >
-                <div class="flex items-start">
-                  <div class="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-white/12 bg-white/6 px-4 py-3 text-xs text-stone-300">
+                <div class="flex items-center gap-2.5 py-1">
+                  <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#d3ff00]/30 bg-[#d3ff00]/10">
+                    <AiAppleIcon class="h-4 w-4" />
+                  </span>
+                  <div class="inline-flex items-center gap-2 text-xs font-medium text-stone-300">
                     <span class="flex gap-1">
                       <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#d3ff00] [animation-delay:0ms]" />
                       <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#d3ff00] [animation-delay:150ms]" />
@@ -962,13 +1122,13 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
       </div>
 
       {/* Bottom Composer */}
-      <div class="shrink-0 border-t border-white/10 bg-[#111111]/90 px-2 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] backdrop-blur-md sm:px-6 sm:py-3">
+      <div class="shrink-0 bg-gradient-to-t from-[#0d0e0d] via-[#0d0e0d]/95 to-transparent px-2 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-4">
         <form
           onSubmit={(event) => {
             event.preventDefault();
             void sendMessage();
           }}
-          class="mx-auto flex max-w-3xl items-end gap-2 rounded-2xl border border-white/15 bg-white/8 p-2 transition-colors focus-within:border-[#d3ff00]/60 focus-within:bg-white/10"
+          class="mx-auto flex max-w-3xl items-end gap-2 rounded-3xl border border-white/15 bg-[#171a17]/95 p-2 pl-4 shadow-[0_12px_36px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all focus-within:border-[#d3ff00]/55 focus-within:shadow-[0_0_0_3px_rgba(211,255,0,0.1)]"
         >
           <textarea
             ref={inputRef}
@@ -983,13 +1143,13 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
                 ? "Ask anything about In&Out Belleza…"
                 : "Pregunta lo que quieras sobre In&Out Belleza…"
             }
-            class="max-h-32 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 text-sm text-white placeholder-stone-400 focus:outline-none disabled:opacity-60"
+            class="max-h-32 min-h-10 flex-1 resize-none bg-transparent py-2 text-[15px] text-white placeholder-stone-400 focus:outline-none disabled:opacity-60"
           />
           <button
             type="submit"
             disabled={sending() || !input().trim()}
             aria-label={isEn() ? "Send message" : "Enviar mensaje"}
-            class="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#d3ff00] text-[#111111] transition-all hover:bg-[#e1ff4d] disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-stone-500"
+            class="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#d3ff00] text-[#111111] shadow-[0_0_16px_rgba(211,255,0,0.28)] transition-all hover:scale-105 hover:bg-[#e1ff4d] disabled:scale-100 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-stone-500 disabled:shadow-none"
           >
             <svg
               class="h-4 w-4"
