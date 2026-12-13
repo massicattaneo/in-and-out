@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { getMadridDateParts, madridLocalToUtcMs } from "../repositories/booking.js";
 import {
   addCalendarDays,
+  computeNextIntervalRunMs,
   computeNextMadridRunMs,
   createDailyMadridScheduler,
 } from "./dailyScheduler.js";
@@ -69,6 +70,37 @@ describe("dailyScheduler", () => {
 
     scheduler.stop();
     await vi.advanceTimersByTimeAsync(48 * 60 * 60 * 1000);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("aligns interval jobs to clock boundaries (:00, :30) and repeats every interval", async () => {
+    vi.useFakeTimers();
+    const startMs = madridLocalToUtcMs("2026-06-10", 14.2); // 14:12 Madrid
+    vi.setSystemTime(startMs);
+
+    const nextMs = computeNextIntervalRunMs(startMs, 30);
+    expect(getMadridDateParts(nextMs).timeLabel).toBe("14:30");
+
+    const run = vi.fn().mockResolvedValue({ inserted: 1 });
+    const scheduler = createDailyMadridScheduler(
+      [{ kind: "interval", name: "worker-hours", intervalMinutes: 30, run }],
+      { now: () => Date.now() },
+    );
+
+    scheduler.start();
+    await vi.advanceTimersByTimeAsync(17 * 60 * 1000);
+    expect(run).not.toHaveBeenCalled();
+
+    // Reaches 14:30
+    await vi.advanceTimersByTimeAsync(1 * 60 * 1000);
+    expect(run).toHaveBeenCalledTimes(1);
+
+    // Reaches 15:00
+    await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
+    expect(run).toHaveBeenCalledTimes(2);
+
+    scheduler.stop();
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
     expect(run).toHaveBeenCalledTimes(2);
   });
 });

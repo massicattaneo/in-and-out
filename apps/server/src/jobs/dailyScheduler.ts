@@ -30,7 +30,18 @@ export function computeNextMadridRunMs(nowMs: number, hour: number, minute = 0):
   return madridLocalToUtcMs(tomorrowStr, decimalHour);
 }
 
+/**
+ * Computes the next clock-aligned UTC epoch timestamp for a repeating minute interval
+ * (e.g. `intervalMinutes = 30` aligns cleanly to `:00` and `:30`).
+ */
+export function computeNextIntervalRunMs(nowMs: number, intervalMinutes: number): number {
+  const safeMinutes = Math.max(1, Math.floor(intervalMinutes));
+  const stepMs = safeMinutes * 60 * 1000;
+  return Math.floor(nowMs / stepMs) * stepMs + stepMs;
+}
+
 export interface DailyMadridJob {
+  kind?: "daily";
   name: string;
   /** Wall-clock hour in `Europe/Madrid` (0–23). */
   hour: number;
@@ -38,6 +49,16 @@ export interface DailyMadridJob {
   minute?: number;
   run: () => Promise<unknown>;
 }
+
+export interface IntervalMadridJob {
+  kind: "interval";
+  name: string;
+  /** Repeating clock-aligned interval in minutes (e.g. 30 -> :00, :30). */
+  intervalMinutes: number;
+  run: () => Promise<unknown>;
+}
+
+export type ScheduledMadridJob = DailyMadridJob | IntervalMadridJob;
 
 export interface DailyMadridSchedulerOptions {
   logger?: JobLogger;
@@ -51,11 +72,11 @@ export interface DailyMadridScheduler {
 }
 
 /**
- * Lightweight, zero-dependency daily scheduler pinned to `Europe/Madrid` wall-clock time.
- * Guards against overlapping executions of the same job and cleans up timers on `stop()`.
+ * Lightweight, zero-dependency scheduler supporting daily `Europe/Madrid` wall-clock jobs
+ * and clock-aligned repeating interval jobs. Guards against overlapping runs and cleans up on `stop()`.
  */
 export function createDailyMadridScheduler(
-  jobs: readonly DailyMadridJob[],
+  jobs: readonly ScheduledMadridJob[],
   options: DailyMadridSchedulerOptions = {},
 ): DailyMadridScheduler {
   const now = options.now ?? (() => Date.now());
@@ -64,7 +85,7 @@ export function createDailyMadridScheduler(
   const running = new Set<string>();
   let stopped = true;
 
-  const executeJob = async (job: DailyMadridJob): Promise<void> => {
+  const executeJob = async (job: ScheduledMadridJob): Promise<void> => {
     if (running.has(job.name)) {
       logger?.warn({ job: job.name }, "Skipping scheduled job because previous run is still active");
       return;
@@ -88,19 +109,28 @@ export function createDailyMadridScheduler(
     }
   };
 
-  const scheduleNext = (job: DailyMadridJob) => {
+  const scheduleNext = (job: ScheduledMadridJob) => {
     if (stopped) return;
     const currentMs = now();
-    const nextRunMs = computeNextMadridRunMs(currentMs, job.hour, job.minute ?? 0);
+    const nextRunMs =
+      job.kind === "interval"
+        ? computeNextIntervalRunMs(currentMs, job.intervalMinutes)
+        : computeNextMadridRunMs(currentMs, job.hour, job.minute ?? 0);
     const delayMs = Math.max(1, nextRunMs - currentMs);
 
     logger?.info(
-      {
-        job: job.name,
-        nextRunAt: new Date(nextRunMs).toISOString(),
-        madridSchedule: `${String(job.hour).padStart(2, "0")}:${String(job.minute ?? 0).padStart(2, "0")}`,
-      },
-      "Scheduled daily job",
+      job.kind === "interval"
+        ? {
+            job: job.name,
+            nextRunAt: new Date(nextRunMs).toISOString(),
+            intervalMinutes: job.intervalMinutes,
+          }
+        : {
+            job: job.name,
+            nextRunAt: new Date(nextRunMs).toISOString(),
+            madridSchedule: `${String(job.hour).padStart(2, "0")}:${String(job.minute ?? 0).padStart(2, "0")}`,
+          },
+      "Scheduled job",
     );
 
     const timer = setTimeout(() => {

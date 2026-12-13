@@ -12,7 +12,7 @@ Nel vecchio `apps/server/src/app/server.ts` erano attivi **7 cron job giornalier
 ### Job pianificati
 
 - [x] **Promemoria appuntamenti (ore 18:00)** — implementato in `apps/server/src/jobs/bookingReminders.ts` + `apps/server/src/jobs/dailyScheduler.ts` (scheduler `Europe/Madrid` DST-safe, claim atomico idempotente, template HTML+testo+`.ics`, configurabile via env).
-- [ ] **Inserimento automatico ore dipendenti (ore 07:00)** — vecchio `insertWorkerHours`: generazione automatica giornaliera dei record `worktime` che le dipendenti confermano dall'app Worker.
+- [x] **Inserimento automatico ore dipendenti (ogni 30 min + sync istantaneo)** — implementato in `apps/server/src/jobs/workerHours.ts` (`syncCompletedWorkerHours` con filtro `to <= nowMs`, catch-up di ieri, upsert idempotente `$setOnInsert`, cron ogni 30 min + trigger immediato all'apertura dell'app Worker).
 - [ ] **Riconciliazione pagamenti Sabadell non completati (ore 04:00)** — vecchio `validateSabadellPayments`: verifica degli ordini rimasti in sospeso su Sabadell, aggiornamento a pagato e invio email di conferma ordine.
 - [ ] **Aggiornamento `lastVisited` clienti (ore 22:00)** — vecchio `updateUsersLastVisited`: aggiornamento automatico dell'ultima visita sui profili cliente in base agli appuntamenti svolti.
 - [ ] **Invio coda Newsletter (ore 08:00)** — vecchio `mailer.checkNewsletters()`: invio scaglionato delle campagne newsletter programmate.

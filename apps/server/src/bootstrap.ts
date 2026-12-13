@@ -8,6 +8,7 @@ import { loadServerEnv, type ServerEnv } from "./config/env.js";
 import { connectMongo } from "./db/mongo.js";
 import { runBookingReminders } from "./jobs/bookingReminders.js";
 import { createDailyMadridScheduler } from "./jobs/dailyScheduler.js";
+import { ensureWorktimeIndexes, syncCompletedWorkerHours } from "./jobs/workerHours.js";
 import { createSabadellClient } from "./payments/sabadell.js";
 import { ensureDesktopBookingsIndexes } from "./repositories/desktopBookings.js";
 
@@ -48,6 +49,9 @@ export async function createConfiguredServer(
   // Best-effort and non-blocking: startup must not wait for (or fail on) index builds.
   void ensureDesktopBookingsIndexes(db).catch((error: unknown) => {
     console.warn("Failed to ensure bookings-logs indexes:", error);
+  });
+  void ensureWorktimeIndexes(db).catch((error: unknown) => {
+    console.warn("Failed to ensure worktime indexes:", error);
   });
   const mailer = createAuthMailer({
     host: env.smtpHost,
@@ -114,6 +118,7 @@ export async function createConfiguredServer(
   const scheduler = createDailyMadridScheduler(
     [
       {
+        kind: "daily",
         name: "booking-reminders",
         hour: env.bookingReminderHour,
         minute: env.bookingReminderMinute,
@@ -124,6 +129,16 @@ export async function createConfiguredServer(
             webOrigin: env.webOrigin,
             logger: schedulerLogger,
             devAllowlistEmails: isProduction ? undefined : env.bookingReminderDevAllowlist,
+          }),
+      },
+      {
+        kind: "interval",
+        name: "worker-hours",
+        intervalMinutes: env.workerHoursIntervalMinutes,
+        run: () =>
+          syncCompletedWorkerHours({
+            db,
+            logger: schedulerLogger,
           }),
       },
     ],

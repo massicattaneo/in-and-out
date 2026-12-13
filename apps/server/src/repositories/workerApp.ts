@@ -48,6 +48,7 @@ import {
 import { ObjectId, type Db, type Filter } from "mongodb";
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
 import { buildWorkerHolidayRequestEmailMessage, type AuthMailer } from "../auth/mailer.js";
+import { syncCompletedWorkerHours } from "../jobs/workerHours.js";
 import { ensureWorkerHolidaysIndexes } from "./adminWorkerHolidays.js";
 import { resolveDayCalendarSlots } from "./booking.js";
 
@@ -405,6 +406,8 @@ export async function getWorkerHomeSummary(
   nowMs = Date.now(),
 ): Promise<WorkerHomeOutput> {
   await ensureWorkerHolidaysIndexes(db);
+  // Instant sync so workers immediately see shifts that just ended when opening the app.
+  await syncCompletedWorkerHours({ db, workerIndex: worker.index, nowMs }).catch(() => {});
   const todayParts = getAdminMadridParts(nowMs);
   const todayStr = todayParts.dateStr;
   const currentYear = todayParts.year;
@@ -502,7 +505,9 @@ export async function listWorkerWorktime(
   db: Db,
   worker: WorkerDoc,
   input?: WorkerWorktimeListInput,
+  nowMs = Date.now(),
 ): Promise<{ items: WorkerWorktimeItem[] }> {
+  await syncCompletedWorkerHours({ db, workerIndex: worker.index, nowMs }).catch(() => {});
   const mode = input?.status ?? "pending";
   const limit = input?.limit ?? (mode === "recent" ? 30 : 100);
 

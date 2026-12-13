@@ -64,6 +64,7 @@ export interface ServerEnv {
   bookingReminderHour: number;
   bookingReminderMinute: number;
   bookingReminderDevAllowlist: string[];
+  workerHoursIntervalMinutes: number;
   emailInvoices: EmailInvoicesEnvConfig;
 }
 
@@ -170,6 +171,10 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     bookingReminderDevAllowlist: parseCsvList(env.BOOKING_REMINDER_DEV_ALLOWLIST).map((e) =>
       e.toLowerCase(),
     ),
+    workerHoursIntervalMinutes: (() => {
+      const parsed = Number(env.WORKER_HOURS_INTERVAL_MINUTES ?? "30");
+      return Number.isInteger(parsed) && parsed >= 1 && parsed <= 1440 ? parsed : 30;
+    })(),
     emailInvoices: (() => {
       const explicitProvider = optionalEnv(env.INVOICE_AI_PROVIDER)?.toLowerCase();
       const ollamaBaseUrl =
