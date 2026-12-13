@@ -56,6 +56,7 @@ import {
   formatEuroPrice,
   getAccountBasePath,
   getBonusesBasePath,
+  getBonusHref,
   getBookingHref,
   getGiftBasePath,
   getGiftCardBasePath,
@@ -68,6 +69,7 @@ import {
   getLocalizedTreatmentType,
   getLoginBasePath,
   getPhotosBasePath,
+  getPriceListBasePath,
   getTreatmentHref,
   getTreatmentsBasePath,
   resolveBonusImage,
@@ -420,7 +422,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
         }`,
         price: bonus.price,
         image: resolveBonusImage(bonus),
-        href: `${getBonusesBasePath(currentLocale)}#${encodeURIComponent(bonus.id)}`,
+        href: getBonusHref(bonus, bonuses(), currentLocale),
         action: "navigate",
       }));
 
@@ -903,6 +905,22 @@ export function DesktopHeader(props: DesktopHeaderProps) {
                         <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#d3ff00]" />
                       </span>
                       <span>{t(COPY.nav.gallery)}</span>
+                    </a>
+
+                    <a
+                      href={getPriceListBasePath(locale())}
+                      tabIndex={searchOpen() ? 0 : -1}
+                      onClick={() => {
+                        setSearchOpen(false);
+                        setSearchQuery("");
+                      }}
+                      class="group relative inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#d3ff00]/45 bg-[#d3ff00]/12 px-3 py-1 text-xs font-bold tracking-wide text-[#d3ff00] uppercase transition-all duration-200 hover:border-[#d3ff00] hover:bg-[#d3ff00]/22 hover:shadow-[0_0_16px_rgba(211,255,0,0.22)]"
+                    >
+                      <span class="relative flex h-1.5 w-1.5">
+                        <span class="animate-pulse-ring absolute inline-flex h-full w-full rounded-full bg-[#d3ff00]" />
+                        <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#d3ff00]" />
+                      </span>
+                      <span>{t(COPY.nav.priceList)}</span>
                     </a>
                   </div>
                 </div>

@@ -67,6 +67,7 @@ export const COPY = {
     careers: { es: "Trabaja con nosotros", en: "Work with us" },
     comments: { es: "Comentarios", en: "Comments" },
     gallery: { es: "Galería de fotos", en: "Photo gallery" },
+    priceList: { es: "Tarifa de precios", en: "Price list" },
     centers: { es: "Centros", en: "Centers" },
     more: { es: "Más", en: "More" },
     searchPlaceholder: {
@@ -2269,6 +2270,43 @@ export const COPY = {
       en: "Choose your Málaga studio and book your treatment online in under a minute.",
     },
     breadcrumbHome: { es: "Inicio", en: "Home" },
+  },
+  priceList: {
+    eyebrow: { es: "Tarifas actualizadas · Málaga", en: "Up-to-date rates · Málaga" },
+    pageTitle: { es: "Tarifa de precios", en: "Price list" },
+    pageSubtitle: {
+      es: "Consulta en tiempo real todos nuestros tratamientos, bonos de ahorro y Beauty Parties con IVA incluido.",
+      en: "Browse live pricing for all our treatments, savings packs, and Beauty Parties — VAT included.",
+    },
+    seoTitle: {
+      es: "Tarifa de precios · Tratamientos, Bonos y Beauty Parties | In&Out Belleza Málaga",
+      en: "Price List · Treatments, Packs & Beauty Parties | In&Out Belleza Málaga",
+    },
+    seoDesc: {
+      es: "Consulta la tarifa oficial actualizada de In&Out Belleza en Málaga: depilación con hilo, microblading, Indiba, faciales Biologique Recherche, manicura, bonos y Beauty Parties.",
+      en: "View the live official price list of In&Out Belleza in Málaga: brow threading, microblading, Indiba, Biologique Recherche facials, manicure, packs, and Beauty Parties.",
+    },
+    searchPlaceholder: {
+      es: "Filtrar por tratamiento, categoría o bono...",
+      en: "Filter by treatment, category, or pack...",
+    },
+    allFilter: { es: "Todo el catálogo", en: "Full catalog" },
+    treatmentsLabel: { es: "Tratamientos", en: "Treatments" },
+    bonusesSectionTitle: { es: "Bonos y packs de ahorro", en: "Savings packs & bonuses" },
+    beautyPartiesSectionTitle: { es: "Beauty Parties", en: "Beauty Parties" },
+    bookButton: { es: "Reservar", en: "Book" },
+    viewButton: { es: "Ver detalle", en: "View" },
+    promoBadge: { es: "Promo", en: "Offer" },
+    onlineOnlyNote: { es: "Cita en centro", en: "In-studio booking" },
+    vatIncluded: { es: "IVA incluido · Precios válidos en todos nuestros centros de Málaga", en: "VAT included · Valid across all our Málaga studios" },
+    emptyResults: {
+      es: "No se encontraron servicios que coincidan con tu búsqueda.",
+      en: "No services match your search filter.",
+    },
+    sessionsSingle: { es: "sesión", en: "session" },
+    sessionsPlural: { es: "sesiones", en: "sessions" },
+    saveLabel: { es: "Ahorra", en: "Save" },
+    servicesCountSuffix: { es: "servicios", en: "services" },
   },
 } as const;
 

@@ -33,7 +33,7 @@ Nel vecchio `apps/server/src/app/server.ts` erano attivi **7 cron job giornalier
 ## 3. Sito Web Clienti (`apps/web` vs vecchio `apps/client`)
 
 - [x] **Galleria Foto (`/es/fotos/` e `/en/photos`) + Gestione in Admin (`Catálogo → Fotos`)** — collezione MongoDB `gallery_photos` + backfill CLI (`pnpm db:backfill:gallery-photos`), upload multi-risoluzione automatico (`sharp`: 480px/960px/1600px) e cancellazione con pulizia `media_assets` + FTP (`apps/server/src/routes/adminGalleryUpload.ts`, `apps/server/src/repositories/galleryPhotos.ts`), gestione in `apps/admin/src/pages/FotosPage.tsx`, sezione Bento editoriale in homepage, pill rapido in search header, link nel Footer e pagina Masonry + Lightbox in `packages/customer-ui/src/desktop/DesktopPhotosPage.tsx`.
-- [ ] **Listino prezzi PDF (`tarifa_de_precios.pdf`)** — visualizzatore PDF integrato (`PdfDocument.tsx`) assente nella nuova web.
+- [x] **Listino prezzi (`/es/tarifa-de-precios` e `/en/price-list`)** — sostituito il vecchio PDF statico (`tarifa_de_precios.pdf`) con una pagina web live (`packages/customer-ui/src/desktop/DesktopPriceListPage.tsx`) alimentata in tempo reale da MongoDB (trattamenti per categoria con durata e promo, bonos, Beauty Parties, filtro ricerca, link nel Footer, pill rapido nella search bar di fianco a *Galería de fotos*, redirect 301 anche da `/tarifa_de_precios.pdf` e `sitemap.xml` con `OfferCatalog` JSON-LD).
 
 NUOVO:
 

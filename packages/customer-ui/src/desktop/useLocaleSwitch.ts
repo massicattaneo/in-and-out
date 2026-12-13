@@ -3,6 +3,7 @@ import { batch, useContext } from "solid-js";
 import { useCustomerPlatform } from "../CustomerHomePage";
 import { useAuth } from "./authStore";
 import { useBeautyParties } from "./beautyPartiesStore";
+import { useBonuses } from "./bonusesStore";
 import { persistPreferredLocale, useLocale, type Locale } from "./i18n";
 import { useProducts } from "./productsStore";
 import { buildAlternateLocalePath } from "./treatmentHelpers";
@@ -16,6 +17,7 @@ export function useLocaleSwitch(): (next: Locale) => void {
   const { treatments } = useTreatments();
   const { products } = useProducts();
   const { beautyParties } = useBeautyParties();
+  const { bonuses } = useBonuses();
   const router = useContext(RouterContext);
 
   return (next: Locale) => {
@@ -32,6 +34,7 @@ export function useLocaleSwitch(): (next: Locale) => void {
           treatments(),
           products(),
           beautyParties(),
+          bonuses(),
         );
         if (nextPath !== currentFull) {
           router.navigatorFactory()(nextPath);

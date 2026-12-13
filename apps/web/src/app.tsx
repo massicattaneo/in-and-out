@@ -41,6 +41,11 @@ const DesktopBonusesPage = lazy(() =>
     default: m.DesktopBonusesPage,
   })),
 );
+const DesktopBonusDetailPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopBonusDetailPage").then((m) => ({
+    default: m.DesktopBonusDetailPage,
+  })),
+);
 const DesktopBookingPage = lazy(() =>
   import("@in-and-out/customer-ui/desktop/DesktopBookingPage").then((m) => ({
     default: m.DesktopBookingPage,
@@ -89,6 +94,11 @@ const DesktopNewsletterPage = lazy(() =>
 const DesktopPhotosPage = lazy(() =>
   import("@in-and-out/customer-ui/desktop/DesktopPhotosPage").then((m) => ({
     default: m.DesktopPhotosPage,
+  })),
+);
+const DesktopPriceListPage = lazy(() =>
+  import("@in-and-out/customer-ui/desktop/DesktopPriceListPage").then((m) => ({
+    default: m.DesktopPriceListPage,
   })),
 );
 const DesktopPrivacyPage = lazy(() =>
@@ -205,6 +215,7 @@ export function App(props: AppProps = {}) {
         <Route path="/" component={() => <Navigate href={fallbackLocalePath()} />} />
         <Route path="/es" component={DesktopHomePage} />
         <Route path="/es/bonos" component={DesktopBonusesPage} />
+        <Route path="/es/bonos/:bonusSlug" component={DesktopBonusDetailPage} />
         <Route path="/es/acceso" component={DesktopAuthPage} />
         <Route path="/es/reservar" component={DesktopBookingPage} />
         <Route path="/es/mi-cuenta" component={DesktopAccountPage} />
@@ -229,12 +240,14 @@ export function App(props: AppProps = {}) {
         <Route path="/es/novedades/:newsSlug" component={DesktopNewsDetailPage} />
         <Route path="/es/comentarios" component={DesktopCommentsPage} />
         <Route path="/es/fotos" component={DesktopPhotosPage} />
+        <Route path="/es/tarifa-de-precios" component={DesktopPriceListPage} />
         <Route path="/es/trabaja-con-nosotros" component={DesktopCareersPage} />
         <Route path="/es/newsletter" component={DesktopNewsletterPage} />
         <Route path="/es/privacidad" component={DesktopPrivacyPage} />
         <Route path="/es/terminos-y-condiciones" component={DesktopTermsPage} />
         <Route path="/en" component={DesktopHomePage} />
         <Route path="/en/packs" component={DesktopBonusesPage} />
+        <Route path="/en/packs/:bonusSlug" component={DesktopBonusDetailPage} />
         <Route path="/en/login" component={DesktopAuthPage} />
         <Route path="/en/book" component={DesktopBookingPage} />
         <Route path="/en/account" component={DesktopAccountPage} />
@@ -259,6 +272,7 @@ export function App(props: AppProps = {}) {
         <Route path="/en/news/:newsSlug" component={DesktopNewsDetailPage} />
         <Route path="/en/comments" component={DesktopCommentsPage} />
         <Route path="/en/photos" component={DesktopPhotosPage} />
+        <Route path="/en/price-list" component={DesktopPriceListPage} />
         <Route path="/en/work-with-us" component={DesktopCareersPage} />
         <Route path="/en/newsletter" component={DesktopNewsletterPage} />
         <Route path="/en/privacy" component={DesktopPrivacyPage} />

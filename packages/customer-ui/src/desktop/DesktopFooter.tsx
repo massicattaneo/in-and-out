@@ -11,6 +11,7 @@ import {
   getLocaleBasePath,
   getNewsletterBasePath,
   getPhotosBasePath,
+  getPriceListBasePath,
   getPrivacyBasePath,
   getTermsBasePath,
 } from "./treatmentHelpers";
@@ -96,6 +97,14 @@ export function DesktopFooter() {
                   class="transition-colors hover:text-[#56ab29]"
                 >
                   {t(COPY.nav.gallery)}
+                </a>
+              </li>
+              <li>
+                <a
+                  href={getPriceListBasePath(locale())}
+                  class="transition-colors hover:text-[#56ab29]"
+                >
+                  {t(COPY.nav.priceList)}
                 </a>
               </li>
               <li>

@@ -2,6 +2,7 @@ import {
   newsDocSchema,
   publicNewsSchema,
   type PublicBeautyParty,
+  type PublicBonus,
   type PublicNews,
   type PublicProduct,
   type PublicTreatment,
@@ -9,12 +10,18 @@ import {
 import { loadServerEnv } from "../config/env.js";
 import { connectMongo } from "../db/mongo.js";
 import { buildPublicBeautyParties, fetchActiveBeautyParties } from "./beautyParties.js";
+import {
+  buildPublicBonuses,
+  fetchActiveBonusCards,
+  fetchAllNonDeletedTreatments,
+} from "./bonuses.js";
 import { buildPublicProducts, fetchActiveProducts } from "./products.js";
 import { buildPublicTreatments, fetchActiveTreatments } from "./treatments.js";
 
 export interface SitemapCatalogData {
   treatments: PublicTreatment[];
   products: PublicProduct[];
+  bonuses: PublicBonus[];
   beautyParties: PublicBeautyParty[];
   news: PublicNews[];
 }
@@ -36,16 +43,19 @@ export async function loadSitemapCatalog(
   });
 
   try {
-    const [treatmentDocs, productDocs, partyDocs, rawNews] = await Promise.all([
-      fetchActiveTreatments(db),
-      fetchActiveProducts(db),
-      fetchActiveBeautyParties(db),
-      db
-        .collection("news")
-        .find({ deleted: { $ne: true } })
-        .sort({ date: -1, _id: -1 })
-        .toArray(),
-    ]);
+    const [treatmentDocs, allTreatmentDocs, bonusDocs, productDocs, partyDocs, rawNews] =
+      await Promise.all([
+        fetchActiveTreatments(db),
+        fetchAllNonDeletedTreatments(db),
+        fetchActiveBonusCards(db),
+        fetchActiveProducts(db),
+        fetchActiveBeautyParties(db),
+        db
+          .collection("news")
+          .find({ deleted: { $ne: true } })
+          .sort({ date: -1, _id: -1 })
+          .toArray(),
+      ]);
 
     const news: PublicNews[] = [];
     for (const raw of rawNews) {
@@ -66,6 +76,7 @@ export async function loadSitemapCatalog(
     return {
       treatments: buildPublicTreatments(treatmentDocs),
       products: buildPublicProducts(productDocs, [], { authenticated: false }),
+      bonuses: buildPublicBonuses(bonusDocs, allTreatmentDocs),
       beautyParties: buildPublicBeautyParties(partyDocs),
       news,
     };

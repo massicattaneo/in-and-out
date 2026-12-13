@@ -9,6 +9,7 @@ import {
   formatEuroPrice,
   formatTreatmentDescription,
   getBonusesBasePath,
+  getBonusHref,
   getGiftBasePath,
   getLocaleBasePath,
   getLocalizedBonusDescription,
@@ -32,12 +33,13 @@ function getBonusCategoryKey(bonus: PublicBonus): string {
   return bonus.treatments.find((tr) => tr.type)?.type ?? "Otros";
 }
 
-function BonusCard(props: { bonus: PublicBonus }) {
+function BonusCard(props: { bonus: PublicBonus; allBonuses: readonly PublicBonus[] }) {
   const { locale, t } = useLocale();
   const { addItem, items } = useCart();
   const [expanded, setExpanded] = createSignal(false);
 
   const localizedTitle = () => getLocalizedBonusTitle(props.bonus, locale());
+  const detailHref = () => getBonusHref(props.bonus, props.allBonuses, locale());
   const cleanDescription = () =>
     formatTreatmentDescription(getLocalizedBonusDescription(props.bonus, locale()));
   const needsExpand = () => cleanDescription().length > 155;
@@ -77,7 +79,10 @@ function BonusCard(props: { bonus: PublicBonus }) {
       class="group flex flex-col justify-between overflow-hidden rounded-3xl border border-black/8 bg-white shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#56ab29]/40 hover:shadow-md"
     >
       <div>
-        <div class="relative aspect-[16/10] overflow-hidden bg-[#111111]">
+        <a
+          href={detailHref()}
+          class="relative block aspect-[16/10] overflow-hidden bg-[#111111]"
+        >
           <img
             src={image()}
             alt={localizedTitle()}
@@ -107,11 +112,13 @@ function BonusCard(props: { bonus: PublicBonus }) {
               </span>
             </Show>
           </div>
-        </div>
+        </a>
 
         <div class="p-5">
           <h3 class="font-display text-xl leading-tight font-bold tracking-tight text-[#111111] uppercase">
-            {localizedTitle()}
+            <a href={detailHref()} class="transition-colors hover:text-[#36671b]">
+              {localizedTitle()}
+            </a>
           </h3>
 
           <Show when={cleanDescription().length > 0}>
@@ -457,7 +464,9 @@ function DesktopBonusesPageContent(props: DesktopBonusesPageProps) {
               }
             >
               <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                <For each={filteredBonuses()}>{(bonus) => <BonusCard bonus={bonus} />}</For>
+                <For each={filteredBonuses()}>
+                  {(bonus) => <BonusCard bonus={bonus} allBonuses={bonuses()} />}
+                </For>
               </div>
             </Show>
           </Show>

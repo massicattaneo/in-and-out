@@ -3,6 +3,7 @@ import {
   getNewsItemSlug,
   slugifyCatalogText,
   type PublicBeautyParty,
+  type PublicBonus,
   type PublicNews,
   type PublicProduct,
   type PublicTreatment,
@@ -140,4 +141,29 @@ export function getCatalogNewsHref(
   locale: AppLocale = "es",
 ): string {
   return `${getCatalogNewsBasePath(locale)}/${getNewsItemSlug(item, allNews, locale)}`;
+}
+
+/** Returns the localized bonuses/packs index path (`/es/bonos` or `/en/packs`). */
+export function getCatalogBonusesBasePath(locale: AppLocale): string {
+  return locale === "en" ? "/en/packs" : "/es/bonos";
+}
+
+/** Returns a collision-safe SEO slug for a bonus pack in the given locale. */
+export function getCatalogBonusSlug(
+  bonus: Pick<PublicBonus, "id" | "title" | "translations">,
+  allBonuses: readonly Pick<PublicBonus, "id" | "title" | "translations">[] = [],
+  locale: AppLocale = "es",
+): string {
+  return resolveScopedSlug(bonus, allBonuses, (entry) =>
+    pickLocalized(entry.title, entry.translations?.en.title, locale),
+  );
+}
+
+/** Returns the canonical SEO path for a bonus pack detail page in the given locale. */
+export function getCatalogBonusHref(
+  bonus: Pick<PublicBonus, "id" | "title" | "translations">,
+  allBonuses: readonly Pick<PublicBonus, "id" | "title" | "translations">[] = [],
+  locale: AppLocale = "es",
+): string {
+  return `${getCatalogBonusesBasePath(locale)}/${getCatalogBonusSlug(bonus, allBonuses, locale)}`;
 }

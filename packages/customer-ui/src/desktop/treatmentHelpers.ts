@@ -7,6 +7,8 @@ import {
   type PublicTreatment,
 } from "@in-and-out/domain";
 import {
+  getCatalogBonusHref,
+  getCatalogBonusSlug,
   getCatalogTreatmentsBasePath,
   getCatalogTreatmentHref,
   getCatalogTreatmentSlug,
@@ -288,6 +290,11 @@ export function getPhotosBasePath(locale: Locale): string {
   return locale === "en" ? "/en/photos" : "/es/fotos";
 }
 
+/** Returns the localized live price list path (`/es/tarifa-de-precios` or `/en/price-list`). */
+export function getPriceListBasePath(locale: Locale): string {
+  return locale === "en" ? "/en/price-list" : "/es/tarifa-de-precios";
+}
+
 /** Returns the localized gift card creator path (`/es/regala-belleza` or `/en/gift-beauty`). */
 export function getGiftBasePath(locale: Locale): string {
   return locale === "en" ? "/en/gift-beauty" : "/es/regala-belleza";
@@ -296,6 +303,40 @@ export function getGiftBasePath(locale: Locale): string {
 /** Returns the localized bonus packs catalog path (`/es/bonos` or `/en/packs`). */
 export function getBonusesBasePath(locale: Locale): string {
   return locale === "en" ? "/en/packs" : "/es/bonos";
+}
+
+/** Returns a collision-safe SEO slug for a bonus pack in the given locale. */
+export function getBonusSlug(
+  bonus: Pick<PublicBonus, "id" | "title" | "translations">,
+  allBonuses: readonly Pick<PublicBonus, "id" | "title" | "translations">[] = [],
+  locale: Locale = "es",
+): string {
+  return getCatalogBonusSlug(bonus, allBonuses, locale);
+}
+
+/** Returns the localized bonus detail path (`/es/bonos/:slug` or `/en/packs/:slug`). */
+export function getBonusHref(
+  bonus: Pick<PublicBonus, "id" | "title" | "translations">,
+  allBonuses: readonly Pick<PublicBonus, "id" | "title" | "translations">[] = [],
+  locale: Locale = "es",
+): string {
+  return getCatalogBonusHref(bonus, allBonuses, locale);
+}
+
+/** Resolves a bonus pack from its URL slug (in either locale) or raw bonus ID. */
+export function findBonusBySlug(
+  bonuses: readonly PublicBonus[],
+  slug: string,
+  locale: Locale = "es",
+): PublicBonus | undefined {
+  const normalized = slug.trim().toLowerCase();
+  if (!normalized) return undefined;
+  const altLocale: Locale = locale === "en" ? "es" : "en";
+  return (
+    bonuses.find((b) => getBonusSlug(b, bonuses, locale).toLowerCase() === normalized) ??
+    bonuses.find((b) => getBonusSlug(b, bonuses, altLocale).toLowerCase() === normalized) ??
+    bonuses.find((b) => b.id.toLowerCase() === normalized)
+  );
 }
 
 /** Returns the localized gift card viewer base path (`/es/mi-tarjeta-regalo` or `/en/my-gift-card`). */
@@ -658,6 +699,7 @@ export function buildAlternateLocalePath(
   treatments: readonly PublicTreatment[],
   products: readonly PublicProduct[] = [],
   beautyParties: readonly PublicBeautyParty[] = [],
+  bonuses: readonly PublicBonus[] = [],
 ): string {
   const cleanPath = pathname.replace(/\/+$/, "") || "/";
   const segments = cleanPath.split("/").filter(Boolean);
@@ -671,6 +713,14 @@ export function buildAlternateLocalePath(
 
   const section = withoutLocale[0];
   if (section === "bonos" || section === "packs" || section === "bonuses") {
+    const bonusSlug = withoutLocale[1];
+    if (bonusSlug) {
+      const matched = findBonusBySlug(bonuses, bonusSlug, currentLocale);
+      if (matched) {
+        return `${getBonusHref(matched, bonuses, targetLocale)}${search}${hash}`;
+      }
+      return `${getBonusesBasePath(targetLocale)}/${bonusSlug}${search}${hash}`;
+    }
     return `${getBonusesBasePath(targetLocale)}${search}${hash}`;
   }
 
@@ -734,6 +784,16 @@ export function buildAlternateLocalePath(
     section === "gallery"
   ) {
     return `${getPhotosBasePath(targetLocale)}${search}${hash}`;
+  }
+
+  if (
+    section === "tarifa-de-precios" ||
+    section === "tarifas" ||
+    section === "precios" ||
+    section === "price-list" ||
+    section === "prices"
+  ) {
+    return `${getPriceListBasePath(targetLocale)}${search}${hash}`;
   }
 
   if (section === "trabaja-con-nosotros" || section === "work-with-us" || section === "careers") {

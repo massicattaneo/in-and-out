@@ -109,14 +109,30 @@ export function registerLocaleRedirects(hono: Hono) {
     return c.redirect(`/es/bonos${search}`, 301);
   });
 
+  hono.get("/bonos/*", (c) => {
+    const parsed = new URL(c.req.url);
+    return c.redirect(`/es${parsed.pathname}${parsed.search}`, 301);
+  });
+
   hono.get("/packs", (c) => {
     const search = new URL(c.req.url).search;
     return c.redirect(`/en/packs${search}`, 301);
   });
 
+  hono.get("/packs/*", (c) => {
+    const parsed = new URL(c.req.url);
+    return c.redirect(`/en${parsed.pathname}${parsed.search}`, 301);
+  });
+
   hono.get("/bonuses", (c) => {
     const search = new URL(c.req.url).search;
     return c.redirect(`/en/packs${search}`, 301);
+  });
+
+  hono.get("/bonuses/*", (c) => {
+    const parsed = new URL(c.req.url);
+    const slug = parsed.pathname.slice("/bonuses/".length);
+    return c.redirect(`/en/packs/${slug}${parsed.search}`, 301);
   });
 
   hono.get("/regala-belleza", (c) => {
@@ -337,6 +353,51 @@ export function registerLocaleRedirects(hono: Hono) {
   hono.get("/en/gallery", (c) => {
     const search = new URL(c.req.url).search;
     return c.redirect(`/en/photos${search}`, 301);
+  });
+
+  hono.get("/tarifa-de-precios", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/tarifa-de-precios${search}`, 301);
+  });
+
+  hono.get("/tarifa_de_precios.pdf", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/tarifa-de-precios${search}`, 301);
+  });
+
+  hono.get("/tarifas", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/tarifa-de-precios${search}`, 301);
+  });
+
+  hono.get("/es/tarifas", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/tarifa-de-precios${search}`, 301);
+  });
+
+  hono.get("/precios", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/tarifa-de-precios${search}`, 301);
+  });
+
+  hono.get("/es/precios", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/es/tarifa-de-precios${search}`, 301);
+  });
+
+  hono.get("/price-list", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/price-list${search}`, 301);
+  });
+
+  hono.get("/prices", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/price-list${search}`, 301);
+  });
+
+  hono.get("/en/prices", (c) => {
+    const search = new URL(c.req.url).search;
+    return c.redirect(`/en/price-list${search}`, 301);
   });
 
   hono.get("/trabaja-con-nosotros", (c) => {

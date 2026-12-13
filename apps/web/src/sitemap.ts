@@ -1,5 +1,6 @@
 import {
   getCatalogBeautyPartyHref,
+  getCatalogBonusHref,
   getCatalogNewsHref,
   getCatalogProductBrandSlug,
   getCatalogProductHref,
@@ -8,6 +9,7 @@ import {
   getCatalogTreatmentsBasePath,
   getTreatmentCategorySlug,
   type PublicBeautyParty,
+  type PublicBonus,
   type PublicNews,
   type PublicProduct,
   type PublicTreatment,
@@ -29,6 +31,7 @@ export interface SitemapRoutePair {
 export interface SitemapCatalogInput {
   treatments?: readonly PublicTreatment[];
   products?: readonly PublicProduct[];
+  bonuses?: readonly PublicBonus[];
   beautyParties?: readonly PublicBeautyParty[];
   news?: readonly PublicNews[];
 }
@@ -44,6 +47,7 @@ export const STATIC_SITEMAP_ROUTES: readonly SitemapRoutePair[] = [
   { es: "/es/novedades", en: "/en/news", changefreq: "weekly", priority: "0.7" },
   { es: "/es/comentarios", en: "/en/comments", changefreq: "weekly", priority: "0.7" },
   { es: "/es/fotos", en: "/en/photos", changefreq: "monthly", priority: "0.7" },
+  { es: "/es/tarifa-de-precios", en: "/en/price-list", changefreq: "weekly", priority: "0.8" },
   {
     es: "/es/trabaja-con-nosotros",
     en: "/en/work-with-us",
@@ -104,6 +108,7 @@ export function buildDynamicSitemapRoutes(catalog: SitemapCatalogInput): Sitemap
   const routes: SitemapRoutePair[] = [];
   const treatments = catalog.treatments ?? [];
   const products = catalog.products ?? [];
+  const bonuses = catalog.bonuses ?? [];
   const beautyParties = catalog.beautyParties ?? [];
   const news = catalog.news ?? [];
 
@@ -148,6 +153,15 @@ export function buildDynamicSitemapRoutes(catalog: SitemapCatalogInput): Sitemap
     routes.push({
       es: getCatalogProductHref(product, products, "es"),
       en: getCatalogProductHref(product, products, "en"),
+      changefreq: "weekly",
+      priority: "0.7",
+    });
+  }
+
+  for (const bonus of bonuses) {
+    routes.push({
+      es: getCatalogBonusHref(bonus, bonuses, "es"),
+      en: getCatalogBonusHref(bonus, bonuses, "en"),
       changefreq: "weekly",
       priority: "0.7",
     });
