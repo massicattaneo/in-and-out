@@ -487,7 +487,7 @@ async function main() {
   }
 
   const osSamples = [];
-  let osSamplerStop = false;
+  const osSamplerAbort = new AbortController();
 
   try {
     await waitForServerHealth(baseUrl, childProcess, () => stderrLines.join(""));
@@ -508,7 +508,7 @@ async function main() {
     let peakProcessTree = await sampleProcessTree(treeRootPid);
 
     const runOsSampler = async () => {
-      while (!osSamplerStop) {
+      while (!osSamplerAbort.signal.aborted) {
         if (targetPid) {
           const sample = await sampleOsProcess(targetPid);
           if (sample) osSamples.push(sample);
@@ -585,7 +585,7 @@ async function main() {
     await delay(opts.idle * 1000);
     phases.push({ id: "cooldown", label: "Cooldown", startTs: cooldownStart, endTs: Date.now() });
 
-    osSamplerStop = true;
+    osSamplerAbort.abort();
     await osSamplerPromise;
 
     const rawNodeSamples = readNdjsonFile(telemetryFile);
@@ -658,7 +658,7 @@ async function main() {
       await execFileAsync("open", [outPath]);
     }
   } finally {
-    osSamplerStop = true;
+    osSamplerAbort.abort();
     await stopChildGracefully(childProcess);
     if (telemetryFile) {
       await fsp.rm(telemetryFile, { force: true });

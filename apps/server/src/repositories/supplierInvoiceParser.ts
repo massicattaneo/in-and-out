@@ -463,7 +463,7 @@ export function parseSpanishInvoiceText(
       vatEur = inferredVat;
     }
   } else if (totalEur !== null && baseEur === null && vatRate !== null) {
-    const divisor = 1 + vatRate / 100 - (irpfVal > 0 ? 0 : 0);
+    const divisor = 1 + vatRate / 100;
     if (irpfVal === 0 && divisor > 0) {
       baseEur = round2(totalEur / divisor);
       vatEur = round2(totalEur - baseEur);

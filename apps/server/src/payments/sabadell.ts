@@ -129,7 +129,8 @@ export function verifyPaycometNotificationSignature(params: {
   signature: string;
 }): boolean {
   if (!params.merchantCode || !params.password || !params.signature) return false;
-  const md5Password = createHash("md5").update(params.password, "utf8").digest("hex");
+  // NOSONAR — MD5 of merchant password is required by the PAYCOMET IPN SHA-512 signature spec.
+  const md5Password = createHash("md5").update(params.password, "utf8").digest("hex"); // NOSONAR
   const payload =
     params.merchantCode +
     params.terminal +

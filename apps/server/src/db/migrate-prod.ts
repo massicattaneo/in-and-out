@@ -282,7 +282,7 @@ async function listCopyableCollections(
     names = listed
       .map((item) => item.name)
       .filter((name) => !name.startsWith("system.") && !INTERNAL_EXCLUDED_COLLECTIONS.has(name))
-      .sort();
+      .sort((a, b) => a.localeCompare(b));
   }
 
   const excluded = new Set(options.exclude);
@@ -610,7 +610,7 @@ export async function restoreMongoBackupZip(params: {
 
   const ndjsonEntries = Object.keys(zip.files)
     .filter((name) => name.endsWith(".ndjson") && !zip.files[name]?.dir)
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
 
   const results: RestoreCollectionResult[] = [];
 

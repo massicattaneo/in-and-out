@@ -428,7 +428,7 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
       return;
     }
 
-    const cacheKey = `${params.date}|${[...params.treatmentIds].sort().join(",")}`;
+    const cacheKey = `${params.date}|${[...params.treatmentIds].sort((a, b) => a.localeCompare(b)).join(",")}`;
     const cached = retryTick === 0 ? availabilityCache.get(cacheKey) : undefined;
     if (cached && cached.expiresAt > Date.now()) {
       availabilitySeq += 1;

@@ -32,13 +32,25 @@ if (!sonarToken) {
   process.exit(1);
 }
 
+function runPnpm(pnpmArgs, env = process.env) {
+  const npmExecPath = process.env.npm_execpath;
+  if (npmExecPath && existsSync(npmExecPath)) {
+    const isJs = /\.[cm]?js$/i.test(npmExecPath);
+    return isJs
+      ? spawnSync(process.execPath, [npmExecPath, ...pnpmArgs], {
+          cwd: rootDir,
+          stdio: "inherit",
+          env,
+        })
+      : spawnSync(npmExecPath, pnpmArgs, { cwd: rootDir, stdio: "inherit", env });
+  }
+  const opts = { cwd: rootDir, stdio: "inherit", env };
+  return spawnSync("pnpm", pnpmArgs, opts); // NOSONAR — fallback when invoked directly via node
+}
+
 if (!skipCoverage) {
   console.log("Running test suite with coverage...");
-  const coverageResult = spawnSync("pnpm", ["test:coverage"], {
-    cwd: rootDir,
-    stdio: "inherit",
-    env: process.env,
-  });
+  const coverageResult = runPnpm(["test:coverage"]);
 
   if (coverageResult.status !== 0) {
     process.exit(coverageResult.status ?? 1);
@@ -46,17 +58,12 @@ if (!skipCoverage) {
 }
 
 console.log(`Running SonarScanner against ${sonarHostUrl}...`);
-const scanResult = spawnSync(
-  "pnpm",
+const scanResult = runPnpm(
   ["exec", "sonar-scanner-npm", `-Dsonar.host.url=${sonarHostUrl}`, ...scannerArgs],
   {
-    cwd: rootDir,
-    stdio: "inherit",
-    env: {
-      ...process.env,
-      SONAR_HOST_URL: sonarHostUrl,
-      SONAR_TOKEN: sonarToken,
-    },
+    ...process.env,
+    SONAR_HOST_URL: sonarHostUrl,
+    SONAR_TOKEN: sonarToken,
   },
 );
 

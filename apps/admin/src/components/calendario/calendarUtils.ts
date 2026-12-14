@@ -186,7 +186,7 @@ export function isCellDifferentFromBase(
     (w.days[day] ?? [])
       .filter((s) => s.centerIndex === centerIndex && s.workerIndex === workerIndex)
       .map((s) => `${s.from}-${s.to}`)
-      .sort()
+      .sort((a, b) => a.localeCompare(b))
       .join(",");
   return serialize(currentWeek) !== serialize(baseWeek);
 }

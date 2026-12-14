@@ -2,7 +2,7 @@ import type { Context, Hono } from "hono";
 import type { Binary, Db } from "mongodb";
 import { MEDIA_ASSETS_COLLECTION } from "./adminWorkerPhoto.js";
 
-const DEFAULT_LEGACY_MEDIA_ORIGIN = "http://photos.inandoutbelleza.es";
+const DEFAULT_LEGACY_MEDIA_ORIGIN = "http://photos.inandoutbelleza.es"; // NOSONAR — legacy media host serves plain HTTP only
 const ALLOWED_MEDIA_PREFIXES = ["/google/drive/", "/uploads/", "/wp-uploads/"] as const;
 
 export interface MediaProxyOptions {

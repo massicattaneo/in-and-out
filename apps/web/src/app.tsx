@@ -163,20 +163,21 @@ function extractCenterFromUrl(url?: string): string | null {
 }
 
 function SeasonalHomepageEffect(props: { apiClient: ApiClient }) {
-  if (isServer) return null;
-  const location = useLocation();
+  if (!isServer) {
+    const location = useLocation();
 
-  createEffect(() => {
-    syncSeasonalOverlay({
-      pathname: location.pathname,
-      search: location.search,
-      fetchActiveAnimation: () => props.apiClient.seasonal.animation.query(),
+    createEffect(() => {
+      syncSeasonalOverlay({
+        pathname: location.pathname,
+        search: location.search,
+        fetchActiveAnimation: () => props.apiClient.seasonal.animation.query(),
+      });
     });
-  });
 
-  onCleanup(() => {
-    teardownSeasonalOverlay();
-  });
+    onCleanup(() => {
+      teardownSeasonalOverlay();
+    });
+  }
 
   return null;
 }

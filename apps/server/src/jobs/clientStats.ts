@@ -242,7 +242,7 @@ export function computeClientSnapshot(params: {
     }
   }
 
-  const distinctDays = Array.from(visitDayLatestTs.keys()).sort();
+  const distinctDays = Array.from(visitDayLatestTs.keys()).sort((a, b) => a.localeCompare(b));
   const visitsCount = distinctDays.length;
   let visitsCountYear = 0;
   for (const latestTs of visitDayLatestTs.values()) {

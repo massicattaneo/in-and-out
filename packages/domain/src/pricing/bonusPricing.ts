@@ -132,7 +132,7 @@ export function calculateBonusBundlePricing(
   // Index only treatment IDs referenced by at least one eligible bonus.
   const relevantIds = Array.from(
     new Set(eligibleBonuses.flatMap((entry) => entry.bonus.treatments.map((t) => t.id))),
-  ).sort();
+  ).sort((a, b) => a.localeCompare(b));
   const idToIndex = new Map<string, number>(relevantIds.map((id, index) => [id, index]));
 
   const initialCounts = relevantIds.map((id) => countsById.get(id) ?? 0);

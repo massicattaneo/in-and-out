@@ -104,7 +104,7 @@ export function selectExpiredBackupFiles(params: {
     toDelete.push(name);
   }
 
-  return toDelete.sort();
+  return toDelete.sort((a, b) => a.localeCompare(b));
 }
 
 async function createBasicFtpTransport(config: FtpBackupConfig): Promise<FtpBackupTransport> {
@@ -156,7 +156,7 @@ export async function createMongoBackupZip(params: {
   const collectionNames = rawCollections
     .map((c) => c.name)
     .filter((name) => Boolean(name) && !name.startsWith("system."))
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
 
   const zip = new JSZip();
   const manifestCollections: Array<{ name: string; count: number }> = [];

@@ -98,7 +98,7 @@ export async function createWorkerHourBookPdf(data: AdminHourBookOutput): Promis
         byMonth.set(ym, list);
       }
 
-      const sortedMonths = Array.from(byMonth.keys()).sort();
+      const sortedMonths = Array.from(byMonth.keys()).sort((a, b) => a.localeCompare(b));
       for (const ym of sortedMonths) {
         pages.push({
           workerLabel: worker.workerLabel,

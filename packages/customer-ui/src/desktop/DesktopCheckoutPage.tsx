@@ -120,11 +120,21 @@ function buildQuoteRequestFromCart(cartItems: readonly CartItem[]) {
   return { items, gifts };
 }
 
+let fallbackNonceCounter = 0;
+
 function createCheckoutNonce(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
+  if (typeof crypto !== "undefined") {
+    if (typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID();
+    }
+    if (typeof crypto.getRandomValues === "function") {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    }
   }
-  return `nonce-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  fallbackNonceCounter += 1;
+  return `nonce-${Date.now()}-${fallbackNonceCounter}`;
 }
 
 function resolveKnownErrorKey(rawSlug: string | null): keyof typeof COPY.checkout.errors {

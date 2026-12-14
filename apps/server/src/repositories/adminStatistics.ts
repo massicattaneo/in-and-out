@@ -1092,18 +1092,20 @@ export async function getAdminDemandHeatmap(
   const nonZeroCells = cells.filter((c) => c.count > 0);
   const peakCell =
     nonZeroCells.length > 0
-      ? nonZeroCells.reduce((best, cur) => (cur.count > best.count ? cur : best))
+      ? nonZeroCells.reduce((best, cur) => (cur.count > best.count ? cur : best), nonZeroCells[0]!)
       : null;
 
   const weekdayNonZero = nonZeroCells.filter((c) => c.dayOfWeek >= 1 && c.dayOfWeek <= 5);
   const quietPool = weekdayNonZero.length > 0 ? weekdayNonZero : nonZeroCells;
   const quietCell =
     quietPool.length > 1
-      ? quietPool.reduce((low, cur) => (cur.count < low.count ? cur : low))
+      ? quietPool.reduce((low, cur) => (cur.count < low.count ? cur : low), quietPool[0]!)
       : null;
 
   const busiestDay =
-    totalBookings > 0 ? byDay.reduce((best, cur) => (cur.count > best.count ? cur : best)) : null;
+    totalBookings > 0 && byDay.length > 0
+      ? byDay.reduce((best, cur) => (cur.count > best.count ? cur : best), byDay[0]!)
+      : null;
 
   return adminDemandHeatmapResponseSchema.parse({
     totalBookings,
