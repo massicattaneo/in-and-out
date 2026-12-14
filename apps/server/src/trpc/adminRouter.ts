@@ -65,6 +65,7 @@ import {
   updateAdminBeautyPartyInputSchema,
   updateAdminBonusInputSchema,
   updateAdminCalendarInputSchema,
+  updateAdminCalendarWorkerOrderInputSchema,
   updateAdminCenterInputSchema,
   updateAdminEquipmentInputSchema,
   updateAdminNewsInputSchema,
@@ -123,6 +124,7 @@ import {
   deleteAdminCalendar,
   listAdminCalendars,
   updateAdminCalendar,
+  updateAdminCalendarWorkerOrder,
 } from "../repositories/adminCalendars.js";
 import { listAdminCenters, updateAdminCenter } from "../repositories/adminCenters.js";
 import {
@@ -842,6 +844,19 @@ export const adminRouter = router({
             })
             .run()
             .map(({ deletedCalendar }) => deletedCalendar),
+        );
+      }),
+    updateWorkerOrder: desktopAdminProcedure
+      .input(updateAdminCalendarWorkerOrderInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "workerOrder",
+              execute: ({ mongodb }) => updateAdminCalendarWorkerOrder(mongodb, input),
+            })
+            .run()
+            .map(({ workerOrder }) => workerOrder),
         );
       }),
   }),

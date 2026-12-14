@@ -11,6 +11,7 @@ export const desktopBookingCenterSchema = z.object({
   label: z.string().min(1),
   color: z.string(),
   rooms: z.array(z.string()),
+  workerOrder: z.array(z.string().min(1)).optional(),
 });
 export type DesktopBookingCenter = z.infer<typeof desktopBookingCenterSchema>;
 

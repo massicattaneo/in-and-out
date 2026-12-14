@@ -3,6 +3,7 @@ import {
   ADMIN_STARTING_HOUR,
   ADMIN_TIME_SLOTS,
   formatAdminDecimalHour,
+  type DesktopBookingCenter,
   type DesktopBookingClosureType,
   type DesktopBookingDayShift,
   type DesktopBookingWorker,
@@ -102,11 +103,19 @@ export function formatDurationSpanish(durationHours: number): string {
 export function sortBookingWorkers(
   workers: readonly DesktopBookingWorker[],
   dayShifts: readonly DesktopBookingDayShift[],
+  centers: readonly Pick<DesktopBookingCenter, "index" | "workerOrder">[] = [],
 ): DesktopBookingWorker[] {
   const centerByWorkerIdx = new Map<number, number>();
   for (const shift of dayShifts) {
     if (!centerByWorkerIdx.has(shift.workerIndex)) {
       centerByWorkerIdx.set(shift.workerIndex, shift.centerIndex);
+    }
+  }
+
+  const workerOrderByCenterIdx = new Map<number, readonly string[]>();
+  for (const center of centers) {
+    if (center.workerOrder && center.workerOrder.length > 0) {
+      workerOrderByCenterIdx.set(center.index, center.workerOrder);
     }
   }
 
@@ -121,6 +130,14 @@ export function sortBookingWorkers(
     }
     if (first.isWaitingList !== second.isWaitingList) {
       return first.isWaitingList ? 1 : -1;
+    }
+    const customOrder = workerOrderByCenterIdx.get(firstCenter);
+    if (customOrder && customOrder.length > 0) {
+      const fc = customOrder.indexOf(first.id);
+      const sc = customOrder.indexOf(second.id);
+      if (fc !== -1 && sc !== -1) return fc - sc;
+      if (fc !== -1) return -1;
+      if (sc !== -1) return 1;
     }
     const fo = LEGACY_WORKER_ORDER.indexOf(first.id as (typeof LEGACY_WORKER_ORDER)[number]);
     const so = LEGACY_WORKER_ORDER.indexOf(second.id as (typeof LEGACY_WORKER_ORDER)[number]);

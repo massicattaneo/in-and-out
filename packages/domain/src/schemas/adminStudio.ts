@@ -23,6 +23,7 @@ export const adminSettingsCenterSummarySchema = z.object({
   index: z.number(),
   label: z.string().min(1),
   color: z.string(),
+  workerOrder: z.array(z.string().min(1)).optional(),
 });
 export type AdminSettingsCenterSummary = z.infer<typeof adminSettingsCenterSummarySchema>;
 
@@ -234,3 +235,11 @@ export const deleteAdminCalendarInputSchema = z.object({
   id: z.string().min(1),
 });
 export type DeleteAdminCalendarInput = z.infer<typeof deleteAdminCalendarInputSchema>;
+
+export const updateAdminCalendarWorkerOrderInputSchema = z.object({
+  centerId: legacyCenterIdSchema,
+  workerOrder: z.array(z.string().min(1)),
+});
+export type UpdateAdminCalendarWorkerOrderInput = z.infer<
+  typeof updateAdminCalendarWorkerOrderInputSchema
+>;

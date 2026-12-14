@@ -288,7 +288,7 @@ export function AppointmentsPage(props: AppointmentsPageProps) {
       const center = data.centers.find((c) => c.index === shift.centerIndex);
       return center ? visibleCenters().includes(center.id) : false;
     });
-    return sortBookingWorkers(filtered, data.dayShifts);
+    return sortBookingWorkers(filtered, data.dayShifts, data.centers);
   });
 
   createEffect(() => {

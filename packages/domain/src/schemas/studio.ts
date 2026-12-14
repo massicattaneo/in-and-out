@@ -24,6 +24,7 @@ export const centerDocSchema = z.object({
   bbvaRef: z.string().nullable(),
   rooms: z.array(z.string()),
   google: centerGoogleInfoSchema,
+  workerOrder: z.array(z.string().min(1)).optional(),
 });
 export type CenterDoc = z.infer<typeof centerDocSchema>;
 

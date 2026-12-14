@@ -15,6 +15,7 @@ import {
   type DeleteAdminCalendarInput,
   type ListAdminCalendarsOutput,
   type UpdateAdminCalendarInput,
+  type UpdateAdminCalendarWorkerOrderInput,
 } from "@in-and-out/domain";
 import { ObjectId, type Db, type Document, type Filter } from "mongodb";
 import { errAsync, ResultAsync } from "neverthrow";
@@ -65,6 +66,7 @@ export async function listAdminCalendars(db: Db): Promise<ListAdminCalendarsOutp
       index: parsed.data.index,
       label: parsed.data.label,
       color: parsed.data.color,
+      workerOrder: parsed.data.workerOrder ?? [],
     });
   }
   centers.sort((a, b) => a.index - b.index);
@@ -310,5 +312,44 @@ export function deleteAdminCalendar(
           originalError: error,
         }),
     ).map(() => ({ deleted: true as const, id: input.id }));
+  });
+}
+
+export function updateAdminCalendarWorkerOrder(
+  db: Db,
+  input: UpdateAdminCalendarWorkerOrderInput,
+): ResultAsync<
+  { centerId: UpdateAdminCalendarWorkerOrderInput["centerId"]; workerOrder: string[] },
+  ApiError
+> {
+  const seen = new Set<string>();
+  const workerOrder: string[] = [];
+  for (const rawId of input.workerOrder) {
+    const id = rawId.trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    workerOrder.push(id);
+  }
+
+  return ResultAsync.fromPromise(
+    db.collection("centers").updateOne({ id: input.centerId }, { $set: { workerOrder } }),
+    (error) =>
+      apiError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Failed to update center worker order",
+        service: "admin-calendars",
+        originalError: error,
+      }),
+  ).andThen((result) => {
+    if (result.matchedCount === 0) {
+      return errAsync(
+        apiError({
+          code: "NOT_FOUND",
+          message: `Centro no encontrado (${input.centerId})`,
+          service: "admin-calendars",
+        }),
+      );
+    }
+    return ResultAsync.fromSafePromise(Promise.resolve({ centerId: input.centerId, workerOrder }));
   });
 }

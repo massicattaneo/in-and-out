@@ -523,6 +523,7 @@ export async function fetchDesktopBookingsDay(
         label: c.label,
         color: c.color,
         rooms: c.rooms,
+        workerOrder: c.workerOrder ?? [],
       }),
     ),
     workers: workers.map((w) =>

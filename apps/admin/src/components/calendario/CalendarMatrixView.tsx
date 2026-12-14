@@ -1,5 +1,9 @@
-import type { AdminCalendarWorkerOption, AdminSettingsCenterSummary } from "@in-and-out/domain";
-import { createMemo, For, Show } from "solid-js";
+import type {
+  AdminCalendarWorkerOption,
+  AdminSettingsCenterSummary,
+  LegacyCenterId,
+} from "@in-and-out/domain";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import {
   computeWeeklyHoursByWorker,
   computeWorkerDayConflicts,
@@ -22,6 +26,8 @@ export interface CalendarMatrixViewProps {
   onEditCell: (target: ShiftEditorTarget) => void;
   onOpenAddWorker: (center: AdminSettingsCenterSummary, existingWorkerIndexes: Set<number>) => void;
   onRemoveWorkerFromCenter: (centerIndex: number, workerIndex: number) => void;
+  onReorderWorkers?: (centerId: LegacyCenterId, workerOrder: string[]) => void;
+  reorderingCenterId?: string | null;
 }
 
 function formatHoursBadge(hours: number): string {
@@ -32,6 +38,12 @@ function formatHoursBadge(hours: number): string {
 export function CalendarMatrixView(props: CalendarMatrixViewProps) {
   const weeklyHours = createMemo(() => computeWeeklyHoursByWorker(props.week));
   const conflicts = createMemo(() => computeWorkerDayConflicts(props.week));
+  const [dragState, setDragState] = createSignal<{ centerId: string; workerId: string } | null>(
+    null,
+  );
+  const [dropTarget, setDropTarget] = createSignal<{ centerId: string; workerId: string } | null>(
+    null,
+  );
 
   const workerByIndex = createMemo(() => {
     const map = new Map<number, AdminCalendarWorkerOption>();
@@ -91,10 +103,12 @@ export function CalendarMatrixView(props: CalendarMatrixViewProps) {
 
           const rows = createMemo(() => {
             const q = props.workerFilter.trim().toLowerCase();
+            const customOrder = center.workerOrder ?? [];
             const list = Array.from(workerIndexesInCenter()).map((workerIndex) => {
               const w = workerByIndex().get(workerIndex);
               return {
                 workerIndex,
+                workerId: w?.id ?? null,
                 label: w?.label ?? `Empleada #${workerIndex}`,
                 fullName: w?.fullName ?? "",
                 deleted: w?.deleted ?? false,
@@ -106,8 +120,50 @@ export function CalendarMatrixView(props: CalendarMatrixViewProps) {
                   ? true
                   : r.label.toLowerCase().includes(q) || r.fullName.toLowerCase().includes(q),
               )
-              .sort((a, b) => a.label.localeCompare(b.label, "es"));
+              .sort((a, b) => {
+                if (customOrder.length > 0) {
+                  const ai = a.workerId ? customOrder.indexOf(a.workerId) : -1;
+                  const bi = b.workerId ? customOrder.indexOf(b.workerId) : -1;
+                  if (ai !== -1 && bi !== -1) return ai - bi;
+                  if (ai !== -1) return -1;
+                  if (bi !== -1) return 1;
+                }
+                return a.label.localeCompare(b.label, "es");
+              });
           });
+
+          const canReorder = createMemo(
+            () =>
+              Boolean(props.onReorderWorkers) &&
+              props.workerFilter.trim() === "" &&
+              rows().length > 1,
+          );
+
+          const commitReorder = (fromIndex: number, toIndex: number) => {
+            const currentRows = rows();
+            if (
+              fromIndex < 0 ||
+              toIndex < 0 ||
+              fromIndex >= currentRows.length ||
+              toIndex >= currentRows.length ||
+              fromIndex === toIndex
+            ) {
+              return;
+            }
+            const nextRows = [...currentRows];
+            const [moved] = nextRows.splice(fromIndex, 1);
+            if (!moved) return;
+            nextRows.splice(toIndex, 0, moved);
+
+            const orderedVisibleIds = nextRows
+              .map((r) => r.workerId)
+              .filter((id): id is string => Boolean(id));
+            const visibleSet = new Set(orderedVisibleIds);
+            const preservedHiddenIds = (center.workerOrder ?? []).filter(
+              (id) => !visibleSet.has(id),
+            );
+            props.onReorderWorkers?.(center.id, [...orderedVisibleIds, ...preservedHiddenIds]);
+          };
 
           const dailyCount = (day: number) => {
             const unique = new Set<number>();
@@ -130,6 +186,9 @@ export function CalendarMatrixView(props: CalendarMatrixViewProps) {
                     {workerIndexesInCenter().size} empleada
                     {workerIndexesInCenter().size === 1 ? "" : "s"}
                   </span>
+                  <Show when={props.reorderingCenterId === center.id}>
+                    <span class="text-[11px] font-medium text-[#36671b]">Guardando orden...</span>
+                  </Show>
                 </div>
 
                 <button
@@ -145,7 +204,7 @@ export function CalendarMatrixView(props: CalendarMatrixViewProps) {
                 <table class="w-full min-w-[720px] border-collapse text-left">
                   <thead>
                     <tr class="border-b border-stone-200 bg-stone-50/40 text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
-                      <th class="w-44 px-4 py-2">Empleada</th>
+                      <th class="w-56 px-4 py-2">Empleada</th>
                       <For each={WEEKDAYS}>
                         {({ day, label }) => (
                           <th class="px-2 py-2 text-center">
@@ -172,12 +231,107 @@ export function CalendarMatrixView(props: CalendarMatrixViewProps) {
                       }
                     >
                       <For each={rows()}>
-                        {(row) => {
+                        {(row, rowIdx) => {
                           const totalHours = () => weeklyHours().get(row.workerIndex) ?? 0;
+                          const isDragging = () => {
+                            const d = dragState();
+                            return (
+                              d !== null && d.centerId === center.id && d.workerId === row.workerId
+                            );
+                          };
+                          const isDropOver = () => {
+                            const d = dropTarget();
+                            const src = dragState();
+                            return (
+                              d !== null &&
+                              src !== null &&
+                              d.centerId === center.id &&
+                              d.workerId === row.workerId &&
+                              src.workerId !== row.workerId
+                            );
+                          };
                           return (
-                            <tr class="transition hover:bg-stone-50/60">
+                            <tr
+                              draggable={canReorder() && Boolean(row.workerId)}
+                              onDragStart={(e) => {
+                                if (!canReorder() || !row.workerId) return;
+                                setDragState({ centerId: center.id, workerId: row.workerId });
+                                if (e.dataTransfer) {
+                                  e.dataTransfer.effectAllowed = "move";
+                                  e.dataTransfer.setData("text/plain", row.workerId);
+                                }
+                              }}
+                              onDragOver={(e) => {
+                                const src = dragState();
+                                if (!src || src.centerId !== center.id || !row.workerId) return;
+                                e.preventDefault();
+                                if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+                                setDropTarget({ centerId: center.id, workerId: row.workerId });
+                              }}
+                              onDragLeave={() => {
+                                const target = dropTarget();
+                                if (
+                                  target?.centerId === center.id &&
+                                  target.workerId === row.workerId
+                                ) {
+                                  setDropTarget(null);
+                                }
+                              }}
+                              onDrop={(e) => {
+                                e.preventDefault();
+                                const src = dragState();
+                                setDragState(null);
+                                setDropTarget(null);
+                                if (!src || src.centerId !== center.id || !row.workerId) return;
+                                const fromIdx = rows().findIndex(
+                                  (r) => r.workerId === src.workerId,
+                                );
+                                const toIdx = rowIdx();
+                                if (fromIdx !== -1 && toIdx !== -1 && fromIdx !== toIdx) {
+                                  commitReorder(fromIdx, toIdx);
+                                }
+                              }}
+                              onDragEnd={() => {
+                                setDragState(null);
+                                setDropTarget(null);
+                              }}
+                              class={`transition hover:bg-stone-50/60 ${
+                                isDragging() ? "opacity-50" : ""
+                              } ${isDropOver() ? "border-t-2 border-t-[#56ab29] bg-[#f2f9ee]/40" : ""}`}
+                            >
                               <td class="px-4 py-2">
                                 <div class="flex items-center gap-1.5">
+                                  <Show when={canReorder() && Boolean(row.workerId)}>
+                                    <span
+                                      title="Arrastra para reordenar columnas en Citas"
+                                      class="cursor-grab text-stone-400 select-none hover:text-stone-700 active:cursor-grabbing"
+                                      aria-hidden="true"
+                                    >
+                                      ⋮⋮
+                                    </span>
+                                    <div class="flex flex-col">
+                                      <button
+                                        type="button"
+                                        disabled={rowIdx() === 0}
+                                        aria-label={`Subir a ${row.label} en ${center.label}`}
+                                        title="Subir"
+                                        onClick={() => commitReorder(rowIdx(), rowIdx() - 1)}
+                                        class="cursor-pointer px-0.5 text-[10px] leading-none text-stone-400 transition hover:text-stone-800 disabled:cursor-not-allowed disabled:opacity-25"
+                                      >
+                                        ▲
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={rowIdx() === rows().length - 1}
+                                        aria-label={`Bajar a ${row.label} en ${center.label}`}
+                                        title="Bajar"
+                                        onClick={() => commitReorder(rowIdx(), rowIdx() + 1)}
+                                        class="cursor-pointer px-0.5 text-[10px] leading-none text-stone-400 transition hover:text-stone-800 disabled:cursor-not-allowed disabled:opacity-25"
+                                      >
+                                        ▼
+                                      </button>
+                                    </div>
+                                  </Show>
                                   <span
                                     class={`truncate text-xs font-semibold ${
                                       row.deleted ? "text-rose-700 line-through" : "text-stone-900"

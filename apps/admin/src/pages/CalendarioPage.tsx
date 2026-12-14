@@ -3,6 +3,7 @@ import type {
   AdminCalendarDetail,
   AdminCalendarWorkerOption,
   AdminSettingsCenterSummary,
+  LegacyCenterId,
 } from "@in-and-out/domain";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { AddWorkerToCenterModal } from "../components/calendario/AddWorkerToCenterModal";
@@ -57,6 +58,7 @@ export function CalendarioPage(props: CalendarioPageProps) {
   const [saving, setSaving] = createSignal(false);
   const [saveError, setSaveError] = createSignal<string | null>(null);
   const [saveSuccess, setSaveSuccess] = createSignal<string | null>(null);
+  const [reorderingCenterId, setReorderingCenterId] = createSignal<string | null>(null);
   const [confirmDelete, setConfirmDelete] = createSignal(false);
 
   const [dateModalMode, setDateModalMode] = createSignal<"create" | "edit" | null>(null);
@@ -245,6 +247,32 @@ export function CalendarioPage(props: CalendarioPageProps) {
     if (idx < 0 || idx >= weeks().length) return;
     mutateWeeks((prev) => prev.filter((_, i) => i !== idx));
     setActiveTab({ kind: "week", index: Math.max(0, idx - 1) });
+  };
+
+  const handleReorderWorkers = async (centerId: LegacyCenterId, workerOrder: string[]) => {
+    const previousCenters = centers();
+    setCenters((prev) => prev.map((c) => (c.id === centerId ? { ...c, workerOrder } : c)));
+    setReorderingCenterId(centerId);
+    setSaveError(null);
+    try {
+      const updated = await props.adminClient.calendars.updateWorkerOrder.mutate({
+        centerId,
+        workerOrder,
+      });
+      setCenters((prev) =>
+        prev.map((c) =>
+          c.id === updated.centerId ? { ...c, workerOrder: updated.workerOrder } : c,
+        ),
+      );
+      setSaveSuccess("Orden de empleadas actualizado.");
+    } catch (error) {
+      setCenters(previousCenters);
+      setSaveError(
+        error instanceof Error ? error.message : "No se pudo guardar el orden de las empleadas.",
+      );
+    } finally {
+      setReorderingCenterId(null);
+    }
   };
 
   const handleSaveWeeks = async () => {
@@ -876,6 +904,10 @@ export function CalendarioPage(props: CalendarioPageProps) {
                             [0, 1, 2, 3, 4, 5, 6],
                           )
                         }
+                        onReorderWorkers={(centerId, workerOrder) =>
+                          void handleReorderWorkers(centerId, workerOrder)
+                        }
+                        reorderingCenterId={reorderingCenterId()}
                       />
                     </Show>
                   </div>
