@@ -81,8 +81,7 @@ export function selectExpiredBackupFiles(params: {
 }): string[] {
   const todayUtcMs = parseDateStrToUtcMs(params.todayDateStr);
   const dailyCutoffMs = todayUtcMs - Math.max(1, params.retentionDays) * DAY_MS;
-  const monthlyCutoffMs =
-    todayUtcMs - Math.max(0, params.monthlyRetentionMonths) * 31 * DAY_MS;
+  const monthlyCutoffMs = todayUtcMs - Math.max(0, params.monthlyRetentionMonths) * 31 * DAY_MS;
 
   const toDelete: string[] = [];
   for (const name of params.fileNames) {

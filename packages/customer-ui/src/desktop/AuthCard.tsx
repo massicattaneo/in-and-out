@@ -847,11 +847,9 @@ export function AuthCard(props: AuthCardProps) {
             </div>
             <div
               class={`mt-4 grid grid-cols-1 gap-2.5 ${
-                [
-                  auth.providers().google,
-                  auth.providers().facebook,
-                  auth.providers().apple,
-                ].filter(Boolean).length === 2
+                [auth.providers().google, auth.providers().facebook, auth.providers().apple].filter(
+                  Boolean,
+                ).length === 2
                   ? "sm:grid-cols-2"
                   : ""
               }`}

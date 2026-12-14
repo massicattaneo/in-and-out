@@ -699,7 +699,10 @@ export function ClientDetailPanel(props: ClientDetailPanelProps) {
                               </span>
                             </Show>
                             <Show when={st().favoriteTreatmentTitle}>
-                              <span class="truncate max-w-xs" title={st().favoriteTreatmentTitle ?? undefined}>
+                              <span
+                                class="max-w-xs truncate"
+                                title={st().favoriteTreatmentTitle ?? undefined}
+                              >
                                 <strong class="font-medium text-stone-700">Favorito:</strong>{" "}
                                 {st().favoriteTreatmentTitle}
                               </span>

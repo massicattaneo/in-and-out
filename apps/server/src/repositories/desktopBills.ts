@@ -310,7 +310,11 @@ export function fetchDesktopClientBillDays(
       };
     });
 
-    const { days, lastBillInfo } = groupClientCashRowsByDay(cleanClientId, rows, options.billTokens);
+    const { days, lastBillInfo } = groupClientCashRowsByDay(
+      cleanClientId,
+      rows,
+      options.billTokens,
+    );
     return okAsync(
       desktopClientBillDaysResponseSchema.parse({
         clientId: cleanClientId,
@@ -402,7 +406,8 @@ export function saveDesktopClientBill(
         let earliestMs = Number.POSITIVE_INFINITY;
         for (const entry of entries) {
           const row = entry as Record<string, unknown>;
-          const amount = typeof row.amount === "number" && Number.isFinite(row.amount) ? row.amount : 0;
+          const amount =
+            typeof row.amount === "number" && Number.isFinite(row.amount) ? row.amount : 0;
           const ts =
             typeof row.date === "number" && Number.isFinite(row.date) ? row.date : dayStartMs;
           totalAmountEur = roundCurrency(totalAmountEur + amount);
@@ -511,11 +516,9 @@ export function sendDesktopClientBillEmail(
 
   return fromMongoPromise(
     Promise.all([
-      db
-        .collection("users")
-        .findOne(buildMongoIdFilter(cleanClientId), {
-          projection: { _id: 1, name: 1, surname: 1, email: 1 },
-        }),
+      db.collection("users").findOne(buildMongoIdFilter(cleanClientId), {
+        projection: { _id: 1, name: 1, surname: 1, email: 1 },
+      }),
       fetchDesktopClientBillPdfData(db, cleanClientId, input.dateStr),
     ]),
     "Failed to prepare client invoice email",

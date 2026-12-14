@@ -329,10 +329,7 @@ export function computeWorkerHolidayBalance(params: {
     })
     .sort((a, b) => a.from - b.from);
 
-  const consumeFromPools = (
-    span: HolidayRequestSpan,
-    totalDuration: number,
-  ): void => {
+  const consumeFromPools = (span: HolidayRequestSpan, totalDuration: number): void => {
     if (totalDuration <= 0) return;
 
     const { fromDate, toDate } = toMadridClosureDateSpan(span.from, span.to);

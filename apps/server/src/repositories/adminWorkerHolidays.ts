@@ -48,7 +48,9 @@ function toWorkerHolidayItem(
   };
 }
 
-function createCalendarCenterResolver(calendars: readonly CalendarDoc[]): ResolveWorkerCenterForDate {
+function createCalendarCenterResolver(
+  calendars: readonly CalendarDoc[],
+): ResolveWorkerCenterForDate {
   const slotsByDate = new Map<string, ReturnType<typeof resolveDayCalendarSlots>>();
   return (dateStr, _dayOfWeek, _dayMiddayMs, workerIndex) => {
     let slots = slotsByDate.get(dateStr);
@@ -168,9 +170,7 @@ export function createWorkerHoliday(
 
           await db.collection("workerHolidays").insertOne(doc);
           createdItems.push(
-            toWorkerHolidayItem(
-              workerHolidayDocSchema.parse({ ...doc, _id: _id.toHexString() }),
-            ),
+            toWorkerHolidayItem(workerHolidayDocSchema.parse({ ...doc, _id: _id.toHexString() })),
           );
         }
         return createdItems;
@@ -384,7 +384,9 @@ export function initializeYearHolidays(
           db.collection("workers").find({}).sort({ index: 1 }).toArray(),
           db.collection("workerHolidays").find({ year: input.fromYear }).toArray(),
           db.collection("workerHolidays").find({ year: input.toYear }).toArray(),
-          input.includeCarryover ? db.collection("closures").find({}).toArray() : Promise.resolve([]),
+          input.includeCarryover
+            ? db.collection("closures").find({}).toArray()
+            : Promise.resolve([]),
           input.includeCarryover
             ? db.collection("calendars").find({}).sort({ from: -1 }).toArray()
             : Promise.resolve([]),

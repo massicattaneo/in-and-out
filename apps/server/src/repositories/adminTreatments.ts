@@ -53,8 +53,14 @@ function sanitizeTranslations(
 
 export async function listAdminTreatments(db: Db): Promise<ListAdminTreatmentsOutput> {
   const [rawTreatments, rawEquipments] = await Promise.all([
-    db.collection("treatments").find({ deleted: { $ne: true } }).toArray(),
-    db.collection("equipments").find({ deleted: { $ne: true } }).toArray(),
+    db
+      .collection("treatments")
+      .find({ deleted: { $ne: true } })
+      .toArray(),
+    db
+      .collection("equipments")
+      .find({ deleted: { $ne: true } })
+      .toArray(),
   ]);
 
   const treatments: AdminTreatmentDetail[] = [];
@@ -66,9 +72,7 @@ export async function listAdminTreatments(db: Db): Promise<ListAdminTreatmentsOu
     treatments.push(detail);
     if (detail.type.trim()) typeSet.add(detail.type.trim());
   }
-  treatments.sort((a, b) =>
-    `${a.type} ${a.title}`.localeCompare(`${b.type} ${b.title}`, "es"),
-  );
+  treatments.sort((a, b) => `${a.type} ${a.title}`.localeCompare(`${b.type} ${b.title}`, "es"));
 
   const equipments: AdminTreatmentEquipmentOption[] = [];
   for (const raw of rawEquipments) {

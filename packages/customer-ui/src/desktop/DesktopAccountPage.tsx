@@ -902,8 +902,7 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
                           <h3 class="text-sm font-semibold text-[#111111]">{group.dateLabel}</h3>
                           <Show when={group.orders.length > 1}>
                             <span class="rounded-full bg-stone-200/80 px-2 py-0.5 text-[11px] font-medium text-stone-600">
-                              {group.orders.length}{" "}
-                              {locale() === "en" ? "orders" : "pedidos"}
+                              {group.orders.length} {locale() === "en" ? "orders" : "pedidos"}
                             </span>
                           </Show>
                         </div>

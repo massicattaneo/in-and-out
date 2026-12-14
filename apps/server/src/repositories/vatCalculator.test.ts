@@ -208,7 +208,11 @@ describe("vatCalculator — Spanish Modelo 303 math", () => {
         expenseCategorySource: "rule",
         supplierName: "PROVEEDOR COSMETICA",
         ...computeBbvaEntryTax(
-          { amount: -121, type: "credit-card-payment", description: "PA CON TARJETA PROVEEDOR COSMETICA" },
+          {
+            amount: -121,
+            type: "credit-card-payment",
+            description: "PA CON TARJETA PROVEEDOR COSMETICA",
+          },
           {},
         ),
       },

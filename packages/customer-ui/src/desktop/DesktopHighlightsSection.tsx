@@ -296,7 +296,7 @@ export function DesktopHighlightsSection(props: DesktopHighlightsSectionProps) {
   const [selectedCard, setSelectedCard] = createSignal<HomeHighlightCardItem | null>(null);
 
   return (
-    <section id="promotions" class="mx-auto max-w-7xl px-2 sm:px-6 py-20 xl:px-8">
+    <section id="promotions" class="mx-auto max-w-7xl px-2 py-20 sm:px-6 xl:px-8">
       <div class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
           <p class="text-xs font-semibold tracking-[0.2em] text-[#36671b] uppercase">

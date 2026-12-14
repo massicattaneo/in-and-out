@@ -230,7 +230,9 @@ describe("HomePage", () => {
     await expect.element(screen.getByText("Depositar")).toBeVisible();
     await expect.element(screen.getByText("IVA Estimado 2026")).toBeVisible();
     await expect.element(screen.getByText("Pasivos Online Activos")).toBeVisible();
-    await expect.element(screen.getByText("Ritmo del Negocio (Comparativa Interanual)")).toBeVisible();
+    await expect
+      .element(screen.getByText("Ritmo del Negocio (Comparativa Interanual)"))
+      .toBeVisible();
     await expect.element(screen.getByText("Proyección cierre")).toBeVisible();
   });
 

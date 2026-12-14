@@ -131,7 +131,10 @@ describe("DesktopHomePage + DesktopShell", () => {
     await expect.element(screen.getByRole("button", { name: "Salitre" })).toBeVisible();
 
     // Selecting a center in the header dropdown updates the bottom center section and URL query
-    await screen.getByRole("banner").getByRole("button", { name: /Centros/i }).click();
+    await screen
+      .getByRole("banner")
+      .getByRole("button", { name: /Centros/i })
+      .click();
     await screen
       .getByRole("banner")
       .getByRole("link", { name: /Buenaventura/i })

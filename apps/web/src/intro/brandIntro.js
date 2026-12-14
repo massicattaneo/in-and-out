@@ -68,10 +68,7 @@
     var fromRect = welcomeEl.getBoundingClientRect();
     var toRect = realH1.getBoundingClientRect();
     var h1Visible =
-      toRect.width > 0 &&
-      toRect.height > 0 &&
-      toRect.bottom > 0 &&
-      toRect.top < window.innerHeight;
+      toRect.width > 0 && toRect.height > 0 && toRect.bottom > 0 && toRect.top < window.innerHeight;
 
     if (!h1Visible) {
       if (centerEl) centerEl.classList.add("no-h1-target");

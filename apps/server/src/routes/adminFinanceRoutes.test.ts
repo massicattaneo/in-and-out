@@ -162,7 +162,9 @@ describe("adminFinanceRoutes", () => {
     expect(exportRes.headers.get("content-type")).toContain(
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );
-    expect(exportRes.headers.get("content-disposition")).toContain("Gastos BBVA In&Out Q2 2026.xlsx");
+    expect(exportRes.headers.get("content-disposition")).toContain(
+      "Gastos BBVA In&Out Q2 2026.xlsx",
+    );
 
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await exportRes.arrayBuffer());

@@ -1,0 +1,12 @@
+pnpm-lock.yaml
+dist/
+build/
+.output/
+coverage/
+playwright-report/
+test-results/
+perf-reports/
+backups/
+.deploy-evennode/
+apps/*/src-tauri/target/
+apps/*/src-tauri/gen/

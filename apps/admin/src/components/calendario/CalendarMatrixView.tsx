@@ -1,7 +1,4 @@
-import type {
-  AdminCalendarWorkerOption,
-  AdminSettingsCenterSummary,
-} from "@in-and-out/domain";
+import type { AdminCalendarWorkerOption, AdminSettingsCenterSummary } from "@in-and-out/domain";
 import { createMemo, For, Show } from "solid-js";
 import {
   computeWeeklyHoursByWorker,
@@ -167,10 +164,7 @@ export function CalendarMatrixView(props: CalendarMatrixViewProps) {
                       when={rows().length > 0}
                       fallback={
                         <tr>
-                          <td
-                            colSpan={7}
-                            class="px-4 py-6 text-center text-xs text-stone-400"
-                          >
+                          <td colSpan={7} class="px-4 py-6 text-center text-xs text-stone-400">
                             Sin empleadas asignadas en {center.label}. Pulsa{" "}
                             <strong>+ Añadir empleada</strong> para empezar.
                           </td>
@@ -197,7 +191,11 @@ export function CalendarMatrixView(props: CalendarMatrixViewProps) {
                               <For each={WEEKDAYS}>
                                 {({ day, label: dayLabel }) => {
                                   const slots = () =>
-                                    getWorkerSlotsInCenterForDay(center.index, row.workerIndex, day);
+                                    getWorkerSlotsInCenterForDay(
+                                      center.index,
+                                      row.workerIndex,
+                                      day,
+                                    );
                                   const otherCenters = () =>
                                     getWorkerOtherCentersForDay(center.index, row.workerIndex, day);
                                   const hasConflict = () =>
@@ -232,7 +230,7 @@ export function CalendarMatrixView(props: CalendarMatrixViewProps) {
                                         type="button"
                                         aria-label={`${row.label} ${center.label} ${dayLabel}`}
                                         onClick={openEditor}
-                                        class={`group flex w-full min-h-9 cursor-pointer flex-col items-center justify-center rounded-xl border px-2 py-1 transition ${
+                                        class={`group flex min-h-9 w-full cursor-pointer flex-col items-center justify-center rounded-xl border px-2 py-1 transition ${
                                           hasConflict()
                                             ? "border-rose-400 bg-rose-50 text-rose-800 hover:bg-rose-100"
                                             : isDiff()

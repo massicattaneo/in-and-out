@@ -183,7 +183,7 @@ function DesktopProductCategoryPageContent(props: DesktopProductCategoryPageProp
         </div>
       </section>
 
-      <section class="mx-auto max-w-7xl px-2 sm:px-6 py-12 xl:px-8">
+      <section class="mx-auto max-w-7xl px-2 py-12 sm:px-6 xl:px-8">
         <Show
           when={!hasError()}
           fallback={
@@ -395,7 +395,7 @@ export function DesktopProductCategoryPage(props: DesktopProductCategoryPageProp
     <div class="bg-[#eeeeee] text-[#111111]">
       <Suspense
         fallback={
-          <div class="mx-auto max-w-7xl px-2 sm:px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
+          <div class="mx-auto max-w-7xl px-2 py-16 text-center text-sm text-[#7d7d7d] sm:px-6 xl:px-8">
             {t(COPY.productsPage.loading)}
           </div>
         }

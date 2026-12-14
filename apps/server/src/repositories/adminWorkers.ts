@@ -38,7 +38,11 @@ export async function listAdminWorkers(
   const includeDeleted = Boolean(input?.includeDeleted);
   const [rawWorkers, rawTreatments] = await Promise.all([
     db.collection("workers").find({}).sort({ index: 1 }).toArray(),
-    db.collection("treatments").find({ deleted: { $ne: true } }).sort({ title: 1 }).toArray(),
+    db
+      .collection("treatments")
+      .find({ deleted: { $ne: true } })
+      .sort({ title: 1 })
+      .toArray(),
   ]);
 
   const workers: AdminWorkerDetail[] = [];

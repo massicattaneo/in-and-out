@@ -134,9 +134,18 @@ export async function getAdminClientPortfolio(
       .sort(resolveSortSpec(sortBy))
       .limit(limit)
       .toArray(),
-    db.collection("centers").find({}, { projection: { index: 1, label: 1 } }).toArray(),
-    db.collection("workers").find({}, { projection: { id: 1, label: 1, fullName: 1 } }).toArray(),
-    db.collection("treatments").find({}, { projection: { id: 1, title: 1 } }).toArray(),
+    db
+      .collection("centers")
+      .find({}, { projection: { index: 1, label: 1 } })
+      .toArray(),
+    db
+      .collection("workers")
+      .find({}, { projection: { id: 1, label: 1, fullName: 1 } })
+      .toArray(),
+    db
+      .collection("treatments")
+      .find({}, { projection: { id: 1, title: 1 } })
+      .toArray(),
   ]);
 
   const centerByIndex = new Map<number, string>();

@@ -1,8 +1,5 @@
 import type { DesktopActorKind } from "@in-and-out/domain";
-import type {
-  DesktopSessionPayload,
-  DesktopSessionTokenService,
-} from "./desktopSessionToken.js";
+import type { DesktopSessionPayload, DesktopSessionTokenService } from "./desktopSessionToken.js";
 
 export const ADMIN_SESSION_COOKIE = "inout_admin_session";
 export const CENTER_SESSION_COOKIE = "inout_center_session";
@@ -117,13 +114,7 @@ export function serializeDesktopSessionCookie(
 ): string {
   const name = cookieNameForActorKind(kind);
   const maxAge = options.maxAgeSeconds ?? DESKTOP_SESSION_COOKIE_MAX_AGE_SECONDS;
-  const parts = [
-    `${name}=${token}`,
-    "Path=/",
-    "HttpOnly",
-    "SameSite=Lax",
-    `Max-Age=${maxAge}`,
-  ];
+  const parts = [`${name}=${token}`, "Path=/", "HttpOnly", "SameSite=Lax", `Max-Age=${maxAge}`];
   if (options.domain) {
     parts.push(`Domain=${options.domain}`);
   }

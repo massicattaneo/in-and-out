@@ -23,7 +23,11 @@ interface SettledEgg {
   bounce: number;
 }
 
-const EGG_PALETTE: ReadonlyArray<{ base: string; accent: string; pattern: "band" | "dots" | "wave" }> = [
+const EGG_PALETTE: ReadonlyArray<{
+  base: string;
+  accent: string;
+  pattern: "band" | "dots" | "wave";
+}> = [
   { base: "#ddd6fe", accent: "#a855f7", pattern: "dots" }, // lilac
   { base: "#bbf7d0", accent: "#56ab29", pattern: "band" }, // mint + brand green
   { base: "#fed7aa", accent: "#f97316", pattern: "wave" }, // peach

@@ -60,7 +60,8 @@ export const BUILTIN_EXPENSE_CATEGORY_RULES: readonly BuiltinExpenseCategoryRule
     category: "equipamiento",
   },
   {
-    pattern: "AGENCIA TRIBUTARIA|\\bAEAT\\b|HACIENDA|AYUNTAMIENTO|PATRONATO DE MAL|TRIBUTOS|IMPUESTOS",
+    pattern:
+      "AGENCIA TRIBUTARIA|\\bAEAT\\b|HACIENDA|AYUNTAMIENTO|PATRONATO DE MAL|TRIBUTOS|IMPUESTOS",
     category: "impuestos",
   },
   {

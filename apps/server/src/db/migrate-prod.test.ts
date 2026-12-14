@@ -84,7 +84,9 @@ describe("migrate-prod helpers", () => {
   it("rejects unknown steps and invalid arguments", () => {
     expect(() => parseMigrateProdArgs(["--step=drop-everything"])).toThrow(/Unknown step/);
     expect(() => parseMigrateProdArgs(["--holiday-years=1999"])).toThrow(/Invalid year/);
-    expect(() => parseMigrateProdArgs(["--restore-target=staging"])).toThrow(/Invalid --restore-target/);
+    expect(() => parseMigrateProdArgs(["--restore-target=staging"])).toThrow(
+      /Invalid --restore-target/,
+    );
   });
 
   it("refuses push to production without --confirm-push-to-prod unless dry-run", () => {
@@ -92,9 +94,9 @@ describe("migrate-prod helpers", () => {
     const localUri = "mongodb://127.0.0.1:27017/in_and_out";
 
     const unsafeOptions = parseMigrateProdArgs(["--step=push"]);
-    expect(() =>
-      assertSafeMigrationConfig({ options: unsafeOptions, prodUri, localUri }),
-    ).toThrow(/--confirm-push-to-prod/);
+    expect(() => assertSafeMigrationConfig({ options: unsafeOptions, prodUri, localUri })).toThrow(
+      /--confirm-push-to-prod/,
+    );
 
     const dryRunOptions = parseMigrateProdArgs(["--step=push", "--dry-run"]);
     expect(() =>

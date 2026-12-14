@@ -54,7 +54,10 @@ function createMockDb(seed: { orders: StoredOrder[]; users?: Array<Record<string
       }) {
         let matched = orders.filter((o) => {
           if (filter.payed !== undefined && o.payed !== filter.payed) return false;
-          if (filter.payedCheckTimestamp?.$exists === false && o.payedCheckTimestamp !== undefined) {
+          if (
+            filter.payedCheckTimestamp?.$exists === false &&
+            o.payedCheckTimestamp !== undefined
+          ) {
             return false;
           }
           if (filter.timestamp?.$gte !== undefined && o.timestamp < filter.timestamp.$gte) {

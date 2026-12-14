@@ -204,26 +204,24 @@ function createMockAdminClient(
     carryOverVatCreditEur: 25,
     notes: "",
   }));
-  const emailSyncStatusQuery = vi.fn(
-    async (): Promise<AdminEmailSyncStatusResponse> => ({
-      mailboxes: [
-        {
-          mailbox: "facturas",
-          configured: true,
-          userEmail: "facturas@inandoutbelleza.com",
-          lastRun: null,
-        },
-        {
-          mailbox: "info",
-          configured: true,
-          userEmail: "info@inandoutbelleza.com",
-          lastRun: null,
-        },
-      ],
-      aiFallbackEnabled: false,
-      aiAvailable: true,
-    }),
-  );
+  const emailSyncStatusQuery = vi.fn(async (): Promise<AdminEmailSyncStatusResponse> => ({
+    mailboxes: [
+      {
+        mailbox: "facturas",
+        configured: true,
+        userEmail: "facturas@inandoutbelleza.com",
+        lastRun: null,
+      },
+      {
+        mailbox: "info",
+        configured: true,
+        userEmail: "info@inandoutbelleza.com",
+        lastRun: null,
+      },
+    ],
+    aiFallbackEnabled: false,
+    aiAvailable: true,
+  }));
   const syncEmailInvoicesMutate = vi.fn(async () => ({
     runs: [],
     totalScanned: 12,
@@ -232,64 +230,62 @@ function createMockAdminClient(
     totalDiscardedNoise: 2,
     totalMissingAttachment: 0,
   }));
-  const listSupplierInvoicesQuery = vi.fn(
-    async (): Promise<AdminListSupplierInvoicesResponse> => ({
-      items: [
-        {
-          id: "inv-1",
-          mailbox: "facturas",
-          imapUid: 101,
-          messageId: "<m1@natura.es>",
-          emailDateMs: new Date(2026, 3, 10).getTime(),
-          fromName: "Natura Bissé",
-          fromEmail: "facturas@naturabisse.com",
-          subject: "Factura FV-2026-001",
-          fileId: null,
-          fileName: null,
-          mimeType: null,
-          sha256: null,
-          pageCount: null,
-          status: "pending_review",
-          extractionStatus: "parsed",
-          invoiceDateMs: new Date(2026, 3, 10).getTime(),
-          invoiceNumber: "FV-2026-001",
-          supplierName: "NATURA BISSE S.A.",
-          supplierNif: "A08620787",
-          baseEur: 100,
-          vatRate: 21,
-          vatEur: 21,
-          irpfEur: 0,
-          totalEur: 121,
-          vatProfile: "standard_21",
-          vatLines: [{ rate: 21, baseEur: 100, vatEur: 21 }],
-          linkedBbvaId: null,
-          suggestedBbvaMatches: [
-            {
-              bbvaId: "bbva-1",
-              date: new Date(2026, 3, 11).getTime(),
-              description: "ADEUDO NATURA BISSE",
-              amount: -121,
-              score: 95,
-              reason: "Importe exacto · Proveedor coincide",
-            },
-          ],
-          quarterKey: "2026-Q2",
-          notes: null,
-          filterScore: 100,
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-        },
-      ],
-      counts: {
-        all: 1,
-        pendingReview: 1,
-        confirmed: 0,
-        unlinked: 1,
-        missingAttachment: 0,
-        discarded: 0,
+  const listSupplierInvoicesQuery = vi.fn(async (): Promise<AdminListSupplierInvoicesResponse> => ({
+    items: [
+      {
+        id: "inv-1",
+        mailbox: "facturas",
+        imapUid: 101,
+        messageId: "<m1@natura.es>",
+        emailDateMs: new Date(2026, 3, 10).getTime(),
+        fromName: "Natura Bissé",
+        fromEmail: "facturas@naturabisse.com",
+        subject: "Factura FV-2026-001",
+        fileId: null,
+        fileName: null,
+        mimeType: null,
+        sha256: null,
+        pageCount: null,
+        status: "pending_review",
+        extractionStatus: "parsed",
+        invoiceDateMs: new Date(2026, 3, 10).getTime(),
+        invoiceNumber: "FV-2026-001",
+        supplierName: "NATURA BISSE S.A.",
+        supplierNif: "A08620787",
+        baseEur: 100,
+        vatRate: 21,
+        vatEur: 21,
+        irpfEur: 0,
+        totalEur: 121,
+        vatProfile: "standard_21",
+        vatLines: [{ rate: 21, baseEur: 100, vatEur: 21 }],
+        linkedBbvaId: null,
+        suggestedBbvaMatches: [
+          {
+            bbvaId: "bbva-1",
+            date: new Date(2026, 3, 11).getTime(),
+            description: "ADEUDO NATURA BISSE",
+            amount: -121,
+            score: 95,
+            reason: "Importe exacto · Proveedor coincide",
+          },
+        ],
+        quarterKey: "2026-Q2",
+        notes: null,
+        filterScore: 100,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
       },
-    }),
-  );
+    ],
+    counts: {
+      all: 1,
+      pendingReview: 1,
+      confirmed: 0,
+      unlinked: 1,
+      missingAttachment: 0,
+      discarded: 0,
+    },
+  }));
   const updateSupplierInvoiceMutate = vi.fn(async () => ({}));
   const extractSupplierInvoiceWithAiMutate = vi.fn(async () => ({}));
 
@@ -400,7 +396,9 @@ describe("TrimestresPage (Milestone 1)", () => {
 
     const screen = renderFinanceRouter(adminClient, "/finanzas/bbva");
 
-    await expect.element(screen.getByRole("heading", { name: "Gastos BBVA", exact: true })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Gastos BBVA", exact: true }))
+      .toBeVisible();
     await expect.element(screen.getByText("1 trimestre · Emisión habilitada")).toBeVisible();
 
     // Default expense types include credit-card-payment and wire-payment, excluding salary-payment and positive deposits
@@ -491,10 +489,7 @@ describe("TrimestresPage (Milestone 1)", () => {
     ];
 
     const { adminClient } = createMockAdminClient(entries);
-    const screen = renderFinanceRouter(
-      adminClient,
-      "/trimestres?types=salary-payment&vat=zero",
-    );
+    const screen = renderFinanceRouter(adminClient, "/trimestres?types=salary-payment&vat=zero");
 
     // Redirects /trimestres to /finanzas/bbva preserving filters
     await expect.element(screen.getByText("PAGO NOMINA ABRIL")).toBeVisible();

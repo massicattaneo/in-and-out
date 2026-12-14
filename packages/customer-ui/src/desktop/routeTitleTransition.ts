@@ -26,12 +26,7 @@ function prefersReducedMotion(): boolean {
 }
 
 function isRectInViewport(rect: DOMRect): boolean {
-  return (
-    rect.width > 0 &&
-    rect.height > 0 &&
-    rect.bottom > 0 &&
-    rect.top < window.innerHeight
-  );
+  return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight;
 }
 
 function normalizeImageSrc(src: string): string {
@@ -325,9 +320,7 @@ export function createRouteTitleTransitionController() {
         ? headingSnapshot
         : null;
     const pendingImage =
-      imageSnapshot && now - imageSnapshot.capturedAt <= MAX_SNAPSHOT_AGE_MS
-        ? imageSnapshot
-        : null;
+      imageSnapshot && now - imageSnapshot.capturedAt <= MAX_SNAPSHOT_AGE_MS ? imageSnapshot : null;
 
     if (!pendingHeading && !pendingImage) {
       headingSnapshot = null;

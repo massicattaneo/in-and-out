@@ -118,10 +118,7 @@ export function registerAdminFinanceRoutes(
       }
 
       if (file.size <= 0 || file.size > MAX_CSV_BYTES) {
-        return c.json(
-          { error: `El archivo "${file.name}" debe pesar entre 1 byte y 10 MB.` },
-          400,
-        );
+        return c.json({ error: `El archivo "${file.name}" debe pesar entre 1 byte y 10 MB.` }, 400);
       }
 
       const arrayBuffer = await file.arrayBuffer();
@@ -172,8 +169,7 @@ export function registerAdminFinanceRoutes(
       return new Response(new Uint8Array(xlsxBuffer), {
         status: 200,
         headers: {
-          "Content-Type":
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
           "Content-Disposition": `attachment; filename="${filename.replace(/"/g, "")}"`,
           "Cache-Control": "no-store",
         },
@@ -292,15 +288,16 @@ export function registerAdminFinanceRoutes(
       return c.json({ error: "Esta factura no tiene un PDF adjunto." }, 404);
     }
 
-    const fileId =
-      doc.fileId instanceof ObjectId ? doc.fileId.toHexString() : String(doc.fileId);
+    const fileId = doc.fileId instanceof ObjectId ? doc.fileId.toHexString() : String(doc.fileId);
     const pdfBuffer = await readPdfFromGridFs(authResult.db, fileId);
     if (!pdfBuffer) {
       return c.json({ error: "Archivo PDF no encontrado en el almacenamiento." }, 404);
     }
 
-    const safeName = (typeof doc.fileName === "string" ? doc.fileName : "factura.pdf")
-      .replace(/[^a-zA-Z0-9._-]/g, "_");
+    const safeName = (typeof doc.fileName === "string" ? doc.fileName : "factura.pdf").replace(
+      /[^a-zA-Z0-9._-]/g,
+      "_",
+    );
     const isDownload = c.req.query("download") === "1";
 
     return new Response(new Uint8Array(pdfBuffer), {

@@ -360,7 +360,7 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
             </span>
           </div>
 
-          <div class="relative mt-7 grid grid-cols-1 items-end gap-3 sm:gap-6 sm:grid-cols-12">
+          <div class="relative mt-7 grid grid-cols-1 items-end gap-3 sm:grid-cols-12 sm:gap-6">
             <div class="sm:col-span-8">
               <p class="text-[10px] font-semibold tracking-[0.22em] text-[#56ab29] uppercase">
                 {t(COPY.giftPage.coverTagline)}
@@ -559,7 +559,7 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
       </section>
 
       {/* Main 2-Column Gift Studio */}
-      <section class="mx-auto max-w-7xl px-2 sm:px-6 py-12 xl:px-8">
+      <section class="mx-auto max-w-7xl px-2 py-12 sm:px-6 xl:px-8">
         <div class="grid grid-cols-1 items-start gap-3 sm:gap-8 lg:grid-cols-12">
           {/* Left Column: 3-Step Interactive Builder */}
           <div class="space-y-5 lg:col-span-7">
@@ -1336,7 +1336,7 @@ export function DesktopGiftPage(props: DesktopGiftPageProps) {
     <div class="bg-[#eeeeee] text-[#111111]">
       <Suspense
         fallback={
-          <div class="mx-auto max-w-7xl px-2 sm:px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
+          <div class="mx-auto max-w-7xl px-2 py-16 text-center text-sm text-[#7d7d7d] sm:px-6 xl:px-8">
             {t(COPY.categories.loading)}
           </div>
         }

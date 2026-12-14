@@ -53,8 +53,14 @@ function sanitizeTranslations(
 
 export async function listAdminBonuses(db: Db): Promise<ListAdminBonusesOutput> {
   const [rawBonuses, rawTreatments] = await Promise.all([
-    db.collection("bonusCards").find({ deleted: { $ne: true } }).toArray(),
-    db.collection("treatments").find({ deleted: { $ne: true } }).toArray(),
+    db
+      .collection("bonusCards")
+      .find({ deleted: { $ne: true } })
+      .toArray(),
+    db
+      .collection("treatments")
+      .find({ deleted: { $ne: true } })
+      .toArray(),
   ]);
 
   const bonuses: AdminBonusDetail[] = [];
@@ -76,9 +82,7 @@ export async function listAdminBonuses(db: Db): Promise<ListAdminBonusesOutput> 
       price: parsed.data.price,
     });
   }
-  treatments.sort((a, b) =>
-    `${a.type}: ${a.title}`.localeCompare(`${b.type}: ${b.title}`, "es"),
-  );
+  treatments.sort((a, b) => `${a.type}: ${a.title}`.localeCompare(`${b.type}: ${b.title}`, "es"));
 
   return { bonuses, treatments };
 }

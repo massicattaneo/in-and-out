@@ -40,10 +40,12 @@ export interface ProcessNewsletterQueueResult {
 
 /** Ensures an index on `newsletter_campaigns` for daily 08:00 queue lookups. */
 export async function ensureNewsletterCampaignIndexes(db: Db): Promise<void> {
-  await db.collection(NEWSLETTER_CAMPAIGNS_COLLECTION).createIndex(
-    { status: 1, sendFromDate: 1, createdAtMs: 1 },
-    { name: "newsletter_campaigns_queue", background: true },
-  );
+  await db
+    .collection(NEWSLETTER_CAMPAIGNS_COLLECTION)
+    .createIndex(
+      { status: 1, sendFromDate: 1, createdAtMs: 1 },
+      { name: "newsletter_campaigns_queue", background: true },
+    );
 }
 
 /**
@@ -162,9 +164,7 @@ export async function processNewsletterQueue(
         } else {
           batchFailed += 1;
           lastError =
-            outcome.reason instanceof Error
-              ? outcome.reason.message
-              : String(outcome.reason);
+            outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
         }
       }
     }

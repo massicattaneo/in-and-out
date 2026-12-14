@@ -56,9 +56,10 @@ export function MediaImageUploader(props: MediaImageUploaderProps) {
         },
       );
 
-      const data = (await response.json().catch(() => null)) as
-        | { path?: string; error?: string }
-        | null;
+      const data = (await response.json().catch(() => null)) as {
+        path?: string;
+        error?: string;
+      } | null;
 
       if (!response.ok || !data?.path) {
         setError(data?.error ?? "No se pudo subir la imagen.");
@@ -114,9 +115,7 @@ export function MediaImageUploader(props: MediaImageUploaderProps) {
         <div class="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-stone-200 bg-white">
           <Show
             when={props.value.trim()}
-            fallback={
-              <span class="px-2 text-center text-[11px] text-stone-400">Sin imagen</span>
-            }
+            fallback={<span class="px-2 text-center text-[11px] text-stone-400">Sin imagen</span>}
           >
             <img
               src={resolvePreviewUrl(props.value, props.apiBaseUrl)}
@@ -158,7 +157,7 @@ export function MediaImageUploader(props: MediaImageUploaderProps) {
           <p class="truncate text-[11px] text-stone-500">
             {props.value.trim()
               ? props.value
-              : props.helperText ?? "Arrastra una imagen JPEG, PNG o WebP (máx. 5 MB)."}
+              : (props.helperText ?? "Arrastra una imagen JPEG, PNG o WebP (máx. 5 MB).")}
           </p>
 
           <Show when={error()}>

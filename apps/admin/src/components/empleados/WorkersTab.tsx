@@ -1,8 +1,5 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import type {
-  AdminWorkerDetail,
-  AdminWorkerTreatmentOption,
-} from "@in-and-out/domain";
+import type { AdminWorkerDetail, AdminWorkerTreatmentOption } from "@in-and-out/domain";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 
 export interface WorkersTabProps {
@@ -198,10 +195,7 @@ export function WorkersTab(props: WorkersTabProps) {
   };
 
   const addTreatment = (treatment: AdminWorkerTreatmentOption) => {
-    const defaultDuration = Math.max(
-      15,
-      Math.round((treatment.averageDuration || 30) / 15) * 15,
-    );
+    const defaultDuration = Math.max(15, Math.round((treatment.averageDuration || 30) / 15) * 15);
     setForm((prev) => {
       if (prev.treatments.some((t) => t.id === treatment.id)) return prev;
       return {
@@ -385,9 +379,7 @@ export function WorkersTab(props: WorkersTabProps) {
             <Show
               when={filteredWorkers().length > 0}
               fallback={
-                <p class="py-6 text-center text-xs text-stone-500">
-                  No se encontraron empleados.
-                </p>
+                <p class="py-6 text-center text-xs text-stone-500">No se encontraron empleados.</p>
               }
             >
               <For each={filteredWorkers()}>
@@ -667,12 +659,13 @@ export function WorkersTab(props: WorkersTabProps) {
                   role="note"
                   aria-label="Impide iniciar sesión en la app de empleados y cierra inmediatamente todas sus sesiones activas."
                   title="Impide iniciar sesión en la app de empleados y cierra inmediatamente todas sus sesiones activas."
-                  class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-stone-300 bg-stone-100 text-[10px] font-bold text-stone-600 focus:outline-none focus:ring-2 focus:ring-rose-300"
+                  class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-stone-300 bg-stone-100 text-[10px] font-bold text-stone-600 focus:ring-2 focus:ring-rose-300 focus:outline-none"
                 >
                   ?
                 </span>
                 <div class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden w-64 -translate-x-1/2 rounded-lg bg-stone-900 px-3 py-2 text-[11px] leading-snug text-white shadow-lg group-focus-within:block group-hover:block">
-                  Impide que el empleado inicie sesión en la app de empleados y cierra inmediatamente todas sus sesiones activas.
+                  Impide que el empleado inicie sesión en la app de empleados y cierra
+                  inmediatamente todas sus sesiones activas.
                 </div>
               </div>
             </div>

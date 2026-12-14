@@ -76,7 +76,9 @@ describe("desktopSessionCookie", () => {
   });
 
   it("detects HTTPS requests via x-forwarded-proto or URL scheme", () => {
-    expect(isHttpsRequest(new Headers({ "x-forwarded-proto": "https" }), "http://localhost:3000")).toBe(true);
+    expect(
+      isHttpsRequest(new Headers({ "x-forwarded-proto": "https" }), "http://localhost:3000"),
+    ).toBe(true);
     expect(isHttpsRequest(new Headers(), "https://example.com/trpc-admin")).toBe(true);
     expect(isHttpsRequest(new Headers(), "http://localhost:3000/trpc-admin")).toBe(false);
   });

@@ -110,7 +110,10 @@ describe("POST /api/admin/workers/photo & mediaProxy DB serving", () => {
 
     // 2. Unsupported MIME -> 400
     const badForm = new FormData();
-    badForm.append("file", new File([new Uint8Array([1, 2, 3])], "doc.pdf", { type: "application/pdf" }));
+    badForm.append(
+      "file",
+      new File([new Uint8Array([1, 2, 3])], "doc.pdf", { type: "application/pdf" }),
+    );
     const badRes = await app.request("http://localhost:4000/api/admin/workers/photo", {
       method: "POST",
       headers: { Authorization: `Bearer ${adminToken}` },

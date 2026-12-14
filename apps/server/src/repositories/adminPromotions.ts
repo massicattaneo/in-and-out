@@ -18,9 +18,7 @@ import { ObjectId, type Db } from "mongodb";
 import { errAsync, ResultAsync } from "neverthrow";
 import { sanitizeAdminHtml } from "./adminHtmlSanitizer.js";
 
-function toPromotionDetail(
-  raw: ReturnType<typeof promotionDocSchema.parse>,
-): AdminPromotionDetail {
+function toPromotionDetail(raw: ReturnType<typeof promotionDocSchema.parse>): AdminPromotionDetail {
   const { fromDate, toDate } = toMadridClosureDateSpan(raw.from, raw.to);
   return {
     id: raw.id,
@@ -51,10 +49,22 @@ function sanitizeTranslations(
 
 export async function listAdminPromotions(db: Db): Promise<ListAdminPromotionsOutput> {
   const [rawPromos, rawTreatments, rawProducts, rawBonuses] = await Promise.all([
-    db.collection("promotions").find({ deleted: { $ne: true } }).toArray(),
-    db.collection("treatments").find({ deleted: { $ne: true } }).toArray(),
-    db.collection("products").find({ deleted: { $ne: true } }).toArray(),
-    db.collection("bonusCards").find({ deleted: { $ne: true } }).toArray(),
+    db
+      .collection("promotions")
+      .find({ deleted: { $ne: true } })
+      .toArray(),
+    db
+      .collection("treatments")
+      .find({ deleted: { $ne: true } })
+      .toArray(),
+    db
+      .collection("products")
+      .find({ deleted: { $ne: true } })
+      .toArray(),
+    db
+      .collection("bonusCards")
+      .find({ deleted: { $ne: true } })
+      .toArray(),
   ]);
 
   const promotions: AdminPromotionDetail[] = [];
@@ -183,15 +193,13 @@ export function updateAdminPromotion(
     );
   }
 
-  return ResultAsync.fromPromise(
-    db.collection("promotions").findOne({ id: input.id }),
-    (error) =>
-      apiError({
-        code: "INTERNAL_SERVER_ERROR",
-        message: "Failed to load promotion",
-        service: "admin-promotions",
-        originalError: error,
-      }),
+  return ResultAsync.fromPromise(db.collection("promotions").findOne({ id: input.id }), (error) =>
+    apiError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Failed to load promotion",
+      service: "admin-promotions",
+      originalError: error,
+    }),
   ).andThen((existingRaw) => {
     const existingParsed = existingRaw ? promotionDocSchema.safeParse(existingRaw) : null;
     if (!existingRaw || !existingParsed?.success) {
@@ -238,15 +246,13 @@ export function softDeleteAdminPromotion(
   db: Db,
   input: DeleteAdminPromotionInput,
 ): ResultAsync<{ deleted: true; id: string }, ApiError> {
-  return ResultAsync.fromPromise(
-    db.collection("promotions").findOne({ id: input.id }),
-    (error) =>
-      apiError({
-        code: "INTERNAL_SERVER_ERROR",
-        message: "Failed to load promotion",
-        service: "admin-promotions",
-        originalError: error,
-      }),
+  return ResultAsync.fromPromise(db.collection("promotions").findOne({ id: input.id }), (error) =>
+    apiError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Failed to load promotion",
+      service: "admin-promotions",
+      originalError: error,
+    }),
   ).andThen((existingRaw) => {
     if (!existingRaw) {
       return errAsync(

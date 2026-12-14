@@ -76,10 +76,22 @@ export async function buildGestoriaSummaryWorkbookBuffer(args: {
   const vat = args.preview.vatSummary;
   summarySheet.addRows([
     { label: `Periodo: ${args.periodLabel}`, amount: "", notes: "HIDIME BELLEZA S.L. (B93140986)" },
-    { label: "Ingresos totales (Caja/TPV)", amount: vat.repercutido.grossEur, notes: "IVA incluido" },
-    { label: "Base imponible IVA Repercutido (21%)", amount: vat.repercutido.baseEur, notes: "Casilla 07" },
+    {
+      label: "Ingresos totales (Caja/TPV)",
+      amount: vat.repercutido.grossEur,
+      notes: "IVA incluido",
+    },
+    {
+      label: "Base imponible IVA Repercutido (21%)",
+      amount: vat.repercutido.baseEur,
+      notes: "Casilla 07",
+    },
     { label: "IVA Repercutido devengado", amount: vat.repercutido.vatEur, notes: "Casilla 09" },
-    { label: "Base imponible IVA Soportado deducible", amount: vat.soportado.totalBaseEur, notes: "" },
+    {
+      label: "Base imponible IVA Soportado deducible",
+      amount: vat.soportado.totalBaseEur,
+      notes: "",
+    },
     {
       label: "IVA Soportado total deducible",
       amount: vat.soportado.totalVatEur,
@@ -90,13 +102,23 @@ export async function buildGestoriaSummaryWorkbookBuffer(args: {
       amount: vat.intraEuIsp.baseEur,
       notes: `Cuota neutra: ±${vat.intraEuIsp.vatEur.toFixed(2)} € (${vat.intraEuIsp.count} mov.)`,
     },
-    { label: "Cuotas a compensar periodos anteriores", amount: vat.carryOverCreditEur, notes: "Casilla 78" },
     {
-      label: vat.isCredit ? "RESULTADO MODELO 303 (A COMPENSAR)" : "RESULTADO MODELO 303 (A INGRESAR)",
+      label: "Cuotas a compensar periodos anteriores",
+      amount: vat.carryOverCreditEur,
+      notes: "Casilla 78",
+    },
+    {
+      label: vat.isCredit
+        ? "RESULTADO MODELO 303 (A COMPENSAR)"
+        : "RESULTADO MODELO 303 (A INGRESAR)",
       amount: vat.netVatPayableEur,
       notes: `Cobertura IVA: ${vat.coverage.coveragePct.toFixed(1)}% (${vat.coverage.invoiceLinkedCount} con factura)`,
     },
-    { label: "Retenciones IRPF Alquileres (Modelo 115)", amount: vat.withholdingsInfo.rentIrpf115Eur, notes: "Informativo" },
+    {
+      label: "Retenciones IRPF Alquileres (Modelo 115)",
+      amount: vat.withholdingsInfo.rentIrpf115Eur,
+      notes: "Informativo",
+    },
     {
       label: "Retenciones IRPF Profesionales (Modelo 111)",
       amount: vat.withholdingsInfo.professionalIrpf111Eur,
@@ -174,10 +196,7 @@ export async function buildGestoriaSummaryWorkbookBuffer(args: {
       vatLines:
         inv.vatLines.length > 0
           ? inv.vatLines
-              .map(
-                (l) =>
-                  `${l.rate}%: ${l.baseEur.toFixed(2)} € (IVA ${l.vatEur.toFixed(2)} €)`,
-              )
+              .map((l) => `${l.rate}%: ${l.baseEur.toFixed(2)} € (IVA ${l.vatEur.toFixed(2)} €)`)
               .join(" | ")
           : "",
       status: inv.status,
@@ -265,9 +284,7 @@ export async function buildGestoriaZipPackage(
   // 2. Outgoing invoices (facturas-emitidas/)
   const emitidasFolder = zip.folder("facturas-emitidas");
   const billNumbers =
-    input.billNumbers && input.billNumbers.length > 0
-      ? input.billNumbers
-      : preview.allBillNumbers;
+    input.billNumbers && input.billNumbers.length > 0 ? input.billNumbers : preview.allBillNumbers;
   if (emitidasFolder && billNumbers.length > 0) {
     const loadedBills = await loadQuarterBillsForPdf(db, billNumbers);
     if (loadedBills.isOk() && loadedBills.value.bills.length > 0) {

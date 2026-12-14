@@ -235,16 +235,23 @@ async function getCatalogSnapshot(db: Db): Promise<CatalogSnapshot> {
     return cached;
   }
 
-  const [centers, treatments, productsPublic, productsAuthenticated, bonuses, beautyParties, highlights] =
-    await Promise.all([
-      listPublicCenters(db, now),
-      listPublicTreatments(db, now),
-      listPublicProducts(db, { authenticated: false, nowMs: now }),
-      listPublicProducts(db, { authenticated: true, nowMs: now }),
-      listPublicBonuses(db, now),
-      listPublicBeautyParties(db),
-      listHomeHighlights(db, { nowMs: now }),
-    ]);
+  const [
+    centers,
+    treatments,
+    productsPublic,
+    productsAuthenticated,
+    bonuses,
+    beautyParties,
+    highlights,
+  ] = await Promise.all([
+    listPublicCenters(db, now),
+    listPublicTreatments(db, now),
+    listPublicProducts(db, { authenticated: false, nowMs: now }),
+    listPublicProducts(db, { authenticated: true, nowMs: now }),
+    listPublicBonuses(db, now),
+    listPublicBeautyParties(db),
+    listHomeHighlights(db, { nowMs: now }),
+  ]);
 
   const snapshot: CatalogSnapshot = {
     expiresAt: now + CATALOG_CACHE_TTL_MS,
@@ -512,9 +519,7 @@ function resolveCards(
   const seen = new Set<string>();
   const products = authenticated ? snapshot.productsAuthenticated : snapshot.productsPublic;
 
-  const treatmentById = new Map<string, PublicTreatment>(
-    snapshot.treatments.map((t) => [t.id, t]),
-  );
+  const treatmentById = new Map<string, PublicTreatment>(snapshot.treatments.map((t) => [t.id, t]));
   const productById = new Map<string, PublicProduct>(products.map((p) => [p.id, p]));
   const bonusById = new Map<string, PublicBonus>(snapshot.bonuses.map((b) => [b.id, b]));
   const centerById = new Map<string, PublicCenter>(snapshot.centers.map((c) => [c.id, c]));
@@ -555,9 +560,7 @@ function resolveCards(
     seen.add(key);
     const title = pickLocalized(item.title, item.translations?.en.title, locale);
     const subtitle =
-      locale === "en"
-        ? `${item.totalSessions} sessions`
-        : `${item.totalSessions} sesiones`;
+      locale === "en" ? `${item.totalSessions} sessions` : `${item.totalSessions} sesiones`;
     const firstPhoto = item.treatments.find((tr) => tr.photo)?.photo ?? "";
     cards.push({
       id: item.id,
@@ -768,9 +771,7 @@ async function resolveBookingProposal(
   const today = getMadridTodayInfo().dateStr;
   if (date < today) return undefined;
 
-  const treatmentById = new Map<string, PublicTreatment>(
-    snapshot.treatments.map((t) => [t.id, t]),
-  );
+  const treatmentById = new Map<string, PublicTreatment>(snapshot.treatments.map((t) => [t.id, t]));
   const validTreatments: PublicTreatment[] = [];
   const seen = new Set<string>();
   for (const id of bookingLookup.treatmentIds) {
@@ -845,7 +846,9 @@ function parseLlmMetaOnly(rawMeta: string): z.infer<typeof llmMetaOnlySchema> {
   const firstBrace = cleaned.indexOf("{");
   const lastBrace = cleaned.lastIndexOf("}");
   const jsonCandidate =
-    firstBrace !== -1 && lastBrace > firstBrace ? cleaned.slice(firstBrace, lastBrace + 1) : cleaned;
+    firstBrace !== -1 && lastBrace > firstBrace
+      ? cleaned.slice(firstBrace, lastBrace + 1)
+      : cleaned;
   try {
     const parsed = JSON.parse(jsonCandidate);
     const validated = llmMetaOnlySchema.safeParse(parsed);
@@ -1012,7 +1015,10 @@ async function* streamOllamaChat(
         buffer = buffer.slice(newlineIdx + 1);
         if (line) {
           try {
-            const parsed = JSON.parse(line) as { message?: { content?: string }; response?: string };
+            const parsed = JSON.parse(line) as {
+              message?: { content?: string };
+              response?: string;
+            };
             const chunkText = parsed.message?.content ?? parsed.response ?? "";
             if (chunkText) yield chunkText;
           } catch {
@@ -1037,9 +1043,7 @@ function resolveGiftProposal(
   locale: AppLocale,
 ): AiGiftProposal | undefined {
   if (!rawGift) return undefined;
-  const treatmentById = new Map<string, PublicTreatment>(
-    snapshot.treatments.map((t) => [t.id, t]),
-  );
+  const treatmentById = new Map<string, PublicTreatment>(snapshot.treatments.map((t) => [t.id, t]));
 
   const treatments: AiGiftProposalTreatment[] = [];
   for (const id of rawGift.treatmentIds) {
@@ -1099,11 +1103,9 @@ export function registerAiChatRoutes(app: Hono, options: RegisterAiChatRouteOpti
   };
 
   app.get("/api/ai/status", (c) => {
-    return c.json(
-      { enabled: isAiChatConfigured(options.aiChat) },
-      200,
-      { "Cache-Control": "public, max-age=60" },
-    );
+    return c.json({ enabled: isAiChatConfigured(options.aiChat) }, 200, {
+      "Cache-Control": "public, max-age=60",
+    });
   });
 
   app.post("/api/ai/chat", async (c) => {

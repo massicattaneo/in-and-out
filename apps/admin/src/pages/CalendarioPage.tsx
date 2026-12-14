@@ -66,21 +66,15 @@ export function CalendarioPage(props: CalendarioPageProps) {
 
   const nowMs = Date.now();
 
-  const selectedCalendar = createMemo(
-    () => calendars().find((c) => c.id === selectedId()) ?? null,
-  );
+  const selectedCalendar = createMemo(() => calendars().find((c) => c.id === selectedId()) ?? null);
   const activeWorkers = createMemo(() => workers().filter((w) => !w.deleted));
 
   const activeCalendar = createMemo(
     () => calendars().find((c) => c.from <= nowMs && c.to >= nowMs) ?? null,
   );
 
-  const currentAndUpcomingCalendars = createMemo(() =>
-    calendars().filter((c) => c.to >= nowMs),
-  );
-  const historicalCalendars = createMemo(() =>
-    calendars().filter((c) => c.to < nowMs),
-  );
+  const currentAndUpcomingCalendars = createMemo(() => calendars().filter((c) => c.to >= nowMs));
+  const historicalCalendars = createMemo(() => calendars().filter((c) => c.to < nowMs));
 
   const selectedStatus = createMemo<"active" | "upcoming" | "historical" | null>(() => {
     const cal = selectedCalendar();
@@ -122,10 +116,7 @@ export function CalendarioPage(props: CalendarioPageProps) {
       setCalendars(res.calendars);
       setCenters(res.centers);
       setWorkers(res.workers);
-      if (
-        res.centers.length > 0 &&
-        selectedCenterTab() === "all"
-      ) {
+      if (res.centers.length > 0 && selectedCenterTab() === "all") {
         setSelectedCenterTab(res.centers[0]!.id);
       }
       const currentId = selectedId();
@@ -273,9 +264,7 @@ export function CalendarioPage(props: CalendarioPageProps) {
       setIsDirty(false);
       setSaveSuccess("Cambios guardados correctamente.");
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "No se pudieron guardar los turnos.",
-      );
+      setSaveError(error instanceof Error ? error.message : "No se pudieron guardar los turnos.");
     } finally {
       setSaving(false);
     }
@@ -306,9 +295,7 @@ export function CalendarioPage(props: CalendarioPageProps) {
       setCalendars((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
       setSaveSuccess("Excepción eliminada.");
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "No se pudo eliminar la excepción.",
-      );
+      setSaveError(error instanceof Error ? error.message : "No se pudo eliminar la excepción.");
     } finally {
       setSaving(false);
     }
@@ -363,9 +350,7 @@ export function CalendarioPage(props: CalendarioPageProps) {
         setSaveSuccess("Fechas actualizadas correctamente.");
       }
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "No se pudieron guardar las fechas.",
-      );
+      setSaveError(error instanceof Error ? error.message : "No se pudieron guardar las fechas.");
     } finally {
       setSaving(false);
     }
@@ -387,9 +372,7 @@ export function CalendarioPage(props: CalendarioPageProps) {
         setSelectedId(null);
       }
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "No se pudo eliminar el horario.",
-      );
+      setSaveError(error instanceof Error ? error.message : "No se pudo eliminar el horario.");
     } finally {
       setSaving(false);
     }
@@ -397,7 +380,7 @@ export function CalendarioPage(props: CalendarioPageProps) {
 
   const currentWeek = createMemo(() => {
     const idx = activeWeekIndex();
-    return idx >= 0 ? weeks()[idx] ?? null : null;
+    return idx >= 0 ? (weeks()[idx] ?? null) : null;
   });
 
   const visibleCenters = createMemo(() => {
@@ -660,7 +643,11 @@ export function CalendarioPage(props: CalendarioPageProps) {
           >
             {/* Week tabs + view switch toolbar */}
             <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-2.5 shadow-2xs">
-              <div role="tablist" aria-label="Semanas del horario" class="flex flex-wrap items-center gap-1.5">
+              <div
+                role="tablist"
+                aria-label="Semanas del horario"
+                class="flex flex-wrap items-center gap-1.5"
+              >
                 <For each={weeks()}>
                   {(_, idx) => {
                     const isSelected = () =>
@@ -927,12 +914,9 @@ export function CalendarioPage(props: CalendarioPageProps) {
                 setShiftEditorTarget(null);
               }}
               onRemoveDay={() => {
-                removeSlotForDays(
-                  activeWeekIndex(),
-                  target().centerIndex,
-                  target().workerIndex,
-                  [target().day],
-                );
+                removeSlotForDays(activeWeekIndex(), target().centerIndex, target().workerIndex, [
+                  target().day,
+                ]);
                 setShiftEditorTarget(null);
               }}
               onRemoveAllWeekdays={() => {

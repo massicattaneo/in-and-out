@@ -92,7 +92,7 @@ export function RichTextEditor(props: RichTextEditorProps) {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => applyCommand("italic")}
               title="Cursiva"
-              class="cursor-pointer rounded-md px-2 py-1 text-xs italic text-stone-700 hover:bg-stone-200/70"
+              class="cursor-pointer rounded-md px-2 py-1 text-xs text-stone-700 italic hover:bg-stone-200/70"
             >
               I
             </button>
@@ -141,7 +141,7 @@ export function RichTextEditor(props: RichTextEditorProps) {
             aria-multiline="true"
             aria-label={props.label ?? "Descripción"}
             onInput={(e) => props.onChange(e.currentTarget.innerHTML)}
-            class="min-h-36 max-h-80 overflow-y-auto px-3 py-2.5 text-sm text-stone-900 focus:outline-none [&_a]:text-[#36671b] [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
+            class="max-h-80 min-h-36 overflow-y-auto px-3 py-2.5 text-sm text-stone-900 focus:outline-none [&_a]:text-[#36671b] [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
           />
         </Show>
 

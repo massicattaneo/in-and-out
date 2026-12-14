@@ -776,7 +776,7 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
       </section>
 
       {/* Main 2-Column Booking Flow or Confirmed State */}
-      <section class="mx-auto max-w-7xl px-2 sm:px-6 py-10 xl:px-8">
+      <section class="mx-auto max-w-7xl px-2 py-10 sm:px-6 xl:px-8">
         <Show
           when={!confirmedBooking()}
           fallback={
@@ -1806,7 +1806,7 @@ export function DesktopBookingPage(props: DesktopBookingPageProps) {
   return (
     <Suspense
       fallback={
-        <section class="mx-auto max-w-7xl px-2 sm:px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
+        <section class="mx-auto max-w-7xl px-2 py-16 text-center text-sm text-[#7d7d7d] sm:px-6 xl:px-8">
           {t(COPY.categories.loading)}
         </section>
       }

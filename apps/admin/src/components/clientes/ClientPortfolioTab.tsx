@@ -1,14 +1,7 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import type {
-  AdminClientPortfolioOutput,
-  AdminClientPortfolioSort,
-} from "@in-and-out/domain";
+import type { AdminClientPortfolioOutput, AdminClientPortfolioSort } from "@in-and-out/domain";
 import { createEffect, createSignal, For, Show } from "solid-js";
-import {
-  formatEur,
-  formatInt,
-  formatShortDateMs,
-} from "../estadisticas/statsFormatters";
+import { formatEur, formatInt, formatShortDateMs } from "../estadisticas/statsFormatters";
 
 export interface ClientPortfolioTabProps {
   adminClient: AdminApiClient;
@@ -68,9 +61,7 @@ export function ClientPortfolioTab(props: ClientPortfolioTabProps) {
       .catch((err) => {
         if (reqSeq !== seq) return;
         setError(
-          err instanceof Error
-            ? err.message
-            : "No se pudieron cargar las estadísticas de cartera.",
+          err instanceof Error ? err.message : "No se pudieron cargar las estadísticas de cartera.",
         );
       })
       .finally(() => {
@@ -205,9 +196,7 @@ export function ClientPortfolioTab(props: ClientPortfolioTabProps) {
               onChange={(e) => setSortBy(e.currentTarget.value as AdminClientPortfolioSort)}
               class="rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-800"
             >
-              <For each={SORT_OPTIONS}>
-                {(opt) => <option value={opt.id}>{opt.label}</option>}
-              </For>
+              <For each={SORT_OPTIONS}>{(opt) => <option value={opt.id}>{opt.label}</option>}</For>
             </select>
           </div>
         </div>
@@ -305,7 +294,10 @@ export function ClientPortfolioTab(props: ClientPortfolioTabProps) {
                               </Show>
                             </div>
                             <Show when={row.favoriteTreatmentTitle}>
-                              <div class="mt-1 truncate max-w-[220px] text-stone-500" title={row.favoriteTreatmentTitle ?? undefined}>
+                              <div
+                                class="mt-1 max-w-[220px] truncate text-stone-500"
+                                title={row.favoriteTreatmentTitle ?? undefined}
+                              >
                                 {row.favoriteTreatmentTitle}
                               </div>
                             </Show>

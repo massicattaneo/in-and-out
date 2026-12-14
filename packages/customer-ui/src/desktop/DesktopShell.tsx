@@ -315,48 +315,48 @@ export function DesktopShell(props: DesktopShellProps) {
                     fetchGalleryPhotos={props.fetchGalleryPhotos}
                   >
                     <ProductsProvider
-                    initialProducts={props.initialProducts}
-                    fetchProducts={props.fetchProducts}
-                    initialBestSellers={props.initialBestSellers}
-                    fetchBestSellers={props.fetchBestSellers}
-                  >
-                    <HomeHighlightsProvider
-                      initialHighlights={props.initialHighlights}
-                      fetchHighlights={props.fetchHighlights}
+                      initialProducts={props.initialProducts}
+                      fetchProducts={props.fetchProducts}
+                      initialBestSellers={props.initialBestSellers}
+                      fetchBestSellers={props.fetchBestSellers}
                     >
-                      <NewsScrollRouteGuard />
-                      <CartProvider>
-                        <div
-                          id="top"
-                          class="flex min-h-dvh min-w-[320px] flex-col overflow-x-clip bg-[#eeeeee] pb-[calc(4.25rem+env(safe-area-inset-bottom))] text-[#111111] lg:pb-0"
-                        >
-                          <DesktopHeader
-                            onBookClick={props.onBookClick}
-                            onAccountClick={props.onAccountClick}
-                            aiModeAvailable={props.aiModeAvailable}
-                            aiModeOpen={props.aiModeOpen}
-                            onAiModeToggle={props.onAiModeToggle}
-                          />
-                          <UpcomingBookingBanner />
-                          <RouteTitleTransitionMain>{props.children}</RouteTitleTransitionMain>
-                          <DesktopFooter />
-                          <MobileBottomBar
-                            onBookClick={props.onBookClick}
-                            onAccountClick={props.onAccountClick}
-                          />
-                          <CartDrawer onCheckoutClick={props.onCheckoutClick} />
-                          <WelcomePrivacyModal
-                            enabled={props.showWelcomeModal}
-                            onAccept={() => setWelcomeOpen(false)}
-                          />
-                          <AppointmentFeedbackModal
-                            enabled={props.showFeedbackModal}
-                            blockedByWelcome={welcomeOpen()}
-                          />
-                        </div>
-                      </CartProvider>
-                    </HomeHighlightsProvider>
-                  </ProductsProvider>
+                      <HomeHighlightsProvider
+                        initialHighlights={props.initialHighlights}
+                        fetchHighlights={props.fetchHighlights}
+                      >
+                        <NewsScrollRouteGuard />
+                        <CartProvider>
+                          <div
+                            id="top"
+                            class="flex min-h-dvh min-w-[320px] flex-col overflow-x-clip bg-[#eeeeee] pb-[calc(4.25rem+env(safe-area-inset-bottom))] text-[#111111] lg:pb-0"
+                          >
+                            <DesktopHeader
+                              onBookClick={props.onBookClick}
+                              onAccountClick={props.onAccountClick}
+                              aiModeAvailable={props.aiModeAvailable}
+                              aiModeOpen={props.aiModeOpen}
+                              onAiModeToggle={props.onAiModeToggle}
+                            />
+                            <UpcomingBookingBanner />
+                            <RouteTitleTransitionMain>{props.children}</RouteTitleTransitionMain>
+                            <DesktopFooter />
+                            <MobileBottomBar
+                              onBookClick={props.onBookClick}
+                              onAccountClick={props.onAccountClick}
+                            />
+                            <CartDrawer onCheckoutClick={props.onCheckoutClick} />
+                            <WelcomePrivacyModal
+                              enabled={props.showWelcomeModal}
+                              onAccept={() => setWelcomeOpen(false)}
+                            />
+                            <AppointmentFeedbackModal
+                              enabled={props.showFeedbackModal}
+                              blockedByWelcome={welcomeOpen()}
+                            />
+                          </div>
+                        </CartProvider>
+                      </HomeHighlightsProvider>
+                    </ProductsProvider>
                   </GalleryPhotosProvider>
                 </BeautyPartiesProvider>
               </BonusesProvider>

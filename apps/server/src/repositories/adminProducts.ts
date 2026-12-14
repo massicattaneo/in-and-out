@@ -69,9 +69,7 @@ export async function listAdminProducts(db: Db): Promise<ListAdminProductsOutput
     if (detail.category.trim()) categorySet.add(detail.category.trim());
   }
 
-  products.sort((a, b) =>
-    `${a.brand} ${a.title}`.localeCompare(`${b.brand} ${b.title}`, "es"),
-  );
+  products.sort((a, b) => `${a.brand} ${a.title}`.localeCompare(`${b.brand} ${b.title}`, "es"));
 
   return {
     products,

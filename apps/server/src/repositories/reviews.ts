@@ -103,11 +103,7 @@ export async function findPendingAppointmentFeedback(
   const latestDoc = bookingDocs[0];
   if (!latestDoc) return null;
 
-  const displayContext = await loadBookingDisplayContext(
-    db,
-    [latestDoc],
-    customer.preferredLocale,
-  );
+  const displayContext = await loadBookingDisplayContext(db, [latestDoc], customer.preferredLocale);
   const booking = mapBookingDoc(latestDoc, displayContext);
   if (!booking) return null;
 

@@ -18,7 +18,8 @@ describe("createGiftPdfBuffer", () => {
           type: "Radiofrecuencia Indiba",
           description: "Tratamiento reafirmante y regenerativo con radiofrecuencia proiónica.",
           averageDuration: 60,
-          bookingUrl: "http://localhost:3000/es/tratamientos/radiofrecuencia-indiba/ritual-facial-indiba?booking=true",
+          bookingUrl:
+            "http://localhost:3000/es/tratamientos/radiofrecuencia-indiba/ritual-facial-indiba?booking=true",
         },
       ],
     });

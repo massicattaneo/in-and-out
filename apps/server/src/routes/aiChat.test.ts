@@ -381,9 +381,7 @@ describe("aiChat routes", () => {
 
     expect(res.status).toBe(200);
     const rawSse = await res.text();
-    const doneBlock = rawSse
-      .split("\n\n")
-      .find((b) => b.includes("event: done"));
+    const doneBlock = rawSse.split("\n\n").find((b) => b.includes("event: done"));
     const dataLine = doneBlock
       ?.split("\n")
       .find((l) => l.startsWith("data:"))

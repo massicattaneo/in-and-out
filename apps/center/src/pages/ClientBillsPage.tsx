@@ -86,9 +86,7 @@ export function ClientBillsPage(props: ClientBillsPageProps) {
       return;
     }
     const empty = emptyBillInfo();
-    const defaultName = clientDetail
-      ? `${clientDetail.name} ${clientDetail.surname}`.trim()
-      : "";
+    const defaultName = clientDetail ? `${clientDetail.name} ${clientDetail.surname}`.trim() : "";
     setBillName(defaultName || empty.name);
     setBillNif(empty.nif);
     setBillAddress(empty.address);
@@ -184,10 +182,10 @@ export function ClientBillsPage(props: ClientBillsPageProps) {
     const day = selectedDay();
     return Boolean(
       detail?.email?.trim() &&
-        day?.billNumber &&
-        day?.previewPath &&
-        isFormComplete() &&
-        !hasUnsavedChanges(),
+      day?.billNumber &&
+      day?.previewPath &&
+      isFormComplete() &&
+      !hasUnsavedChanges(),
     );
   });
 

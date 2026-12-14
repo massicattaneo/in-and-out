@@ -99,7 +99,10 @@ function clampDateInYear(targetYear: number, month: number, day: number): string
   return formatDateStr(targetYear, month, Math.min(day, maxDay));
 }
 
-function getQuarterDateBounds(year: number, quarter: 1 | 2 | 3 | 4): { startDate: string; endDate: string } {
+function getQuarterDateBounds(
+  year: number,
+  quarter: 1 | 2 | 3 | 4,
+): { startDate: string; endDate: string } {
   const startMonth = (quarter - 1) * 3 + 1;
   const endMonth = startMonth + 2;
   return {
@@ -207,10 +210,7 @@ function computeGiftRemainingEur(
   return { hasUnused: true, remainingEur: Math.max(0, round2(capped)) };
 }
 
-function computeBonusRemainingEur(
-  bonus: BonusDoc,
-  priceById: ReadonlyMap<string, number>,
-): number {
+function computeBonusRemainingEur(bonus: BonusDoc, priceById: ReadonlyMap<string, number>): number {
   if (bonus.finished) return 0;
 
   let remaining = Math.max(0, bonus.credit);
@@ -334,8 +334,14 @@ export async function getAdminDashboardOverview(
       })
       .toArray(),
     db.collection("bonus").find({ finished: false }).toArray(),
-    db.collection("treatments").find({}, { projection: { id: 1, price: 1 } }).toArray(),
-    db.collection("bonusCards").find({}, { projection: { id: 1, price: 1 } }).toArray(),
+    db
+      .collection("treatments")
+      .find({}, { projection: { id: 1, price: 1 } })
+      .toArray(),
+    db
+      .collection("bonusCards")
+      .find({}, { projection: { id: 1, price: 1 } })
+      .toArray(),
   ]);
 
   // Parse centers & workers
@@ -398,9 +404,13 @@ export async function getAdminDashboardOverview(
     const centerIndex = doc.centerIndex ?? null;
     const workerIndex = doc.workerIndex ?? null;
     const centerLabel =
-      centerIndex !== null ? (centerByIndex.get(centerIndex)?.label ?? `Centro #${centerIndex}`) : null;
+      centerIndex !== null
+        ? (centerByIndex.get(centerIndex)?.label ?? `Centro #${centerIndex}`)
+        : null;
     const workerLabel =
-      workerIndex !== null ? (workerByIndex.get(workerIndex)?.label ?? `Empleado #${workerIndex}`) : null;
+      workerIndex !== null
+        ? (workerByIndex.get(workerIndex)?.label ?? `Empleado #${workerIndex}`)
+        : null;
 
     if (doc.type === "holiday" && doc.status === "pending") {
       const fromYear = Number(fromDate.slice(0, 4));
@@ -592,39 +602,44 @@ export async function getAdminDashboardOverview(
       appointmentsCount: appt.count,
       bookedHours: round1(appt.hours),
       scheduledHours: round1(scheduled),
-      occupancyPct:
-        scheduled > 0 ? Math.min(100, round1((appt.hours / scheduled) * 100)) : null,
+      occupancyPct: scheduled > 0 ? Math.min(100, round1((appt.hours / scheduled) * 100)) : null,
     };
   });
 
   // Cash drawers per active physical center
   const drawerRawByCenter = new Map<string, number>();
   for (const row of rawDrawerAgg) {
-    if (typeof row._id === "string" && typeof row.total === "number" && Number.isFinite(row.total)) {
+    if (
+      typeof row._id === "string" &&
+      typeof row.total === "number" &&
+      Number.isFinite(row.total)
+    ) {
       drawerRawByCenter.set(row._id, row.total);
     }
   }
 
   let totalDrawerCashEur = 0;
   let highCashCentersCount = 0;
-  const cashDrawerCenters: AdminDashboardCashDrawerCenter[] = activePhysicalCenters.map((center) => {
-    const rawAdj = cashAdjustments[center.id];
-    const adjustmentEur = typeof rawAdj === "number" && Number.isFinite(rawAdj) ? rawAdj : 0;
-    const rawTotal = drawerRawByCenter.get(center.id) ?? 0;
-    const drawerCashEur = Math.min(MAX_DRAWER_CASH_EUR, round2(rawTotal + adjustmentEur));
-    const isHighCash = drawerCashEur >= HIGH_CASH_THRESHOLD_EUR;
-    if (isHighCash) highCashCentersCount += 1;
-    totalDrawerCashEur += drawerCashEur;
+  const cashDrawerCenters: AdminDashboardCashDrawerCenter[] = activePhysicalCenters.map(
+    (center) => {
+      const rawAdj = cashAdjustments[center.id];
+      const adjustmentEur = typeof rawAdj === "number" && Number.isFinite(rawAdj) ? rawAdj : 0;
+      const rawTotal = drawerRawByCenter.get(center.id) ?? 0;
+      const drawerCashEur = Math.min(MAX_DRAWER_CASH_EUR, round2(rawTotal + adjustmentEur));
+      const isHighCash = drawerCashEur >= HIGH_CASH_THRESHOLD_EUR;
+      if (isHighCash) highCashCentersCount += 1;
+      totalDrawerCashEur += drawerCashEur;
 
-    return {
-      centerId: center.id,
-      label: center.label,
-      color: center.color,
-      drawerCashEur,
-      adjustmentEur: round2(adjustmentEur),
-      isHighCash,
-    };
-  });
+      return {
+        centerId: center.id,
+        label: center.label,
+        color: center.color,
+        drawerCashEur,
+        adjustmentEur: round2(adjustmentEur),
+        isHighCash,
+      };
+    },
+  );
 
   // Quarterly VAT (Q1-Q4 of currentYear) reusing exact computeQuarterPreviewData
   const bbvaEntries: AdminBbvaEntry[] = [];

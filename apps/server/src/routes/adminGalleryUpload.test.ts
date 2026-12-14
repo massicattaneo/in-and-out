@@ -6,10 +6,7 @@ import {
   GALLERY_PHOTOS_COLLECTION,
 } from "../repositories/galleryPhotos.js";
 import { LEGACY_GALLERY_PHOTO_SEEDS } from "../scripts/legacyGalleryPhotosSeed.js";
-import {
-  GALLERY_VARIANT_WIDTHS,
-  generateGalleryImageVariants,
-} from "./adminGalleryUpload.js";
+import { GALLERY_VARIANT_WIDTHS, generateGalleryImageVariants } from "./adminGalleryUpload.js";
 import { MEDIA_ASSETS_COLLECTION } from "./adminWorkerPhoto.js";
 
 describe("Gallery photo processing, deletion, and legacy seed", () => {

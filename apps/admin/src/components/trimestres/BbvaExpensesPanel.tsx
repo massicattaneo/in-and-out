@@ -182,9 +182,7 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
 
   const toggleType = (type: BbvaEntryType) => {
     const current = effectiveSelectedTypes();
-    const next = current.includes(type)
-      ? current.filter((t) => t !== type)
-      : [...current, type];
+    const next = current.includes(type) ? current.filter((t) => t !== type) : [...current, type];
     props.onSelectedTypesChange(next);
   };
 
@@ -240,9 +238,7 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
         ...(draftProfile() !== entry.vatProfile || parsedVat !== null
           ? { vatProfile: draftProfile() }
           : {}),
-        ...(draftCategory() !== entry.expenseCategory
-          ? { expenseCategory: draftCategory() }
-          : {}),
+        ...(draftCategory() !== entry.expenseCategory ? { expenseCategory: draftCategory() } : {}),
         ...(draftSupplierName().trim() !== entry.supplierName
           ? { supplierName: draftSupplierName().trim() || null }
           : {}),
@@ -487,7 +483,11 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
         <Show
           when={props.viewMode === "iva"}
           fallback={
-            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Tipo de gasto">
+            <div
+              class="flex flex-wrap items-center gap-1.5"
+              role="group"
+              aria-label="Tipo de gasto"
+            >
               <button
                 type="button"
                 aria-pressed={props.categoryFilter === "all"}
@@ -601,9 +601,7 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
         <Show
           when={!props.loading}
           fallback={
-            <div class="py-10 text-center text-xs text-stone-400">
-              Cargando movimientos BBVA...
-            </div>
+            <div class="py-10 text-center text-xs text-stone-400">Cargando movimientos BBVA...</div>
           }
         >
           <Show
@@ -697,7 +695,10 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
                         <Show
                           when={props.viewMode === "gastos" && entry.supplierName}
                           fallback={
-                            <p class="mt-1 truncate text-xs text-stone-500" title={entry.description}>
+                            <p
+                              class="mt-1 truncate text-xs text-stone-500"
+                              title={entry.description}
+                            >
                               {entry.description}
                             </p>
                           }
@@ -740,7 +741,9 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
                               class="mt-1 w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-900 focus:border-[#56ab29] focus:outline-none"
                             >
                               <For each={BBVA_ENTRY_TYPES}>
-                                {(type) => <option value={type}>{BBVA_TYPE_META[type].label}</option>}
+                                {(type) => (
+                                  <option value={type}>{BBVA_TYPE_META[type].label}</option>
+                                )}
                               </For>
                             </select>
                           </div>

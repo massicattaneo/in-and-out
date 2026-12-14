@@ -314,8 +314,8 @@ export function AjustesPage(props: AjustesPageProps) {
                     <div>
                       <h2 class="text-sm font-semibold text-stone-900">Animaciones de portada</h2>
                       <p class="mt-0.5 text-xs text-stone-500">
-                        Activa o desactiva cada efecto estacional de la homepage. Las fechas
-                        móviles se calculan automáticamente.
+                        Activa o desactiva cada efecto estacional de la homepage. Las fechas móviles
+                        se calculan automáticamente.
                       </p>
                     </div>
                     <span class="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-medium text-stone-600">

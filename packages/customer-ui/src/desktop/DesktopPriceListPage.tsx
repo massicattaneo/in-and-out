@@ -214,8 +214,7 @@ export function DesktopPriceListPage() {
           "@type": "Offer",
           name: getLocalizedTreatmentTitle(tr, loc),
           priceCurrency: "EUR",
-          price:
-            tr.promoPrice !== undefined && tr.promoPrice < tr.price ? tr.promoPrice : tr.price,
+          price: tr.promoPrice !== undefined && tr.promoPrice < tr.price ? tr.promoPrice : tr.price,
         })),
     };
   });
@@ -286,7 +285,7 @@ export function DesktopPriceListPage() {
       </section>
 
       {/* Price list menu body */}
-      <section class="mx-auto max-w-6xl space-y-3 sm:space-y-8 px-2 sm:px-6 py-12 xl:px-8 print:space-y-6 print:py-4">
+      <section class="mx-auto max-w-6xl space-y-3 px-2 py-12 sm:space-y-8 sm:px-6 xl:px-8 print:space-y-6 print:py-4">
         <Suspense
           fallback={
             <div class="space-y-4">
@@ -327,10 +326,8 @@ export function DesktopPriceListPage() {
                         const hasPromo = () =>
                           tr.promoPrice !== undefined && tr.promoPrice < tr.price;
                         const effectivePrice = () => (hasPromo() ? tr.promoPrice! : tr.price);
-                        const detailHref = () =>
-                          getTreatmentHref(tr, allTreatments(), locale());
-                        const bookHref = () =>
-                          getBookingHref(locale(), { treatmentIds: [tr.id] });
+                        const detailHref = () => getTreatmentHref(tr, allTreatments(), locale());
+                        const bookHref = () => getBookingHref(locale(), { treatmentIds: [tr.id] });
 
                         return (
                           <li class="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center">

@@ -100,10 +100,12 @@ function round2(value: number): number {
 }
 
 const EMAIL_PATTERN = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
-const URL_PATTERN = /(?:https?:\/\/|www\.)\S+|\b(?:instagram\.com|facebook\.com|wa\.me|tiktok\.com)\/\S*/gi;
+const URL_PATTERN =
+  /(?:https?:\/\/|www\.)\S+|\b(?:instagram\.com|facebook\.com|wa\.me|tiktok\.com)\/\S*/gi;
 const SOCIAL_HANDLE_PATTERN = /(^|\s)@[a-zA-Z0-9._]{2,}/g;
 const PHONE_CANDIDATE_PATTERN = /(?:\+|00)?\d[\d\s().-]{5,}\d/g;
-const CONTACT_PREFIX_PATTERN = /\b(?:tel(?:éfono|efono)?|tlf|tfno|m[óo]vil|whatsapp|e-?mail|correo|ig|insta(?:gram)?)\s*[:.]?\s*(?=$|[,;|\-–—\s])/gi;
+const CONTACT_PREFIX_PATTERN =
+  /\b(?:tel(?:éfono|efono)?|tlf|tfno|m[óo]vil|whatsapp|e-?mail|correo|ig|insta(?:gram)?)\s*[:.]?\s*(?=$|[,;|\-–—\s])/gi;
 
 /**
  * Strips email addresses, phone numbers, URLs, and social handles from free-text booking fields
@@ -149,7 +151,9 @@ function abbreviateClientName(firstName: string, surname?: string): string {
   return initial ? `${words[0]} ${initial}.` : words[0]!;
 }
 
-function createCalendarCenterResolver(calendars: readonly CalendarDoc[]): ResolveWorkerCenterForDate {
+function createCalendarCenterResolver(
+  calendars: readonly CalendarDoc[],
+): ResolveWorkerCenterForDate {
   const slotsByDate = new Map<string, ReturnType<typeof resolveDayCalendarSlots>>();
   return (dateStr, _dayOfWeek, _dayMiddayMs, workerIndex) => {
     let slots = slotsByDate.get(dateStr);
@@ -414,25 +418,31 @@ export async function getWorkerHomeSummary(
   const { startMs: todayStartMs, endMs: todayEndMs } = getMadridDateStartEndMs(todayStr);
   const workerBookingIds = Array.from(new Set([worker.id, worker._id]));
 
-  const [rawCalendars, rawClosures, rawCenters, rawLedgerEntries, rawPendingWorktimes, rawBookings] =
-    await Promise.all([
-      db.collection("calendars").find({}).sort({ from: -1 }).toArray(),
-      db.collection("closures").find({}).toArray(),
-      db.collection("centers").find({}).sort({ index: 1 }).toArray(),
-      db.collection("workerHolidays").find({ workerIndex: worker.index, year: currentYear }).toArray(),
-      db
-        .collection("worktime")
-        .find({ workerIndex: worker.index, status: "pending" })
-        .toArray(),
-      db
-        .collection("bookings")
-        .find({
-          workerId: { $in: workerBookingIds },
-          start: { $lte: todayEndMs },
-          end: { $gte: todayStartMs },
-        })
-        .toArray(),
-    ]);
+  const [
+    rawCalendars,
+    rawClosures,
+    rawCenters,
+    rawLedgerEntries,
+    rawPendingWorktimes,
+    rawBookings,
+  ] = await Promise.all([
+    db.collection("calendars").find({}).sort({ from: -1 }).toArray(),
+    db.collection("closures").find({}).toArray(),
+    db.collection("centers").find({}).sort({ index: 1 }).toArray(),
+    db
+      .collection("workerHolidays")
+      .find({ workerIndex: worker.index, year: currentYear })
+      .toArray(),
+    db.collection("worktime").find({ workerIndex: worker.index, status: "pending" }).toArray(),
+    db
+      .collection("bookings")
+      .find({
+        workerId: { $in: workerBookingIds },
+        start: { $lte: todayEndMs },
+        end: { $gte: todayStartMs },
+      })
+      .toArray(),
+  ]);
 
   const calendars = parseCalendars(rawCalendars);
   const closures = parseClosures(rawClosures);
@@ -878,15 +888,13 @@ export function requestWorkerHoliday(
 ): ResultAsync<{ closure: WorkerHolidayClosureItem }, ApiError> {
   const nowMs = options?.nowMs ?? Date.now();
 
-  return ResultAsync.fromPromise(
-    previewWorkerHolidayRequest(db, worker, input, nowMs),
-    (error) =>
-      apiError({
-        code: "INTERNAL_SERVER_ERROR",
-        message: "Failed to validate holiday request",
-        service: "worker-holidays",
-        originalError: error,
-      }),
+  return ResultAsync.fromPromise(previewWorkerHolidayRequest(db, worker, input, nowMs), (error) =>
+    apiError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Failed to validate holiday request",
+      service: "worker-holidays",
+      originalError: error,
+    }),
   ).andThen((preview) => {
     if (!preview.canSubmit) {
       return errAsync(
@@ -1033,7 +1041,10 @@ export async function getWorkerAgenda(
     db.collection("calendars").find({}).sort({ from: -1 }).toArray(),
     db.collection("closures").find({}).toArray(),
     db.collection("centers").find({}).sort({ index: 1 }).toArray(),
-    db.collection("treatments").find({}, { projection: { id: 1, title: 1 } }).toArray(),
+    db
+      .collection("treatments")
+      .find({}, { projection: { id: 1, title: 1 } })
+      .toArray(),
     db
       .collection("bookings")
       .find({
@@ -1062,7 +1073,10 @@ export async function getWorkerAgenda(
     if (!raw || typeof raw !== "object") continue;
     const rec = raw as Record<string, unknown>;
     if (typeof rec.id === "string" && rec.id) {
-      treatmentTitleById.set(rec.id, typeof rec.title === "string" && rec.title ? rec.title : rec.id);
+      treatmentTitleById.set(
+        rec.id,
+        typeof rec.title === "string" && rec.title ? rec.title : rec.id,
+      );
     }
   }
 

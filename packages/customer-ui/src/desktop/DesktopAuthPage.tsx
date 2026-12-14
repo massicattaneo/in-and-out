@@ -61,7 +61,7 @@ export function DesktopAuthPage(props: DesktopAuthPageProps) {
           aria-hidden="true"
         />
 
-        <div class="relative mx-auto grid max-w-[1200px] grid-cols-1 gap-3 sm:gap-8 px-2 sm:px-6 lg:grid-cols-[1fr_1.05fr] lg:items-start xl:px-8">
+        <div class="relative mx-auto grid max-w-[1200px] grid-cols-1 gap-3 px-2 sm:gap-8 sm:px-6 lg:grid-cols-[1fr_1.05fr] lg:items-start xl:px-8">
           {/* Editorial brand column */}
           <div class="rounded-3xl bg-[#111111] p-8 text-[#eeeeee] shadow-xl md:p-10">
             <InOutLogo tone="light" size="sm" />

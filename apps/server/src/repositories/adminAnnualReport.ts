@@ -581,64 +581,66 @@ export function loadAnnualFinancialReportData(
         .toArray(),
     ]),
     "Failed to load annual financial report data",
-  ).map(([centerDocs, bbvaDocs, cashYearDocs, cashPrevDocs, clientDocs, ruleDocs, settingsDocs]) => {
-    const userRules: AdminVatRule[] = [];
-    for (const doc of ruleDocs) {
-      const id = asIdString(doc._id);
-      const pattern = typeof doc.pattern === "string" ? doc.pattern.trim() : "";
-      const vatProfile = normalizeOptionalVatProfile(doc.vatProfile);
-      if (!id || pattern.length < 2 || !vatProfile) continue;
-      userRules.push({
-        id,
-        pattern,
-        vatProfile,
-        expenseCategory: normalizeOptionalExpenseCategory(doc.expenseCategory),
-        label: typeof doc.label === "string" ? doc.label.trim() : "",
-        isBuiltin: false,
-        priority: typeof doc.priority === "number" ? doc.priority : 100,
-      });
-    }
-
-    const centers = centerDocs
-      .map(normalizeCenter)
-      .filter((c): c is FinanceCenterInfo => c !== null);
-    const bbvaYear = bbvaDocs
-      .map((d) => normalizeBbva(d, userRules))
-      .filter((b): b is AdminBbvaEntry => b !== null);
-    const cashYear = cashYearDocs
-      .map(normalizeCash)
-      .filter((c): c is FinanceCashRow => c !== null);
-    const cashPrevYear = cashPrevDocs
-      .map(normalizeCash)
-      .filter((c): c is FinanceCashRow => c !== null);
-
-    const clientsYear: FinanceClientRow[] = [];
-    for (const doc of clientDocs) {
-      const created =
-        typeof doc.created === "number" && Number.isFinite(doc.created) ? doc.created : NaN;
-      if (!Number.isFinite(created)) continue;
-      clientsYear.push({ created, user: normalizeUser(doc.user) });
-    }
-
-    const carryOverByQuarter = new Map<string, number>();
-    for (const doc of settingsDocs) {
-      if (
-        typeof doc.quarterKey === "string" &&
-        typeof doc.carryOverVatCreditEur === "number" &&
-        Number.isFinite(doc.carryOverVatCreditEur)
-      ) {
-        carryOverByQuarter.set(doc.quarterKey, Math.max(0, doc.carryOverVatCreditEur));
+  ).map(
+    ([centerDocs, bbvaDocs, cashYearDocs, cashPrevDocs, clientDocs, ruleDocs, settingsDocs]) => {
+      const userRules: AdminVatRule[] = [];
+      for (const doc of ruleDocs) {
+        const id = asIdString(doc._id);
+        const pattern = typeof doc.pattern === "string" ? doc.pattern.trim() : "";
+        const vatProfile = normalizeOptionalVatProfile(doc.vatProfile);
+        if (!id || pattern.length < 2 || !vatProfile) continue;
+        userRules.push({
+          id,
+          pattern,
+          vatProfile,
+          expenseCategory: normalizeOptionalExpenseCategory(doc.expenseCategory),
+          label: typeof doc.label === "string" ? doc.label.trim() : "",
+          isBuiltin: false,
+          priority: typeof doc.priority === "number" ? doc.priority : 100,
+        });
       }
-    }
 
-    return buildAnnualFinancialReportData({
-      year,
-      centers,
-      bbvaYear,
-      cashYear,
-      cashPrevYear,
-      clientsYear,
-      carryOverByQuarter,
-    });
-  });
+      const centers = centerDocs
+        .map(normalizeCenter)
+        .filter((c): c is FinanceCenterInfo => c !== null);
+      const bbvaYear = bbvaDocs
+        .map((d) => normalizeBbva(d, userRules))
+        .filter((b): b is AdminBbvaEntry => b !== null);
+      const cashYear = cashYearDocs
+        .map(normalizeCash)
+        .filter((c): c is FinanceCashRow => c !== null);
+      const cashPrevYear = cashPrevDocs
+        .map(normalizeCash)
+        .filter((c): c is FinanceCashRow => c !== null);
+
+      const clientsYear: FinanceClientRow[] = [];
+      for (const doc of clientDocs) {
+        const created =
+          typeof doc.created === "number" && Number.isFinite(doc.created) ? doc.created : NaN;
+        if (!Number.isFinite(created)) continue;
+        clientsYear.push({ created, user: normalizeUser(doc.user) });
+      }
+
+      const carryOverByQuarter = new Map<string, number>();
+      for (const doc of settingsDocs) {
+        if (
+          typeof doc.quarterKey === "string" &&
+          typeof doc.carryOverVatCreditEur === "number" &&
+          Number.isFinite(doc.carryOverVatCreditEur)
+        ) {
+          carryOverByQuarter.set(doc.quarterKey, Math.max(0, doc.carryOverVatCreditEur));
+        }
+      }
+
+      return buildAnnualFinancialReportData({
+        year,
+        centers,
+        bbvaYear,
+        cashYear,
+        cashPrevYear,
+        clientsYear,
+        carryOverByQuarter,
+      });
+    },
+  );
 }

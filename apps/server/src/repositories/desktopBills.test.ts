@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createBillTokenService } from "../pdf/billToken.js";
 import { madridLocalToUtcMs } from "./booking.js";
-import {
-  computeNextSequentialBillNumber,
-  groupClientCashRowsByDay,
-} from "./desktopBills.js";
+import { computeNextSequentialBillNumber, groupClientCashRowsByDay } from "./desktopBills.js";
 
 describe("computeNextSequentialBillNumber", () => {
   it("starts at <billRef>000001 when no previous bills exist for that center", () => {

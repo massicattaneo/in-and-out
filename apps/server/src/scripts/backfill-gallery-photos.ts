@@ -50,11 +50,7 @@ async function main() {
         continue;
       }
 
-      const res = await col.updateOne(
-        { id: seed.id },
-        { $setOnInsert: doc },
-        { upsert: true },
-      );
+      const res = await col.updateOne({ id: seed.id }, { $setOnInsert: doc }, { upsert: true });
       if (res.upsertedCount > 0) inserted += 1;
       else existing += 1;
     }

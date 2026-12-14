@@ -201,7 +201,13 @@ export function createNewYearTheme(initialViewport: ViewportState): SeasonalThem
         // Tiny bright specular dot
         ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
         ctx.beginPath();
-        ctx.arc(b.x - b.radius * 0.32, b.y - b.radius * 0.32, Math.max(0.8, b.radius * 0.22), 0, Math.PI * 2);
+        ctx.arc(
+          b.x - b.radius * 0.32,
+          b.y - b.radius * 0.32,
+          Math.max(0.8, b.radius * 0.22),
+          0,
+          Math.PI * 2,
+        );
         ctx.fill();
         ctx.restore();
       }

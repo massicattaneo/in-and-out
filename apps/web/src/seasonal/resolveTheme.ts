@@ -30,7 +30,9 @@ function isThemeId(value: string | undefined): value is SeasonalThemeId {
  * 1. Explicit query parameter override: `?season=<themeId>` or `?season=off` / `none`
  * 2. Shared automatic calendar schedule (`resolveScheduledSeasonalAnimation`).
  */
-export function resolveSeasonalTheme(options: SeasonalResolverOptions = {}): SeasonalThemeId | null {
+export function resolveSeasonalTheme(
+  options: SeasonalResolverOptions = {},
+): SeasonalThemeId | null {
   const search = options.search ?? "";
   if (search) {
     const params = new URLSearchParams(search);

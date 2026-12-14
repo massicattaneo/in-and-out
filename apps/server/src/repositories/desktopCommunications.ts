@@ -200,7 +200,9 @@ async function resolveDraftTemplate(
   }
 }
 
-function renderHistoricalCommunicationDoc(raw: Record<string, unknown>): RenderedClientEmail | null {
+function renderHistoricalCommunicationDoc(
+  raw: Record<string, unknown>,
+): RenderedClientEmail | null {
   const parsedAction = desktopCommunicationActionSchema.safeParse(raw.action);
   if (!parsedAction.success) return null;
 
@@ -381,11 +383,9 @@ export function sendClientCommunication(
   const cleanClientId = input.clientId.trim();
 
   return fromMongoPromise(
-    db
-      .collection("users")
-      .findOne(buildMongoIdFilter(cleanClientId), {
-        projection: { _id: 1, name: 1, surname: 1, email: 1 },
-      }),
+    db.collection("users").findOne(buildMongoIdFilter(cleanClientId), {
+      projection: { _id: 1, name: 1, surname: 1, email: 1 },
+    }),
     "Failed to load client for communication send",
   ).andThen((clientDoc) => {
     if (!clientDoc) {

@@ -1,8 +1,4 @@
-import {
-  calendarDocSchema,
-  type CalendarDoc,
-  type ClientStats,
-} from "@in-and-out/domain";
+import { calendarDocSchema, type CalendarDoc, type ClientStats } from "@in-and-out/domain";
 import { ObjectId, type AnyBulkWriteOperation, type Db } from "mongodb";
 import {
   getMadridDateParts,
@@ -159,17 +155,12 @@ function dateStrToUtcDayMs(dateStr: string): number {
 }
 
 /** Picks the key with highest count, breaking ties by most recent timestamp. */
-function pickTopWithRecency<K>(
-  counts: Map<K, { count: number; latestTs: number }>,
-): K | undefined {
+function pickTopWithRecency<K>(counts: Map<K, { count: number; latestTs: number }>): K | undefined {
   let bestKey: K | undefined;
   let bestCount = -1;
   let bestLatestTs = -1;
   for (const [key, info] of counts.entries()) {
-    if (
-      info.count > bestCount ||
-      (info.count === bestCount && info.latestTs > bestLatestTs)
-    ) {
+    if (info.count > bestCount || (info.count === bestCount && info.latestTs > bestLatestTs)) {
       bestKey = key;
       bestCount = info.count;
       bestLatestTs = info.latestTs;
@@ -187,14 +178,8 @@ export function computeClientSnapshot(params: {
   existingLastVisited?: number;
   existingLastVisitedCenterIndex?: number;
 }): ComputedClientSnapshot {
-  const {
-    visits,
-    bookings,
-    cash,
-    nowMs,
-    existingLastVisited,
-    existingLastVisitedCenterIndex,
-  } = params;
+  const { visits, bookings, cash, nowMs, existingLastVisited, existingLastVisitedCenterIndex } =
+    params;
   const yearCutoffMs = nowMs - YEAR_MS;
 
   // 1. First/last visit + distinct visit days + favorite center (by distinct visit days)
@@ -596,12 +581,12 @@ export async function recomputeClientStatsForBatch(params: {
       if (!tr || typeof tr !== "object") continue;
       const created =
         typeof (tr as { created?: unknown }).created === "number"
-          ? ((tr as { created: number }).created)
+          ? (tr as { created: number }).created
           : 0;
       if (created <= 0 || created > nowMs) continue;
       const centerId =
         typeof (tr as { centerId?: unknown }).centerId === "string"
-          ? ((tr as { centerId: string }).centerId).trim()
+          ? (tr as { centerId: string }).centerId.trim()
           : "";
       const center = centerId ? ctx.centerById.get(centerId) : undefined;
       if (center?.physical) {

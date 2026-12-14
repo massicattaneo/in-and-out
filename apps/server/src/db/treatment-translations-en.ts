@@ -24,8 +24,7 @@ const DESC = {
     'Known as "sugaring", sugar paste hair removal is a natural, gentle technique that avoids pain and irritation thanks to its natural ingredients while exfoliating, toning, and hydrating the skin.',
   sugaringWomen:
     'Known as "sugaring", sugar paste hair removal is a natural, gentle technique that avoids pain and irritation thanks to its natural ingredients while exfoliating, toning, and hydrating the skin. *WOMEN-ONLY SERVICE.',
-  waxing:
-    "Gentle and delicate hair removal technique using warm, low-melting-point natural wax.",
+  waxing: "Gentle and delicate hair removal technique using warm, low-melting-point natural wax.",
   waxingWomen:
     "Gentle and delicate hair removal technique using warm, low-melting-point natural wax. *WOMEN-ONLY SERVICE.",
   threading:
@@ -623,7 +622,7 @@ const RAW_TRANSLATIONS: Record<string, RawTreatmentEntry> = {
   },
   "TRT-108": {
     type: "Natura Bisse",
-    title: 'The Cure Facial Cleansing by Natura Bissé',
+    title: "The Cure Facial Cleansing by Natura Bissé",
     description:
       "Deep enzymatic detoxifying cleansing that gently eliminates dead cells and impurities without discomfort or marks.",
   },

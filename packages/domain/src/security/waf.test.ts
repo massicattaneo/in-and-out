@@ -61,13 +61,13 @@ describe("WAF security engine", () => {
       ruleId: "path-probe",
     });
 
-    expect(inspectWafRequest({ method: "GET", path: "/es/%2e%2e/%2e%2e/etc/passwd" })).toMatchObject(
-      {
-        blocked: true,
-        status: 403,
-        ruleId: "path-probe",
-      },
-    );
+    expect(
+      inspectWafRequest({ method: "GET", path: "/es/%2e%2e/%2e%2e/etc/passwd" }),
+    ).toMatchObject({
+      blocked: true,
+      status: 403,
+      ruleId: "path-probe",
+    });
 
     expect(
       inspectWafRequest({
@@ -190,15 +190,20 @@ describe("WAF security engine", () => {
     const t0 = 1_000_000;
 
     // 2 allowed burst calls
-    expect(waf.evaluate({ ip, method: "GET", path: "/api/gift-pdf/preview", nowMs: t0 }).blocked).toBe(
-      false,
-    );
+    expect(
+      waf.evaluate({ ip, method: "GET", path: "/api/gift-pdf/preview", nowMs: t0 }).blocked,
+    ).toBe(false);
     expect(
       waf.evaluate({ ip, method: "GET", path: "/api/gift-pdf/preview", nowMs: t0 + 100 }).blocked,
     ).toBe(false);
 
     // 3rd, 4th, 5th rapid calls hit burst limit -> 3 strikes trigger temporary ban
-    const hit1 = waf.evaluate({ ip, method: "GET", path: "/api/gift-pdf/preview", nowMs: t0 + 200 });
+    const hit1 = waf.evaluate({
+      ip,
+      method: "GET",
+      path: "/api/gift-pdf/preview",
+      nowMs: t0 + 200,
+    });
     expect(hit1).toMatchObject({ blocked: true, status: 429, ruleId: "rate-pdf-burst" });
 
     waf.evaluate({ ip, method: "GET", path: "/api/gift-pdf/preview", nowMs: t0 + 300 });
@@ -229,9 +234,11 @@ describe("WAF security engine", () => {
       blocklistIps: ["203.0.113.66"],
     });
 
-    expect(
-      waf.evaluate({ ip: "203.0.113.66", method: "GET", path: "/es" }),
-    ).toMatchObject({ blocked: true, status: 403, ruleId: "ip-blocklist" });
+    expect(waf.evaluate({ ip: "203.0.113.66", method: "GET", path: "/es" })).toMatchObject({
+      blocked: true,
+      status: 403,
+      ruleId: "ip-blocklist",
+    });
 
     for (let i = 0; i < 20; i += 1) {
       expect(

@@ -111,9 +111,7 @@ export function WorkerApp(props: WorkerAppProps = {}) {
         setAccounts(availableAccounts);
       }
     } catch (error) {
-      setLoadError(
-        error instanceof Error ? error.message : "No se pudo conectar con el servidor",
-      );
+      setLoadError(error instanceof Error ? error.message : "No se pudo conectar con el servidor");
     } finally {
       setLoadingWorkspace(false);
     }
@@ -233,9 +231,7 @@ export function WorkerApp(props: WorkerAppProps = {}) {
       const availableAccounts = await desktopClient().auth.accounts.query();
       setAccounts(availableAccounts);
     } catch (error) {
-      setLoadError(
-        error instanceof Error ? error.message : "No se pudo conectar con el servidor",
-      );
+      setLoadError(error instanceof Error ? error.message : "No se pudo conectar con el servidor");
     }
   };
 

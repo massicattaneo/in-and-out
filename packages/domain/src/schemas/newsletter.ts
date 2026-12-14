@@ -111,7 +111,13 @@ export const createNewsletterCampaignInputSchema = z.object({
   subject: z.string().trim().min(2, "El asunto es obligatorio").max(160),
   headline: z.string().trim().min(2, "El titular es obligatorio").max(200),
   body: z.string().trim().min(5, "El contenido es obligatorio").max(12_000),
-  imageUrl: z.string().trim().url("URL de imagen no válida").or(z.literal("")).optional().default(""),
+  imageUrl: z
+    .string()
+    .trim()
+    .url("URL de imagen no válida")
+    .or(z.literal(""))
+    .optional()
+    .default(""),
   ctaLabel: z.string().trim().max(80).optional().default(""),
   ctaUrl: z.string().trim().url("URL de botón no válida").or(z.literal("")).optional().default(""),
   audience: newsletterAudienceFilterSchema.default({ segment: "all" }),

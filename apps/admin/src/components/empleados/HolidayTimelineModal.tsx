@@ -144,9 +144,7 @@ export function HolidayTimelineModal(props: HolidayTimelineModalProps) {
               onChange={(e) => setMonthIndex(Number(e.currentTarget.value))}
               class="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-900"
             >
-              <For each={MONTH_NAMES}>
-                {(name, idx) => <option value={idx()}>{name}</option>}
-              </For>
+              <For each={MONTH_NAMES}>{(name, idx) => <option value={idx()}>{name}</option>}</For>
             </select>
             <button
               type="button"
@@ -217,7 +215,7 @@ export function HolidayTimelineModal(props: HolidayTimelineModalProps) {
                           }`}
                         >
                           <div class="text-[10px] leading-none">{d.weekday}</div>
-                          <div class="mt-0.5 font-semibold leading-none">{d.day}</div>
+                          <div class="mt-0.5 leading-none font-semibold">{d.day}</div>
                         </th>
                       );
                     }}

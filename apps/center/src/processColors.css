@@ -189,13 +189,7 @@
 }
 
 .process-color-disabled {
-  background: repeating-linear-gradient(
-    -45deg,
-    #e7e5e4,
-    #e7e5e4 7px,
-    #dcd9d5 7px,
-    #dcd9d5 14px
-  );
+  background: repeating-linear-gradient(-45deg, #e7e5e4, #e7e5e4 7px, #dcd9d5 7px, #dcd9d5 14px);
   color: #44403c;
 }
 

@@ -31,7 +31,9 @@ function DeltaBadge(props: { delta: number | null; suffix?: string }) {
     return "bg-stone-100 text-stone-600";
   };
   return (
-    <span class={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone()}`}>
+    <span
+      class={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone()}`}
+    >
       {formatDelta(props.delta)}
       <Show when={props.suffix}>
         <span class="ml-1 font-normal opacity-75">{props.suffix}</span>
@@ -144,7 +146,9 @@ export function OverviewTrendTab(props: OverviewTrendTabProps) {
     <div class="space-y-5">
       <Show when={props.hasWorkerFilter}>
         <div class="rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-2.5 text-xs text-amber-900">
-          <strong>Nota:</strong> El filtro de empleada aplica a <em>citas, horas, tratamientos y clientas</em>. Los ingresos de caja se registran por centro y muestran el total del centro seleccionado.
+          <strong>Nota:</strong> El filtro de empleada aplica a{" "}
+          <em>citas, horas, tratamientos y clientas</em>. Los ingresos de caja se registran por
+          centro y muestran el total del centro seleccionado.
         </div>
       </Show>
 
@@ -228,7 +232,8 @@ export function OverviewTrendTab(props: OverviewTrendTabProps) {
             {formatInt(kpis().uniqueClients)}
           </div>
           <div class="mt-1 text-xs text-stone-500">
-            {formatPct(kpis().returningClientRatePct)} recurrentes · +{formatInt(kpis().newClientsCount)} nuevas
+            {formatPct(kpis().returningClientRatePct)} recurrentes · +
+            {formatInt(kpis().newClientsCount)} nuevas
           </div>
         </div>
 
@@ -280,7 +285,8 @@ export function OverviewTrendTab(props: OverviewTrendTabProps) {
                     Ingresos: <strong class="text-stone-950">{formatEur(pt().revenueEur)}</strong>
                   </span>
                   <span class="text-stone-600">
-                    Citas: <strong class="text-stone-950">{formatInt(pt().appointmentsCount)}</strong>
+                    Citas:{" "}
+                    <strong class="text-stone-950">{formatInt(pt().appointmentsCount)}</strong>
                   </span>
                   <span class="text-stone-600">
                     Ticket: <strong class="text-stone-950">{formatEur(pt().avgTicketEur)}</strong>
@@ -384,10 +390,7 @@ export function OverviewTrendTab(props: OverviewTrendTabProps) {
               <For each={svgCoords().points}>
                 {(p) => {
                   const isHovered = () => hoveredIndex() === p.i;
-                  const hitWidth = Math.max(
-                    12,
-                    INNER_W / Math.max(1, svgCoords().points.length),
-                  );
+                  const hitWidth = Math.max(12, INNER_W / Math.max(1, svgCoords().points.length));
                   return (
                     <g>
                       <Show when={isHovered()}>
@@ -467,7 +470,9 @@ export function OverviewTrendTab(props: OverviewTrendTabProps) {
                             <span>{formatInt(center.appointmentsCount)} citas</span>
                           </Show>
                           <span>Ticket {formatEur(center.avgTicketEur)}</span>
-                          <span class="font-bold text-stone-950">{formatEurWhole(center.revenueEur)}</span>
+                          <span class="font-bold text-stone-950">
+                            {formatEurWhole(center.revenueEur)}
+                          </span>
                         </div>
                       </div>
                       <div class="h-2.5 w-full overflow-hidden rounded-full bg-stone-100">
@@ -488,19 +493,14 @@ export function OverviewTrendTab(props: OverviewTrendTabProps) {
 
         <section class="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-2xs lg:col-span-5">
           <h3 class="text-sm font-semibold text-stone-950">Mix de Métodos de Pago</h3>
-          <p class="mt-0.5 text-xs text-stone-500">Distribución de cobros en caja y tienda online.</p>
+          <p class="mt-0.5 text-xs text-stone-500">
+            Distribución de cobros en caja y tienda online.
+          </p>
 
           <div class="mt-4 flex flex-col items-center gap-5 sm:flex-row">
             <div class="relative h-36 w-36 shrink-0">
               <svg viewBox="0 0 140 140" class="h-full w-full -rotate-90">
-                <circle
-                  cx="70"
-                  cy="70"
-                  r="58"
-                  fill="none"
-                  stroke="#f5f5f4"
-                  stroke-width="16"
-                />
+                <circle cx="70" cy="70" r="58" fill="none" stroke="#f5f5f4" stroke-width="16" />
                 <For each={donutSegments()}>
                   {(seg) => (
                     <circle

@@ -132,11 +132,7 @@ export function AiBookingCard(props: AiBookingCardProps) {
 
   const activeCenter = createMemo(() => {
     const p = proposal();
-    return (
-      p.centers.find((c) => c.centerId === selectedCenterId()) ??
-      p.centers[0] ??
-      null
-    );
+    return p.centers.find((c) => c.centerId === selectedCenterId()) ?? p.centers[0] ?? null;
   });
 
   const treatmentsSummary = createMemo(() =>
@@ -297,9 +293,7 @@ export function AiBookingCard(props: AiBookingCardProps) {
                 <span class="text-[11px] font-bold tracking-wider text-[#d3ff00] uppercase">
                   {isEn() ? "Appointment confirmed" : "Cita confirmada"}
                 </span>
-                <h3 class="mt-0.5 text-base font-semibold text-white">
-                  {confirmed()!.summary}
-                </h3>
+                <h3 class="mt-0.5 text-base font-semibold text-white">{confirmed()!.summary}</h3>
                 <p class="mt-1 text-xs text-stone-300">
                   {formatReadableDate(proposal().date, locale())} · {confirmed()!.timeLabel} –{" "}
                   {confirmed()!.endTimeLabel} ({confirmed()!.durationMinutes} min)
@@ -395,8 +389,7 @@ export function AiBookingCard(props: AiBookingCardProps) {
                         : "border-white/12 bg-white/5 text-stone-300 hover:border-white/25 hover:text-white"
                     }`}
                   >
-                    {center.centerLabel}{" "}
-                    <span class="opacity-70">({center.slots.length})</span>
+                    {center.centerLabel} <span class="opacity-70">({center.slots.length})</span>
                   </button>
                 );
               }}
@@ -439,9 +432,7 @@ export function AiBookingCard(props: AiBookingCardProps) {
                     </p>
                     <button
                       type="button"
-                      onClick={() =>
-                        void loadAvailabilityForDate(shiftDateStr(proposal().date, 1))
-                      }
+                      onClick={() => void loadAvailabilityForDate(shiftDateStr(proposal().date, 1))}
                       class="cursor-pointer rounded-lg border border-[#d3ff00]/40 bg-[#d3ff00]/10 px-3 py-1.5 text-xs font-semibold text-[#d3ff00] transition-colors hover:bg-[#d3ff00]/20"
                     >
                       {isEn() ? "Check next day →" : "Ver día siguiente →"}

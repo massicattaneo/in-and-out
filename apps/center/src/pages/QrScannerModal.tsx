@@ -111,9 +111,7 @@ export function QrScannerModal(props: QrScannerModalProps) {
       if (source === "camera") {
         lastFailedCameraCode = code;
       }
-      setResolveError(
-        err instanceof Error ? err.message : "No se pudo verificar el código QR.",
-      );
+      setResolveError(err instanceof Error ? err.message : "No se pudo verificar el código QR.");
     } finally {
       setResolving(false);
     }
@@ -130,7 +128,9 @@ export function QrScannerModal(props: QrScannerModalProps) {
     if (detector) {
       try {
         const codes = await detector.detect(video);
-        const match = codes.find((item) => typeof item.rawValue === "string" && item.rawValue.trim());
+        const match = codes.find(
+          (item) => typeof item.rawValue === "string" && item.rawValue.trim(),
+        );
         if (match?.rawValue) {
           return match.rawValue.trim();
         }

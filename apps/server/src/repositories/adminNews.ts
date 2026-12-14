@@ -78,9 +78,7 @@ export function createAdminNews(
 
     const nextId = `NOV-${maxNum + 1}` as AdminNewsDetail["id"];
     const _id = new ObjectId();
-    const date = input.dateStr
-      ? getMadridDateStartEndMs(input.dateStr).startMs
-      : Date.now();
+    const date = input.dateStr ? getMadridDateStartEndMs(input.dateStr).startMs : Date.now();
     const translations = sanitizeTranslations(input.translations);
     const doc = {
       _id,

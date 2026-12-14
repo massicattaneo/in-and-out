@@ -67,9 +67,7 @@ export function GalleryPhotosProvider(props: GalleryPhotosProviderProps) {
   };
 
   return (
-    <GalleryPhotosContext.Provider value={value}>
-      {props.children}
-    </GalleryPhotosContext.Provider>
+    <GalleryPhotosContext.Provider value={value}>{props.children}</GalleryPhotosContext.Provider>
   );
 }
 

@@ -188,7 +188,9 @@ export function DesktopHeader(props: DesktopHeaderProps) {
     const key = activeNavKey();
     const el = key ? navItemRefs[key] : undefined;
     if (!key || !el || !navRef) {
-      setNavPill((prev) => (prev.visible ? { ...prev, visible: false, animate: allowAnimate } : prev));
+      setNavPill((prev) =>
+        prev.visible ? { ...prev, visible: false, animate: allowAnimate } : prev,
+      );
       return;
     }
     const left = el.offsetLeft;

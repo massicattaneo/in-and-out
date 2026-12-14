@@ -1,9 +1,6 @@
 import { useCart } from "@in-and-out/customer-ui/desktop/cartStore";
 import { COPY, useLocale } from "@in-and-out/customer-ui/desktop/i18n";
-import {
-  formatEuroPrice,
-  getGiftBasePath,
-} from "@in-and-out/customer-ui/desktop/treatmentHelpers";
+import { formatEuroPrice, getGiftBasePath } from "@in-and-out/customer-ui/desktop/treatmentHelpers";
 import { createMemo, createSignal, For, Show } from "solid-js";
 
 export interface AiGiftProposalTreatment {
@@ -44,9 +41,7 @@ export function AiGiftCard(props: AiGiftCardProps) {
 
   const isEn = () => locale() === "en";
 
-  const treatmentsTotal = createMemo(() =>
-    treatments().reduce((sum, item) => sum + item.price, 0),
-  );
+  const treatmentsTotal = createMemo(() => treatments().reduce((sum, item) => sum + item.price, 0));
   const totalPrice = createMemo(() => treatmentsTotal() + credit());
   const canSubmit = createMemo(() => treatments().length > 0 || credit() >= 10);
 
@@ -141,9 +136,7 @@ export function AiGiftCard(props: AiGiftCardProps) {
                   : "Tarjeta Regalo Personalizada"}
             </h3>
             <Show when={message().trim()}>
-              <p class="mt-1 line-clamp-2 text-xs text-stone-300 italic">
-                “{message().trim()}”
-              </p>
+              <p class="mt-1 line-clamp-2 text-xs text-stone-300 italic">“{message().trim()}”</p>
             </Show>
           </div>
 
@@ -225,7 +218,9 @@ export function AiGiftCard(props: AiGiftCardProps) {
               value={credit()}
               onInput={(e) => {
                 const parsed = Number(e.currentTarget.value);
-                setCredit(Number.isFinite(parsed) && parsed >= 0 ? Math.min(2000, Math.round(parsed)) : 0);
+                setCredit(
+                  Number.isFinite(parsed) && parsed >= 0 ? Math.min(2000, Math.round(parsed)) : 0,
+                );
                 setAddedToCart(false);
               }}
               aria-label={isEn() ? "Custom credit EUR" : "Saldo personalizado en euros"}
@@ -278,10 +273,7 @@ export function AiGiftCard(props: AiGiftCardProps) {
           fallback={
             <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#56ab29]/50 bg-[#56ab29]/15 p-3">
               <span class="text-xs font-semibold text-[#d3ff00]">
-                ✓{" "}
-                {isEn()
-                  ? "Gift card added to your bag!"
-                  : "¡Tarjeta regalo añadida a tu cesta!"}
+                ✓ {isEn() ? "Gift card added to your bag!" : "¡Tarjeta regalo añadida a tu cesta!"}
               </span>
               <button
                 type="button"

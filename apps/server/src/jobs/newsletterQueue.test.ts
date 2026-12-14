@@ -70,7 +70,10 @@ function createMockDb(seed: {
             store[name]!.push({ ...doc });
             return { insertedId: doc._id };
           },
-          async updateOne(filter: Record<string, unknown>, update: { $set?: Record<string, unknown> }) {
+          async updateOne(
+            filter: Record<string, unknown>,
+            update: { $set?: Record<string, unknown> },
+          ) {
             const found = store[name]!.find((r) => matchesFilter(r, filter));
             if (!found) return { matchedCount: 0, modifiedCount: 0 };
             if (update.$set) Object.assign(found, update.$set);
@@ -124,7 +127,11 @@ describe("resolveNewsletterAudience & processNewsletterQueue", () => {
     });
 
     const all = await resolveNewsletterAudience(db, { segment: "all" }, NOW);
-    expect(all.map((r) => r.email)).toEqual(["risk@example.com", "vip@example.com", "web@example.com"]);
+    expect(all.map((r) => r.email)).toEqual([
+      "risk@example.com",
+      "vip@example.com",
+      "web@example.com",
+    ]);
 
     const vip = await resolveNewsletterAudience(db, { segment: "vip" }, NOW);
     expect(vip.map((r) => r.email)).toEqual(["vip@example.com"]);
@@ -132,11 +139,7 @@ describe("resolveNewsletterAudience & processNewsletterQueue", () => {
     const atRisk = await resolveNewsletterAudience(db, { segment: "at_risk" }, NOW);
     expect(atRisk.map((r) => r.email)).toEqual(["risk@example.com"]);
 
-    const center1 = await resolveNewsletterAudience(
-      db,
-      { segment: "center", centerIndex: 1 },
-      NOW,
-    );
+    const center1 = await resolveNewsletterAudience(db, { segment: "center", centerIndex: 1 }, NOW);
     expect(center1.map((r) => r.email)).toEqual(["risk@example.com"]);
   });
 
@@ -191,12 +194,16 @@ describe("resolveNewsletterAudience & processNewsletterQueue", () => {
     expect(sent).toHaveLength(2);
     expect(sent[0]?.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
 
-    const storedAfterDay1 = store[NEWSLETTER_CAMPAIGNS_COLLECTION]?.[0] as unknown as NewsletterCampaignDoc;
+    const storedAfterDay1 = store[
+      NEWSLETTER_CAMPAIGNS_COLLECTION
+    ]?.[0] as unknown as NewsletterCampaignDoc;
     expect(storedAfterDay1.status).toBe("sending");
     expect(storedAfterDay1.sentCount).toBe(2);
 
     // Day 2: Brevo configured -> sends remaining 1 via Brevo API and marks campaign "sent"
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ messageId: "ok" }), { status: 201 }));
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ messageId: "ok" }), { status: 201 }),
+    );
     const day2 = await processNewsletterQueue({
       db,
       brevo: { apiKey: "xkeysib-test", senderEmail: "no-reply@inandoutbelleza.es" },
@@ -212,7 +219,9 @@ describe("resolveNewsletterAudience & processNewsletterQueue", () => {
     expect(day2.campaignsCompleted).toBe(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    const storedAfterDay2 = store[NEWSLETTER_CAMPAIGNS_COLLECTION]?.[0] as unknown as NewsletterCampaignDoc;
+    const storedAfterDay2 = store[
+      NEWSLETTER_CAMPAIGNS_COLLECTION
+    ]?.[0] as unknown as NewsletterCampaignDoc;
     expect(storedAfterDay2.status).toBe("sent");
     expect(storedAfterDay2.sentCount).toBe(3);
   });

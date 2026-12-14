@@ -51,8 +51,7 @@ export function BbvaUploadTab(props: BbvaUploadTabProps) {
       });
 
       const payload = (await response.json().catch(() => null)) as
-        | (AdminBbvaUploadResponse & { error?: string })
-        | null;
+        (AdminBbvaUploadResponse & { error?: string }) | null;
 
       if (!response.ok || !payload) {
         throw new Error(payload?.error ?? "No se pudieron importar los extractos BBVA.");

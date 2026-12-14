@@ -79,10 +79,7 @@ function BonusCard(props: { bonus: PublicBonus; allBonuses: readonly PublicBonus
       class="group flex flex-col justify-between overflow-hidden rounded-3xl border border-black/8 bg-white shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#56ab29]/40 hover:shadow-md"
     >
       <div>
-        <a
-          href={detailHref()}
-          class="relative block aspect-[16/10] overflow-hidden bg-[#111111]"
-        >
+        <a href={detailHref()} class="relative block aspect-[16/10] overflow-hidden bg-[#111111]">
           <img
             src={image()}
             alt={localizedTitle()}
@@ -351,7 +348,7 @@ function DesktopBonusesPageContent(props: DesktopBonusesPageProps) {
       </section>
 
       {/* Catalog Filter + Cards */}
-      <section class="mx-auto max-w-7xl px-2 sm:px-6 py-12 xl:px-8">
+      <section class="mx-auto max-w-7xl px-2 py-12 sm:px-6 xl:px-8">
         <Show
           when={!hasError()}
           fallback={
@@ -505,7 +502,7 @@ export function DesktopBonusesPage(props: DesktopBonusesPageProps) {
     <div class="bg-[#eeeeee] text-[#111111]">
       <Suspense
         fallback={
-          <div class="mx-auto max-w-7xl px-2 sm:px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
+          <div class="mx-auto max-w-7xl px-2 py-16 text-center text-sm text-[#7d7d7d] sm:px-6 xl:px-8">
             {t(COPY.bonusesPage.loading)}
           </div>
         }

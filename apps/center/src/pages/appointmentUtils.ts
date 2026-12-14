@@ -114,12 +114,8 @@ export function sortBookingWorkers(
     const firstCenter = centerByWorkerIdx.get(first.index) ?? 99;
     const secondCenter = centerByWorkerIdx.get(second.index) ?? 99;
     if (firstCenter !== secondCenter) {
-      const fi = LEGACY_CENTER_ORDER.indexOf(
-        firstCenter as (typeof LEGACY_CENTER_ORDER)[number],
-      );
-      const si = LEGACY_CENTER_ORDER.indexOf(
-        secondCenter as (typeof LEGACY_CENTER_ORDER)[number],
-      );
+      const fi = LEGACY_CENTER_ORDER.indexOf(firstCenter as (typeof LEGACY_CENTER_ORDER)[number]);
+      const si = LEGACY_CENTER_ORDER.indexOf(secondCenter as (typeof LEGACY_CENTER_ORDER)[number]);
       if (fi !== -1 && si !== -1) return fi - si;
       return firstCenter - secondCenter;
     }

@@ -30,7 +30,9 @@ export async function getActiveSeasonalAnimation(
   const scheduled = resolveScheduledSeasonalAnimation(now);
   if (!scheduled) return null;
 
-  const raw = await db.collection("settings").findOne({}, { projection: { seasonalAnimations: 1 } });
+  const raw = await db
+    .collection("settings")
+    .findOne({}, { projection: { seasonalAnimations: 1 } });
   const rawMap =
     raw && typeof raw === "object" && "seasonalAnimations" in raw
       ? (raw.seasonalAnimations as Record<string, boolean> | undefined)
@@ -64,7 +66,10 @@ export async function getAdminSettings(db: Db): Promise<AdminSettingsOutput> {
 
   const cashAdjustments: Record<string, number> = { ...base.cashAdjustments };
   for (const center of physicalCenters) {
-    if (typeof cashAdjustments[center.id] !== "number" || !Number.isFinite(cashAdjustments[center.id])) {
+    if (
+      typeof cashAdjustments[center.id] !== "number" ||
+      !Number.isFinite(cashAdjustments[center.id])
+    ) {
       cashAdjustments[center.id] = 0;
     }
   }

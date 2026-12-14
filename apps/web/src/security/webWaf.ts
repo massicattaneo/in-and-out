@@ -23,10 +23,7 @@ function getSocketRemoteAddress(env: unknown): string | undefined {
 }
 
 /** Registers security headers, probe filtering, and rate limiting on the SSR web server. */
-export function registerWebWafMiddleware(
-  app: Hono,
-  overrides: Partial<WafConfig> = {},
-) {
+export function registerWebWafMiddleware(app: Hono, overrides: Partial<WafConfig> = {}) {
   const engine = createWafEngine({
     enabled: process.env.WAF_ENABLED !== "false",
     trustProxy: parseWafTrustProxyMode(process.env.WAF_TRUST_PROXY),
@@ -61,7 +58,9 @@ export function registerWebWafMiddleware(
           getSocketRemoteAddress(c.env),
           engine.config.trustProxy,
         );
-        console.warn(`[web-waf] Blocked oversized payload on ${c.req.method} ${c.req.path} from ${ip}`);
+        console.warn(
+          `[web-waf] Blocked oversized payload on ${c.req.method} ${c.req.path} from ${ip}`,
+        );
         return c.text("Payload too large", 413);
       },
     }),

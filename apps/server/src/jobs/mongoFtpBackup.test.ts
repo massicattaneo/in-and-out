@@ -66,10 +66,7 @@ describe("selectExpiredBackupFiles", () => {
       ],
     });
 
-    expect(expired).toEqual([
-      "mongo-backup-2025-10-01.zip",
-      "mongo-backup-2026-05-20.zip",
-    ]);
+    expect(expired).toEqual(["mongo-backup-2025-10-01.zip", "mongo-backup-2026-05-20.zip"]);
   });
 });
 

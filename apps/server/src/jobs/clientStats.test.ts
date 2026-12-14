@@ -78,7 +78,11 @@ function createMockDb(seed: {
       }
       return Array.from(set);
     },
-    async bulkWrite(ops: Array<{ updateOne: { filter: { _id: unknown }; update: { $set: Record<string, unknown> } } }>) {
+    async bulkWrite(
+      ops: Array<{
+        updateOne: { filter: { _id: unknown }; update: { $set: Record<string, unknown> } };
+      }>,
+    ) {
       let modifiedCount = 0;
       for (const op of ops) {
         const found = rows.find((r) => String(r._id) === String(op.updateOne.filter._id));
@@ -326,7 +330,14 @@ describe("updateDailyClientStats & backfillAllClientStats", () => {
         { _id: c2, name: "C2" },
       ],
       bookings: [
-        { clientId: c1.toHexString(), workerId: "w-1", start: PREV_DAY, processId: 1, treatments: ["TRT-1"], label: "Salitre" },
+        {
+          clientId: c1.toHexString(),
+          workerId: "w-1",
+          start: PREV_DAY,
+          processId: 1,
+          treatments: ["TRT-1"],
+          label: "Salitre",
+        },
       ],
       cash: [],
       bonus: [

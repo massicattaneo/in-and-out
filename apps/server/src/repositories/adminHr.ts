@@ -38,7 +38,9 @@ import type { Db } from "mongodb";
 import { ensureWorkerHolidaysIndexes } from "./adminWorkerHolidays.js";
 import { resolveDayCalendarSlots } from "./booking.js";
 
-function createCalendarCenterResolver(calendars: readonly CalendarDoc[]): ResolveWorkerCenterForDate {
+function createCalendarCenterResolver(
+  calendars: readonly CalendarDoc[],
+): ResolveWorkerCenterForDate {
   const slotsByDate = new Map<string, ReturnType<typeof resolveDayCalendarSlots>>();
   return (dateStr, _dayOfWeek, _dayMiddayMs, workerIndex) => {
     let slots = slotsByDate.get(dateStr);
@@ -657,12 +659,13 @@ export async function getAdminWorktimeSummary(
 
   const prevShiftHours = prevTotals.workedHours + prevPendingHours;
   const prevOccupancyRate =
-    prevShiftHours > 0 ? Math.min(100, round1((prevTotals.bookedHours / prevShiftHours) * 100)) : null;
+    prevShiftHours > 0
+      ? Math.min(100, round1((prevTotals.bookedHours / prevShiftHours) * 100))
+      : null;
   const occupancyDeltaPts =
     prevOccupancyRate !== null ? round1(occupancyRate - prevOccupancyRate) : null;
 
-  const eurPerWorkerHour =
-    totalShiftHours > 0 ? round2(totalRevenueEur / totalShiftHours) : 0;
+  const eurPerWorkerHour = totalShiftHours > 0 ? round2(totalRevenueEur / totalShiftHours) : 0;
   const prevEurPerWorkerHour =
     prevShiftHours > 0 ? round2(prevTotals.revenueEur / prevShiftHours) : 0;
   const eurPerWorkerHourDeltaPct = computeDeltaPct(eurPerWorkerHour, prevEurPerWorkerHour);

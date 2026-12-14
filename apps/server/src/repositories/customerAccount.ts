@@ -344,10 +344,7 @@ export async function loadBookingDisplayContext(
       () =>
         db
           .collection("treatments")
-          .find(
-            { deleted: { $ne: true } },
-            { projection: { id: 1, title: 1, translations: 1 } },
-          )
+          .find({ deleted: { $ne: true } }, { projection: { id: 1, title: 1, translations: 1 } })
           .toArray(),
       [],
     ),
@@ -367,10 +364,7 @@ export async function loadBookingDisplayContext(
           .toArray(),
       [],
     ),
-    safeFetch(
-      () => db.collection("centers").find({ closed: false, physical: true }).toArray(),
-      [],
-    ),
+    safeFetch(() => db.collection("centers").find({ closed: false, physical: true }).toArray(), []),
     safeFetch(() => db.collection("calendars").find({}).sort({ from: -1 }).toArray(), []),
   ]);
 

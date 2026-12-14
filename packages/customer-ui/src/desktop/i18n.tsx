@@ -2299,7 +2299,10 @@ export const COPY = {
     viewButton: { es: "Ver detalle", en: "View" },
     promoBadge: { es: "Promo", en: "Offer" },
     onlineOnlyNote: { es: "Cita en centro", en: "In-studio booking" },
-    vatIncluded: { es: "IVA incluido · Precios válidos en todos nuestros centros de Málaga", en: "VAT included · Valid across all our Málaga studios" },
+    vatIncluded: {
+      es: "IVA incluido · Precios válidos en todos nuestros centros de Málaga",
+      en: "VAT included · Valid across all our Málaga studios",
+    },
     emptyResults: {
       es: "No se encontraron servicios que coincidan con tu búsqueda.",
       en: "No services match your search filter.",

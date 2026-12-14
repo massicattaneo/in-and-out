@@ -244,9 +244,9 @@ export async function fetchDesktopClientById(
       : null;
     const atRisk = Boolean(
       visitsCountYear >= 2 &&
-        daysSinceLastVisit !== null &&
-        daysSinceLastVisit >= 60 &&
-        daysSinceLastVisit <= 180,
+      daysSinceLastVisit !== null &&
+      daysSinceLastVisit >= 60 &&
+      daysSinceLastVisit <= 180,
     );
 
     const favCenterIdx =

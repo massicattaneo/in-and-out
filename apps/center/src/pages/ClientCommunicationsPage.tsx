@@ -566,7 +566,8 @@ export function ClientCommunicationsPage(props: ClientCommunicationsPageProps) {
                     </div>
                     <Show when={previewSubject()}>
                       <div class="truncate text-[11px] text-stone-500">
-                        Asunto: <strong class="font-medium text-stone-800">{previewSubject()}</strong>
+                        Asunto:{" "}
+                        <strong class="font-medium text-stone-800">{previewSubject()}</strong>
                       </div>
                     </Show>
                   </div>

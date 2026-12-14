@@ -256,7 +256,7 @@ export function DesktopNewsletterPage() {
       </section>
 
       {/* Main Management / Action Area */}
-      <section class="mx-auto max-w-3xl space-y-3 sm:space-y-6 px-2 sm:px-6 py-12 xl:px-8">
+      <section class="mx-auto max-w-3xl space-y-3 px-2 py-12 sm:space-y-6 sm:px-6 xl:px-8">
         <Show
           when={tokenPhase() === "none"}
           fallback={

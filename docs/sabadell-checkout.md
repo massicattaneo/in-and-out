@@ -62,7 +62,7 @@ Also verify:
 
 When running with a PAYCOMET sandbox terminal (`SABADELL_TEST_MODE=true`), these test cards were documented in the legacy `SabadelForm.tsx`:
 
-| Flow | Card Number | Expiry (`MM / YY`) | CVV2 | Expected Behavior |
-| --- | --- | --- | --- | --- |
-| **Direct / Frictionless** | `4539232076648253` | `05 / 25` | `123` | Completes directly without a 3DS challenge redirect (use a future expiry like `05 / 28` if PAYCOMET sandbox rejects past dates). |
-| **3D Secure Challenge** | `4626134723281831` | `05 / 25` | `123` | Returns `challengeUrl` and redirects to the PAYCOMET sandbox 3DS verification screen before returning to `urlOk` / `urlKo`. |
+| Flow                      | Card Number        | Expiry (`MM / YY`) | CVV2  | Expected Behavior                                                                                                                |
+| ------------------------- | ------------------ | ------------------ | ----- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Direct / Frictionless** | `4539232076648253` | `05 / 25`          | `123` | Completes directly without a 3DS challenge redirect (use a future expiry like `05 / 28` if PAYCOMET sandbox rejects past dates). |
+| **3D Secure Challenge**   | `4626134723281831` | `05 / 25`          | `123` | Returns `challengeUrl` and redirects to the PAYCOMET sandbox 3DS verification screen before returning to `urlOk` / `urlKo`.      |

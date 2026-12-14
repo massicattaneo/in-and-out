@@ -419,8 +419,7 @@ export const adminRouter = router({
           ctx.orchestrator
             .step({
               name: "updatedClosure",
-              execute: ({ mongodb }) =>
-                updateHolidayStatus(mongodb, input, { mailer: ctx.mailer }),
+              execute: ({ mongodb }) => updateHolidayStatus(mongodb, input, { mailer: ctx.mailer }),
             })
             .run()
             .map(({ updatedClosure }) => updatedClosure),
@@ -451,45 +450,39 @@ export const adminRouter = router({
           .map(({ workersList }) => workersList),
       );
     }),
-    create: desktopAdminProcedure
-      .input(createAdminWorkerInputSchema)
-      .mutation(({ ctx, input }) => {
-        return unwrapOrThrowTRPC(
-          ctx.orchestrator
-            .step({
-              name: "createdWorker",
-              execute: ({ mongodb }) => createAdminWorker(mongodb, input),
-            })
-            .run()
-            .map(({ createdWorker }) => createdWorker),
-        );
-      }),
-    update: desktopAdminProcedure
-      .input(updateAdminWorkerInputSchema)
-      .mutation(({ ctx, input }) => {
-        return unwrapOrThrowTRPC(
-          ctx.orchestrator
-            .step({
-              name: "updatedWorker",
-              execute: ({ mongodb }) => updateAdminWorker(mongodb, input),
-            })
-            .run()
-            .map(({ updatedWorker }) => updatedWorker),
-        );
-      }),
-    delete: desktopAdminProcedure
-      .input(deleteAdminWorkerInputSchema)
-      .mutation(({ ctx, input }) => {
-        return unwrapOrThrowTRPC(
-          ctx.orchestrator
-            .step({
-              name: "deletedWorker",
-              execute: ({ mongodb }) => softDeleteAdminWorker(mongodb, input.id),
-            })
-            .run()
-            .map(({ deletedWorker }) => deletedWorker),
-        );
-      }),
+    create: desktopAdminProcedure.input(createAdminWorkerInputSchema).mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "createdWorker",
+            execute: ({ mongodb }) => createAdminWorker(mongodb, input),
+          })
+          .run()
+          .map(({ createdWorker }) => createdWorker),
+      );
+    }),
+    update: desktopAdminProcedure.input(updateAdminWorkerInputSchema).mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "updatedWorker",
+            execute: ({ mongodb }) => updateAdminWorker(mongodb, input),
+          })
+          .run()
+          .map(({ updatedWorker }) => updatedWorker),
+      );
+    }),
+    delete: desktopAdminProcedure.input(deleteAdminWorkerInputSchema).mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "deletedWorker",
+            execute: ({ mongodb }) => softDeleteAdminWorker(mongodb, input.id),
+          })
+          .run()
+          .map(({ deletedWorker }) => deletedWorker),
+      );
+    }),
   }),
   workerHolidays: router({
     list: desktopAdminProcedure.input(listWorkerHolidaysInputSchema).query(({ ctx, input }) => {
@@ -670,19 +663,17 @@ export const adminRouter = router({
           .map(({ centers }) => centers),
       );
     }),
-    update: desktopAdminProcedure
-      .input(updateAdminCenterInputSchema)
-      .mutation(({ ctx, input }) => {
-        return unwrapOrThrowTRPC(
-          ctx.orchestrator
-            .step({
-              name: "center",
-              execute: ({ mongodb }) => updateAdminCenter(mongodb, input),
-            })
-            .run()
-            .map(({ center }) => center),
-        );
-      }),
+    update: desktopAdminProcedure.input(updateAdminCenterInputSchema).mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "center",
+            execute: ({ mongodb }) => updateAdminCenter(mongodb, input),
+          })
+          .run()
+          .map(({ center }) => center),
+      );
+    }),
   }),
   equipments: router({
     list: desktopAdminProcedure.query(({ ctx }) => {
@@ -829,19 +820,17 @@ export const adminRouter = router({
             .map(({ calendar }) => calendar),
         );
       }),
-    clone: desktopAdminProcedure
-      .input(cloneAdminCalendarInputSchema)
-      .mutation(({ ctx, input }) => {
-        return unwrapOrThrowTRPC(
-          ctx.orchestrator
-            .step({
-              name: "cloned",
-              execute: ({ mongodb }) => cloneAdminCalendar(mongodb, input),
-            })
-            .run()
-            .map(({ cloned }) => cloned),
-        );
-      }),
+    clone: desktopAdminProcedure.input(cloneAdminCalendarInputSchema).mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "cloned",
+            execute: ({ mongodb }) => cloneAdminCalendar(mongodb, input),
+          })
+          .run()
+          .map(({ cloned }) => cloned),
+      );
+    }),
     delete: desktopAdminProcedure
       .input(deleteAdminCalendarInputSchema)
       .mutation(({ ctx, input }) => {
@@ -975,45 +964,39 @@ export const adminRouter = router({
           .map(({ bonuses }) => bonuses),
       );
     }),
-    create: desktopAdminProcedure
-      .input(createAdminBonusInputSchema)
-      .mutation(({ ctx, input }) => {
-        return unwrapOrThrowTRPC(
-          ctx.orchestrator
-            .step({
-              name: "bonus",
-              execute: ({ mongodb }) => createAdminBonus(mongodb, input),
-            })
-            .run()
-            .map(({ bonus }) => bonus),
-        );
-      }),
-    update: desktopAdminProcedure
-      .input(updateAdminBonusInputSchema)
-      .mutation(({ ctx, input }) => {
-        return unwrapOrThrowTRPC(
-          ctx.orchestrator
-            .step({
-              name: "bonus",
-              execute: ({ mongodb }) => updateAdminBonus(mongodb, input),
-            })
-            .run()
-            .map(({ bonus }) => bonus),
-        );
-      }),
-    delete: desktopAdminProcedure
-      .input(deleteAdminBonusInputSchema)
-      .mutation(({ ctx, input }) => {
-        return unwrapOrThrowTRPC(
-          ctx.orchestrator
-            .step({
-              name: "deletedBonus",
-              execute: ({ mongodb }) => softDeleteAdminBonus(mongodb, input),
-            })
-            .run()
-            .map(({ deletedBonus }) => deletedBonus),
-        );
-      }),
+    create: desktopAdminProcedure.input(createAdminBonusInputSchema).mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "bonus",
+            execute: ({ mongodb }) => createAdminBonus(mongodb, input),
+          })
+          .run()
+          .map(({ bonus }) => bonus),
+      );
+    }),
+    update: desktopAdminProcedure.input(updateAdminBonusInputSchema).mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "bonus",
+            execute: ({ mongodb }) => updateAdminBonus(mongodb, input),
+          })
+          .run()
+          .map(({ bonus }) => bonus),
+      );
+    }),
+    delete: desktopAdminProcedure.input(deleteAdminBonusInputSchema).mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "deletedBonus",
+            execute: ({ mongodb }) => softDeleteAdminBonus(mongodb, input),
+          })
+          .run()
+          .map(({ deletedBonus }) => deletedBonus),
+      );
+    }),
   }),
   beautyParties: router({
     list: desktopAdminProcedure.query(({ ctx }) => {
@@ -1134,60 +1117,52 @@ export const adminRouter = router({
           .map(({ news }) => news),
       );
     }),
-    create: desktopAdminProcedure
-      .input(createAdminNewsInputSchema)
-      .mutation(({ ctx, input }) => {
-        return unwrapOrThrowTRPC(
-          ctx.orchestrator
-            .step({
-              name: "newsItem",
-              execute: ({ mongodb }) => createAdminNews(mongodb, input),
-            })
-            .run()
-            .map(({ newsItem }) => newsItem),
-        );
-      }),
-    update: desktopAdminProcedure
-      .input(updateAdminNewsInputSchema)
-      .mutation(({ ctx, input }) => {
-        return unwrapOrThrowTRPC(
-          ctx.orchestrator
-            .step({
-              name: "newsItem",
-              execute: ({ mongodb }) => updateAdminNews(mongodb, input),
-            })
-            .run()
-            .map(({ newsItem }) => newsItem),
-        );
-      }),
-    delete: desktopAdminProcedure
-      .input(deleteAdminNewsInputSchema)
-      .mutation(({ ctx, input }) => {
-        return unwrapOrThrowTRPC(
-          ctx.orchestrator
-            .step({
-              name: "deletedNews",
-              execute: ({ mongodb }) => softDeleteAdminNews(mongodb, input),
-            })
-            .run()
-            .map(({ deletedNews }) => deletedNews),
-        );
-      }),
+    create: desktopAdminProcedure.input(createAdminNewsInputSchema).mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "newsItem",
+            execute: ({ mongodb }) => createAdminNews(mongodb, input),
+          })
+          .run()
+          .map(({ newsItem }) => newsItem),
+      );
+    }),
+    update: desktopAdminProcedure.input(updateAdminNewsInputSchema).mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "newsItem",
+            execute: ({ mongodb }) => updateAdminNews(mongodb, input),
+          })
+          .run()
+          .map(({ newsItem }) => newsItem),
+      );
+    }),
+    delete: desktopAdminProcedure.input(deleteAdminNewsInputSchema).mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "deletedNews",
+            execute: ({ mongodb }) => softDeleteAdminNews(mongodb, input),
+          })
+          .run()
+          .map(({ deletedNews }) => deletedNews),
+      );
+    }),
   }),
   finance: router({
-    bbvaList: desktopAdminProcedure
-      .input(adminFinancePeriodInputSchema)
-      .query(({ ctx, input }) => {
-        return unwrapOrThrowTRPC(
-          ctx.orchestrator
-            .step({
-              name: "bbvaList",
-              execute: ({ mongodb }) => listAdminBbvaEntries(mongodb, input),
-            })
-            .run()
-            .map(({ bbvaList }) => bbvaList),
-        );
-      }),
+    bbvaList: desktopAdminProcedure.input(adminFinancePeriodInputSchema).query(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "bbvaList",
+            execute: ({ mongodb }) => listAdminBbvaEntries(mongodb, input),
+          })
+          .run()
+          .map(({ bbvaList }) => bbvaList),
+      );
+    }),
     quarterPreview: desktopAdminProcedure
       .input(adminQuarterPreviewInputSchema)
       .query(({ ctx, input }) => {
@@ -1624,10 +1599,7 @@ export const adminRouter = router({
           .step({
             name: "galleryPhotos",
             execute: ({ mongodb }) =>
-              fromMongoPromise(
-                listAdminGalleryPhotos(mongodb),
-                "Failed to load gallery photos",
-              ),
+              fromMongoPromise(listAdminGalleryPhotos(mongodb), "Failed to load gallery photos"),
           })
           .run()
           .map(({ galleryPhotos }) => galleryPhotos),

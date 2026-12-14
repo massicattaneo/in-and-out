@@ -243,8 +243,7 @@ function AiCardsCarousel(props: {
           style={{ "animation-delay": "20ms" }}
         >
           <span class="text-[11px] font-medium tracking-wide text-stone-400">
-            {props.cards.length}{" "}
-            {props.isEn ? "recommendations" : "recomendaciones"}
+            {props.cards.length} {props.isEn ? "recommendations" : "recomendaciones"}
           </span>
           <div class="hidden items-center gap-1 sm:flex">
             <button
@@ -271,7 +270,7 @@ function AiCardsCarousel(props: {
         ref={trackRef}
         class={
           isMulti()
-            ? "flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [scrollbar-width:thin] [scrollbar-color:rgba(211,255,0,0.28)_transparent]"
+            ? "flex snap-x snap-mandatory [scrollbar-width:thin] [scrollbar-color:rgba(211,255,0,0.28)_transparent] gap-3 overflow-x-auto pb-2"
             : "flex"
         }
       >
@@ -329,9 +328,7 @@ function AiCardsCarousel(props: {
 
                     <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
                       <Show when={card.price != null}>
-                        <span class="font-bold text-[#d3ff00]">
-                          {formatEuroPrice(card.price!)}
-                        </span>
+                        <span class="font-bold text-[#d3ff00]">{formatEuroPrice(card.price!)}</span>
                       </Show>
                       <Show when={card.originalPrice != null}>
                         <span class="text-stone-500 line-through">
@@ -447,9 +444,7 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
   onMount(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    setReducedMotion(
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
-    );
+    setReducedMotion(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
     measureTriggerOrigin();
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -793,382 +788,375 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
               : "transform 260ms cubic-bezier(0.4, 0, 1, 1), opacity 200ms ease-in",
         }}
       >
-      {/* Top Bar */}
-      <header class="flex h-16 shrink-0 items-center justify-between gap-1.5 border-b border-white/10 bg-[#111111]/85 px-2 backdrop-blur-md sm:gap-3 sm:px-6">
-        <div class="flex min-w-0 items-center gap-2 sm:gap-3">
-          <button
-            type="button"
-            onClick={props.onClose}
-            aria-label={isEn() ? "Exit AI Mode" : "Volver a la web"}
-            title={isEn() ? "Exit AI Mode" : "Volver a la web"}
-            class="cursor-pointer transition-opacity hover:opacity-85"
-          >
-            <InOutLogo tone="light" size="sm" />
-          </button>
-          <span class="hidden items-center gap-1.5 rounded-full border border-[#d3ff00]/45 bg-[#d3ff00]/12 px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-[#d3ff00] uppercase sm:inline-flex">
-            <AiAppleIcon class="h-3.5 w-3.5" />
-            AI Mode
-          </span>
-        </div>
-
-        <div class="flex shrink-0 items-center gap-1 sm:gap-2">
-          <div
-            class="relative inline-grid h-8 shrink-0 grid-cols-2 items-center rounded-xl border border-white/15 bg-white/5 p-0.5 text-[11px] font-semibold sm:h-9 sm:text-xs"
-            role="group"
-            aria-label="Language switcher"
-          >
-            <span
-              aria-hidden="true"
-              class="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-lg bg-[#56ab29] transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]"
-              style={{
-                transform: locale() === "en" ? "translate3d(100%, 0, 0)" : "translate3d(0, 0, 0)",
-              }}
-            />
+        {/* Top Bar */}
+        <header class="flex h-16 shrink-0 items-center justify-between gap-1.5 border-b border-white/10 bg-[#111111]/85 px-2 backdrop-blur-md sm:gap-3 sm:px-6">
+          <div class="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
-              onClick={() => switchLocale("es")}
-              aria-pressed={locale() === "es"}
-              class={`relative z-10 cursor-pointer rounded-lg px-1.5 py-1 whitespace-nowrap transition-colors sm:px-2 ${
-                locale() === "es" ? "text-white" : "text-stone-300 hover:text-white"
-              }`}
+              onClick={props.onClose}
+              aria-label={isEn() ? "Exit AI Mode" : "Volver a la web"}
+              title={isEn() ? "Exit AI Mode" : "Volver a la web"}
+              class="cursor-pointer transition-opacity hover:opacity-85"
             >
-              ES
+              <InOutLogo tone="light" size="sm" />
             </button>
-            <button
-              type="button"
-              onClick={() => switchLocale("en")}
-              aria-pressed={locale() === "en"}
-              class={`relative z-10 cursor-pointer rounded-lg px-1.5 py-1 whitespace-nowrap transition-colors sm:px-2 ${
-                locale() === "en" ? "text-white" : "text-stone-300 hover:text-white"
-              }`}
-            >
-              EN
-            </button>
+            <span class="hidden items-center gap-1.5 rounded-full border border-[#d3ff00]/45 bg-[#d3ff00]/12 px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-[#d3ff00] uppercase sm:inline-flex">
+              <AiAppleIcon class="h-3.5 w-3.5" />
+              AI Mode
+            </span>
           </div>
 
-          <Show when={hasMessages()}>
+          <div class="flex shrink-0 items-center gap-1 sm:gap-2">
+            <div
+              class="relative inline-grid h-8 shrink-0 grid-cols-2 items-center rounded-xl border border-white/15 bg-white/5 p-0.5 text-[11px] font-semibold sm:h-9 sm:text-xs"
+              role="group"
+              aria-label="Language switcher"
+            >
+              <span
+                aria-hidden="true"
+                class="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-lg bg-[#56ab29] transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{
+                  transform: locale() === "en" ? "translate3d(100%, 0, 0)" : "translate3d(0, 0, 0)",
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => switchLocale("es")}
+                aria-pressed={locale() === "es"}
+                class={`relative z-10 cursor-pointer rounded-lg px-1.5 py-1 whitespace-nowrap transition-colors sm:px-2 ${
+                  locale() === "es" ? "text-white" : "text-stone-300 hover:text-white"
+                }`}
+              >
+                ES
+              </button>
+              <button
+                type="button"
+                onClick={() => switchLocale("en")}
+                aria-pressed={locale() === "en"}
+                class={`relative z-10 cursor-pointer rounded-lg px-1.5 py-1 whitespace-nowrap transition-colors sm:px-2 ${
+                  locale() === "en" ? "text-white" : "text-stone-300 hover:text-white"
+                }`}
+              >
+                EN
+              </button>
+            </div>
+
+            <Show when={hasMessages()}>
+              <button
+                type="button"
+                onClick={() => props.setMessages([])}
+                aria-label={isEn() ? "New chat" : "Nueva consulta"}
+                title={isEn() ? "New chat" : "Nueva consulta"}
+                class="inline-flex h-8 w-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 text-xs font-medium text-stone-200 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white sm:h-9 sm:w-auto sm:px-3"
+              >
+                <svg
+                  class="h-3.5 w-3.5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                <span class="hidden sm:inline">{isEn() ? "New chat" : "Nueva consulta"}</span>
+              </button>
+            </Show>
+
             <button
               type="button"
-              onClick={() => props.setMessages([])}
-              aria-label={isEn() ? "New chat" : "Nueva consulta"}
-              title={isEn() ? "New chat" : "Nueva consulta"}
-              class="inline-flex h-8 w-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 text-xs font-medium text-stone-200 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white sm:h-9 sm:w-auto sm:px-3"
+              onClick={props.onClose}
+              aria-label={isEn() ? "Exit AI Mode" : "Volver a la web"}
+              title={isEn() ? "Exit AI Mode" : "Volver a la web"}
+              class="inline-flex h-8 w-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/10 text-xs font-semibold text-white transition-colors hover:border-white/35 hover:bg-white/20 sm:h-9 sm:w-auto sm:px-3.5"
             >
+              <span class="hidden sm:inline">{isEn() ? "Exit AI Mode" : "Volver a la web"}</span>
               <svg
-                class="h-3.5 w-3.5"
+                class="h-4 w-4"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
                 stroke-width="2"
                 aria-hidden="true"
               >
-                <path d="M12 5v14M5 12h14" />
+                <path d="M18 6 6 18M6 6l12 12" />
               </svg>
-              <span class="hidden sm:inline">{isEn() ? "New chat" : "Nueva consulta"}</span>
             </button>
-          </Show>
+          </div>
+        </header>
 
-          <button
-            type="button"
-            onClick={props.onClose}
-            aria-label={isEn() ? "Exit AI Mode" : "Volver a la web"}
-            title={isEn() ? "Exit AI Mode" : "Volver a la web"}
-            class="inline-flex h-8 w-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/10 text-xs font-semibold text-white transition-colors hover:border-white/35 hover:bg-white/20 sm:h-9 sm:w-auto sm:px-3.5"
-          >
-            <span class="hidden sm:inline">{isEn() ? "Exit AI Mode" : "Volver a la web"}</span>
-            <svg
-              class="h-4 w-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              aria-hidden="true"
+        {/* Main viewport */}
+        <div ref={scrollRef} class="flex-1 overflow-y-auto px-2 py-4 sm:px-6 sm:py-6">
+          <div class="mx-auto flex min-h-full max-w-3xl flex-col">
+            <Show
+              when={hasMessages()}
+              fallback={
+                <div class="my-auto flex flex-col items-center py-8 text-center">
+                  <div class="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-[#d3ff00]/40 bg-[#d3ff00]/12 text-[#d3ff00] shadow-[0_0_32px_rgba(211,255,0,0.18)]">
+                    <AiAppleIcon class="h-9 w-9" />
+                  </div>
+
+                  <h1 class="text-2xl font-bold tracking-tight text-white sm:text-4xl">
+                    {isEn() ? "How can we pamper you today?" : "¿En qué podemos cuidarte hoy?"}
+                  </h1>
+                  <p class="mt-3 max-w-xl text-sm text-stone-300 sm:text-base">
+                    {isEn()
+                      ? "Ask about treatments, prices, bonus packs, skincare products, or our beauty centers in Málaga."
+                      : "Pregúntame sobre tratamientos, precios, bonos, cosmética, horarios o nuestros centros en Málaga."}
+                  </p>
+
+                  <div class="mt-8 grid w-full max-w-2xl grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <For each={STARTER_PROMPTS[locale()]}>
+                      {(prompt) => (
+                        <button
+                          type="button"
+                          onClick={() => void sendMessage(prompt)}
+                          class="group flex cursor-pointer items-start justify-between gap-3 rounded-2xl border border-white/12 bg-white/5 p-4 text-left text-sm text-stone-200 transition-all hover:border-[#d3ff00]/50 hover:bg-white/10 hover:text-white"
+                        >
+                          <span>{prompt}</span>
+                          <span class="mt-0.5 shrink-0 text-[#d3ff00] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100">
+                            →
+                          </span>
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                </div>
+              }
             >
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-      </header>
-
-      {/* Main viewport */}
-      <div ref={scrollRef} class="flex-1 overflow-y-auto px-2 py-4 sm:px-6 sm:py-6">
-        <div class="mx-auto flex min-h-full max-w-3xl flex-col">
-          <Show
-            when={hasMessages()}
-            fallback={
-              <div class="my-auto flex flex-col items-center py-8 text-center">
-                <div class="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-[#d3ff00]/40 bg-[#d3ff00]/12 text-[#d3ff00] shadow-[0_0_32px_rgba(211,255,0,0.18)]">
-                  <AiAppleIcon class="h-9 w-9" />
-                </div>
-
-                <h1 class="text-2xl font-bold tracking-tight text-white sm:text-4xl">
-                  {isEn() ? "How can we pamper you today?" : "¿En qué podemos cuidarte hoy?"}
-                </h1>
-                <p class="mt-3 max-w-xl text-sm text-stone-300 sm:text-base">
-                  {isEn()
-                    ? "Ask about treatments, prices, bonus packs, skincare products, or our beauty centers in Málaga."
-                    : "Pregúntame sobre tratamientos, precios, bonos, cosmética, horarios o nuestros centros en Málaga."}
-                </p>
-
-                <div class="mt-8 grid w-full max-w-2xl grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <For each={STARTER_PROMPTS[locale()]}>
-                    {(prompt) => (
-                      <button
-                        type="button"
-                        onClick={() => void sendMessage(prompt)}
-                        class="group flex cursor-pointer items-start justify-between gap-3 rounded-2xl border border-white/12 bg-white/5 p-4 text-left text-sm text-stone-200 transition-all hover:border-[#d3ff00]/50 hover:bg-white/10 hover:text-white"
-                      >
-                        <span>{prompt}</span>
-                        <span class="mt-0.5 shrink-0 text-[#d3ff00] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100">
-                          →
-                        </span>
-                      </button>
-                    )}
-                  </For>
-                </div>
-              </div>
-            }
-          >
-            <div class="flex flex-col gap-7 pb-6 sm:gap-8">
-              <For each={props.messages()}>
-                {(msg, idx) => (
-                  <div
-                    class={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
-                  >
-                    <Show
-                      when={msg.role === "user"}
-                      fallback={
-                        <div class="w-full max-w-[66ch]">
-                          {/* Editorial Concierge header */}
-                          <div class="mb-2 flex items-center gap-2">
-                            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#d3ff00]/30 bg-[#d3ff00]/10">
-                              <AiAppleIcon class="h-4 w-4" />
-                            </span>
-                            <span class="text-[11px] font-semibold tracking-[0.14em] text-[#d3ff00]/90 uppercase">
-                              In&amp;Out Concierge
-                            </span>
-                          </div>
-
-                          <Show
-                            when={!msg.error}
-                            fallback={
-                              <div class="rounded-2xl border border-red-400/35 bg-red-950/40 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap text-red-200">
-                                {msg.content}
-                              </div>
-                            }
-                          >
-                            <div class="border-l-2 border-[#d3ff00]/35 pl-4 text-[15.5px] sm:pl-5 sm:text-[16px]">
-                              <FormattedReply text={msg.content} />
-                              <Show when={msg.streaming}>
-                                <span
-                                  aria-hidden="true"
-                                  class="mt-1 inline-block h-4 w-1.5 animate-pulse rounded-xs bg-[#d3ff00] align-middle"
-                                />
-                              </Show>
+              <div class="flex flex-col gap-7 pb-6 sm:gap-8">
+                <For each={props.messages()}>
+                  {(msg, idx) => (
+                    <div
+                      class={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
+                    >
+                      <Show
+                        when={msg.role === "user"}
+                        fallback={
+                          <div class="w-full max-w-[66ch]">
+                            {/* Editorial Concierge header */}
+                            <div class="mb-2 flex items-center gap-2">
+                              <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#d3ff00]/30 bg-[#d3ff00]/10">
+                                <AiAppleIcon class="h-4 w-4" />
+                              </span>
+                              <span class="text-[11px] font-semibold tracking-[0.14em] text-[#d3ff00]/90 uppercase">
+                                In&amp;Out Concierge
+                              </span>
                             </div>
-                          </Show>
-                        </div>
-                      }
-                    >
-                      <div class="max-w-[86%] rounded-2xl rounded-br-sm bg-gradient-to-br from-[#5cb82c] to-[#3f821c] px-4 py-3 text-[15px] leading-snug font-medium whitespace-pre-wrap text-white shadow-[0_8px_24px_rgba(86,171,41,0.22)] ring-1 ring-white/15 sm:max-w-[78%]">
-                        {msg.content}
-                      </div>
-                    </Show>
 
-                    {/* Interactive catalog cards (horizontal carousel when multiple) */}
-                    <Show when={msg.role === "assistant" && msg.cards && msg.cards.length > 0}>
-                      <AiCardsCarousel
-                        cards={msg.cards!}
-                        apiBaseUrl={props.apiBaseUrl}
-                        locale={locale()}
-                        isEn={isEn()}
-                        addedIds={addedIds}
-                        onNavigate={navigateAndClose}
-                        onAddToCart={handleAddCardToCart}
-                      />
-                    </Show>
-
-                    {/* Interactive Gift Card ("Regala Belleza") builder */}
-                    <Show when={msg.role === "assistant" && msg.giftProposal}>
-                      {(gift) => (
-                        <div
-                          class="ai-stagger-item w-full pl-0 sm:pl-5"
-                          style={{ "animation-delay": "70ms" }}
-                        >
-                          <AiGiftCard proposal={gift()} onNavigate={navigateAndClose} />
-                        </div>
-                      )}
-                    </Show>
-
-                    {/* Live booking slot picker & in-chat confirmation */}
-                    <Show when={msg.role === "assistant" && msg.bookingProposal}>
-                      {(proposal) => (
-                        <div
-                          class="ai-stagger-item w-full"
-                          style={{ "animation-delay": "60ms" }}
-                        >
-                          <AiBookingCard
-                            proposal={proposal()}
-                            onNavigate={navigateAndClose}
-                            onPrepareOAuthResume={(pending) =>
-                              saveAiOAuthResume(props.messages(), pending)
-                            }
-                          />
-                        </div>
-                      )}
-                    </Show>
-
-                    {/* Optional quick account button (e.g. for cancellations / managing appointments) */}
-                    <Show when={msg.role === "assistant" && msg.showAccountCta}>
-                      <div
-                        class="ai-stagger-item mt-4 pl-4 sm:pl-5"
-                        style={{ "animation-delay": "90ms" }}
+                            <Show
+                              when={!msg.error}
+                              fallback={
+                                <div class="rounded-2xl border border-red-400/35 bg-red-950/40 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap text-red-200">
+                                  {msg.content}
+                                </div>
+                              }
+                            >
+                              <div class="border-l-2 border-[#d3ff00]/35 pl-4 text-[15.5px] sm:pl-5 sm:text-[16px]">
+                                <FormattedReply text={msg.content} />
+                                <Show when={msg.streaming}>
+                                  <span
+                                    aria-hidden="true"
+                                    class="mt-1 inline-block h-4 w-1.5 animate-pulse rounded-xs bg-[#d3ff00] align-middle"
+                                  />
+                                </Show>
+                              </div>
+                            </Show>
+                          </div>
+                        }
                       >
-                        <button
-                          type="button"
-                          onClick={() => navigateAndClose(getAccountBasePath(locale()))}
-                          class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#d3ff00]/45 bg-[#d3ff00]/14 px-4 py-2.5 text-xs font-semibold text-[#d3ff00] transition-all hover:border-[#d3ff00] hover:bg-[#d3ff00]/22 hover:shadow-[0_0_20px_rgba(211,255,0,0.18)]"
-                        >
-                          <span>{isEn() ? "Go to My Account" : "Ir a Mi Cuenta"}</span>
-                          <span>→</span>
-                        </button>
-                      </div>
-                    </Show>
+                        <div class="max-w-[86%] rounded-2xl rounded-br-sm bg-gradient-to-br from-[#5cb82c] to-[#3f821c] px-4 py-3 text-[15px] leading-snug font-medium whitespace-pre-wrap text-white shadow-[0_8px_24px_rgba(86,171,41,0.22)] ring-1 ring-white/15 sm:max-w-[78%]">
+                          {msg.content}
+                        </div>
+                      </Show>
 
-                    {/* Optional quick booking button */}
-                    <Show
-                      when={
-                        msg.role === "assistant" &&
-                        msg.showBookingCta &&
-                        !msg.bookingProposal &&
-                        !(msg.cards?.some((c) => c.bookingHref))
-                      }
-                    >
-                      <div
-                        class="ai-stagger-item mt-4 pl-4 sm:pl-5"
-                        style={{ "animation-delay": "90ms" }}
+                      {/* Interactive catalog cards (horizontal carousel when multiple) */}
+                      <Show when={msg.role === "assistant" && msg.cards && msg.cards.length > 0}>
+                        <AiCardsCarousel
+                          cards={msg.cards!}
+                          apiBaseUrl={props.apiBaseUrl}
+                          locale={locale()}
+                          isEn={isEn()}
+                          addedIds={addedIds}
+                          onNavigate={navigateAndClose}
+                          onAddToCart={handleAddCardToCart}
+                        />
+                      </Show>
+
+                      {/* Interactive Gift Card ("Regala Belleza") builder */}
+                      <Show when={msg.role === "assistant" && msg.giftProposal}>
+                        {(gift) => (
+                          <div
+                            class="ai-stagger-item w-full pl-0 sm:pl-5"
+                            style={{ "animation-delay": "70ms" }}
+                          >
+                            <AiGiftCard proposal={gift()} onNavigate={navigateAndClose} />
+                          </div>
+                        )}
+                      </Show>
+
+                      {/* Live booking slot picker & in-chat confirmation */}
+                      <Show when={msg.role === "assistant" && msg.bookingProposal}>
+                        {(proposal) => (
+                          <div class="ai-stagger-item w-full" style={{ "animation-delay": "60ms" }}>
+                            <AiBookingCard
+                              proposal={proposal()}
+                              onNavigate={navigateAndClose}
+                              onPrepareOAuthResume={(pending) =>
+                                saveAiOAuthResume(props.messages(), pending)
+                              }
+                            />
+                          </div>
+                        )}
+                      </Show>
+
+                      {/* Optional quick account button (e.g. for cancellations / managing appointments) */}
+                      <Show when={msg.role === "assistant" && msg.showAccountCta}>
+                        <div
+                          class="ai-stagger-item mt-4 pl-4 sm:pl-5"
+                          style={{ "animation-delay": "90ms" }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => navigateAndClose(getAccountBasePath(locale()))}
+                            class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#d3ff00]/45 bg-[#d3ff00]/14 px-4 py-2.5 text-xs font-semibold text-[#d3ff00] transition-all hover:border-[#d3ff00] hover:bg-[#d3ff00]/22 hover:shadow-[0_0_20px_rgba(211,255,0,0.18)]"
+                          >
+                            <span>{isEn() ? "Go to My Account" : "Ir a Mi Cuenta"}</span>
+                            <span>→</span>
+                          </button>
+                        </div>
+                      </Show>
+
+                      {/* Optional quick booking button */}
+                      <Show
+                        when={
+                          msg.role === "assistant" &&
+                          msg.showBookingCta &&
+                          !msg.bookingProposal &&
+                          !msg.cards?.some((c) => c.bookingHref)
+                        }
                       >
-                        <button
-                          type="button"
-                          onClick={() => navigateAndClose(getBookingHref(locale()))}
-                          class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-[#56ab29] to-[#469120] px-4 py-2.5 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(86,171,41,0.25)] transition-all hover:brightness-110"
+                        <div
+                          class="ai-stagger-item mt-4 pl-4 sm:pl-5"
+                          style={{ "animation-delay": "90ms" }}
                         >
-                          <span>{isEn() ? "Book an appointment" : "Pedir cita online"}</span>
-                          <span>→</span>
-                        </button>
-                      </div>
-                    </Show>
+                          <button
+                            type="button"
+                            onClick={() => navigateAndClose(getBookingHref(locale()))}
+                            class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-[#56ab29] to-[#469120] px-4 py-2.5 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(86,171,41,0.25)] transition-all hover:brightness-110"
+                          >
+                            <span>{isEn() ? "Book an appointment" : "Pedir cita online"}</span>
+                            <span>→</span>
+                          </button>
+                        </div>
+                      </Show>
 
-                    {/* Follow-up chips on latest assistant message */}
-                    <Show
-                      when={
-                        msg.role === "assistant" &&
-                        idx() === props.messages().length - 1 &&
-                        !sending() &&
-                        msg.suggestedPrompts &&
-                        msg.suggestedPrompts.length > 0
-                      }
-                    >
-                      <div class="mt-4 flex flex-wrap gap-2 pl-4 sm:pl-5">
-                        <For each={msg.suggestedPrompts}>
-                          {(prompt, promptIdx) => {
-                            const cardsBaseDelay = (msg.cards?.length ?? 0) > 0 ? 180 : 80;
-                            return (
-                              <button
-                                type="button"
-                                onClick={() => void sendMessage(prompt)}
-                                class="ai-stagger-item group inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-3.5 py-2 text-xs font-medium text-stone-100 transition-all hover:border-[#d3ff00]/55 hover:bg-white/12 hover:text-white"
-                                style={{
-                                  "animation-delay": `${cardsBaseDelay + promptIdx() * 75}ms`,
-                                }}
-                              >
-                                <span class="text-[#d3ff00]/80 transition-transform group-hover:translate-x-0.5">
-                                  ↳
-                                </span>
-                                <span>{prompt}</span>
-                              </button>
-                            );
-                          }}
-                        </For>
-                      </div>
-                    </Show>
-                  </div>
-                )}
-              </For>
+                      {/* Follow-up chips on latest assistant message */}
+                      <Show
+                        when={
+                          msg.role === "assistant" &&
+                          idx() === props.messages().length - 1 &&
+                          !sending() &&
+                          msg.suggestedPrompts &&
+                          msg.suggestedPrompts.length > 0
+                        }
+                      >
+                        <div class="mt-4 flex flex-wrap gap-2 pl-4 sm:pl-5">
+                          <For each={msg.suggestedPrompts}>
+                            {(prompt, promptIdx) => {
+                              const cardsBaseDelay = (msg.cards?.length ?? 0) > 0 ? 180 : 80;
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() => void sendMessage(prompt)}
+                                  class="ai-stagger-item group inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-3.5 py-2 text-xs font-medium text-stone-100 transition-all hover:border-[#d3ff00]/55 hover:bg-white/12 hover:text-white"
+                                  style={{
+                                    "animation-delay": `${cardsBaseDelay + promptIdx() * 75}ms`,
+                                  }}
+                                >
+                                  <span class="text-[#d3ff00]/80 transition-transform group-hover:translate-x-0.5">
+                                    ↳
+                                  </span>
+                                  <span>{prompt}</span>
+                                </button>
+                              );
+                            }}
+                          </For>
+                        </div>
+                      </Show>
+                    </div>
+                  )}
+                </For>
 
-              {/* Thinking indicator (shown only until first streamed token arrives) */}
-              <Show
-                when={
-                  sending() && !props.messages()[props.messages().length - 1]?.streaming
-                }
-              >
-                <div class="flex items-center gap-2.5 py-1">
-                  <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#d3ff00]/30 bg-[#d3ff00]/10">
-                    <AiAppleIcon class="h-4 w-4" />
-                  </span>
-                  <div class="inline-flex items-center gap-2 text-xs font-medium text-stone-300">
-                    <span class="flex gap-1">
-                      <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#d3ff00] [animation-delay:0ms]" />
-                      <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#d3ff00] [animation-delay:150ms]" />
-                      <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#d3ff00] [animation-delay:300ms]" />
+                {/* Thinking indicator (shown only until first streamed token arrives) */}
+                <Show when={sending() && !props.messages()[props.messages().length - 1]?.streaming}>
+                  <div class="flex items-center gap-2.5 py-1">
+                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#d3ff00]/30 bg-[#d3ff00]/10">
+                      <AiAppleIcon class="h-4 w-4" />
                     </span>
-                    <span>{isEn() ? "Thinking…" : "Pensando…"}</span>
+                    <div class="inline-flex items-center gap-2 text-xs font-medium text-stone-300">
+                      <span class="flex gap-1">
+                        <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#d3ff00] [animation-delay:0ms]" />
+                        <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#d3ff00] [animation-delay:150ms]" />
+                        <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#d3ff00] [animation-delay:300ms]" />
+                      </span>
+                      <span>{isEn() ? "Thinking…" : "Pensando…"}</span>
+                    </div>
                   </div>
-                </div>
-              </Show>
-            </div>
-          </Show>
+                </Show>
+              </div>
+            </Show>
+          </div>
         </div>
-      </div>
 
-      {/* Bottom Composer */}
-      <div class="shrink-0 bg-gradient-to-t from-[#0d0e0d] via-[#0d0e0d]/95 to-transparent px-2 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-4">
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void sendMessage();
-          }}
-          class="mx-auto flex max-w-3xl items-end gap-2 rounded-3xl border border-white/15 bg-[#171a17]/95 p-2 pl-4 shadow-[0_12px_36px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all focus-within:border-[#d3ff00]/55 focus-within:shadow-[0_0_0_3px_rgba(211,255,0,0.1)]"
-        >
-          <textarea
-            ref={inputRef}
-            rows={1}
-            value={input()}
-            onInput={(event) => setInput(event.currentTarget.value)}
-            onKeyDown={handleKeyDown}
-            disabled={sending()}
-            maxLength={1000}
-            placeholder={
-              isEn()
-                ? "Ask anything about In&Out Belleza…"
-                : "Pregunta lo que quieras sobre In&Out Belleza…"
-            }
-            class="max-h-32 min-h-10 flex-1 resize-none bg-transparent py-2 text-[15px] text-white placeholder-stone-400 focus:outline-none disabled:opacity-60"
-          />
-          <button
-            type="submit"
-            disabled={sending() || !input().trim()}
-            aria-label={isEn() ? "Send message" : "Enviar mensaje"}
-            class="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#d3ff00] text-[#111111] shadow-[0_0_16px_rgba(211,255,0,0.28)] transition-all hover:scale-105 hover:bg-[#e1ff4d] disabled:scale-100 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-stone-500 disabled:shadow-none"
+        {/* Bottom Composer */}
+        <div class="shrink-0 bg-gradient-to-t from-[#0d0e0d] via-[#0d0e0d]/95 to-transparent px-2 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-4">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void sendMessage();
+            }}
+            class="mx-auto flex max-w-3xl items-end gap-2 rounded-3xl border border-white/15 bg-[#171a17]/95 p-2 pl-4 shadow-[0_12px_36px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all focus-within:border-[#d3ff00]/55 focus-within:shadow-[0_0_0_3px_rgba(211,255,0,0.1)]"
           >
-            <svg
-              class="h-4 w-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.2"
-              aria-hidden="true"
+            <textarea
+              ref={inputRef}
+              rows={1}
+              value={input()}
+              onInput={(event) => setInput(event.currentTarget.value)}
+              onKeyDown={handleKeyDown}
+              disabled={sending()}
+              maxLength={1000}
+              placeholder={
+                isEn()
+                  ? "Ask anything about In&Out Belleza…"
+                  : "Pregunta lo que quieras sobre In&Out Belleza…"
+              }
+              class="max-h-32 min-h-10 flex-1 resize-none bg-transparent py-2 text-[15px] text-white placeholder-stone-400 focus:outline-none disabled:opacity-60"
+            />
+            <button
+              type="submit"
+              disabled={sending() || !input().trim()}
+              aria-label={isEn() ? "Send message" : "Enviar mensaje"}
+              class="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#d3ff00] text-[#111111] shadow-[0_0_16px_rgba(211,255,0,0.28)] transition-all hover:scale-105 hover:bg-[#e1ff4d] disabled:scale-100 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-stone-500 disabled:shadow-none"
             >
-              <path d="M5 12h14M13 5l7 7-7 7" />
-            </svg>
-          </button>
-        </form>
-        <p class="mx-auto mt-1.5 max-w-3xl text-center text-[11px] text-stone-500">
-          {isEn()
-            ? "AI Mode uses live catalog data from In&Out Belleza."
-            : "AI Mode utiliza datos reales del catálogo de In&Out Belleza."}
-        </p>
-      </div>
+              <svg
+                class="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                aria-hidden="true"
+              >
+                <path d="M5 12h14M13 5l7 7-7 7" />
+              </svg>
+            </button>
+          </form>
+          <p class="mx-auto mt-1.5 max-w-3xl text-center text-[11px] text-stone-500">
+            {isEn()
+              ? "AI Mode uses live catalog data from In&Out Belleza."
+              : "AI Mode utiliza datos reales del catálogo de In&Out Belleza."}
+          </p>
+        </div>
       </div>
     </div>
   );

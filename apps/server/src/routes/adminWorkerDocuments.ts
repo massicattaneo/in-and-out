@@ -123,9 +123,7 @@ export function matchWorkerForPageText(
       continue;
     }
 
-    const tokens = fullNameNorm
-      .split(" ")
-      .filter((t) => t.length >= 3);
+    const tokens = fullNameNorm.split(" ").filter((t) => t.length >= 3);
     if (tokens.length >= 2) {
       const matchedTokens = tokens.filter((t) => normalizedPage.includes(t));
       // Require all tokens to match (or at least 2 significant tokens if worker has 3+ names)
@@ -214,8 +212,7 @@ export function registerAdminWorkerDocumentsRoutes(
     }
 
     for (const file of files) {
-      const isPdf =
-        file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+      const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
       if (!isPdf) {
         return c.json({ error: `El archivo "${file.name}" no es un PDF válido.` }, 400);
       }

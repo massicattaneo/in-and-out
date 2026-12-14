@@ -10,10 +10,7 @@ import { runBookingReminders } from "./jobs/bookingReminders.js";
 import { updateDailyClientStats } from "./jobs/clientStats.js";
 import { createDailyMadridScheduler } from "./jobs/dailyScheduler.js";
 import { runMongoFtpBackup } from "./jobs/mongoFtpBackup.js";
-import {
-  ensureNewsletterCampaignIndexes,
-  processNewsletterQueue,
-} from "./jobs/newsletterQueue.js";
+import { ensureNewsletterCampaignIndexes, processNewsletterQueue } from "./jobs/newsletterQueue.js";
 import {
   ensureSabadellReconciliationIndexes,
   reconcileSabadellPayments,

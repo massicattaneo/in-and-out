@@ -313,14 +313,14 @@ describe("WorkerApp", () => {
     await expect.element(screen.getByRole("region", { name: "Inicio" })).toBeVisible();
     await expect.element(screen.getByRole("heading", { name: "Hola, Elena Ruiz" })).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Salir" })).toBeVisible();
-    await expect.element(screen.getByRole("navigation", { name: "Navegación principal" })).toBeVisible();
+    await expect
+      .element(screen.getByRole("navigation", { name: "Navegación principal" }))
+      .toBeVisible();
     await expect.element(screen.getByText("15")).toBeVisible();
 
     // Confirm pending worktime via bottom-sheet modal
     await screen.getByRole("button", { name: "Confirmar", exact: true }).click();
-    await expect
-      .element(screen.getByRole("dialog"))
-      .toBeVisible();
+    await expect.element(screen.getByRole("dialog")).toBeVisible();
     await screen.getByRole("button", { name: "Sí, confirmar" }).click();
 
     expect(workerClient.worktime.confirm.mutate).toHaveBeenCalledWith({

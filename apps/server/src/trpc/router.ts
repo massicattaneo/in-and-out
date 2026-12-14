@@ -746,10 +746,7 @@ export const appRouter = router({
           .step({
             name: "galleryPhotos",
             execute: ({ mongodb }) =>
-              fromMongoPromise(
-                listPublicGalleryPhotos(mongodb),
-                "Failed to load gallery photos",
-              ),
+              fromMongoPromise(listPublicGalleryPhotos(mongodb), "Failed to load gallery photos"),
           })
           .run()
           .map(({ galleryPhotos }) => galleryPhotos),

@@ -102,27 +102,22 @@ export function EmpleadosPage(props: EmpleadosPageProps) {
               />
             </Match>
 
-          <Match when={activeTab() === "vacaciones"}>
-            <HolidaysTab
-              adminClient={props.adminClient}
-              focusedWorkerIndex={focusedWorkerIndex()}
-              onClearFocusedWorker={() => setFocusedWorkerIndex(null)}
-            />
-          </Match>
+            <Match when={activeTab() === "vacaciones"}>
+              <HolidaysTab
+                adminClient={props.adminClient}
+                focusedWorkerIndex={focusedWorkerIndex()}
+                onClearFocusedWorker={() => setFocusedWorkerIndex(null)}
+              />
+            </Match>
 
-          <Match when={activeTab() === "horas"}>
-            <WorktimeTab
-              adminClient={props.adminClient}
-              apiBaseUrl={props.apiBaseUrl}
-            />
-          </Match>
+            <Match when={activeTab() === "horas"}>
+              <WorktimeTab adminClient={props.adminClient} apiBaseUrl={props.apiBaseUrl} />
+            </Match>
 
-          <Match when={activeTab() === "documentos"}>
-            <DocumentsTab
-              apiBaseUrl={props.apiBaseUrl}
-            />
-          </Match>
-        </Switch>
+            <Match when={activeTab() === "documentos"}>
+              <DocumentsTab apiBaseUrl={props.apiBaseUrl} />
+            </Match>
+          </Switch>
         </div>
       </div>
     </section>

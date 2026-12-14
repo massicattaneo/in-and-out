@@ -54,7 +54,10 @@ function toAdminCenterDetail(
 export async function listAdminCenters(db: Db): Promise<ListAdminCentersOutput> {
   const [rawCenters, rawEquipments] = await Promise.all([
     db.collection("centers").find({}).sort({ index: 1 }).toArray(),
-    db.collection("equipments").find({ deleted: { $ne: true } }).toArray(),
+    db
+      .collection("equipments")
+      .find({ deleted: { $ne: true } })
+      .toArray(),
   ]);
 
   const equipments: ReturnType<typeof equipmentDocSchema.parse>[] = [];
@@ -81,7 +84,10 @@ export function updateAdminCenter(
   return ResultAsync.fromPromise(
     Promise.all([
       db.collection("centers").findOne({ id: input.id }),
-      db.collection("equipments").find({ deleted: { $ne: true } }).toArray(),
+      db
+        .collection("equipments")
+        .find({ deleted: { $ne: true } })
+        .toArray(),
     ]),
     (error) =>
       apiError({

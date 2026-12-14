@@ -114,8 +114,7 @@ export function CierresPage(props: CierresPageProps) {
   const openCreateModal = (type: CenterClosureType) => {
     setModalType(type);
     setModalDescription(type === "bankHoliday" ? "FESTIVIDAD" : "CIERRE");
-    const defaultDate =
-      selectedYear() === initialYear ? initialToday : `${selectedYear()}-01-01`;
+    const defaultDate = selectedYear() === initialYear ? initialToday : `${selectedYear()}-01-01`;
     setModalFromDate(defaultDate);
     setModalToDate(defaultDate);
     const defaultCenters = activePhysicalCenters();
@@ -269,9 +268,7 @@ export function CierresPage(props: CierresPageProps) {
             <select
               id="cierres-type"
               value={selectedType()}
-              onChange={(e) =>
-                setSelectedType(e.currentTarget.value as "all" | CenterClosureType)
-              }
+              onChange={(e) => setSelectedType(e.currentTarget.value as "all" | CenterClosureType)}
               class="rounded-xl border border-stone-300 bg-stone-50/60 px-3 py-2 text-xs font-medium text-stone-900 focus:border-[#56ab29] focus:bg-white focus:outline-none"
             >
               <option value="all">Todos</option>
@@ -417,10 +414,7 @@ export function CierresPage(props: CierresPageProps) {
 
             <form class="space-y-4 p-5" onSubmit={(e) => void handleCreateSubmit(e)}>
               <div>
-                <label
-                  for="closure-description"
-                  class="block text-xs font-semibold text-stone-600"
-                >
+                <label for="closure-description" class="block text-xs font-semibold text-stone-600">
                   Descripción
                 </label>
                 <input

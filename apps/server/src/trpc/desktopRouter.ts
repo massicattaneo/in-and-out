@@ -726,23 +726,21 @@ export const desktopRouter = router({
           .map(({ todayBookings }) => todayBookings),
       );
     }),
-    day: desktopCenterProcedure
-      .input(desktopBookingsDayInputSchema)
-      .query(({ ctx, input }) => {
-        return unwrapOrThrowTRPC(
-          ctx.orchestrator
-            .step({
-              name: "bookingsDay",
-              execute: ({ mongodb, desktopUser }) =>
-                fromMongoPromise(
-                  fetchDesktopBookingsDay(mongodb, desktopUser, input.date),
-                  "Failed to load day bookings",
-                ),
-            })
-            .run()
-            .map(({ bookingsDay }) => bookingsDay),
-        );
-      }),
+    day: desktopCenterProcedure.input(desktopBookingsDayInputSchema).query(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "bookingsDay",
+            execute: ({ mongodb, desktopUser }) =>
+              fromMongoPromise(
+                fetchDesktopBookingsDay(mongodb, desktopUser, input.date),
+                "Failed to load day bookings",
+              ),
+          })
+          .run()
+          .map(({ bookingsDay }) => bookingsDay),
+      );
+    }),
     dayRevision: desktopCenterProcedure
       .input(desktopBookingsDayInputSchema)
       .query(({ ctx, input }) => {
@@ -760,19 +758,17 @@ export const desktopRouter = router({
             .map(({ bookingsDayRevision }) => bookingsDayRevision),
         );
       }),
-    byId: desktopCenterProcedure
-      .input(desktopBookingByIdInputSchema)
-      .query(({ ctx, input }) => {
-        return unwrapOrThrowTRPC(
-          ctx.orchestrator
-            .step({
-              name: "bookingById",
-              execute: ({ mongodb }) => fetchDesktopBookingById(mongodb, input),
-            })
-            .run()
-            .map(({ bookingById }) => bookingById),
-        );
-      }),
+    byId: desktopCenterProcedure.input(desktopBookingByIdInputSchema).query(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "bookingById",
+            execute: ({ mongodb }) => fetchDesktopBookingById(mongodb, input),
+          })
+          .run()
+          .map(({ bookingById }) => bookingById),
+      );
+    }),
     create: desktopCenterProcedure
       .input(desktopBookingCreateInputSchema)
       .mutation(({ ctx, input }) => {
@@ -966,19 +962,17 @@ export const desktopRouter = router({
             .map(({ convertOnlineGiftToBonus }) => convertOnlineGiftToBonus),
         );
       }),
-    resolveQr: desktopCenterProcedure
-      .input(desktopResolveQrInputSchema)
-      .query(({ ctx, input }) => {
-        return unwrapOrThrowTRPC(
-          ctx.orchestrator
-            .step({
-              name: "resolveQr",
-              execute: ({ mongodb }) => resolveDesktopQrCode(mongodb, input),
-            })
-            .run()
-            .map(({ resolveQr }) => resolveQr),
-        );
-      }),
+    resolveQr: desktopCenterProcedure.input(desktopResolveQrInputSchema).query(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "resolveQr",
+            execute: ({ mongodb }) => resolveDesktopQrCode(mongodb, input),
+          })
+          .run()
+          .map(({ resolveQr }) => resolveQr),
+      );
+    }),
   }),
 });
 

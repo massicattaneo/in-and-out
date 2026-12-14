@@ -145,7 +145,9 @@ function isWithinRange(date: Date, start: Date, end: Date): boolean {
  * Resolves which seasonal animation is scheduled by calendar date alone (ignoring admin toggles).
  * Priority: New Year > Christmas snow, Easter > Spring.
  */
-export function resolveScheduledSeasonalAnimation(now: Date = new Date()): SeasonalAnimationId | null {
+export function resolveScheduledSeasonalAnimation(
+  now: Date = new Date(),
+): SeasonalAnimationId | null {
   const year = now.getFullYear();
   const month = now.getMonth(); // 0 = Jan .. 11 = Dec
   const day = now.getDate();
@@ -197,7 +199,9 @@ export function resolveScheduledSeasonalAnimation(now: Date = new Date()): Seaso
  * Returns the ordered annual schedule of all 11 seasonal homepage animations
  * with formatted date windows for the given reference year (including movable holidays).
  */
-export function getSeasonalAnimationSchedule(now: Date = new Date()): SeasonalAnimationScheduleEntry[] {
+export function getSeasonalAnimationSchedule(
+  now: Date = new Date(),
+): SeasonalAnimationScheduleEntry[] {
   const year = now.getFullYear();
 
   const easterSunday = getEasterSunday(year);

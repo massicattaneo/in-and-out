@@ -10,7 +10,7 @@ Guida operativa in ordine di esecuzione per tutti gli script di sanitizzazione, 
 
 - [ ] **Backup completo MongoDB produzione** (`mongodump`, snapshot provider o `pnpm db:backup:ftp`) prima di avviare gli script.
 - [ ] **Verificare variabili d'ambiente** in produzione (`MONGODB_URI` / `APP_CONFIG` + `MONGO_PASSWORD`, `BETTER_AUTH_SECRET`, `SMTP_*`, `SABADELL_*`, `CRON_ENABLED=true`).
-- [ ] *(Opzionale — solo per test in locale)* Importare una copia fresca del DB di produzione in locale:
+- [ ] _(Opzionale — solo per test in locale)_ Importare una copia fresca del DB di produzione in locale:
   ```bash
   pnpm db:import:prod
   ```
@@ -25,7 +25,7 @@ Normalizza campi sporchi o incompatibili con gli schemi Zod della nuova app sull
   ```bash
   pnpm db:sanitize:legacy -- --dry-run
   ```
-- [ ] **Esecuzione** *(aggiungere `--allow-non-local-target` quando si punta a un DB remoto/produzione)*:
+- [ ] **Esecuzione** _(aggiungere `--allow-non-local-target` quando si punta a un DB remoto/produzione)_:
   ```bash
   pnpm db:sanitize:legacy -- --allow-non-local-target
   ```
@@ -139,4 +139,4 @@ Al primo avvio del nuovo server (`createConfiguredServer` in [bootstrap.ts](file
 
 ---
 
-> *(Aggiornare questo file ogni volta che viene aggiunto un nuovo backfill o una nuova migrazione dati prima del cutover.)*
+> _(Aggiornare questo file ogni volta che viene aggiunto un nuovo backfill o una nuova migrazione dati prima del cutover.)_

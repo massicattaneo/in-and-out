@@ -59,9 +59,7 @@ export function ClientsRetentionTab(props: ClientsRetentionTabProps) {
           <div class="text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
             Nuevas Altas
           </div>
-          <div class="mt-2 text-2xl font-bold text-stone-950">
-            +{formatInt(clients().newCount)}
-          </div>
+          <div class="mt-2 text-2xl font-bold text-stone-950">+{formatInt(clients().newCount)}</div>
           <div class="mt-1 text-xs text-stone-500">Registros nuevos en el periodo</div>
         </div>
 
@@ -119,7 +117,9 @@ export function ClientsRetentionTab(props: ClientsRetentionTabProps) {
                   >
                     {seg.label}
                   </span>
-                  <span class="text-xs font-semibold text-stone-500">{formatPct(seg.sharePct)}</span>
+                  <span class="text-xs font-semibold text-stone-500">
+                    {formatPct(seg.sharePct)}
+                  </span>
                 </div>
                 <div class="mt-2 text-xl font-bold text-stone-950">{formatInt(seg.count)}</div>
                 <div class="mt-0.5 text-[11px] text-stone-500">{SEGMENT_STYLES[seg.id].desc}</div>
@@ -152,9 +152,7 @@ export function ClientsRetentionTab(props: ClientsRetentionTabProps) {
                     <div class="flex min-w-0 items-center gap-2.5">
                       <span
                         class={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold ${
-                          idx() < 3
-                            ? "bg-[#111111] text-white"
-                            : "bg-stone-200/80 text-stone-700"
+                          idx() < 3 ? "bg-[#111111] text-white" : "bg-stone-200/80 text-stone-700"
                         }`}
                       >
                         {idx() + 1}
@@ -164,7 +162,8 @@ export function ClientsRetentionTab(props: ClientsRetentionTabProps) {
                         <div class="truncate text-[11px] text-stone-500">
                           {formatInt(c.visits)} visitas · Ticket {formatEur(c.avgTicketEur)}
                           <Show when={c.lastVisitMs > 0}>
-                            {" "}· Últ. {formatShortDateMs(c.lastVisitMs)}
+                            {" "}
+                            · Últ. {formatShortDateMs(c.lastVisitMs)}
                           </Show>
                         </div>
                       </div>

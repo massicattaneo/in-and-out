@@ -32,46 +32,46 @@ describe("holidays domain scheduling", () => {
   describe("calculateHolidayDuration", () => {
     it("counts single weekdays as 1 day", () => {
       // 2026-05-04 is Monday, 2026-05-08 is Friday
-      expect(calculateHolidayDuration({ ...span("2026-05-04", "2026-05-04"), workerIndex: 1 })).toBe(
-        1,
-      );
-      expect(calculateHolidayDuration({ ...span("2026-05-08", "2026-05-08"), workerIndex: 1 })).toBe(
-        1,
-      );
+      expect(
+        calculateHolidayDuration({ ...span("2026-05-04", "2026-05-04"), workerIndex: 1 }),
+      ).toBe(1);
+      expect(
+        calculateHolidayDuration({ ...span("2026-05-08", "2026-05-08"), workerIndex: 1 }),
+      ).toBe(1);
     });
 
     it("adds +2 weekend days when a 2..4 day span ends on Friday", () => {
       // Thu 2026-05-07 to Fri 2026-05-08 -> 2 + 2 = 4
-      expect(calculateHolidayDuration({ ...span("2026-05-07", "2026-05-08"), workerIndex: 1 })).toBe(
-        4,
-      );
+      expect(
+        calculateHolidayDuration({ ...span("2026-05-07", "2026-05-08"), workerIndex: 1 }),
+      ).toBe(4);
       // Wed 2026-05-06 to Fri 2026-05-08 -> 3 + 2 = 5
-      expect(calculateHolidayDuration({ ...span("2026-05-06", "2026-05-08"), workerIndex: 1 })).toBe(
-        5,
-      );
+      expect(
+        calculateHolidayDuration({ ...span("2026-05-06", "2026-05-08"), workerIndex: 1 }),
+      ).toBe(5);
       // Tue 2026-05-05 to Fri 2026-05-08 -> 4 + 2 = 6
-      expect(calculateHolidayDuration({ ...span("2026-05-05", "2026-05-08"), workerIndex: 1 })).toBe(
-        6,
-      );
+      expect(
+        calculateHolidayDuration({ ...span("2026-05-05", "2026-05-08"), workerIndex: 1 }),
+      ).toBe(6);
     });
 
     it("counts Mon-Thu without adding weekend", () => {
-      expect(calculateHolidayDuration({ ...span("2026-05-04", "2026-05-07"), workerIndex: 1 })).toBe(
-        4,
-      );
+      expect(
+        calculateHolidayDuration({ ...span("2026-05-04", "2026-05-07"), workerIndex: 1 }),
+      ).toBe(4);
     });
 
     it("counts a full Mon-Fri week as 7 days and does not double-count Sat/Sun", () => {
-      expect(calculateHolidayDuration({ ...span("2026-05-04", "2026-05-08"), workerIndex: 1 })).toBe(
-        7,
-      );
-      expect(calculateHolidayDuration({ ...span("2026-05-04", "2026-05-10"), workerIndex: 1 })).toBe(
-        7,
-      );
+      expect(
+        calculateHolidayDuration({ ...span("2026-05-04", "2026-05-08"), workerIndex: 1 }),
+      ).toBe(7);
+      expect(
+        calculateHolidayDuration({ ...span("2026-05-04", "2026-05-10"), workerIndex: 1 }),
+      ).toBe(7);
       // Two full weeks Mon 4 May - Fri 15 May -> 14 days
-      expect(calculateHolidayDuration({ ...span("2026-05-04", "2026-05-15"), workerIndex: 1 })).toBe(
-        14,
-      );
+      expect(
+        calculateHolidayDuration({ ...span("2026-05-04", "2026-05-15"), workerIndex: 1 }),
+      ).toBe(14);
     });
 
     it("subtracts bank holidays on the worker's center for partial weeks only", () => {

@@ -1,13 +1,6 @@
-import type {
-  AdminCalendarWorkerOption,
-  AdminSettingsCenterSummary,
-} from "@in-and-out/domain";
+import type { AdminCalendarWorkerOption, AdminSettingsCenterSummary } from "@in-and-out/domain";
 import { createMemo, createSignal, For, Show } from "solid-js";
-import {
-  formatDecimalHour,
-  WEEKDAYS,
-  type CalendarWeek,
-} from "./calendarUtils";
+import { formatDecimalHour, WEEKDAYS, type CalendarWeek } from "./calendarUtils";
 import type { ShiftEditorTarget } from "./ShiftEditorModal";
 
 export interface CalendarCoverageViewProps {
@@ -91,7 +84,9 @@ export function CalendarCoverageView(props: CalendarCoverageViewProps) {
                     <div class="text-[10px] font-semibold text-stone-400 uppercase">Empleada</div>
                     <div class="grid grid-cols-12 text-center font-mono text-[10px] text-stone-400">
                       <For each={HOUR_MARKS}>
-                        {(h) => <div class="border-l border-stone-100">{String(h).padStart(2, "0")}h</div>}
+                        {(h) => (
+                          <div class="border-l border-stone-100">{String(h).padStart(2, "0")}h</div>
+                        )}
                       </For>
                     </div>
                   </div>

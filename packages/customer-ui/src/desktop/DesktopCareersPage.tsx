@@ -190,7 +190,7 @@ export function DesktopCareersPage(props: DesktopCareersPageProps) {
       </section>
 
       {/* Main Content */}
-      <section class="mx-auto max-w-7xl px-2 sm:px-6 py-12 xl:px-8">
+      <section class="mx-auto max-w-7xl px-2 py-12 sm:px-6 xl:px-8">
         <div class="grid grid-cols-1 gap-3 sm:gap-8 lg:grid-cols-12 lg:items-start">
           {/* Left 5 cols: Studio Culture & Roles */}
           <div class="space-y-3 sm:space-y-6 lg:col-span-5">

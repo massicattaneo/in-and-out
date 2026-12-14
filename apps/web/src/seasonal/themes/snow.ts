@@ -145,9 +145,7 @@ export function createSnowTheme(initialViewport: ViewportState): SeasonalThemeRe
           ? 8 + Math.random() * 5
           : 12 + Math.random() * 6;
     const spriteIndex =
-      layer === 0
-        ? Math.floor(Math.random() * 3)
-        : Math.floor(Math.random() * sprites.length);
+      layer === 0 ? Math.floor(Math.random() * 3) : Math.floor(Math.random() * sprites.length);
 
     return {
       x: Math.random() * viewport.width,
@@ -238,7 +236,10 @@ export function createSnowTheme(initialViewport: ViewportState): SeasonalThemeRe
       // Resample existing snow bank smoothly across new width
       const maxDepth = getMaxSnowDepth(viewport);
       for (let i = 0; i < bucketCount; i++) {
-        const mapped = Math.min(oldCount - 1, Math.round((i / Math.max(1, bucketCount - 1)) * (oldCount - 1)));
+        const mapped = Math.min(
+          oldCount - 1,
+          Math.round((i / Math.max(1, bucketCount - 1)) * (oldCount - 1)),
+        );
         heights[i] = Math.min(maxDepth, oldHeights[mapped] ?? 0);
       }
 
@@ -300,7 +301,10 @@ export function createSnowTheme(initialViewport: ViewportState): SeasonalThemeRe
 
       // Pointer gust kicking snow up from the accumulated bank
       if (pointer.active && pointerSpeed > 140 && pointer.y > viewport.height - 64) {
-        const centerIdx = Math.max(0, Math.min(bucketCount - 1, Math.round(pointer.x / BUCKET_WIDTH)));
+        const centerIdx = Math.max(
+          0,
+          Math.min(bucketCount - 1, Math.round(pointer.x / BUCKET_WIDTH)),
+        );
         const bankH = heights[centerIdx] ?? 0;
         if (bankH > 3) {
           const scoop = Math.min(bankH * 0.25, 1.8);

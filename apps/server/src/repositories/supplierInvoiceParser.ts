@@ -26,7 +26,8 @@ export interface InvoiceAiFallbackConfig {
 
 export function isInvoiceAiConfigured(config?: InvoiceAiFallbackConfig): boolean {
   if (!config) return false;
-  const provider = config.provider ?? (config.ollamaBaseUrl && !config.apiKey ? "ollama" : "gemini");
+  const provider =
+    config.provider ?? (config.ollamaBaseUrl && !config.apiKey ? "ollama" : "gemini");
   if (provider === "ollama") return Boolean(config.ollamaBaseUrl);
   return Boolean(config.apiKey);
 }
@@ -120,11 +121,7 @@ function buildUtcMiddayMs(year: number, monthIndex: number, day: number): number
   if (monthIndex < 0 || monthIndex > 11) return null;
   if (day < 1 || day > 31) return null;
   const d = new Date(Date.UTC(year, monthIndex, day, 12, 0, 0));
-  if (
-    d.getUTCFullYear() !== year ||
-    d.getUTCMonth() !== monthIndex ||
-    d.getUTCDate() !== day
-  ) {
+  if (d.getUTCFullYear() !== year || d.getUTCMonth() !== monthIndex || d.getUTCDate() !== day) {
     return null;
   }
   return d.getTime();
@@ -274,7 +271,10 @@ function cleanSupplierNameFromMeta(meta?: InvoiceFallbackMeta): string | null {
   if (meta?.fromName) {
     const clean = meta.fromName
       .replace(/["'<>]/g, "")
-      .replace(/\b(facturacion|facturas|contabilidad|administracion|billing|noreply|no-reply|info)\b/gi, "")
+      .replace(
+        /\b(facturacion|facturas|contabilidad|administracion|billing|noreply|no-reply|info)\b/gi,
+        "",
+      )
       .replace(/\s+/g, " ")
       .trim();
     if (clean.length >= 2) return clean.slice(0, 120);
@@ -298,7 +298,11 @@ function extractSupplierName(text: string, meta?: InvoiceFallbackMeta): string |
   for (const line of lines.slice(0, 18)) {
     // Skip our own company name & generic headers
     if (/(?:hidime|in\s*&\s*out|in\s+and\s+out|b93140986)/i.test(line)) continue;
-    if (/^(?:factura|invoice|recibo|albar[aá]n|fecha|p[aá]gina|page|nif|cif|cliente|datos)\b/i.test(line)) {
+    if (
+      /^(?:factura|invoice|recibo|albar[aá]n|fecha|p[aá]gina|page|nif|cif|cliente|datos)\b/i.test(
+        line,
+      )
+    ) {
       continue;
     }
     if (/\b(?:S\.?L\.?U?\.?|S\.?A\.?U?\.?|S\.?C\.?|LTD\.?|GMBH|INC\.?|SAS|B\.V\.)\b/i.test(line)) {
@@ -588,8 +592,7 @@ const aiFallbackResponseSchema = z.object({
 });
 
 export type InvoiceAiFallbackResult =
-  | { ok: true; data: Partial<ParsedSupplierInvoiceData> }
-  | { ok: false; error: string };
+  { ok: true; data: Partial<ParsedSupplierInvoiceData> } | { ok: false; error: string };
 
 function parseAiStructuredJson(rawText: string, providerLabel: string): InvoiceAiFallbackResult {
   const cleanedJson = rawText
@@ -756,7 +759,8 @@ export async function runInvoiceAiFallbackDetailed(
   if (!config.enabled) {
     return { ok: false, error: "Extracción IA desactivada." };
   }
-  const provider = config.provider ?? (config.ollamaBaseUrl && !config.apiKey ? "ollama" : "gemini");
+  const provider =
+    config.provider ?? (config.ollamaBaseUrl && !config.apiKey ? "ollama" : "gemini");
   if (provider === "ollama") {
     return runOllamaInvoiceExtraction(pdfBuffer, config);
   }

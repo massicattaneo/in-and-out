@@ -33,14 +33,15 @@ export interface CleanExpiredSessionsResult {
 /** Ensures indexes on desktop session & OTP collections for fast lookup and cleanup. */
 export async function ensureSessionIndexes(db: Db): Promise<void> {
   await Promise.all([
-    db.collection(DESKTOP_SESSIONS_COLLECTION).createIndex(
-      { expiresAtMs: 1, revokedAtMs: 1 },
-      { name: "desktop_sessions_expiry_revoked", background: true },
-    ),
-    db.collection(DESKTOP_OTP_CHALLENGES_COLLECTION).createIndex(
-      { expiresAtMs: 1 },
-      { name: "desktop_otp_expires", background: true },
-    ),
+    db
+      .collection(DESKTOP_SESSIONS_COLLECTION)
+      .createIndex(
+        { expiresAtMs: 1, revokedAtMs: 1 },
+        { name: "desktop_sessions_expiry_revoked", background: true },
+      ),
+    db
+      .collection(DESKTOP_OTP_CHALLENGES_COLLECTION)
+      .createIndex({ expiresAtMs: 1 }, { name: "desktop_otp_expires", background: true }),
   ]);
 }
 
@@ -85,10 +86,7 @@ export async function cleanExpiredSessions(
       db,
       DESKTOP_SESSIONS_COLLECTION,
       {
-        $or: [
-          { expiresAtMs: { $lt: cutoffMs } },
-          { revokedAtMs: { $ne: null, $lt: cutoffMs } },
-        ],
+        $or: [{ expiresAtMs: { $lt: cutoffMs } }, { revokedAtMs: { $ne: null, $lt: cutoffMs } }],
       },
       dryRun,
     ),

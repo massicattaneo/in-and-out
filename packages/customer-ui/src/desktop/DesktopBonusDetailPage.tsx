@@ -221,7 +221,7 @@ function DesktopBonusDetailPageContent(props: DesktopBonusDetailPageProps) {
       </section>
 
       {/* Body */}
-      <section class="mx-auto max-w-7xl px-2 sm:px-6 py-12 xl:px-8">
+      <section class="mx-auto max-w-7xl px-2 py-12 sm:px-6 xl:px-8">
         <Show
           when={!isLoading()}
           fallback={
@@ -300,8 +300,7 @@ function DesktopBonusDetailPageContent(props: DesktopBonusDetailPageProps) {
                           <Show when={perSessionPrice()}>
                             {(unit) => (
                               <div class="mt-1 text-xs font-medium text-[#36671b] tabular-nums">
-                                {formatEuroPrice(unit())} /{" "}
-                                {t(COPY.bonusesPage.sessionSingle)}
+                                {formatEuroPrice(unit())} / {t(COPY.bonusesPage.sessionSingle)}
                               </div>
                             )}
                           </Show>
@@ -352,7 +351,7 @@ function DesktopBonusDetailPageContent(props: DesktopBonusDetailPageProps) {
                                       </a>
                                     )}
                                   </Show>
-                                  <span class="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-[#36671b] ring-1 ring-black/8 tabular-nums">
+                                  <span class="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-[#36671b] tabular-nums ring-1 ring-black/8">
                                     ×{item.quantity}
                                   </span>
                                 </li>

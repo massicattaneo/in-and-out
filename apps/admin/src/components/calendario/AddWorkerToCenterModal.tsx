@@ -1,11 +1,6 @@
 import type { AdminCalendarWorkerOption } from "@in-and-out/domain";
 import { createMemo, createSignal, For, Show, untrack } from "solid-js";
-import {
-  formatDecimalHour,
-  WEEKDAYS,
-  WORKING_HOURS,
-  type ShiftPreset,
-} from "./calendarUtils";
+import { formatDecimalHour, WEEKDAYS, WORKING_HOURS, type ShiftPreset } from "./calendarUtils";
 
 export interface AddWorkerToCenterModalProps {
   centerLabel: string;
@@ -78,9 +73,7 @@ export function AddWorkerToCenterModal(props: AddWorkerToCenterModalProps) {
             <h3 class="text-base font-bold text-stone-900">
               Añadir empleada a {props.centerLabel}
             </h3>
-            <p class="text-xs text-stone-500">
-              Asigna el horario en varios días a la vez.
-            </p>
+            <p class="text-xs text-stone-500">Asigna el horario en varios días a la vez.</p>
           </div>
           <button
             type="button"
@@ -210,7 +203,10 @@ export function AddWorkerToCenterModal(props: AddWorkerToCenterModalProps) {
 
         <Show when={error()}>
           {(msg) => (
-            <p role="alert" class="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+            <p
+              role="alert"
+              class="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+            >
               {msg()}
             </p>
           )}

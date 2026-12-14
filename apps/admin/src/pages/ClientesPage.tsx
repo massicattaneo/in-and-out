@@ -235,7 +235,9 @@ export function ClientesPage(props: ClientesPageProps) {
                   type="date"
                   aria-label="Desde"
                   value={fromDate()}
-                  onInput={(e) => setSearchParams({ preset: undefined, from: e.currentTarget.value })}
+                  onInput={(e) =>
+                    setSearchParams({ preset: undefined, from: e.currentTarget.value })
+                  }
                   class="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs text-stone-800"
                 />
                 <span class="text-xs text-stone-400">→</span>
@@ -250,9 +252,7 @@ export function ClientesPage(props: ClientesPageProps) {
                   ref={centerSelectRef}
                   aria-label="Filtrar por centro"
                   value={centerId()}
-                  onChange={(e) =>
-                    setSearchParams({ center: e.currentTarget.value || undefined })
-                  }
+                  onChange={(e) => setSearchParams({ center: e.currentTarget.value || undefined })}
                   class="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs text-stone-800"
                 >
                   <option value="" selected={centerId() === ""}>
@@ -286,9 +286,7 @@ export function ClientesPage(props: ClientesPageProps) {
               </div>
             }
           >
-            <Show when={overview()}>
-              {(data) => <ClientsRetentionTab data={data()} />}
-            </Show>
+            <Show when={overview()}>{(data) => <ClientsRetentionTab data={data()} />}</Show>
           </Show>
         </Show>
 

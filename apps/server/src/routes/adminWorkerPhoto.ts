@@ -67,17 +67,11 @@ export function registerAdminWorkerPhotoRoute(
 
     const ext = ALLOWED_MIME_TO_EXT[fileEntry.type];
     if (!ext) {
-      return c.json(
-        { error: "Formato no soportado. Usa JPEG, PNG o WebP." },
-        400,
-      );
+      return c.json({ error: "Formato no soportado. Usa JPEG, PNG o WebP." }, 400);
     }
 
     if (fileEntry.size <= 0 || fileEntry.size > MAX_PHOTO_BYTES) {
-      return c.json(
-        { error: "La imagen debe pesar entre 1 byte y 5 MB." },
-        400,
-      );
+      return c.json({ error: "La imagen debe pesar entre 1 byte y 5 MB." }, 400);
     }
 
     try {

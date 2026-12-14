@@ -9,9 +9,9 @@
 
 The monorepo uses a three-tier automated testing strategy combining **Vitest** (via root `test.projects`) and **Playwright**:
 
-| Layer                             | Runner                                                                          | Scope                                                                                                         | Environment                           |
-| --------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| **1. Unit & Backend Integration** | **Vitest**                                                                      | `packages/domain`, `packages/api-client`, `apps/server` (Hono, tRPC, Better Auth, MongoDB `3.6.23`)           | Node.js `24`/`26`                     |
+| Layer                             | Runner                                                                          | Scope                                                                                                        | Environment                           |
+| --------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| **1. Unit & Backend Integration** | **Vitest**                                                                      | `packages/domain`, `packages/api-client`, `apps/server` (Hono, tRPC, Better Auth, MongoDB `3.6.23`)          | Node.js `24`/`26`                     |
 | **2. Component Tests**            | **Vitest Browser Mode** (`@vitest/browser-playwright` + `vitest-browser-solid`) | `packages/ui`, `packages/customer-ui`, SolidJS views across `apps/web`, `apps/mobile`, `apps/center`         | Headless Chromium (real browser DOM)  |
 | **3. End-to-End (E2E)**           | **Playwright** (`@playwright/test`)                                             | Full-stack `apps/web` SSR + `apps/server`, plus Vite web-build UI journeys for `apps/mobile` & `apps/center` | Chromium (Desktop + Mobile viewports) |
 

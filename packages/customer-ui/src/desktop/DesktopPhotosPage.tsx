@@ -76,7 +76,9 @@ export function DesktopPhotosPage() {
 
   const firstPhotoDesktop = () => {
     const first = allPhotos()[0];
-    return first ? resolveGalleryUrl(first.urlDesktop, apiBaseUrl()) : "/assets/images/hero-beauty.jpg";
+    return first
+      ? resolveGalleryUrl(first.urlDesktop, apiBaseUrl())
+      : "/assets/images/hero-beauty.jpg";
   };
 
   return (
@@ -166,7 +168,7 @@ export function DesktopPhotosPage() {
       </section>
 
       {/* Responsive Masonry gallery */}
-      <section class="mx-auto max-w-7xl px-2 sm:px-6 py-12 xl:px-8">
+      <section class="mx-auto max-w-7xl px-2 py-12 sm:px-6 xl:px-8">
         <Suspense
           fallback={
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -203,7 +205,7 @@ export function DesktopPhotosPage() {
                     type="button"
                     onClick={() => setLightboxIndex(index())}
                     aria-label={`${t(COPY.gallery.openPhotoAria)}: ${t(photo.title)}`}
-                    class="group relative block w-full break-inside-avoid cursor-pointer overflow-hidden rounded-3xl border border-black/8 bg-white text-left shadow-2xs transition-shadow hover:shadow-lg"
+                    class="group relative block w-full cursor-pointer break-inside-avoid overflow-hidden rounded-3xl border border-black/8 bg-white text-left shadow-2xs transition-shadow hover:shadow-lg"
                   >
                     <img
                       src={resolveGalleryUrl(photo.urlTablet, apiBaseUrl())}

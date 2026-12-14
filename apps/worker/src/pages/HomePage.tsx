@@ -354,9 +354,14 @@ export function HomePage(props: HomePageProps) {
                     <span aria-hidden="true">⏳</span>
                     <span>
                       Tienes{" "}
-                      <strong>{formatDaysValue(home().holidaySummary.expiringSoonDays)} días</strong>{" "}
+                      <strong>
+                        {formatDaysValue(home().holidaySummary.expiringSoonDays)} días
+                      </strong>{" "}
                       que caducan el{" "}
-                      <strong>{formatSpanishShortDate(home().holidaySummary.nextExpiryDate!)}</strong>.
+                      <strong>
+                        {formatSpanishShortDate(home().holidaySummary.nextExpiryDate!)}
+                      </strong>
+                      .
                     </span>
                   </div>
                 </Show>

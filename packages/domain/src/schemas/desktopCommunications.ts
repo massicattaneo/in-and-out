@@ -47,9 +47,7 @@ export const desktopClientCommunicationItemSchema = z.object({
   billNumber: z.string().nullable(),
   url: z.string().nullable(),
 });
-export type DesktopClientCommunicationItem = z.infer<
-  typeof desktopClientCommunicationItemSchema
->;
+export type DesktopClientCommunicationItem = z.infer<typeof desktopClientCommunicationItemSchema>;
 
 export const desktopClientCommunicationsInputSchema = z.object({
   clientId: z.string().trim().min(1),

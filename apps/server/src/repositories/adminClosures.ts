@@ -18,10 +18,7 @@ import {
 } from "@in-and-out/domain";
 import { ObjectId, type Db, type Filter } from "mongodb";
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
-import {
-  buildWorkerHolidayStatusEmailMessage,
-  type AuthMailer,
-} from "../auth/mailer.js";
+import { buildWorkerHolidayStatusEmailMessage, type AuthMailer } from "../auth/mailer.js";
 
 const CENTER_CLOSURE_TYPES = new Set(["bankHoliday", "closure"]);
 const WORKER_CLOSURE_TYPES = new Set(["holiday", "exception"]);
@@ -50,9 +47,11 @@ function toClosureItem(
     description: raw.description,
     status: raw.status ?? null,
     centerIndex,
-    centerLabel: centerIndex !== null ? (centerMap.get(centerIndex) ?? `Centro #${centerIndex}`) : null,
+    centerLabel:
+      centerIndex !== null ? (centerMap.get(centerIndex) ?? `Centro #${centerIndex}`) : null,
     workerIndex,
-    workerLabel: workerIndex !== null ? (workerMap.get(workerIndex) ?? `Empleado #${workerIndex}`) : null,
+    workerLabel:
+      workerIndex !== null ? (workerMap.get(workerIndex) ?? `Empleado #${workerIndex}`) : null,
     from: raw.from,
     to: raw.to,
     fromDate,

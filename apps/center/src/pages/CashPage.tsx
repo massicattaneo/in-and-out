@@ -105,9 +105,7 @@ export function CashPage(props: CashPageProps) {
         setCatalogItems(
           res.items.filter(
             (item) =>
-              item.type === "treatments" ||
-              item.type === "products" ||
-              item.type === "bonusCards",
+              item.type === "treatments" || item.type === "products" || item.type === "bonusCards",
           ),
         );
         setCatalogLoaded(true);

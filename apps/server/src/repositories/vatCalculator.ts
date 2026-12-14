@@ -303,7 +303,9 @@ export function computeBbvaEntryTax(
   if (customVatEur !== null) {
     const profile = persisted.manualVatProfile ?? "standard_21";
     const base =
-      customBaseEur !== null ? customBaseEur : roundCurrency(Math.max(0, grossOutflow - customVatEur));
+      customBaseEur !== null
+        ? customBaseEur
+        : roundCurrency(Math.max(0, grossOutflow - customVatEur));
     return {
       reconciled,
       vatProfile: profile,

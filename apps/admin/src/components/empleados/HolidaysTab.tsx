@@ -61,9 +61,9 @@ export function HolidaysTab(props: HolidaysTabProps) {
   // Filters for absences registry
   const [filterWorkerIndex, setFilterWorkerIndex] = createSignal<string>("all");
   const [filterType, setFilterType] = createSignal<"all" | "holiday" | "exception">("all");
-  const [filterStatus, setFilterStatus] = createSignal<
-    "all" | "accepted" | "pending" | "rejected"
-  >("all");
+  const [filterStatus, setFilterStatus] = createSignal<"all" | "accepted" | "pending" | "rejected">(
+    "all",
+  );
   const [searchQuery, setSearchQuery] = createSignal("");
 
   // Feedback
@@ -155,7 +155,8 @@ export function HolidaysTab(props: HolidaysTabProps) {
       if (tFilter !== "all" && item.type !== tFilter) return false;
       if (sFilter !== "all" && item.status !== sFilter) return false;
       if (q) {
-        const hay = `${item.workerLabel ?? ""} ${item.description} ${item.fromDate} ${item.toDate}`.toLowerCase();
+        const hay =
+          `${item.workerLabel ?? ""} ${item.description} ${item.fromDate} ${item.toDate}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -512,9 +513,7 @@ export function HolidaysTab(props: HolidaysTabProps) {
       <Show when={summaryData()?.hasLegacyImportCandidates}>
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50/90 px-4 py-3">
           <div>
-            <p class="text-xs font-semibold text-sky-950">
-              No hay cuotas configuradas en {year()}
-            </p>
+            <p class="text-xs font-semibold text-sky-950">No hay cuotas configuradas en {year()}</p>
             <p class="mt-0.5 text-[11px] text-sky-800">
               Se detectaron cuotas legacy en el perfil de los empleados. Puedes importarlas una sola
               vez al libro de vacaciones.
@@ -535,7 +534,7 @@ export function HolidaysTab(props: HolidaysTabProps) {
       <Show when={pendingRequests().length > 0}>
         <div class="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 shadow-xs">
           <div class="flex items-center justify-between">
-            <h2 class="text-xs font-semibold uppercase tracking-wide text-amber-900">
+            <h2 class="text-xs font-semibold tracking-wide text-amber-900 uppercase">
               Pendientes de aprobar ({pendingRequests().length})
             </h2>
           </div>
@@ -584,9 +583,7 @@ export function HolidaysTab(props: HolidaysTabProps) {
       {/* Worker Holiday Balance Summary Table */}
       <div class="rounded-2xl border border-stone-200/90 bg-white shadow-xs">
         <div class="border-b border-stone-100 px-5 py-3.5">
-          <h2 class="text-sm font-semibold text-stone-900">
-            Resumen de vacaciones · {year()}
-          </h2>
+          <h2 class="text-sm font-semibold text-stone-900">Resumen de vacaciones · {year()}</h2>
           <p class="mt-0.5 text-xs text-stone-500">
             Saldo calculado desde el libro de movimientos (FEFO por caducidad).
           </p>
@@ -601,7 +598,7 @@ export function HolidaysTab(props: HolidaysTabProps) {
           >
             <table class="w-full text-left text-xs">
               <thead>
-                <tr class="border-b border-stone-100 bg-stone-50/70 text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+                <tr class="border-b border-stone-100 bg-stone-50/70 text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
                   <th class="px-4 py-2.5">Empleado</th>
                   <th class="px-3 py-2.5 text-right">Asignados</th>
                   <th class="px-3 py-2.5 text-right">Usados</th>
@@ -758,7 +755,7 @@ export function HolidaysTab(props: HolidaysTabProps) {
           >
             <table class="w-full text-left text-xs">
               <thead>
-                <tr class="border-b border-stone-100 bg-stone-50/70 text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+                <tr class="border-b border-stone-100 bg-stone-50/70 text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
                   <th class="px-4 py-2.5">Empleado</th>
                   <th class="px-3 py-2.5">Tipo</th>
                   <th class="px-3 py-2.5">Descripción</th>
@@ -920,7 +917,9 @@ export function HolidaysTab(props: HolidaysTabProps) {
                                     entry.days >= 0 ? "text-emerald-700" : "text-rose-700"
                                   }`}
                                 >
-                                  {entry.days > 0 ? `+${formatDays(entry.days)}` : formatDays(entry.days)}{" "}
+                                  {entry.days > 0
+                                    ? `+${formatDays(entry.days)}`
+                                    : formatDays(entry.days)}{" "}
                                   días
                                 </span>
                                 <span class="rounded-full bg-stone-200/70 px-2 py-0.5 text-[11px] font-medium text-stone-700">
@@ -938,7 +937,9 @@ export function HolidaysTab(props: HolidaysTabProps) {
                               <div class="flex flex-wrap gap-3 text-[11px] text-stone-500">
                                 <span>
                                   Caducidad:{" "}
-                                  {entry.expiresAt ? formatIsoToEs(entry.expiresAt) : "Sin caducidad"}
+                                  {entry.expiresAt
+                                    ? formatIsoToEs(entry.expiresAt)
+                                    : "Sin caducidad"}
                                 </span>
                                 <Show when={entry.days > 0}>
                                   <span>Consumidos: {formatDays(entry.consumedDays)}</span>
@@ -955,9 +956,7 @@ export function HolidaysTab(props: HolidaysTabProps) {
                             <div class="flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() =>
-                                  openEditAllocationModal(worker().workerIndex, entry)
-                                }
+                                onClick={() => openEditAllocationModal(worker().workerIndex, entry)}
                                 class="cursor-pointer rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
                               >
                                 Editar
@@ -1152,9 +1151,7 @@ export function HolidaysTab(props: HolidaysTabProps) {
             onSubmit={handleInitializeYear}
             class="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-5 shadow-xl"
           >
-            <h3 class="text-base font-semibold text-stone-900">
-              Inicializar año {year()}
-            </h3>
+            <h3 class="text-base font-semibold text-stone-900">Inicializar año {year()}</h3>
             <p class="mt-1 text-xs text-stone-500">
               Copia las cuotas anuales del año origen para los empleados activos que aún no tengan
               movimientos en {year()}.
@@ -1292,9 +1289,7 @@ export function HolidaysTab(props: HolidaysTabProps) {
                     aria-label="Descripción"
                     value={absenceDescription()}
                     onInput={(e) => setAbsenceDescription(e.currentTarget.value)}
-                    placeholder={
-                      type() === "holiday" ? "Ej. Vacaciones verano" : "Ej. Baja médica"
-                    }
+                    placeholder={type() === "holiday" ? "Ej. Vacaciones verano" : "Ej. Baja médica"}
                     class="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-xs text-stone-900"
                   />
                 </label>

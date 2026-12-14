@@ -165,9 +165,7 @@ export function FinanceBbvaPage(props: FinanceBbvaPageProps) {
             setSearchParams({ cat: cat === "all" ? undefined : cat }, { replace: true })
           }
           onEntryUpdated={(updated) => {
-            setBbvaEntries((prev) =>
-              prev.map((item) => (item.id === updated.id ? updated : item)),
-            );
+            setBbvaEntries((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
             setRefreshNonce((n) => n + 1);
           }}
           onReclassified={() => setRefreshNonce((n) => n + 1)}

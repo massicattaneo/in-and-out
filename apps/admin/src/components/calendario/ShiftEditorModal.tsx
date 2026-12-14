@@ -1,10 +1,5 @@
 import { createSignal, For, Show, untrack } from "solid-js";
-import {
-  formatDecimalHour,
-  WEEKDAYS,
-  WORKING_HOURS,
-  type ShiftPreset,
-} from "./calendarUtils";
+import { formatDecimalHour, WEEKDAYS, WORKING_HOURS, type ShiftPreset } from "./calendarUtils";
 
 export interface ShiftEditorTarget {
   centerIndex: number;
@@ -162,7 +157,10 @@ export function ShiftEditorModal(props: ShiftEditorModalProps) {
 
         <Show when={error()}>
           {(msg) => (
-            <p role="alert" class="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+            <p
+              role="alert"
+              class="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+            >
               {msg()}
             </p>
           )}

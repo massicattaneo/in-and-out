@@ -128,9 +128,7 @@ describe("DesktopPriceListPage", () => {
 
     // Footer links to /es/tarifa-de-precios
     await expect
-      .element(
-        screen.getByRole("contentinfo").getByRole("link", { name: /^Tarifa de precios$/i }),
-      )
+      .element(screen.getByRole("contentinfo").getByRole("link", { name: /^Tarifa de precios$/i }))
       .toHaveAttribute("href", "/es/tarifa-de-precios");
 
     // Opening header search shows both Galería de fotos and Tarifa de precios pills

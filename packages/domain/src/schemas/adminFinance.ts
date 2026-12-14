@@ -66,7 +66,9 @@ export const BBVA_EXPENSE_CATEGORY_SOURCES = ["manual", "rule", "default"] as co
 export const bbvaExpenseCategorySourceSchema = z.enum(BBVA_EXPENSE_CATEGORY_SOURCES);
 export type BbvaExpenseCategorySource = z.infer<typeof bbvaExpenseCategorySourceSchema>;
 
-export const quarterKeySchema = z.string().regex(/^\d{4}-Q[1-4]$/, "Invalid quarter key (YYYY-Q1..Q4)");
+export const quarterKeySchema = z
+  .string()
+  .regex(/^\d{4}-Q[1-4]$/, "Invalid quarter key (YYYY-Q1..Q4)");
 export type QuarterKey = z.infer<typeof quarterKeySchema>;
 
 export const adminFinancePeriodInputSchema = z
@@ -383,12 +385,8 @@ export const SUPPLIER_INVOICE_EXTRACTION_STATUSES = [
   "partial",
   "needs_manual_data",
 ] as const;
-export const supplierInvoiceExtractionStatusSchema = z.enum(
-  SUPPLIER_INVOICE_EXTRACTION_STATUSES,
-);
-export type SupplierInvoiceExtractionStatus = z.infer<
-  typeof supplierInvoiceExtractionStatusSchema
->;
+export const supplierInvoiceExtractionStatusSchema = z.enum(SUPPLIER_INVOICE_EXTRACTION_STATUSES);
+export type SupplierInvoiceExtractionStatus = z.infer<typeof supplierInvoiceExtractionStatusSchema>;
 
 export const supplierInvoiceSuggestedBbvaSchema = z.object({
   bbvaId: z.string().min(1),
@@ -534,9 +532,7 @@ export const adminUpdateSupplierInvoiceInputSchema = z.object({
   linkedBbvaId: z.string().min(1).nullable().optional(),
   notes: z.string().trim().max(500).nullable().optional(),
 });
-export type AdminUpdateSupplierInvoiceInput = z.infer<
-  typeof adminUpdateSupplierInvoiceInputSchema
->;
+export type AdminUpdateSupplierInvoiceInput = z.infer<typeof adminUpdateSupplierInvoiceInputSchema>;
 
 export const adminExtractSupplierInvoiceAiInputSchema = z.object({
   id: z.string().min(1),
@@ -557,6 +553,3 @@ export const adminGestoriaExportInputSchema = z
     message: "fromMs must be less than or equal to toMs",
   });
 export type AdminGestoriaExportInput = z.infer<typeof adminGestoriaExportInputSchema>;
-
-
-

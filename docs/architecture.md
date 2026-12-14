@@ -44,13 +44,13 @@ This repository is a ground-up rewrite of the existing `in-and-out-belleza` syst
 
 The monorepo hosts four primary applications:
 
-| App         | Path (Proposed) | Target Users                 | Tech Stack                                  | Notes                                                                                   |
-| ----------- | --------------- | ---------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------- |
-| **Server**  | `apps/server`   | All client apps              | Node.js, TypeScript, Hono.js, tRPC, MongoDB | Central API and business services for web, mobile, and desktop.                         |
-| **Web**     | `apps/web`      | Customers                    | SolidJS (SSR), Vite, Tailwind CSS           | Customer-facing web application with server-side rendering.                             |
-| **Mobile**  | `apps/mobile`   | Customers & Workers          | Tauri Mobile, SolidJS, Vite, Tailwind CSS   | Single native mobile app serving role-based views for both customers and staff/workers. |
-| **Center**  | `apps/center`  | Beauty Center Staff / Admins | Client-only Vite SPA, SolidJS, Tailwind CSS | Browser app (served at `/center/*` by the unified server) for managing the **3 beauty centers**.                              |
-| **Worker**  | `apps/worker`  | Beauty Center Workers        | Client-only Vite SPA, SolidJS, Tailwind CSS | Browser app (served at `/worker/*` by the unified server) for individual workers (OTP login restricted to worker accounts). |
+| App        | Path (Proposed) | Target Users                 | Tech Stack                                  | Notes                                                                                                                       |
+| ---------- | --------------- | ---------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **Server** | `apps/server`   | All client apps              | Node.js, TypeScript, Hono.js, tRPC, MongoDB | Central API and business services for web, mobile, and desktop.                                                             |
+| **Web**    | `apps/web`      | Customers                    | SolidJS (SSR), Vite, Tailwind CSS           | Customer-facing web application with server-side rendering.                                                                 |
+| **Mobile** | `apps/mobile`   | Customers & Workers          | Tauri Mobile, SolidJS, Vite, Tailwind CSS   | Single native mobile app serving role-based views for both customers and staff/workers.                                     |
+| **Center** | `apps/center`   | Beauty Center Staff / Admins | Client-only Vite SPA, SolidJS, Tailwind CSS | Browser app (served at `/center/*` by the unified server) for managing the **3 beauty centers**.                            |
+| **Worker** | `apps/worker`   | Beauty Center Workers        | Client-only Vite SPA, SolidJS, Tailwind CSS | Browser app (served at `/worker/*` by the unified server) for individual workers (OTP login restricted to worker accounts). |
 
 ### Key Application Characteristics
 

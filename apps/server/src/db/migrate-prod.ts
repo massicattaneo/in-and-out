@@ -121,7 +121,9 @@ function parseHolidayYearsArg(raw: string): number[] {
   const years = splitCsvArg(raw).map((item) => {
     const parsed = Number(item);
     if (!Number.isInteger(parsed) || parsed < 2000 || parsed > 2100) {
-      throw new Error(`Invalid year "${item}" in --holiday-years. Expected YYYY between 2000-2100.`);
+      throw new Error(
+        `Invalid year "${item}" in --holiday-years. Expected YYYY between 2000-2100.`,
+      );
     }
     return parsed;
   });
@@ -244,7 +246,9 @@ export function assertSafeMigrationConfig(params: {
   }
 
   if (needsLocal && needsProd && prodUri && localUri && prodUri === localUri) {
-    throw new Error("Refusing to run migration when production and local MongoDB URIs are identical.");
+    throw new Error(
+      "Refusing to run migration when production and local MongoDB URIs are identical.",
+    );
   }
 
   if (options.steps.includes("push") && !options.dryRun && !options.confirmPushToProd) {
@@ -365,7 +369,10 @@ export async function runPullStep(params: {
         .map((c) => c.name)
         .filter((name) => !name.startsWith("system.") && !sourceSet.has(name));
       for (const extraName of extraLocal) {
-        await local.db.collection(extraName).drop().catch(() => {});
+        await local.db
+          .collection(extraName)
+          .drop()
+          .catch(() => {});
         console.info(`[2/4 pull] Dropped stale local collection: ${extraName}`);
       }
     }
@@ -395,7 +402,10 @@ export async function runPullStep(params: {
   }
 }
 
-async function backfillGalleryPhotosInDb(db: Db, dryRun: boolean): Promise<{
+async function backfillGalleryPhotosInDb(
+  db: Db,
+  dryRun: boolean,
+): Promise<{
   inserted: number;
   existing: number;
 }> {
@@ -469,7 +479,9 @@ export async function runLocalMigrateStep(params: {
   const years = params.holidayYears ?? [getAdminMadridParts(Date.now()).year];
   console.info(`[3/4 migrate] 3.2 Migrating worker holidays for year(s): ${years.join(", ")}...`);
   if (params.dryRun) {
-    console.info("[3/4 migrate] DRY RUN: skipping worker holidays write (importLegacyWorkerHolidays).");
+    console.info(
+      "[3/4 migrate] DRY RUN: skipping worker holidays write (importLegacyWorkerHolidays).",
+    );
   } else {
     const local = await connectMongo(params.localUri, targetDbName);
     try {

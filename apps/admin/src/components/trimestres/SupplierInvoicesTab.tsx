@@ -24,12 +24,7 @@ export interface SupplierInvoicesTabProps {
 }
 
 type InvoiceFilterTab =
-  | "all"
-  | "pending_review"
-  | "confirmed"
-  | "unlinked"
-  | "missing_attachment"
-  | "discarded";
+  "all" | "pending_review" | "confirmed" | "unlinked" | "missing_attachment" | "discarded";
 
 const VAT_PROFILE_LABELS: Record<BbvaVatProfile, string> = {
   standard_21: "IVA 21%",
@@ -502,9 +497,7 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
       setLocalNonce((n) => n + 1);
       props.onInvoicesChanged();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "No se pudieron extraer los datos con IA.",
-      );
+      setError(err instanceof Error ? err.message : "No se pudieron extraer los datos con IA.");
     } finally {
       setExtractingAiId(null);
     }
@@ -553,8 +546,7 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
         succeeded += 1;
       } catch (err) {
         failed += 1;
-        lastError =
-          err instanceof Error ? err.message : "Error al extraer factura con IA.";
+        lastError = err instanceof Error ? err.message : "Error al extraer factura con IA.";
       }
     }
 
@@ -925,7 +917,8 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
                 <div class="flex items-center justify-between gap-2">
                   <div class="min-w-0">
                     <p class="truncate text-xs font-bold text-stone-900">
-                      Revisión: {inv().supplierName || inv().fromName || inv().fileName || "Factura"}
+                      Revisión:{" "}
+                      {inv().supplierName || inv().fromName || inv().fileName || "Factura"}
                     </p>
                     <p class="truncate text-[11px] text-stone-500">
                       {inv().fromEmail || "Subida manual"} · {inv().subject}
@@ -1048,7 +1041,9 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
                       class="w-full rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs"
                     >
                       <For each={BBVA_VAT_PROFILES}>
-                        {(profile) => <option value={profile}>{VAT_PROFILE_LABELS[profile]}</option>}
+                        {(profile) => (
+                          <option value={profile}>{VAT_PROFILE_LABELS[profile]}</option>
+                        )}
                       </For>
                     </select>
                   </label>
@@ -1117,8 +1112,8 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
                     when={formVatLines().length > 0}
                     fallback={
                       <p class="mt-1 text-[10px] text-stone-400">
-                        Usa "+ Añadir tipo IVA" si la factura combina distintos tipos (ej. 21% +
-                        10% + 0%).
+                        Usa "+ Añadir tipo IVA" si la factura combina distintos tipos (ej. 21% + 10%
+                        + 0%).
                       </p>
                     }
                   >
@@ -1150,11 +1145,7 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
                               placeholder="Base €"
                               value={line.baseEur}
                               onInput={(e) =>
-                                handleUpdateVatLine(
-                                  idx(),
-                                  { baseEur: e.currentTarget.value },
-                                  true,
-                                )
+                                handleUpdateVatLine(idx(), { baseEur: e.currentTarget.value }, true)
                               }
                               class="col-span-4 rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px]"
                             />
@@ -1165,11 +1156,7 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
                               placeholder="IVA €"
                               value={line.vatEur}
                               onInput={(e) =>
-                                handleUpdateVatLine(
-                                  idx(),
-                                  { vatEur: e.currentTarget.value },
-                                  false,
-                                )
+                                handleUpdateVatLine(idx(), { vatEur: e.currentTarget.value }, false)
                               }
                               class="col-span-4 rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px]"
                             />
@@ -1233,8 +1220,8 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
                                   {match.description}
                                 </p>
                                 <p class="text-[10px] text-stone-500">
-                                  {formatDateEs(match.date)} · {formatEur(Math.abs(match.amount))}{" "}
-                                  · {match.reason}
+                                  {formatDateEs(match.date)} · {formatEur(Math.abs(match.amount))} ·{" "}
+                                  {match.reason}
                                 </p>
                               </div>
                               <button
@@ -1276,9 +1263,7 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
                     <Show when={inv().fileId}>
                       <button
                         type="button"
-                        disabled={
-                          Boolean(extractingAiId()) || syncStatus()?.aiAvailable === false
-                        }
+                        disabled={Boolean(extractingAiId()) || syncStatus()?.aiAvailable === false}
                         title={
                           syncStatus()?.aiAvailable === false
                             ? "Configura GEMINI_API_KEY en el servidor para activar la lectura con IA"

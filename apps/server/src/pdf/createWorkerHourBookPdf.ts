@@ -244,11 +244,7 @@ export async function createWorkerHourBookPdf(data: AdminHourBookOutput): Promis
           if (entry.status === "worked") workedMonthHours += entry.hours;
           if (entry.status === "pending") pendingCount += 1;
 
-          const rowBg = entry.overtime
-            ? "#fef3c7"
-            : i % 2 === 1
-              ? "#fafaf8"
-              : PDF_COLORS.white;
+          const rowBg = entry.overtime ? "#fef3c7" : i % 2 === 1 ? "#fafaf8" : PDF_COLORS.white;
 
           doc.save();
           doc.rect(LEFT, y, CONTENT_W, ROW_H).fill(rowBg);
@@ -261,7 +257,11 @@ export async function createWorkerHourBookPdf(data: AdminHourBookOutput): Promis
 
           doc.font(fonts.regular).fontSize(8).fillColor(PDF_COLORS.ink);
           doc.text(formatIsoToEs(entry.date), COL.date, y + 5, { width: 64, lineBreak: false });
-          doc.text(entry.centerLabel ?? "—", COL.center, y + 5, { width: 98, ellipsis: true, lineBreak: false });
+          doc.text(entry.centerLabel ?? "—", COL.center, y + 5, {
+            width: 98,
+            ellipsis: true,
+            lineBreak: false,
+          });
           doc.text(entry.fromLabel ?? "—", COL.from, y + 5, { width: 44, lineBreak: false });
           doc.text(entry.toLabel ?? "—", COL.to, y + 5, { width: 44, lineBreak: false });
           doc
@@ -276,9 +276,11 @@ export async function createWorkerHourBookPdf(data: AdminHourBookOutput): Promis
           const noteText = entry.overtime
             ? `${entry.note ? `${entry.note} · ` : ""}> 8h`
             : (entry.note ?? "");
-          doc
-            .fillColor(PDF_COLORS.muted)
-            .text(noteText, COL.note, y + 5, { width: CONTENT_W - (COL.note - LEFT) - 6, ellipsis: true, lineBreak: false });
+          doc.fillColor(PDF_COLORS.muted).text(noteText, COL.note, y + 5, {
+            width: CONTENT_W - (COL.note - LEFT) - 6,
+            ellipsis: true,
+            lineBreak: false,
+          });
           doc.restore();
 
           y += ROW_H;
@@ -294,9 +296,7 @@ export async function createWorkerHourBookPdf(data: AdminHourBookOutput): Promis
 
       y += 12;
       doc.save();
-      doc
-        .roundedRect(LEFT, y, CONTENT_W, 28, 6)
-        .fillAndStroke("#f5f9f2", PDF_COLORS.brandSoft);
+      doc.roundedRect(LEFT, y, CONTENT_W, 28, 6).fillAndStroke("#f5f9f2", PDF_COLORS.brandSoft);
       doc
         .font(fonts.bold)
         .fontSize(9.5)

@@ -108,9 +108,7 @@ export function DocumentsTab(props: DocumentsTabProps) {
       });
 
       const body = (await res.json().catch(() => null)) as
-        | PreviewResponse
-        | { error?: string }
-        | null;
+        PreviewResponse | { error?: string } | null;
 
       if (!res.ok || !body || !("matches" in body)) {
         throw new Error(
@@ -227,9 +225,7 @@ export function DocumentsTab(props: DocumentsTabProps) {
 
       const body = (await res.json().catch(() => null)) as SendResult | { error?: string } | null;
       if (!res.ok || !body || !("sent" in body)) {
-        throw new Error(
-          (body && "error" in body && body.error) || "Error al enviar los correos.",
-        );
+        throw new Error((body && "error" in body && body.error) || "Error al enviar los correos.");
       }
 
       setSendResult(body);
@@ -324,7 +320,7 @@ export function DocumentsTab(props: DocumentsTabProps) {
 
           <Show when={files().length > 0}>
             <div class="space-y-1.5">
-              <div class="text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+              <div class="text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
                 Archivos cargados ({files().length})
               </div>
               <div class="divide-y divide-stone-100 rounded-xl border border-stone-200 bg-stone-50/40">
@@ -382,7 +378,7 @@ export function DocumentsTab(props: DocumentsTabProps) {
             role="status"
             class="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 shadow-xs"
           >
-            <h3 class="text-xs font-bold uppercase tracking-wide text-emerald-900">
+            <h3 class="text-xs font-bold tracking-wide text-emerald-900 uppercase">
               Resultado del envío
             </h3>
             <p class="mt-1 text-xs text-emerald-800">
@@ -422,7 +418,7 @@ export function DocumentsTab(props: DocumentsTabProps) {
             {/* Unmatched pages warning + manual assignment */}
             <Show when={data().unmatchedPages.length > 0}>
               <div class="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 shadow-xs">
-                <h3 class="text-xs font-bold uppercase tracking-wide text-amber-900">
+                <h3 class="text-xs font-bold tracking-wide text-amber-900 uppercase">
                   Páginas sin emparejar ({data().unmatchedPages.length})
                 </h3>
                 <p class="mt-0.5 text-[11px] text-amber-800">
@@ -509,7 +505,7 @@ export function DocumentsTab(props: DocumentsTabProps) {
                 >
                   <table class="w-full text-left text-xs">
                     <thead>
-                      <tr class="border-b border-stone-100 bg-stone-50/70 text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+                      <tr class="border-b border-stone-100 bg-stone-50/70 text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
                         <th class="w-10 px-4 py-2.5">Enviar</th>
                         <th class="px-3 py-2.5">Empleada</th>
                         <th class="px-3 py-2.5">Correo</th>
@@ -520,7 +516,11 @@ export function DocumentsTab(props: DocumentsTabProps) {
                     <tbody class="divide-y divide-stone-100">
                       <For each={data().matches}>
                         {(match) => (
-                          <tr class={match.email ? "hover:bg-stone-50/70" : "bg-stone-50/60 opacity-75"}>
+                          <tr
+                            class={
+                              match.email ? "hover:bg-stone-50/70" : "bg-stone-50/60 opacity-75"
+                            }
+                          >
                             <td class="px-4 py-3">
                               <input
                                 type="checkbox"

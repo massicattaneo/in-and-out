@@ -67,9 +67,15 @@ function normalizeInstallations(
 
 export async function listAdminEquipments(db: Db): Promise<ListAdminEquipmentsOutput> {
   const [rawEquipments, rawCenters, rawTreatments] = await Promise.all([
-    db.collection("equipments").find({ deleted: { $ne: true } }).toArray(),
+    db
+      .collection("equipments")
+      .find({ deleted: { $ne: true } })
+      .toArray(),
     db.collection("centers").find({}).sort({ index: 1 }).toArray(),
-    db.collection("treatments").find({ deleted: { $ne: true } }).toArray(),
+    db
+      .collection("treatments")
+      .find({ deleted: { $ne: true } })
+      .toArray(),
   ]);
 
   const parsedTreatments: ReturnType<typeof treatmentDocSchema.parse>[] = [];
@@ -144,10 +150,7 @@ export function createAdminEquipment(
         originalError: error,
       }),
     ).map(() =>
-      toEquipmentDetail(
-        equipmentDocSchema.parse({ ...doc, _id: _id.toHexString() }),
-        new Map(),
-      ),
+      toEquipmentDetail(equipmentDocSchema.parse({ ...doc, _id: _id.toHexString() }), new Map()),
     );
   });
 }
@@ -159,7 +162,10 @@ export function updateAdminEquipment(
   return ResultAsync.fromPromise(
     Promise.all([
       db.collection("equipments").findOne({ id: input.id }),
-      db.collection("treatments").find({ deleted: { $ne: true } }).toArray(),
+      db
+        .collection("treatments")
+        .find({ deleted: { $ne: true } })
+        .toArray(),
     ]),
     (error) =>
       apiError({
@@ -201,9 +207,7 @@ export function updateAdminEquipment(
           service: "admin-equipments",
           originalError: error,
         }),
-    ).map(() =>
-      toEquipmentDetail({ ...existingParsed.data, ...updateDoc }, linkedMap),
-    );
+    ).map(() => toEquipmentDetail({ ...existingParsed.data, ...updateDoc }, linkedMap));
   });
 }
 

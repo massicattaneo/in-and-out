@@ -163,9 +163,7 @@ export function updateAdminCalendar(
     const from = input.fromDate
       ? getMadridDateStartEndMs(input.fromDate).startMs
       : existingParsed.data.from;
-    const to = input.toDate
-      ? getMadridDateStartEndMs(input.toDate).endMs
-      : existingParsed.data.to;
+    const to = input.toDate ? getMadridDateStartEndMs(input.toDate).endMs : existingParsed.data.to;
 
     const updateDoc = {
       from,
@@ -256,10 +254,12 @@ export function cloneAdminCalendar(
 
     return ResultAsync.fromPromise(
       Promise.all([
-        db.collection("calendars").updateOne(
-          { _id: existingRaw._id },
-          { $set: { to: closedTo, exceptions: closedExceptions } },
-        ),
+        db
+          .collection("calendars")
+          .updateOne(
+            { _id: existingRaw._id },
+            { $set: { to: closedTo, exceptions: closedExceptions } },
+          ),
         db.collection("calendars").insertOne(newDoc),
       ]),
       (error) =>

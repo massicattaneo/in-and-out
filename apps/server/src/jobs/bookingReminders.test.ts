@@ -59,8 +59,7 @@ function createMockDb(seed: {
         const staleLimit =
           (
             filter.$or?.find((c) => c.reminderSent === "sending")?.reminderClaimedAt as
-              | { $lt?: number }
-              | undefined
+              { $lt?: number } | undefined
           )?.$lt ?? -Infinity;
         const eligible =
           status === "none" ||

@@ -202,9 +202,10 @@ export function registerAdminGalleryUploadRoute(
         },
       ]);
 
-      const order = Number.isInteger(parsedOrder) && parsedOrder >= 0
-        ? parsedOrder
-        : await getNextGalleryPhotoOrder(options.db);
+      const order =
+        Number.isInteger(parsedOrder) && parsedOrder >= 0
+          ? parsedOrder
+          : await getNextGalleryPhotoOrder(options.db);
 
       const photo = await createAdminGalleryPhoto(options.db, {
         id: photoId,

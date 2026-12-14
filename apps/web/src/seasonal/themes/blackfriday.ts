@@ -143,7 +143,8 @@ export function createBlackFridayTheme(initialViewport: ViewportState): Seasonal
 
       for (let i = 0; i < stars.length; i++) {
         const s = stars[i]!;
-        const twinkle = 0.25 + 0.75 * (Math.sin(elapsed * s.twinkleSpeed + s.twinklePhase) * 0.5 + 0.5);
+        const twinkle =
+          0.25 + 0.75 * (Math.sin(elapsed * s.twinkleSpeed + s.twinklePhase) * 0.5 + 0.5);
         ctx.save();
         ctx.globalAlpha = twinkle * 0.85;
         ctx.translate(s.x, s.y);

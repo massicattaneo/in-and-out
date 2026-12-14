@@ -478,7 +478,9 @@ export async function fetchDesktopBookingsDay(
   }
 
   const scopedBookings = restrictedWorkerId
-    ? rawBookings.filter((b) => asCleanString((b as Record<string, unknown>).workerId) === restrictedWorkerId)
+    ? rawBookings.filter(
+        (b) => asCleanString((b as Record<string, unknown>).workerId) === restrictedWorkerId,
+      )
     : rawBookings;
 
   const clientLookups = await fetchClientsLookupForBookings(
@@ -510,9 +512,7 @@ export async function fetchDesktopBookingsDay(
 
   const allowedCenters = resolveDesktopAllowedCenters(desktopUser);
   const editablePhysicalCenters =
-    allowedCenters.length === 0
-      ? centers
-      : centers.filter((c) => allowedCenters.includes(c.id));
+    allowedCenters.length === 0 ? centers : centers.filter((c) => allowedCenters.includes(c.id));
 
   return desktopBookingsDayResponseSchema.parse({
     date: dateStr,
@@ -684,7 +684,10 @@ async function checkAdminSlotAvailability(
     end: number;
     excludeBookingId?: string;
   },
-): Promise<{ ok: true; worker: ReturnType<typeof workerDocSchema.parse>; centerIndex: number } | { ok: false; reason: string }> {
+): Promise<
+  | { ok: true; worker: ReturnType<typeof workerDocSchema.parse>; centerIndex: number }
+  | { ok: false; reason: string }
+> {
   const dateStr = getMadridDateParts(params.start).dateStr;
   const { dayStartMs, dayEndMs } = getMadridDayRange(dateStr);
 
@@ -987,9 +990,7 @@ export function updateDesktopBooking(
           blockedWith: input.blockedWith,
         };
 
-        await db
-          .collection("bookings")
-          .updateOne(buildMongoIdFilter(input.id), { $set: updates });
+        await db.collection("bookings").updateOne(buildMongoIdFilter(input.id), { $set: updates });
 
         const merged = { ...row, ...updates, _id: existingId };
         // Keep the original start so the day the booking was moved away from also sees a new revision.

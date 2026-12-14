@@ -132,9 +132,7 @@ describe("DesktopPhotosPage & DesktopGallerySection", () => {
       .not.toBeInTheDocument();
 
     // Open lightbox on first Beauty Party photo and navigate to next
-    await screen
-      .getByRole("button", { name: /Ampliar foto: Beauty Parties privadas/i })
-      .click();
+    await screen.getByRole("button", { name: /Ampliar foto: Beauty Parties privadas/i }).click();
     await expect.element(screen.getByRole("dialog")).toBeVisible();
     await expect.element(screen.getByText("1 / 3")).toBeVisible();
 

@@ -250,7 +250,7 @@ function DesktopProductDetailPageContent(props: DesktopProductDetailPageProps) {
         </div>
       </section>
 
-      <section class="mx-auto max-w-7xl px-2 sm:px-6 py-12 xl:px-8">
+      <section class="mx-auto max-w-7xl px-2 py-12 sm:px-6 xl:px-8">
         <Show
           when={!hasError()}
           fallback={
@@ -310,7 +310,7 @@ function DesktopProductDetailPageContent(props: DesktopProductDetailPageProps) {
                 const backBrandHref = () => getProductBrandHref(current(), locale());
                 return (
                   <>
-                    <article class="grid grid-cols-1 gap-3 sm:gap-8 overflow-hidden rounded-3xl border border-black/8 bg-white p-6 shadow-xs md:p-10 lg:grid-cols-12">
+                    <article class="grid grid-cols-1 gap-3 overflow-hidden rounded-3xl border border-black/8 bg-white p-6 shadow-xs sm:gap-8 md:p-10 lg:grid-cols-12">
                       <div class="relative overflow-hidden rounded-2xl bg-[#f7f7f6] lg:col-span-5">
                         <img
                           src={imgSrc()}
@@ -502,7 +502,7 @@ export function DesktopProductDetailPage(props: DesktopProductDetailPageProps) {
     <div class="bg-[#eeeeee] text-[#111111]">
       <Suspense
         fallback={
-          <div class="mx-auto max-w-7xl px-2 sm:px-6 py-16 text-center text-sm text-[#7d7d7d] xl:px-8">
+          <div class="mx-auto max-w-7xl px-2 py-16 text-center text-sm text-[#7d7d7d] sm:px-6 xl:px-8">
             {t(COPY.productsPage.loading)}
           </div>
         }

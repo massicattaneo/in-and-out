@@ -137,9 +137,7 @@ export async function reconcileSabadellPayments(
   for (const order of candidates) {
     const orderId = String(order._id);
     const orderTimestamp =
-      typeof order.timestamp === "number" && Number.isFinite(order.timestamp)
-        ? order.timestamp
-        : 0;
+      typeof order.timestamp === "number" && Number.isFinite(order.timestamp) ? order.timestamp : 0;
     const orderAgeMs = nowMs - orderTimestamp;
     const orderUserId = order.userId ? String(order.userId) : "";
 
@@ -215,9 +213,7 @@ export async function reconcileSabadellPayments(
         ].filter(Boolean);
         const htmlLines = [
           `<p>Order <strong>${escapeHtml(orderId)}</strong> (€${escapeHtml(eurAmount)}) was confirmed by the Sabadell reconciliation job.</p>`,
-          confirmation.email
-            ? `<p>Customer email: ${escapeHtml(confirmation.email)}</p>`
-            : "",
+          confirmation.email ? `<p>Customer email: ${escapeHtml(confirmation.email)}</p>` : "",
           clientLink
             ? `<p>See client: <a href="${escapeHtml(clientLink)}">${escapeHtml(clientLink)}</a></p>`
             : "",

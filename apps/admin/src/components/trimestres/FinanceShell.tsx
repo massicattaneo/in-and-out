@@ -186,7 +186,9 @@ export function FinanceShell(props: FinanceShellProps) {
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-              <Show when={props.showQuarterSelector !== false && props.periodState.period().periodLabel}>
+              <Show
+                when={props.showQuarterSelector !== false && props.periodState.period().periodLabel}
+              >
                 <span class="rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-medium text-stone-700">
                   {props.periodState.period().periodLabel}
                 </span>
@@ -212,9 +214,7 @@ export function FinanceShell(props: FinanceShellProps) {
                   onChange={(e) => setReportYear(Number(e.currentTarget.value))}
                   class="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-stone-800 focus:outline-none"
                 >
-                  <For each={reportYearOptions()}>
-                    {(yr) => <option value={yr}>{yr}</option>}
-                  </For>
+                  <For each={reportYearOptions()}>{(yr) => <option value={yr}>{yr}</option>}</For>
                 </select>
                 <button
                   type="button"

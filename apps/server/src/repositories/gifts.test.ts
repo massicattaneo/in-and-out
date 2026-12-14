@@ -110,7 +110,12 @@ describe("gifts repository", () => {
       },
     ]);
 
-    const groupedEn = groupGiftTreatments(treatments, ["TRT-1"], "en", "https://inandoutbelleza.es");
+    const groupedEn = groupGiftTreatments(
+      treatments,
+      ["TRT-1"],
+      "en",
+      "https://inandoutbelleza.es",
+    );
     expect(groupedEn[0]).toMatchObject({
       quantity: 1,
       title: "Eyebrow threading",

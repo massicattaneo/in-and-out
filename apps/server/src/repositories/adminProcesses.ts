@@ -24,8 +24,14 @@ function toProcessDetail(raw: ReturnType<typeof processDocSchema.parse>): AdminP
 
 export async function listAdminProcesses(db: Db): Promise<ListAdminProcessesOutput> {
   const [rawProcesses, rawTreatments] = await Promise.all([
-    db.collection("processes").find({ deleted: { $ne: true } }).toArray(),
-    db.collection("treatments").find({ deleted: { $ne: true } }).toArray(),
+    db
+      .collection("processes")
+      .find({ deleted: { $ne: true } })
+      .toArray(),
+    db
+      .collection("treatments")
+      .find({ deleted: { $ne: true } })
+      .toArray(),
   ]);
 
   const processes: AdminProcessDetail[] = [];
@@ -46,9 +52,7 @@ export async function listAdminProcesses(db: Db): Promise<ListAdminProcessesOutp
       title: parsed.data.title,
     });
   }
-  treatments.sort((a, b) =>
-    `${a.type}: ${a.title}`.localeCompare(`${b.type}: ${b.title}`, "es"),
-  );
+  treatments.sort((a, b) => `${a.type}: ${a.title}`.localeCompare(`${b.type}: ${b.title}`, "es"));
 
   return { processes, treatments };
 }

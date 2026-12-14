@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  renderClientCommunicationTemplate,
-  sanitizeCustomEmailHtml,
-} from "./clientTemplates.js";
+import { renderClientCommunicationTemplate, sanitizeCustomEmailHtml } from "./clientTemplates.js";
 
 describe("sanitizeCustomEmailHtml", () => {
   it("strips dangerous tags, event handlers, and javascript: links while keeping safe formatting", () => {

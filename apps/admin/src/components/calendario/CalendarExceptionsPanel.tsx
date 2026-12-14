@@ -186,9 +186,7 @@ export function CalendarExceptionsPanel(props: CalendarExceptionsPanelProps) {
     return false;
   });
 
-  const gridCells = createMemo(() =>
-    buildMonthGrid(activeMonth(), hasWeekendExceptionInMonth()),
-  );
+  const gridCells = createMemo(() => buildMonthGrid(activeMonth(), hasWeekendExceptionInMonth()));
 
   const dayHeaders = createMemo(() =>
     hasWeekendExceptionInMonth()
@@ -460,7 +458,9 @@ export function CalendarExceptionsPanel(props: CalendarExceptionsPanelProps) {
                           <div>
                             <div class="flex flex-wrap items-center gap-2">
                               <span class="text-sm font-bold text-stone-900">
-                                {worker()?.label || worker()?.fullName || `Empleada #${ex.workerIndex}`}
+                                {worker()?.label ||
+                                  worker()?.fullName ||
+                                  `Empleada #${ex.workerIndex}`}
                               </span>
                               <span class="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-stone-700 ring-1 ring-stone-200">
                                 <span

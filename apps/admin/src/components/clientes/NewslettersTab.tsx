@@ -266,7 +266,8 @@ export function NewslettersTab(props: NewslettersTabProps) {
             <Show when={estimate()}>
               {(est) => (
                 <span class="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[11px] font-medium text-stone-700">
-                  Canal: <strong>{est().provider.toUpperCase()}</strong> · máx. {est().dailyLimit}/día
+                  Canal: <strong>{est().provider.toUpperCase()}</strong> · máx. {est().dailyLimit}
+                  /día
                 </span>
               )}
             </Show>
@@ -387,7 +388,8 @@ export function NewslettersTab(props: NewslettersTabProps) {
                         <strong>{est().totalRecipients}</strong> destinatarias
                         <Show when={est().estimatedDays > 0}>
                           {" "}
-                          · ~{est().estimatedDays} día{est().estimatedDays === 1 ? "" : "s"} de envío
+                          · ~{est().estimatedDays} día{est().estimatedDays === 1 ? "" : "s"} de
+                          envío
                         </Show>
                       </>
                     )}
@@ -464,12 +466,10 @@ export function NewslettersTab(props: NewslettersTabProps) {
         {/* Live Preview */}
         <div class="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-2xs lg:col-span-5">
           <div class="mb-3 flex items-center justify-between border-b border-stone-100 pb-2">
-            <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500">
+            <h3 class="text-xs font-semibold tracking-wide text-stone-500 uppercase">
               Vista previa del email
             </h3>
-            <span class="truncate text-xs text-stone-400">
-              {subject().trim() || "Sin asunto"}
-            </span>
+            <span class="truncate text-xs text-stone-400">{subject().trim() || "Sin asunto"}</span>
           </div>
 
           <div class="overflow-hidden rounded-xl border border-stone-200 bg-[#f4f4f2] p-3">
@@ -493,14 +493,14 @@ export function NewslettersTab(props: NewslettersTabProps) {
                 <Show
                   when={bodyParagraphs().length > 0}
                   fallback={
-                    <p class="text-xs italic text-stone-400">
+                    <p class="text-xs text-stone-400 italic">
                       El contenido del mensaje aparecerá aquí mientras escribes...
                     </p>
                   }
                 >
                   <For each={bodyParagraphs()}>
                     {(p) => (
-                      <p class="whitespace-pre-line text-xs leading-relaxed text-stone-700">{p}</p>
+                      <p class="text-xs leading-relaxed whitespace-pre-line text-stone-700">{p}</p>
                     )}
                   </For>
                 </Show>
@@ -567,7 +567,7 @@ export function NewslettersTab(props: NewslettersTabProps) {
           >
             <div class="overflow-x-auto">
               <table class="min-w-full divide-y divide-stone-200 text-xs">
-                <thead class="bg-stone-50 text-left text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+                <thead class="bg-stone-50 text-left text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
                   <tr>
                     <th class="px-3 py-2.5">Campaña</th>
                     <th class="px-3 py-2.5">Estado</th>
@@ -599,7 +599,7 @@ export function NewslettersTab(props: NewslettersTabProps) {
                               {meta().label}
                             </span>
                             <Show when={c.provider}>
-                              <div class="mt-0.5 text-[10px] uppercase text-stone-400">
+                              <div class="mt-0.5 text-[10px] text-stone-400 uppercase">
                                 {c.provider}
                               </div>
                             </Show>

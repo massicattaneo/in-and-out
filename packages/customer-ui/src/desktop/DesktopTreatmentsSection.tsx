@@ -50,7 +50,7 @@ function DesktopTreatmentsSectionContent(props: DesktopTreatmentsSectionProps) {
       </div>
 
       {/* 4 Editorial Specialty Cards linking to the dedicated treatment catalog pages */}
-      <div class="mt-10 grid grid-cols-1 gap-3 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
         <For each={specialties()}>
           {(cat) => {
             const href = () => {

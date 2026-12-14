@@ -9,9 +9,9 @@
 
 Both native applications use **Tauri v2** (`@tauri-apps/cli@^2`, `@tauri-apps/api@^2`, Rust / Cargo `1.92.0`) wrapping a **Vite + SolidJS + Tailwind CSS** client-side SPA (no SSR inside Tauri WebViews):
 
-| App         | Path           | Targets                                            | Users & Views                                                                                                                                                                   |
-| ----------- | -------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Mobile**  | `apps/mobile`  | **iOS & Android**                                  | Single app with role-based views: **Customer** (reuses shared mobile-friendly customer UI from `apps/web`) and **Worker** (staff schedule, appointments, multi-center context). |
+| App        | Path          | Targets           | Users & Views                                                                                                                                                                   |
+| ---------- | ------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Mobile** | `apps/mobile` | **iOS & Android** | Single app with role-based views: **Customer** (reuses shared mobile-friendly customer UI from `apps/web`) and **Worker** (staff schedule, appointments, multi-center context). |
 
 ---
 

@@ -269,9 +269,7 @@ describe("adminRouter (/trpc-admin)", () => {
     const tokenService = createDesktopSessionTokenService(secret);
     const anonCaller = createAdminCaller(db, { authSecret: secret });
 
-    await expect(
-      anonCaller.closures.list({ year: 2026, scope: "centers" }),
-    ).rejects.toThrow();
+    await expect(anonCaller.closures.list({ year: 2026, scope: "centers" })).rejects.toThrow();
 
     // Seed a worker holiday that must be excluded when scope="centers"
     await db.collection<Record<string, unknown> & { _id: string }>("closures").insertOne({

@@ -3,7 +3,18 @@ import type { BbvaEntryType, LegacyCenterId } from "@in-and-out/domain";
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const EIGHT_HOURS_MS = 8 * 60 * 60 * 1000;
 
-const SPANISH_NAME_STOPWORDS = new Set(["de", "del", "la", "las", "los", "el", "y", "e", "da", "do"]);
+const SPANISH_NAME_STOPWORDS = new Set([
+  "de",
+  "del",
+  "la",
+  "las",
+  "los",
+  "el",
+  "y",
+  "e",
+  "da",
+  "do",
+]);
 
 /**
  * Known non-employee beneficiaries (e.g. commercial landlords) that must never be classified
@@ -244,10 +255,7 @@ export function classifyBbvaEntry(
     };
   }
 
-  if (
-    /PA(GO)? CON TARJETA(.*)/i.test(description) ||
-    /COMPRA TARJETA/i.test(description)
-  ) {
+  if (/PA(GO)? CON TARJETA(.*)/i.test(description) || /COMPRA TARJETA/i.test(description)) {
     return {
       amount,
       description,
@@ -356,9 +364,11 @@ export function parseBbvaCsvBuffer(
 }
 
 /** Builds a deterministic deduplication key matching canonical BBVA identity fields. */
-export function buildBbvaEntryKey(entry: Pick<ParsedBbvaEntry, "date" | "amount" | "description"> & {
-  rawDate?: number;
-}): string {
+export function buildBbvaEntryKey(
+  entry: Pick<ParsedBbvaEntry, "date" | "amount" | "description"> & {
+    rawDate?: number;
+  },
+): string {
   const canonicalDate = entry.rawDate ?? entry.date;
   return `${canonicalDate}|${entry.amount}|${entry.description}`;
 }

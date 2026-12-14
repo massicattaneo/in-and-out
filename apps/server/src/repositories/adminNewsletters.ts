@@ -353,18 +353,14 @@ export async function resolveNewsletterAudience(
       stats?.visitsCountYear ?? 0,
       liveVisitsByClient.get(userId) ?? 0,
     );
-    const totalSpentYear = Math.max(
-      stats?.totalSpentYear ?? 0,
-      liveSpentByClient.get(userId) ?? 0,
-    );
+    const totalSpentYear = Math.max(stats?.totalSpentYear ?? 0, liveSpentByClient.get(userId) ?? 0);
     const lastCenterIndex =
       typeof u.lastVisitedCenterIndex === "number" ? u.lastVisitedCenterIndex : undefined;
 
     if (filter.segment === "center") {
       if (filter.centerIndex === undefined) continue;
       const matchesCenter =
-        lastCenterIndex === filter.centerIndex ||
-        stats?.favoriteCenterIndex === filter.centerIndex;
+        lastCenterIndex === filter.centerIndex || stats?.favoriteCenterIndex === filter.centerIndex;
       if (!matchesCenter) continue;
     } else if (filter.segment === "vip") {
       const isVip = visitsCountYear >= 5 || totalSpentYear >= 400;
@@ -463,15 +459,13 @@ export function createNewsletterCampaign(
   options: { createdBy: string; nowMs?: number },
 ): ResultAsync<AdminNewsletterCampaignItem, ApiError> {
   const nowMs = options.nowMs ?? Date.now();
-  return ResultAsync.fromPromise(
-    resolveNewsletterAudience(db, input.audience, nowMs),
-    (error) =>
-      apiError({
-        code: "INTERNAL_SERVER_ERROR",
-        message: "Failed to resolve newsletter audience",
-        service: "admin-newsletters",
-        originalError: error,
-      }),
+  return ResultAsync.fromPromise(resolveNewsletterAudience(db, input.audience, nowMs), (error) =>
+    apiError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Failed to resolve newsletter audience",
+      service: "admin-newsletters",
+      originalError: error,
+    }),
   ).andThen((recipients) => {
     if (recipients.length === 0) {
       return errAsync(
@@ -534,11 +528,13 @@ export function cancelNewsletterCampaign(
   }
 
   return ResultAsync.fromPromise(
-    db.collection<NewsletterCampaignDoc>(NEWSLETTER_CAMPAIGNS_COLLECTION).findOneAndUpdate(
-      { _id: new ObjectId(id), status: { $in: ["scheduled", "sending"] } },
-      { $set: { status: "cancelled" } },
-      { returnDocument: "after" },
-    ),
+    db
+      .collection<NewsletterCampaignDoc>(NEWSLETTER_CAMPAIGNS_COLLECTION)
+      .findOneAndUpdate(
+        { _id: new ObjectId(id), status: { $in: ["scheduled", "sending"] } },
+        { $set: { status: "cancelled" } },
+        { returnDocument: "after" },
+      ),
     (error) =>
       apiError({
         code: "INTERNAL_SERVER_ERROR",

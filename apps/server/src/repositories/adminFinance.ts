@@ -141,7 +141,8 @@ function normalizeVatRuleDoc(doc: Record<string, unknown>): AdminVatRule | null 
     expenseCategory: normalizeOptionalExpenseCategory(doc.expenseCategory),
     label: typeof doc.label === "string" ? doc.label.trim() : "",
     isBuiltin: false,
-    priority: typeof doc.priority === "number" && Number.isFinite(doc.priority) ? doc.priority : 100,
+    priority:
+      typeof doc.priority === "number" && Number.isFinite(doc.priority) ? doc.priority : 100,
   });
 }
 
@@ -191,7 +192,7 @@ function normalizeBbvaDoc(
   const persisted = extractPersistedTaxFields(doc);
   const linkedInvoice =
     persisted.linkedInvoiceId && linkedInvoicesById
-      ? linkedInvoicesById.get(persisted.linkedInvoiceId) ?? null
+      ? (linkedInvoicesById.get(persisted.linkedInvoiceId) ?? null)
       : null;
   const tax = computeBbvaEntryTax(
     { amount, type, description },
@@ -446,7 +447,8 @@ export function reclassifyAdminBbvaEntries(
         const typeChanged = reclassified.type !== currentType;
         // Only apply date shift when reclassifying into a shifted category to avoid double-shifting legacy rows
         const nextDate =
-          typeChanged && (reclassified.type === "salary-payment" || reclassified.type === "pos-deposit")
+          typeChanged &&
+          (reclassified.type === "salary-payment" || reclassified.type === "pos-deposit")
             ? reclassified.date
             : currentDate;
 
@@ -633,9 +635,7 @@ function selectCashEntriesToDeclare(
 
   const positive = candidates.filter(
     (item) =>
-      item.type === "efectivo" &&
-      item.description !== BANK_DEPOSIT_DESCRIPTION &&
-      item.amount > 0,
+      item.type === "efectivo" && item.description !== BANK_DEPOSIT_DESCRIPTION && item.amount > 0,
   );
   if (positive.length === 0) return [];
 
@@ -660,8 +660,7 @@ function selectCashEntriesToDeclare(
         const matchingItems = positive.filter((item) => {
           if (!cashItem.clientId) return item.id === cashItem.id;
           return (
-            item.clientId === cashItem.clientId &&
-            getMadridDateParts(item.date).dateStr === dayKey
+            item.clientId === cashItem.clientId && getMadridDateParts(item.date).dateStr === dayKey
           );
         });
 
@@ -744,9 +743,7 @@ export function computeQuarterPreviewData(params: {
 
   const maxCashAmount = bbvaCashAmount - preemittedCashEur;
   const cashPreview = selectCashEntriesToDeclare(toCash, centers, maxCashAmount, fromMs, toMs);
-  const cardPreview = toCash.filter(
-    (item) => CARD_PAYMENT_TYPES.has(item.type) && item.amount > 0,
-  );
+  const cardPreview = toCash.filter((item) => CARD_PAYMENT_TYPES.has(item.type) && item.amount > 0);
 
   const allBills = [...preemitted, ...cashPreview, ...cardPreview];
   const inputsEur = roundCurrency(allBills.reduce((tot, item) => tot + item.amount, 0));
@@ -782,9 +779,7 @@ export function computeQuarterPreviewData(params: {
       .reduce((tot, item) => tot + item.amount, 0),
   );
   const totalCashEur = roundCurrency(
-    allBills
-      .filter((item) => item.type === "efectivo")
-      .reduce((tot, item) => tot + item.amount, 0),
+    allBills.filter((item) => item.type === "efectivo").reduce((tot, item) => tot + item.amount, 0),
   );
   const totalNewClients = clients.filter(
     (cli) => cli.created >= fromMs && cli.created <= toMs,
@@ -895,56 +890,74 @@ export function getAdminQuarterPreview(
         .map((d) => (typeof d.linkedInvoiceId === "string" ? d.linkedInvoiceId : ""))
         .filter(Boolean);
       const linkedInvoicesById = await loadLinkedSupplierInvoicesMap(db, linkedIds);
-      return [centerDocs, bbvaDocs, cashDocs, clientDocs, userRules, taxSettingsDoc, linkedInvoicesById] as const;
+      return [
+        centerDocs,
+        bbvaDocs,
+        cashDocs,
+        clientDocs,
+        userRules,
+        taxSettingsDoc,
+        linkedInvoicesById,
+      ] as const;
     }),
     "Failed to compute quarter billing preview",
-  ).map(([centerDocs, bbvaDocs, cashDocs, clientDocs, userRules, taxSettingsDoc, linkedInvoicesById]) => {
-    const centers: FinanceCenterInfo[] = [];
-    for (const doc of centerDocs) {
-      const c = normalizeCenterInfo(doc);
-      if (c) centers.push(c);
-    }
+  ).map(
+    ([
+      centerDocs,
+      bbvaDocs,
+      cashDocs,
+      clientDocs,
+      userRules,
+      taxSettingsDoc,
+      linkedInvoicesById,
+    ]) => {
+      const centers: FinanceCenterInfo[] = [];
+      for (const doc of centerDocs) {
+        const c = normalizeCenterInfo(doc);
+        if (c) centers.push(c);
+      }
 
-    const bbva: AdminBbvaEntry[] = [];
-    for (const doc of bbvaDocs) {
-      const b = normalizeBbvaDoc(doc, userRules, linkedInvoicesById);
-      if (b) bbva.push(b);
-    }
+      const bbva: AdminBbvaEntry[] = [];
+      for (const doc of bbvaDocs) {
+        const b = normalizeBbvaDoc(doc, userRules, linkedInvoicesById);
+        if (b) bbva.push(b);
+      }
 
-    const cash: FinanceCashRow[] = [];
-    for (const doc of cashDocs) {
-      const row = normalizeCashRow(doc);
-      if (row) cash.push(row);
-    }
+      const cash: FinanceCashRow[] = [];
+      for (const doc of cashDocs) {
+        const row = normalizeCashRow(doc);
+        if (row) cash.push(row);
+      }
 
-    const clients: FinanceClientRow[] = [];
-    for (const doc of clientDocs) {
-      const created =
-        typeof doc.created === "number" && Number.isFinite(doc.created) ? doc.created : NaN;
-      if (!Number.isFinite(created)) continue;
-      clients.push({
-        created,
-        user: normalizeUser(doc.user),
+      const clients: FinanceClientRow[] = [];
+      for (const doc of clientDocs) {
+        const created =
+          typeof doc.created === "number" && Number.isFinite(doc.created) ? doc.created : NaN;
+        if (!Number.isFinite(created)) continue;
+        clients.push({
+          created,
+          user: normalizeUser(doc.user),
+        });
+      }
+
+      const carryOverCreditEur =
+        taxSettingsDoc &&
+        typeof taxSettingsDoc.carryOverVatCreditEur === "number" &&
+        Number.isFinite(taxSettingsDoc.carryOverVatCreditEur)
+          ? Math.max(0, taxSettingsDoc.carryOverVatCreditEur)
+          : 0;
+
+      return computeQuarterPreviewData({
+        fromMs: input.fromMs,
+        toMs: input.toMs,
+        centers,
+        bbva,
+        cash,
+        clients,
+        carryOverCreditEur,
       });
-    }
-
-    const carryOverCreditEur =
-      taxSettingsDoc &&
-      typeof taxSettingsDoc.carryOverVatCreditEur === "number" &&
-      Number.isFinite(taxSettingsDoc.carryOverVatCreditEur)
-        ? Math.max(0, taxSettingsDoc.carryOverVatCreditEur)
-        : 0;
-
-    return computeQuarterPreviewData({
-      fromMs: input.fromMs,
-      toMs: input.toMs,
-      centers,
-      bbva,
-      cash,
-      clients,
-      carryOverCreditEur,
-    });
-  });
+    },
+  );
 }
 
 export function updateAdminBbvaEntryTax(
@@ -1329,16 +1342,11 @@ export interface QuarterBillPdfSummaryCenter {
 export function loadQuarterBillsForPdf(
   db: Db,
   billNumbers: readonly string[],
-): ResultAsync<
-  { bills: QuarterBillPdfGroup[]; summary: QuarterBillPdfSummaryCenter[] },
-  ApiError
-> {
+): ResultAsync<{ bills: QuarterBillPdfGroup[]; summary: QuarterBillPdfSummaryCenter[] }, ApiError> {
   return fromMongoPromise(
     (async () => {
       const cleaned = Array.from(new Set(billNumbers.map((n) => n.trim()).filter(Boolean)));
-      const numericMatches = cleaned
-        .map((n) => Number(n))
-        .filter((n) => Number.isFinite(n));
+      const numericMatches = cleaned.map((n) => Number(n)).filter((n) => Number.isFinite(n));
 
       const [centerDocs, cashDocs] = await Promise.all([
         db.collection<Record<string, unknown>>("centers").find({}).toArray(),
@@ -1418,9 +1426,7 @@ export function loadQuarterBillsForPdf(
         else if (row.type === "efectivo")
           existing.cashEur = roundCurrency(existing.cashEur + row.amount);
         else existing.onlineEur = roundCurrency(existing.onlineEur + row.amount);
-        existing.totalEur = roundCurrency(
-          existing.cardEur + existing.cashEur + existing.onlineEur,
-        );
+        existing.totalEur = roundCurrency(existing.cardEur + existing.cashEur + existing.onlineEur);
         summaryMap.set(row.user, existing);
       }
 

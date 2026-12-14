@@ -87,7 +87,10 @@ export function createDailyMadridScheduler(
 
   const executeJob = async (job: ScheduledMadridJob): Promise<void> => {
     if (running.has(job.name)) {
-      logger?.warn({ job: job.name }, "Skipping scheduled job because previous run is still active");
+      logger?.warn(
+        { job: job.name },
+        "Skipping scheduled job because previous run is still active",
+      );
       return;
     }
     running.add(job.name);

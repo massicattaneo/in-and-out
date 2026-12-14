@@ -81,10 +81,7 @@ export interface BbvaCandidateDoc {
   linkedInvoiceId: string | null;
 }
 
-function fromMongoPromise<T>(
-  promise: Promise<T>,
-  message: string,
-): ResultAsync<T, ApiError> {
+function fromMongoPromise<T>(promise: Promise<T>, message: string): ResultAsync<T, ApiError> {
   return ResultAsync.fromPromise(promise, (error) =>
     apiError({
       code: "INTERNAL_SERVER_ERROR",
@@ -126,10 +123,7 @@ const SIGNATURE_FILENAME_PATTERN =
 /**
  * Returns true if an image attachment looks like an email signature, logo, or inline tracking asset.
  */
-export function isSignatureOrNoiseImage(
-  att: NormalizedEmailAttachment,
-  htmlBody = "",
-): boolean {
+export function isSignatureOrNoiseImage(att: NormalizedEmailAttachment, htmlBody = ""): boolean {
   if (att.contentDisposition.toLowerCase() === "inline") return true;
   if (att.cid && htmlBody.includes(`cid:${att.cid}`)) return true;
   if (att.size < MIN_IMAGE_INVOICE_BYTES) return true;
@@ -271,10 +265,9 @@ export async function convertImageBufferToA4Pdf(
   const pdfDoc = await PDFDocument.create();
   const page = pdfDoc.addPage([595.28, 841.89]); // A4 in points
   const lower = mimeType.toLowerCase();
-  const embedded =
-    lower.includes("png")
-      ? await pdfDoc.embedPng(imageBuffer)
-      : await pdfDoc.embedJpg(imageBuffer);
+  const embedded = lower.includes("png")
+    ? await pdfDoc.embedPng(imageBuffer)
+    : await pdfDoc.embedJpg(imageBuffer);
 
   const margin = 28;
   const maxWidth = page.getWidth() - margin * 2;
@@ -301,7 +294,11 @@ function tokenizeSupplier(raw: string): string[] {
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9\s]/g, " ")
     .split(/\s+/)
-    .filter((token) => token.length >= 4 && !/^(?:slu|sl|sa|sau|spain|espana|malaga|madrid|facturas|info|gmail|hotmail)$/.test(token));
+    .filter(
+      (token) =>
+        token.length >= 4 &&
+        !/^(?:slu|sl|sa|sau|spain|espana|malaga|madrid|facturas|info|gmail|hotmail)$/.test(token),
+    );
 }
 
 /**
@@ -319,9 +316,7 @@ export function computeSuggestedBbvaMatches(
 ): SupplierInvoiceSuggestedBbva[] {
   const refDateMs = invoice.invoiceDateMs ?? invoice.emailDateMs;
   const maxDaysWindow = invoice.invoiceDateMs ? 18 : 24;
-  const supplierTokens = tokenizeSupplier(
-    `${invoice.supplierName ?? ""} ${invoice.fromName}`,
-  );
+  const supplierTokens = tokenizeSupplier(`${invoice.supplierName ?? ""} ${invoice.fromName}`);
 
   const candidates: SupplierInvoiceSuggestedBbva[] = [];
 
@@ -693,7 +688,10 @@ export function syncEmailInvoices(
 
               const usable = email.attachments
                 .map((att) => ({ att, kind: classifyEmailAttachment(att, email.htmlBody) }))
-                .filter((x): x is { att: NormalizedEmailAttachment; kind: "pdf" | "image" } => x.kind !== "ignore");
+                .filter(
+                  (x): x is { att: NormalizedEmailAttachment; kind: "pdf" | "image" } =>
+                    x.kind !== "ignore",
+                );
 
               const now = Date.now();
               if (usable.length === 0) {
@@ -1107,8 +1105,7 @@ export function uploadSupplierInvoiceManual(
     (async () => {
       const lowerMime = args.mimeType.toLowerCase();
       const lowerName = args.fileName.toLowerCase();
-      const isImage =
-        lowerMime.startsWith("image/") || /\.(?:jpe?g|png)$/i.test(lowerName);
+      const isImage = lowerMime.startsWith("image/") || /\.(?:jpe?g|png)$/i.test(lowerName);
 
       const pdfBuffer = isImage
         ? await convertImageBufferToA4Pdf(args.fileBuffer, lowerMime)
@@ -1257,11 +1254,13 @@ export function extractSupplierInvoiceWithAi(
       const oid = new ObjectId(invoiceId);
       const existing = await invoicesCol.findOne({ _id: oid });
       if (!existing) return { error: "Factura recibida no encontrada." as const };
-      if (!existing.fileId) return { error: "Esta factura no tiene un PDF adjunto para leer con IA." as const };
+      if (!existing.fileId)
+        return { error: "Esta factura no tiene un PDF adjunto para leer con IA." as const };
 
       const fileId = asIdString(existing.fileId);
       const pdfBuffer = await readPdfFromGridFs(db, fileId);
-      if (!pdfBuffer) return { error: "No se encontró el archivo PDF en el almacenamiento." as const };
+      if (!pdfBuffer)
+        return { error: "No se encontró el archivo PDF en el almacenamiento." as const };
 
       const aiResult = await runInvoiceAiFallbackDetailed(pdfBuffer, "application/pdf", aiConfig);
       if (!aiResult.ok) {
@@ -1300,11 +1299,12 @@ export function extractSupplierInvoiceWithAi(
         aiData.invoiceDateMs ??
         (typeof existing.invoiceDateMs === "number" ? existing.invoiceDateMs : null);
       const effectiveDateMs =
-        nextDateMs ?? (typeof existing.emailDateMs === "number" ? existing.emailDateMs : Date.now());
+        nextDateMs ??
+        (typeof existing.emailDateMs === "number" ? existing.emailDateMs : Date.now());
 
-      let nextProfile: BbvaVatProfile = (typeof existing.vatProfile === "string"
-        ? existing.vatProfile
-        : "standard_21") as BbvaVatProfile;
+      let nextProfile: BbvaVatProfile = (
+        typeof existing.vatProfile === "string" ? existing.vatProfile : "standard_21"
+      ) as BbvaVatProfile;
       if (nextIrpf && nextIrpf > 0 && sumBase && sumBase > 0) {
         const ratio = nextIrpf / sumBase;
         nextProfile = ratio >= 0.175 ? "rent_21_irpf_19" : "professional_21_irpf_15";
@@ -1352,7 +1352,9 @@ export function extractSupplierInvoiceWithAi(
 
       const updated = await invoicesCol.findOne({ _id: oid });
       const normalized = updated ? normalizeSupplierInvoiceDoc(updated) : null;
-      return normalized ? { invoice: normalized } : { error: "Error al normalizar la factura." as const };
+      return normalized
+        ? { invoice: normalized }
+        : { error: "Error al normalizar la factura." as const };
     })(),
     "Failed to extract supplier invoice with AI",
   ).andThen((res) =>

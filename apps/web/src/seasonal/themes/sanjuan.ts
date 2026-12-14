@@ -100,7 +100,8 @@ export function createSanJuanTheme(initialViewport: ViewportState): SeasonalThem
       for (let i = 0; i < embers.length; i++) {
         const e = embers[i]!;
         const lifeRatio = e.life / e.maxLife;
-        const fade = lifeRatio < 0.12 ? lifeRatio / 0.12 : lifeRatio > 0.75 ? (1 - lifeRatio) / 0.25 : 1;
+        const fade =
+          lifeRatio < 0.12 ? lifeRatio / 0.12 : lifeRatio > 0.75 ? (1 - lifeRatio) / 0.25 : 1;
         const pulse = 0.6 + 0.4 * Math.sin(elapsed * e.pulseSpeed + e.pulsePhase);
         const alpha = Math.max(0, fade * pulse);
 

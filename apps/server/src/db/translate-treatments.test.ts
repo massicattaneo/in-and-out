@@ -33,7 +33,11 @@ function createFakeTreatmentsDb(docs: Record<string, unknown>[]): {
             },
           };
         },
-        async bulkWrite(ops: Array<{ updateOne: { filter: { _id: unknown }; update: { $set: Record<string, unknown> } } }>) {
+        async bulkWrite(
+          ops: Array<{
+            updateOne: { filter: { _id: unknown }; update: { $set: Record<string, unknown> } };
+          }>,
+        ) {
           let modifiedCount = 0;
           for (const op of ops) {
             const target = state.find((d) => d._id === op.updateOne.filter._id);
@@ -41,7 +45,9 @@ function createFakeTreatmentsDb(docs: Record<string, unknown>[]): {
             for (const [path, val] of Object.entries(op.updateOne.update.$set)) {
               if (path === "translations.en") {
                 target.translations = {
-                  ...(typeof target.translations === "object" && target.translations ? target.translations : {}),
+                  ...(typeof target.translations === "object" && target.translations
+                    ? target.translations
+                    : {}),
                   en: val,
                 };
               }
@@ -62,7 +68,10 @@ describe("translate-treatments", () => {
     const entries = Object.entries(TREATMENT_TRANSLATIONS_EN);
     expect(entries.length).toBeGreaterThanOrEqual(128);
     for (const [id, translation] of entries) {
-      expect(() => treatmentTranslationSchema.parse(translation), `Invalid entry ${id}`).not.toThrow();
+      expect(
+        () => treatmentTranslationSchema.parse(translation),
+        `Invalid entry ${id}`,
+      ).not.toThrow();
     }
   });
 
@@ -79,10 +88,12 @@ describe("translate-treatments", () => {
   });
 
   it("computes updates for untranslated docs, skips existing unless --force, and flags missing IDs", () => {
-    expect(computeTreatmentTranslationUpdate({ _id: "1", id: "TRT-47" }, { force: false })).toEqual({
-      status: "update",
-      $set: { "translations.en": TREATMENT_TRANSLATIONS_EN["TRT-47"] },
-    });
+    expect(computeTreatmentTranslationUpdate({ _id: "1", id: "TRT-47" }, { force: false })).toEqual(
+      {
+        status: "update",
+        $set: { "translations.en": TREATMENT_TRANSLATIONS_EN["TRT-47"] },
+      },
+    );
 
     expect(
       computeTreatmentTranslationUpdate(
@@ -109,7 +120,9 @@ describe("translate-treatments", () => {
       $set: { "translations.en": TREATMENT_TRANSLATIONS_EN["TRT-47"] },
     });
 
-    expect(computeTreatmentTranslationUpdate({ _id: "3", id: "TRT-9999" }, { force: false })).toEqual({
+    expect(
+      computeTreatmentTranslationUpdate({ _id: "3", id: "TRT-9999" }, { force: false }),
+    ).toEqual({
       status: "missing",
     });
   });
@@ -121,14 +134,22 @@ describe("translate-treatments", () => {
       { _id: "3", id: "TRT-9999", title: "Desconocido" },
     ]);
 
-    const dry = await translateTreatmentsCollection(db, { dryRun: true, force: false, batchSize: 1 });
+    const dry = await translateTreatmentsCollection(db, {
+      dryRun: true,
+      force: false,
+      batchSize: 1,
+    });
     expect(dry.totalCount).toBe(3);
     expect(dry.matchedCount).toBe(2);
     expect(dry.modifiedCount).toBe(0);
     expect(dry.missingIds).toEqual(["TRT-9999"]);
     expect(getDocs()[0]?.translations).toBeUndefined();
 
-    const applied = await translateTreatmentsCollection(db, { dryRun: false, force: false, batchSize: 1 });
+    const applied = await translateTreatmentsCollection(db, {
+      dryRun: false,
+      force: false,
+      batchSize: 1,
+    });
     expect(applied.modifiedCount).toBe(2);
     expect((getDocs()[0]?.translations as { en: { title: string } }).en.title).toBe(
       TREATMENT_TRANSLATIONS_EN["TRT-47"]!.title,

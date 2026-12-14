@@ -242,7 +242,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
         </picture>
 
         {/* Main overlaid content */}
-        <div class="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 items-center px-2 sm:px-6 py-16 xl:px-8">
+        <div class="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 items-center px-2 py-16 sm:px-6 xl:px-8">
           <div class="max-w-2xl">
             <div class="flex items-center gap-4">
               <div class="animate-float flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 p-2.5 shadow-lg backdrop-blur-md">
@@ -299,7 +299,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
         <Suspense>
           <Show when={centers().length > 0}>
             <div class="relative z-10 border-t border-white/15 bg-black/45 backdrop-blur-md">
-              <div class="mx-auto grid max-w-[1440px] grid-cols-1 divide-y divide-white/10 px-2 sm:px-6 sm:grid-cols-3 sm:divide-x sm:divide-y-0 xl:px-8">
+              <div class="mx-auto grid max-w-[1440px] grid-cols-1 divide-y divide-white/10 px-2 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-6 xl:px-8">
                 <For each={centers()}>
                   {(center) => {
                     const todayHours = () => getCenterTodayHours(center, locale());
@@ -336,9 +336,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
                           </div>
                           <Show when={nextOpening()}>
                             {(label) => (
-                              <div class="text-[10px] leading-tight text-stone-400">
-                                {label()}
-                              </div>
+                              <div class="text-[10px] leading-tight text-stone-400">{label()}</div>
                             )}
                           </Show>
                         </div>
@@ -471,7 +469,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
           <Show
             when={liveShowcaseProducts().length > 0}
             fallback={
-              <div class="mx-auto mt-10 grid max-w-7xl grid-cols-1 gap-3 sm:gap-6 px-2 sm:px-6 sm:grid-cols-2 lg:grid-cols-4 xl:px-8">
+              <div class="mx-auto mt-10 grid max-w-7xl grid-cols-1 gap-3 px-2 sm:grid-cols-2 sm:gap-6 sm:px-6 lg:grid-cols-4 xl:px-8">
                 <For each={SHOP_PRODUCTS}>
                   {(product) => (
                     <article class="group flex flex-col overflow-hidden rounded-3xl border border-black/8 bg-white shadow-xs transition-shadow hover:shadow-md">
@@ -545,7 +543,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
               </div>
             }
           >
-            <div class="mx-auto mt-10 grid max-w-7xl grid-cols-1 gap-3 sm:gap-6 px-2 sm:px-6 sm:grid-cols-2 lg:grid-cols-4 xl:px-8">
+            <div class="mx-auto mt-10 grid max-w-7xl grid-cols-1 gap-3 px-2 sm:grid-cols-2 sm:gap-6 sm:px-6 lg:grid-cols-4 xl:px-8">
               <For each={liveShowcaseProducts()}>
                 {(product, index) => <ProductCard product={product} rank={index() + 1} />}
               </For>

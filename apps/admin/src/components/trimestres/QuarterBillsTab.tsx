@@ -328,7 +328,9 @@ export function QuarterBillsTab(props: QuarterBillsTabProps) {
                   {/* IVA Repercutido */}
                   <div class="space-y-1 border-t border-stone-100 pt-2">
                     <div class="flex justify-between font-medium text-stone-800">
-                      <span>IVA Repercutido (21% s/ base {formatEuro(vat().repercutido.baseEur)})</span>
+                      <span>
+                        IVA Repercutido (21% s/ base {formatEuro(vat().repercutido.baseEur)})
+                      </span>
                       <span class="tabular-nums">+{formatEuro(vat().repercutido.vatEur)}</span>
                     </div>
                     <Show when={vat().repercutido.refundsEur > 0}>
@@ -341,7 +343,9 @@ export function QuarterBillsTab(props: QuarterBillsTabProps) {
                   {/* IVA Soportado */}
                   <div class="space-y-1 border-t border-stone-100 pt-2">
                     <div class="flex justify-between font-medium text-stone-800">
-                      <span>IVA Soportado (s/ base {formatEuro(vat().soportado.totalBaseEur)})</span>
+                      <span>
+                        IVA Soportado (s/ base {formatEuro(vat().soportado.totalBaseEur)})
+                      </span>
                       <span class="text-[#3d7c1c] tabular-nums">
                         −{formatEuro(vat().soportado.totalVatEur)}
                       </span>
@@ -399,7 +403,9 @@ export function QuarterBillsTab(props: QuarterBillsTabProps) {
 
                   {/* Final Result */}
                   <div class="flex justify-between border-t border-stone-200 pt-2 text-sm font-bold text-stone-900">
-                    <span>{vat().isCredit ? "Resultado: A compensar" : "Resultado: A ingresar"}</span>
+                    <span>
+                      {vat().isCredit ? "Resultado: A compensar" : "Resultado: A ingresar"}
+                    </span>
                     <span
                       class={`tabular-nums ${vat().isCredit ? "text-sky-700" : "text-[#3d7c1c]"}`}
                     >

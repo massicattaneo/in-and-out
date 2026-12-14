@@ -1718,7 +1718,12 @@ describe("desktopRouter", () => {
             }),
           };
         }
-        if (name === "equipments" || name === "promotions" || name === "bonusCards" || name === "closures") {
+        if (
+          name === "equipments" ||
+          name === "promotions" ||
+          name === "bonusCards" ||
+          name === "closures"
+        ) {
           return { find: () => ({ toArray: async () => [] }) };
         }
         if (name === "calendars") {
@@ -2190,9 +2195,7 @@ describe("desktopRouter", () => {
       },
     ];
 
-    const ordersDocs: Array<Record<string, unknown>> = [
-      { _id: "ord-1", billNumber: "14000012" },
-    ];
+    const ordersDocs: Array<Record<string, unknown>> = [{ _id: "ord-1", billNumber: "14000012" }];
     const communications: Array<Record<string, unknown>> = [];
     const sentEmails: SendEmailPayload[] = [];
 
@@ -2219,8 +2222,10 @@ describe("desktopRouter", () => {
         if (cond && typeof cond === "object" && !Array.isArray(cond)) {
           const ops = cond as Record<string, unknown>;
           if ("$ne" in ops && val === ops.$ne) return false;
-          if ("$gte" in ops && !(typeof val === "number" && val >= (ops.$gte as number))) return false;
-          if ("$lte" in ops && !(typeof val === "number" && val <= (ops.$lte as number))) return false;
+          if ("$gte" in ops && !(typeof val === "number" && val >= (ops.$gte as number)))
+            return false;
+          if ("$lte" in ops && !(typeof val === "number" && val <= (ops.$lte as number)))
+            return false;
           if ("$lt" in ops && !(typeof val === "number" && val < (ops.$lt as number))) return false;
           if ("$in" in ops && Array.isArray(ops.$in) && !ops.$in.includes(val)) return false;
           continue;
@@ -2627,8 +2632,7 @@ describe("desktopRouter", () => {
               const matched = communications.filter((d) => matchesDoc(d, filter));
               return {
                 sort: () => ({
-                  toArray: async () =>
-                    [...matched].sort((a, b) => Number(b.date) - Number(a.date)),
+                  toArray: async () => [...matched].sort((a, b) => Number(b.date) - Number(a.date)),
                 }),
                 toArray: async () => matched,
               };
@@ -2662,9 +2666,9 @@ describe("desktopRouter", () => {
     });
 
     // Worker cannot access communications procedures
-    await expect(
-      workerCaller.clients.communications({ clientId: "cli-comms-1" }),
-    ).rejects.toThrow("Insufficient desktop permissions");
+    await expect(workerCaller.clients.communications({ clientId: "cli-comms-1" })).rejects.toThrow(
+      "Insufficient desktop permissions",
+    );
 
     // 1. List existing communications + centers
     const listRes = await adminCaller.clients.communications({ clientId: "cli-comms-1" });

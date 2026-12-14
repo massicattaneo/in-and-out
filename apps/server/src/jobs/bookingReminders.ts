@@ -104,7 +104,8 @@ function resolveWorkerCenterIndexForDay(
   if (!cal || cal.weeks.length === 0) return null;
 
   const exception = cal.exceptions.find(
-    (ex) => ex.workerIndex === workerIndex && ex.timestamp >= dayStartMs && ex.timestamp <= dayEndMs,
+    (ex) =>
+      ex.workerIndex === workerIndex && ex.timestamp >= dayStartMs && ex.timestamp <= dayEndMs,
   );
   if (exception) {
     return exception.centerIndex;
@@ -272,8 +273,7 @@ export async function runBookingReminders(
     const endMs = typeof raw.end === "number" && Number.isFinite(raw.end) ? raw.end : NaN;
     const processId = typeof raw.processId === "number" ? raw.processId : 98;
     const reminderSent = typeof raw.reminderSent === "string" ? raw.reminderSent : "none";
-    const reminderClaimedAt =
-      typeof raw.reminderClaimedAt === "number" ? raw.reminderClaimedAt : 0;
+    const reminderClaimedAt = typeof raw.reminderClaimedAt === "number" ? raw.reminderClaimedAt : 0;
 
     // Exclude day notes, invalid timestamps, or past appointments.
     if (

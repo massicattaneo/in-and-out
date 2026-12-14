@@ -121,7 +121,12 @@ function drawPageHeader(
   return headerH + 18;
 }
 
-function drawSectionTitle(doc: PDFKit.PDFDocument, fonts: PdfFontSet, title: string, y: number): number {
+function drawSectionTitle(
+  doc: PDFKit.PDFDocument,
+  fonts: PdfFontSet,
+  title: string,
+  y: number,
+): number {
   doc.rect(MARGIN, y + 2, 3, 12).fill(PDF_COLORS.brand);
   doc
     .font(fonts.bold)
@@ -603,7 +608,10 @@ function drawAnnualFiscalSummary(
     ["IVA Repercutido (Entradas)", `+${eur(data.vat.repercutidoVatEur)}`],
     ["Base imponible soportada", eur(data.vat.soportadoBaseEur)],
     ["IVA Soportado deducible", `−${eur(data.vat.soportadoVatEur)}`],
-    ["ISP Intracomunitario (neto 0 €)", `${eur(data.vat.intraEuIspBaseEur)} (IVA ${eur(data.vat.intraEuIspVatEur)})`],
+    [
+      "ISP Intracomunitario (neto 0 €)",
+      `${eur(data.vat.intraEuIspBaseEur)} (IVA ${eur(data.vat.intraEuIspVatEur)})`,
+    ],
     ["A compensar trimestres ant.", `−${eur(data.vat.carryOverCreditEur)}`],
     [
       data.vat.netVatPayableEur < 0 ? "RESULTADO: A COMPENSAR" : "RESULTADO: A INGRESAR",

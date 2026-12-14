@@ -13,10 +13,7 @@ import { createEffect, createSignal, lazy, onCleanup, onMount, Show, Suspense } 
 import { isServer } from "solid-js/web";
 import type { AiChatMessage } from "./ai/AiModeOverlay";
 import { consumeAiOAuthResumeForApp } from "./ai/aiOAuthResume";
-import {
-  syncSeasonalOverlay,
-  teardownSeasonalOverlay,
-} from "./seasonal/scheduleSeasonalOverlay";
+import { syncSeasonalOverlay, teardownSeasonalOverlay } from "./seasonal/scheduleSeasonalOverlay";
 
 const AiModeOverlay = lazy(() =>
   import("./ai/AiModeOverlay").then((m) => ({

@@ -1,7 +1,8 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 export const PAYCOMET_REST_BASE_URL = "https://rest.paycomet.com";
-export const PAYCOMET_JET_IFRAME_BASE_URL = "https://api.paycomet.com/gateway/paycomet.jetiframe.js";
+export const PAYCOMET_JET_IFRAME_BASE_URL =
+  "https://api.paycomet.com/gateway/paycomet.jetiframe.js";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const RETURN_TOKEN_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -77,7 +78,9 @@ export interface SabadellClient {
   signReturnToken: (orderId: string, issuedAtMs?: number) => string;
   verifyReturnToken: (orderId: string, token: string, nowMs?: number) => boolean;
   addUser: (jetToken: string) => Promise<SabadellAddUserResponse>;
-  executePurchase: (input: SabadellExecutePurchaseInput) => Promise<SabadellExecutePurchaseResponse>;
+  executePurchase: (
+    input: SabadellExecutePurchaseInput,
+  ) => Promise<SabadellExecutePurchaseResponse>;
   orderInfo: (orderId: string) => Promise<SabadellOrderInfoResponse>;
 }
 
@@ -150,8 +153,7 @@ export function createSabadellClient(options: CreateSabadellClientOptions = {}):
   const isConfigured = Boolean(apiKey && terminal > 0 && jetId);
 
   // Ephemeral random fallback ensures tests/unconfigured dev still have unique non-static HMAC keys.
-  const hmacSecret =
-    options.tokenSecret?.trim() || apiKey || randomBytes(32).toString("hex");
+  const hmacSecret = options.tokenSecret?.trim() || apiKey || randomBytes(32).toString("hex");
 
   const signReturnToken = (orderId: string, issuedAtMs = Date.now()): string => {
     const ts = Math.trunc(issuedAtMs).toString(36);
@@ -218,7 +220,8 @@ export function createSabadellClient(options: CreateSabadellClientOptions = {}):
       });
     },
     executePurchase(input: SabadellExecutePurchaseInput) {
-      const cleanIp = input.originalIp && input.originalIp !== "unknown" ? input.originalIp : "127.0.0.1";
+      const cleanIp =
+        input.originalIp && input.originalIp !== "unknown" ? input.originalIp : "127.0.0.1";
       return postJson<SabadellExecutePurchaseResponse>("/v1/payments", {
         payment: {
           terminal,
