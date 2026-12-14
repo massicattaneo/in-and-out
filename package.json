@@ -24,6 +24,7 @@
     "test:components": "vitest run --project ui --project customer-ui",
     "test:e2e": "playwright test",
     "db:import:prod": "pnpm --filter @in-and-out/server db:import:prod",
+    "db:migrate:prod": "pnpm --filter @in-and-out/server db:migrate:prod",
     "db:sanitize:legacy": "pnpm --filter @in-and-out/server db:sanitize:legacy",
     "db:backfill:client-stats": "pnpm --filter @in-and-out/server db:backfill:client-stats",
     "db:backup:ftp": "pnpm --filter @in-and-out/server db:backup:ftp",

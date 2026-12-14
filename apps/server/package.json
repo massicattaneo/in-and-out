@@ -18,6 +18,7 @@
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env.local src/index.ts",
     "db:import:prod": "tsx --env-file-if-exists=.env.local src/scripts/import-prod-db.ts",
+    "db:migrate:prod": "tsx --env-file-if-exists=.env.local src/scripts/migrate-prod-db.ts",
     "db:sanitize:legacy": "tsx --env-file-if-exists=.env.local src/scripts/sanitize-legacy-db.ts",
     "db:backfill:client-stats": "tsx --env-file-if-exists=.env.local src/scripts/backfill-client-stats.ts",
     "db:backfill:gallery-photos": "tsx --env-file-if-exists=.env.local src/scripts/backfill-gallery-photos.ts",
