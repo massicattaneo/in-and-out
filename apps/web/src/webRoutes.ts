@@ -9,6 +9,7 @@ import type { ViteDevServer } from "vite";
 import { registerWebWafMiddleware } from "./security/webWaf.js";
 import { renderRobotsTxt } from "./robots.js";
 import { renderSitemapXml, resolveSiteOrigin, STATIC_SITEMAP_ROUTES } from "./sitemap.js";
+import { createAnonymousSsrHeaders, createSsrMicroCache, resolveSsrCacheKey } from "./ssrCache.js";
 
 export type SsrRenderOptions = {
   headers?: Headers;
@@ -605,13 +606,43 @@ export async function createWebHonoApp(
     });
     hono.use("/sitemap.xml", serveStatic({ root: clientRoot }));
 
+    const ssrCacheEnabled = process.env.SSR_CACHE_ENABLED !== "false";
+    const parsedTtlSec = Number(process.env.SSR_CACHE_TTL_SEC ?? "30");
+    const freshTtlMs =
+      Number.isFinite(parsedTtlSec) && parsedTtlSec > 0 ? parsedTtlSec * 1000 : 30_000;
+    const ssrCache = ssrCacheEnabled ? createSsrMicroCache({ freshTtlMs }) : null;
+
     hono.get("*", async (c) => {
       if (isNonPagePath(c.req.path)) return c.notFound();
       const extra = options.resolveRenderOptions?.(c.req.url, c.req.raw.headers);
+      const cacheKey = ssrCache
+        ? resolveSsrCacheKey(c.req.url, c.req.raw.headers, extra?.apiBaseUrl)
+        : null;
+
+      if (ssrCache && cacheKey) {
+        const anonymousHeaders = createAnonymousSsrHeaders(c.req.raw.headers);
+        const { html, status } = await ssrCache.getOrRender(cacheKey, async () => {
+          const rendered = await render(c.req.url, {
+            headers: anonymousHeaders,
+            ...extra,
+          });
+          return injectSsrHtml(template, rendered, resolveHtmlLang(c.req.path));
+        });
+        c.header("X-SSR-Cache", status);
+        c.header(
+          "Cache-Control",
+          `public, max-age=${ssrCache.freshTtlSec}, stale-while-revalidate=${ssrCache.staleWindowSec}`,
+        );
+        c.header("Vary", "Cookie");
+        return c.html(html);
+      }
+
       const rendered = await render(c.req.url, {
         headers: c.req.raw.headers,
         ...extra,
       });
+      c.header("X-SSR-Cache", "BYPASS");
+      c.header("Cache-Control", "private, no-store");
       return c.html(injectSsrHtml(template, rendered, resolveHtmlLang(c.req.path)));
     });
 
