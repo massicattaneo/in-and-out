@@ -317,3 +317,37 @@ SonarQube Community Build is defined in `docker-compose.yml` under the `sonar` p
    # Stop SonarQube & its Postgres DB (leaves MongoDB running)
    pnpm sonar:down
    ```
+
+---
+
+## Performance Audit (EvenNode Profile)
+
+`scripts/perf-audit.mjs` spawns the production unified server (`apps/web/dist/node/unified.js`) under EvenNode-like limits (`768 MB` RAM reference, `512 MB` V8 heap cap, `1 vCPU` reference), samples Node/OS CPU, RSS, V8 heap, and Event Loop delay, and writes an interactive HTML report to `perf-reports/latest.html`.
+
+> **Prerequisite:** Build the workspace first (`pnpm build`) and ensure local MongoDB is running (`docker compose up -d`). Add `--open` to automatically open the generated HTML report in your browser.
+
+### 3 Main Use Cases
+
+1. **Standard SSR route audit** — benchmarks `/health`, `/es`, `/es/tratamientos`, and `/es/productos` one by one at steady concurrency (15 concurrent, 5s per route):
+
+   ```bash
+   pnpm perf:audit -- --open
+   ```
+
+2. **Step/ramp concurrency stress test** — ramps mixed public web traffic (`5 -> 15 -> 30 -> 50` concurrent requests) to locate CPU, RAM, and Event Loop saturation points:
+
+   ```bash
+   pnpm perf:ramp -- --open
+   ```
+
+3. **Public web + 3 Centers concurrent workload** — runs realistic, low-intensity, 100% read-only Center App reception traffic (`salitre`, `buenaventura`, `portanueva`, ~1.5s think time per center: agenda polling, bookings grid, clients list, daily cash, pending orders/gifts) in parallel with web traffic. Ephemeral desktop sessions are minted automatically from `apps/server/.env.local` and deleted on exit:
+
+   ```bash
+   # Standard web routes + 3 centers in background
+   pnpm perf:audit:center -- --open
+
+   # Ramp stress test + 3 centers in background (customizable think time / center count)
+   pnpm perf:ramp:center -- --centers 3 --center-think-ms 1500 --open
+   ```
+
+Useful extra flags: `--duration <sec>`, `--routes /es,/es/tratamientos`, `--attach --url http://localhost:3000 --center-token <token>` (to audit an already-running or remote server). Run `node scripts/perf-audit.mjs --help` for the full list.

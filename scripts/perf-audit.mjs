@@ -1,7 +1,9 @@
 import { execFile, spawn } from "node:child_process";
 import console from "node:console";
+import { createHmac, randomInt, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
@@ -14,6 +16,9 @@ import { renderHtmlReport } from "./perf-report-html.mjs";
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
+const DEFAULT_CENTER_IDS = ["salitre", "buenaventura", "portanueva"];
+const DESKTOP_SESSIONS_COLLECTION = "desktop_sessions";
+const DESKTOP_SESSION_TTL_MS = 60 * 60 * 1000;
 
 function parseArgs(argv) {
   const opts = {
@@ -29,6 +34,11 @@ function parseArgs(argv) {
     ramp: false,
     rampSteps: [5, 15, 30, 50],
     thinkMs: 0,
+    withCenter: false,
+    centers: 3,
+    centerThinkMs: 1500,
+    centerToken: process.env.PERF_CENTER_TOKEN ?? null,
+    centerDate: null,
     out: null,
     open: false,
     intervalMs: 500,
@@ -63,6 +73,23 @@ function parseArgs(argv) {
       }
     } else if (arg === "--think-ms" && next) {
       opts.thinkMs = Math.max(0, Number(next) || 0);
+      i += 1;
+    } else if (arg === "--with-center") {
+      opts.withCenter = true;
+    } else if (arg === "--centers" && next) {
+      opts.withCenter = true;
+      opts.centers = Math.max(1, Math.min(20, Math.trunc(Number(next) || 3)));
+      i += 1;
+    } else if (arg === "--center-think-ms" && next) {
+      opts.withCenter = true;
+      opts.centerThinkMs = Math.max(100, Math.trunc(Number(next) || 1500));
+      i += 1;
+    } else if (arg === "--center-token" && next) {
+      opts.withCenter = true;
+      opts.centerToken = next.trim() || null;
+      i += 1;
+    } else if (arg === "--center-date" && next) {
+      opts.centerDate = next.trim() || null;
       i += 1;
     } else if (arg === "--port" && next) {
       opts.port = Number(next);
@@ -125,6 +152,11 @@ function printHelp() {
 Options:
   --ramp [steps]       Run step/ramp concurrency test with mixed routes (default steps: 5,15,30,50)
   --think-ms <ms>      Optional pause per worker between requests in ms (default: 0)
+  --with-center        Run concurrent low-intensity Center App traffic during load phase
+  --centers <n>        Number of concurrent centers (default: 3, implies --with-center)
+  --center-think-ms <ms> Pause per center between requests in ms (default: 1500, implies --with-center)
+  --center-token <tok> Bearer token for /trpc-desktop (or PERF_CENTER_TOKEN env var; auto-minted locally)
+  --center-date <date> YYYY-MM-DD date for center agenda/cash queries (default: today in Europe/Madrid)
   --attach             Attach to an already-running server instead of spawning dist/node/unified.js
   --url <url>          Target base URL (implies --attach, default: http://localhost:3000)
   --port <port>        Server port (default: 3199 standalone, 3000 when --attach)
@@ -274,6 +306,373 @@ async function waitForServerHealth(baseUrl, childProcess, getStderrTail) {
   throw new Error(
     `Timed out waiting for ${healthUrl} to respond with 200 OK.${tail ? `\nServer stderr:\n${tail}` : ""}`,
   );
+}
+
+function getTodayMadridIso() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Madrid",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function readEnvFileValues(filePath) {
+  const result = {};
+  if (!fs.existsSync(filePath)) return result;
+  const raw = fs.readFileSync(filePath, "utf8");
+  for (const line of raw.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eqIdx = trimmed.indexOf("=");
+    if (eqIdx <= 0) continue;
+    const key = trimmed.slice(0, eqIdx).trim();
+    let val = trimmed.slice(eqIdx + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    result[key] = val;
+  }
+  return result;
+}
+
+function signDesktopSessionToken(userId, secret, nowMs) {
+  const sid = randomUUID();
+  const kind = "center";
+  const adminLevel = 0;
+  const subject = `${kind}:${userId}`;
+  const iat = Math.trunc(nowMs);
+  const exp = Math.trunc(nowMs + DESKTOP_SESSION_TTL_MS);
+
+  const encodedPayload = Buffer.from(
+    JSON.stringify({ v: 1, sid, u: userId, k: kind, l: adminLevel, sub: subject, iat, exp }),
+    "utf8",
+  ).toString("base64url");
+
+  const sig = createHmac("sha256", secret)
+    .update(`desktop-session:v1:${encodedPayload}`)
+    .digest("base64url");
+
+  return {
+    token: `${encodedPayload}.${sig}`,
+    doc: {
+      sid,
+      userId,
+      kind,
+      subject,
+      adminLevel,
+      createdAtMs: iat,
+      expiresAtMs: exp,
+      revokedAtMs: null,
+      lastSeenAtMs: iat,
+      ip: "127.0.0.1",
+      userAgent: "perf-audit-ephemeral",
+    },
+  };
+}
+
+async function provisionCenterSessions({ centerCount, explicitToken }) {
+  const centerIds = Array.from(
+    { length: centerCount },
+    (_, idx) => DEFAULT_CENTER_IDS[idx % DEFAULT_CENTER_IDS.length],
+  );
+
+  if (explicitToken) {
+    return {
+      authenticated: true,
+      authMode: "token",
+      workers: centerIds.map((centerId, idx) => ({
+        label: `${centerId}#${idx + 1}`,
+        centerId,
+        token: explicitToken,
+      })),
+      cleanup: async () => {},
+    };
+  }
+
+  const serverEnv = readEnvFileValues(path.join(rootDir, "apps/server/.env.local"));
+  const mongoUri = process.env.MONGODB_URI || serverEnv.MONGODB_URI || "";
+  const authSecret = process.env.BETTER_AUTH_SECRET || serverEnv.BETTER_AUTH_SECRET || "";
+
+  if (!mongoUri || !authSecret) {
+    console.warn(
+      "Center load: missing MONGODB_URI or BETTER_AUTH_SECRET (and no --center-token); falling back to unauthenticated center routes.",
+    );
+    return {
+      authenticated: false,
+      authMode: "unauthenticated",
+      workers: centerIds.map((centerId, idx) => ({
+        label: `${centerId}#${idx + 1}`,
+        centerId,
+        token: null,
+      })),
+      cleanup: async () => {},
+    };
+  }
+
+  let client = null;
+  const insertedSids = [];
+  try {
+    const serverRequire = createRequire(path.join(rootDir, "apps/server/package.json"));
+    const { MongoClient } = serverRequire("mongodb");
+    client = new MongoClient(mongoUri, { serverSelectionTimeoutMS: 4000 });
+    await client.connect();
+    const db = client.db();
+    const nowMs = Date.now();
+
+    const workers = [];
+    const docs = [];
+    for (let idx = 0; idx < centerIds.length; idx += 1) {
+      const centerId = centerIds[idx];
+      const signed = signDesktopSessionToken(centerId, authSecret, nowMs);
+      insertedSids.push(signed.doc.sid);
+      docs.push(signed.doc);
+      workers.push({
+        label: `${centerId}#${idx + 1}`,
+        centerId,
+        token: signed.token,
+      });
+    }
+
+    await db.collection(DESKTOP_SESSIONS_COLLECTION).insertMany(docs);
+
+    return {
+      authenticated: true,
+      authMode: "ephemeral-session",
+      workers,
+      cleanup: async () => {
+        try {
+          if (client && insertedSids.length > 0) {
+            await client
+              .db()
+              .collection(DESKTOP_SESSIONS_COLLECTION)
+              .deleteMany({ sid: { $in: insertedSids } });
+          }
+        } catch {
+          // Ignore cleanup errors on shutdown.
+        } finally {
+          if (client) {
+            await client.close().catch(() => {});
+          }
+        }
+      },
+    };
+  } catch (err) {
+    if (client) {
+      await client.close().catch(() => {});
+    }
+    const reason = err instanceof Error ? err.message : String(err);
+    console.warn(
+      `Center load: could not mint ephemeral desktop sessions (${reason}); falling back to unauthenticated center routes.`,
+    );
+    return {
+      authenticated: false,
+      authMode: "unauthenticated",
+      workers: centerIds.map((centerId, idx) => ({
+        label: `${centerId}#${idx + 1}`,
+        centerId,
+        token: null,
+      })),
+      cleanup: async () => {},
+    };
+  }
+}
+
+function buildCenterTrafficPlan(dateIso, authenticated) {
+  if (!authenticated) {
+    return [
+      { name: "GET /center/", path: "/center/" },
+      { name: "auth.users", path: "/trpc-desktop/auth.users" },
+    ];
+  }
+  const dayInput = encodeURIComponent(JSON.stringify({ date: dateIso }));
+  const clientsPageInput = encodeURIComponent(JSON.stringify({ offset: 0, limit: 25 }));
+  const dayRev = {
+    name: "bookings.dayRevision",
+    path: `/trpc-desktop/bookings.dayRevision?input=${dayInput}`,
+  };
+  const dayGrid = {
+    name: "bookings.day",
+    path: `/trpc-desktop/bookings.day?input=${dayInput}`,
+  };
+  const clientsList = {
+    name: "clients.list",
+    path: `/trpc-desktop/clients.list?input=${clientsPageInput}`,
+  };
+  const todayBookings = {
+    name: "bookings.today",
+    path: "/trpc-desktop/bookings.today",
+  };
+  const cashDay = {
+    name: "cash.day",
+    path: `/trpc-desktop/cash.day?input=${dayInput}`,
+  };
+  const pendingProducts = {
+    name: "orders.pendingProducts",
+    path: "/trpc-desktop/orders.pendingProducts",
+  };
+  const pendingGifts = {
+    name: "orders.pendingGifts",
+    path: "/trpc-desktop/orders.pendingGifts",
+  };
+  const spaShell = { name: "GET /center/", path: "/center/" };
+
+  // Weighted reception mix: frequent lightweight agenda polls + periodic day/client/cash/order reads.
+  return [
+    dayRev,
+    dayGrid,
+    dayRev,
+    clientsList,
+    dayRev,
+    cashDay,
+    todayBookings,
+    dayRev,
+    clientsList,
+    pendingProducts,
+    dayGrid,
+    pendingGifts,
+    spaShell,
+  ];
+}
+
+function summarizeLatencies(latencies) {
+  const sorted = [...latencies].sort((a, b) => a - b);
+  const sum = sorted.reduce((acc, v) => acc + v, 0);
+  return {
+    avg: sorted.length ? Number((sum / sorted.length).toFixed(2)) : 0,
+    p50: percentile(sorted, 50),
+    p95: percentile(sorted, 95),
+    p99: percentile(sorted, 99),
+    max: sorted.length ? Number(sorted[sorted.length - 1].toFixed(2)) : 0,
+  };
+}
+
+function startCenterBackgroundLoad({ baseUrl, sessions, thinkMs, dateIso }) {
+  const abortController = new AbortController();
+  const plan = buildCenterTrafficPlan(dateIso, sessions.authenticated);
+  const startTs = Date.now();
+  const allLatencies = [];
+  const statusCounts = { "2xx": 0, "3xx": 0, "4xx": 0, "5xx": 0, error: 0 };
+  let totalBytes = 0;
+
+  const byEndpoint = new Map();
+  const ensureEndpoint = (name) => {
+    let entry = byEndpoint.get(name);
+    if (!entry) {
+      entry = {
+        name,
+        latencies: [],
+        statusCounts: { "2xx": 0, "3xx": 0, "4xx": 0, "5xx": 0, error: 0 },
+        totalBytes: 0,
+      };
+      byEndpoint.set(name, entry);
+    }
+    return entry;
+  };
+
+  const jitteredThinkMs = () => {
+    const spread = Math.max(25, Math.round(thinkMs * 0.2));
+    return Math.max(50, thinkMs + randomInt(-spread, spread + 1));
+  };
+
+  const runWorker = async (worker, workerIdx) => {
+    // Stagger center startups so the 3 centers don't fire in lockstep.
+    const staggerMs = Math.round((thinkMs / Math.max(1, sessions.workers.length)) * workerIdx);
+    if (staggerMs > 0) {
+      await delay(staggerMs, undefined, { signal: abortController.signal }).catch(() => {});
+    }
+
+    let stepIdx = workerIdx % plan.length;
+    while (!abortController.signal.aborted) {
+      const target = plan[stepIdx];
+      stepIdx = (stepIdx + 1) % plan.length;
+      const endpointStats = ensureEndpoint(target.name);
+      const t0 = performance.now();
+      try {
+        const headers = { "cache-control": "no-cache" };
+        if (worker.token && target.path.startsWith("/trpc-desktop/")) {
+          headers.authorization = `Bearer ${worker.token}`;
+        }
+        const res = await fetch(`${baseUrl}${target.path}`, {
+          redirect: "manual",
+          signal: AbortSignal.any([abortController.signal, AbortSignal.timeout(10_000)]),
+          headers,
+        });
+        const buf = await res.arrayBuffer();
+        const elapsed = performance.now() - t0;
+        allLatencies.push(elapsed);
+        endpointStats.latencies.push(elapsed);
+        totalBytes += buf.byteLength;
+        endpointStats.totalBytes += buf.byteLength;
+
+        if (res.status >= 200 && res.status < 300) {
+          statusCounts["2xx"] += 1;
+          endpointStats.statusCounts["2xx"] += 1;
+        } else if (res.status >= 300 && res.status < 400) {
+          statusCounts["3xx"] += 1;
+          endpointStats.statusCounts["3xx"] += 1;
+        } else if (res.status >= 400 && res.status < 500) {
+          statusCounts["4xx"] += 1;
+          endpointStats.statusCounts["4xx"] += 1;
+        } else if (res.status >= 500) {
+          statusCounts["5xx"] += 1;
+          endpointStats.statusCounts["5xx"] += 1;
+        }
+      } catch {
+        if (abortController.signal.aborted) break;
+        const elapsed = performance.now() - t0;
+        allLatencies.push(elapsed);
+        endpointStats.latencies.push(elapsed);
+        statusCounts.error += 1;
+        endpointStats.statusCounts.error += 1;
+      }
+
+      if (!abortController.signal.aborted) {
+        await delay(jitteredThinkMs(), undefined, { signal: abortController.signal }).catch(
+          () => {},
+        );
+      }
+    }
+  };
+
+  const promise = Promise.all(sessions.workers.map((w, idx) => runWorker(w, idx)));
+
+  return {
+    async stop() {
+      abortController.abort();
+      await promise;
+      const endTs = Date.now();
+      const elapsedSec = Math.max(0.001, (endTs - startTs) / 1000);
+      const endpoints = [...byEndpoint.values()]
+        .map((ep) => ({
+          name: ep.name,
+          totalRequests: ep.latencies.length,
+          rps: Number((ep.latencies.length / elapsedSec).toFixed(2)),
+          statusCounts: ep.statusCounts,
+          latencyMs: summarizeLatencies(ep.latencies),
+        }))
+        .sort((a, b) => b.totalRequests - a.totalRequests || a.name.localeCompare(b.name));
+
+      return {
+        centers: sessions.workers.length,
+        centerIds: sessions.workers.map((w) => w.centerId),
+        authenticated: sessions.authenticated,
+        authMode: sessions.authMode,
+        thinkMs,
+        dateIso,
+        startTs,
+        endTs,
+        durationSec: Number(elapsedSec.toFixed(2)),
+        totalRequests: allLatencies.length,
+        rps: Number((allLatencies.length / elapsedSec).toFixed(2)),
+        throughputMbSec: Number((totalBytes / (1024 * 1024) / elapsedSec).toFixed(3)),
+        totalBytes,
+        statusCounts,
+        latencyMs: summarizeLatencies(allLatencies),
+        endpoints,
+      };
+    },
+  };
 }
 
 async function runLoadPhase({ baseUrl, routes, durationSec, concurrency, thinkMs = 0, label }) {
@@ -481,6 +880,8 @@ async function main() {
           NODE_ENV: "production",
           PORT: String(resolvedPort),
           NODE_OPTIONS: nodeOptions,
+          WAF_ENABLED: process.env.WAF_ENABLED ?? "false",
+          WAF_ALLOWLIST_IPS: process.env.WAF_ALLOWLIST_IPS || "127.0.0.1,::1",
           PERF_AUDIT_TELEMETRY_FILE: telemetryFile,
           PERF_AUDIT_INTERVAL_MS: String(opts.intervalMs),
         },
@@ -497,9 +898,18 @@ async function main() {
 
   const osSamples = [];
   const osSamplerAbort = new AbortController();
+  let centerSessions = null;
+  let centerRunner = null;
 
   try {
     await waitForServerHealth(baseUrl, childProcess, () => stderrLines.join(""));
+
+    if (opts.withCenter) {
+      centerSessions = await provisionCenterSessions({
+        centerCount: opts.centers,
+        explicitToken: opts.centerToken,
+      });
+    }
 
     let targetPid = opts.pid ?? (await resolveListeningPid(resolvedPort));
     if (!targetPid && telemetryFile) {
@@ -534,11 +944,25 @@ async function main() {
     const phases = [];
     const routeResults = [];
     const rampSteps = [];
+    let centerLoad = null;
 
     console.info(`Phase 1/3: Idle baseline (${opts.idle}s)...`);
     const idleStart = Date.now();
     await delay(opts.idle * 1000);
     phases.push({ id: "idle", label: "Idle Baseline", startTs: idleStart, endTs: Date.now() });
+
+    const centerDateIso = opts.centerDate || getTodayMadridIso();
+    if (opts.withCenter && centerSessions) {
+      console.info(
+        `  + Starting concurrent Center App background load (${centerSessions.workers.length} centers, ~${opts.centerThinkMs}ms think, ${centerSessions.authMode}, date ${centerDateIso})...`,
+      );
+      centerRunner = startCenterBackgroundLoad({
+        baseUrl,
+        sessions: centerSessions,
+        thinkMs: opts.centerThinkMs,
+        dateIso: centerDateIso,
+      });
+    }
 
     if (opts.ramp) {
       const thinkNote = opts.thinkMs > 0 ? `, ${opts.thinkMs}ms think` : "";
@@ -589,6 +1013,14 @@ async function main() {
       }
     }
 
+    if (centerRunner) {
+      centerLoad = await centerRunner.stop();
+      centerRunner = null;
+      console.info(
+        `  + Center App load finished: ${centerLoad.totalRequests} req (${centerLoad.rps} req/s) | avg ${centerLoad.latencyMs.avg}ms | p95 ${centerLoad.latencyMs.p95}ms | 2xx=${centerLoad.statusCounts["2xx"]} 4xx=${centerLoad.statusCounts["4xx"]} 5xx=${centerLoad.statusCounts["5xx"]} err=${centerLoad.statusCounts.error}`,
+      );
+    }
+
     console.info(`Phase 3/3: Cooldown (${opts.idle}s)...`);
     const cooldownStart = Date.now();
     await delay(opts.idle * 1000);
@@ -633,6 +1065,9 @@ async function main() {
         thinkMs: opts.thinkMs,
         idleSec: opts.idle,
         routes: opts.routes,
+        withCenter: opts.withCenter,
+        centers: opts.withCenter ? opts.centers : 0,
+        centerThinkMs: opts.withCenter ? opts.centerThinkMs : null,
       },
       host: {
         platform: `${os.platform()} ${os.release()} (${os.arch()})`,
@@ -644,6 +1079,7 @@ async function main() {
       phases,
       routeResults,
       rampSteps,
+      centerLoad,
       samples,
     };
 
@@ -668,6 +1104,12 @@ async function main() {
     }
   } finally {
     osSamplerAbort.abort();
+    if (centerRunner) {
+      await centerRunner.stop().catch(() => {});
+    }
+    if (centerSessions) {
+      await centerSessions.cleanup();
+    }
     await stopChildGracefully(childProcess);
     if (telemetryFile) {
       await fsp.rm(telemetryFile, { force: true });

@@ -577,6 +577,77 @@ export function renderHtmlReport(data) {
   const ramHeadroom =
     summaries.rss !== null ? Number((profile.ramMb - summaries.rss.max).toFixed(1)) : null;
 
+  const centerLoad = data.centerLoad ?? null;
+  if (centerLoad) {
+    const centerErrors =
+      (centerLoad.statusCounts["5xx"] ?? 0) + (centerLoad.statusCounts.error ?? 0);
+    const center4xx = centerLoad.statusCounts["4xx"] ?? 0;
+    const centerLevel = centerErrors > 0 || center4xx > 0 ? "warn" : "ok";
+    notes.push({
+      level: centerLevel,
+      text: `Concurrent Center App (${centerLoad.centers} centers, ~${centerLoad.thinkMs}ms think, ${centerLoad.authMode}): ${centerLoad.totalRequests} req (${centerLoad.rps} req/s), avg ${centerLoad.latencyMs.avg} ms, p95 ${centerLoad.latencyMs.p95} ms, 2xx=${centerLoad.statusCounts["2xx"]} 4xx=${center4xx} 5xx=${centerLoad.statusCounts["5xx"]} err=${centerLoad.statusCounts.error}.`,
+    });
+  }
+
+  const centerSpecItem = centerLoad
+    ? `<span>· Center App: <strong>${centerLoad.centers} centers (~${centerLoad.thinkMs}ms think · ${escapeHtml(centerLoad.authMode)})</strong></span>`
+    : "";
+
+  const centerSectionHtml = centerLoad
+    ? `
+    <h2>Concurrent Center App Load (${centerLoad.centers} centers · ${escapeHtml(centerLoad.centerIds.join(", "))} · ~${centerLoad.thinkMs}ms think · ${escapeHtml(centerLoad.authMode)})</h2>
+    <div class="panel" style="overflow-x:auto">
+      <div class="meta" style="margin-bottom:10px">
+        Duration: <strong>${centerLoad.durationSec}s</strong> ·
+        Total: <strong>${centerLoad.totalRequests} req</strong> (${centerLoad.rps} req/s) ·
+        Avg: <strong>${centerLoad.latencyMs.avg} ms</strong> ·
+        p50: <strong>${centerLoad.latencyMs.p50} ms</strong> ·
+        p95: <strong>${centerLoad.latencyMs.p95} ms</strong> ·
+        p99: <strong>${centerLoad.latencyMs.p99} ms</strong> ·
+        Date: <span class="mono">${escapeHtml(centerLoad.dateIso)}</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Endpoint</th>
+            <th class="num">Requests</th>
+            <th class="num">Req/s</th>
+            <th class="num">Avg</th>
+            <th class="num">p50</th>
+            <th class="num">p95</th>
+            <th class="num">p99</th>
+            <th class="num">Max</th>
+            <th>Statuses</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${(centerLoad.endpoints ?? [])
+            .map(
+              (ep) => `
+          <tr>
+            <td class="mono">${escapeHtml(ep.name)}</td>
+            <td class="num">${ep.totalRequests}</td>
+            <td class="num">${ep.rps}</td>
+            <td class="num">${ep.latencyMs.avg} ms</td>
+            <td class="num">${ep.latencyMs.p50} ms</td>
+            <td class="num">${ep.latencyMs.p95} ms</td>
+            <td class="num">${ep.latencyMs.p99} ms</td>
+            <td class="num">${ep.latencyMs.max} ms</td>
+            <td class="statuses">
+              ${ep.statusCounts["2xx"] ? `<span class="badge ok">2xx:${ep.statusCounts["2xx"]}</span>` : ""}
+              ${ep.statusCounts["3xx"] ? `<span class="badge info">3xx:${ep.statusCounts["3xx"]}</span>` : ""}
+              ${ep.statusCounts["4xx"] ? `<span class="badge warn">4xx:${ep.statusCounts["4xx"]}</span>` : ""}
+              ${ep.statusCounts["5xx"] ? `<span class="badge err">5xx:${ep.statusCounts["5xx"]}</span>` : ""}
+              ${ep.statusCounts.error ? `<span class="badge err">err:${ep.statusCounts.error}</span>` : ""}
+            </td>
+          </tr>`,
+            )
+            .join("")}
+        </tbody>
+      </table>
+    </div>`
+    : "";
+
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -685,6 +756,7 @@ export function renderHtmlReport(data) {
       <span>· ${profile.storageGb} GB storage (dist build: ${fmt(data.distSizeMb, " MB")})</span>
       <span>· V8 Heap Cap: <strong>${escapeHtml(heapCapLabel)}</strong></span>
       <span>· CPU Reference: <strong>${profile.vcpuBudget} vCPU (${profile.vcpuBudget * 100}%)</strong></span>
+      ${centerSpecItem}
     </div>
 
     <section class="kpis">
@@ -763,6 +835,8 @@ export function renderHtmlReport(data) {
         </tbody>
       </table>
     </div>
+
+    ${centerSectionHtml}
 
     <details class="panel">
       <summary>Raw Telemetry Samples (${data.samples.length} samples @ ${data.intervalMs}ms)</summary>
