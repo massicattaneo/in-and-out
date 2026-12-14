@@ -10,7 +10,6 @@ import { RichTextEditor } from "../components/shared/RichTextEditor";
 export interface ProductosPageProps {
   adminClient: AdminApiClient;
   apiBaseUrl: string;
-  getBearerToken: () => string | null;
 }
 
 const NEW_ID = "__new__";
@@ -664,7 +663,6 @@ export function ProductosPage(props: ProductosPageProps) {
                   folder="products"
                   value={photo()}
                   apiBaseUrl={props.apiBaseUrl}
-                  getBearerToken={props.getBearerToken}
                   onChange={setPhoto}
                 />
               </section>

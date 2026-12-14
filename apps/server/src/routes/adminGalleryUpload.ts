@@ -4,6 +4,7 @@ import type { Hono } from "hono";
 import { Binary, ObjectId, type Db } from "mongodb";
 import sharp from "sharp";
 import type { DesktopSessionTokenService } from "../auth/desktopSessionToken.js";
+import { resolveDesktopSessionFromRequest } from "../auth/desktopSessionCookie.js";
 import { resolveActiveDesktopSessionUser } from "../repositories/desktopAuth.js";
 import {
   createAdminGalleryPhoto,
@@ -59,13 +60,6 @@ export interface RegisterAdminGalleryUploadRouteOptions {
   logger: ReturnType<typeof getPinoLogger>;
 }
 
-function extractBearerToken(headers: Headers): string | null {
-  const authHeader = headers.get("authorization");
-  if (!authHeader) return null;
-  const match = authHeader.match(/^Bearer\s+(.+)$/i);
-  return match?.[1]?.trim() || null;
-}
-
 function slugifyFilePart(value: string): string {
   return value
     .normalize("NFD")
@@ -92,8 +86,11 @@ export function registerAdminGalleryUploadRoute(
       return c.json({ error: "Database connection unavailable" }, 503);
     }
 
-    const bearer = extractBearerToken(c.req.raw.headers);
-    const desktopSession = bearer ? options.desktopSessionTokens.verifyToken(bearer) : null;
+    const desktopSession = resolveDesktopSessionFromRequest(
+      c.req.raw.headers,
+      options.desktopSessionTokens,
+      "admin",
+    );
     if (!desktopSession || desktopSession.kind !== "admin") {
       return c.json({ error: "Admin authentication required" }, 401);
     }

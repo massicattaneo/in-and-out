@@ -5,6 +5,7 @@ import { PDFDocument } from "pdf-lib";
 import { extractText } from "unpdf";
 import { z } from "zod";
 import type { DesktopSessionTokenService } from "../auth/desktopSessionToken.js";
+import { resolveDesktopSessionFromRequest } from "../auth/desktopSessionCookie.js";
 import { buildWorkerDocumentEmailMessage, type AuthMailer } from "../auth/mailer.js";
 import { resolveActiveDesktopSessionUser } from "../repositories/desktopAuth.js";
 
@@ -63,13 +64,6 @@ const sendAssignmentsSchema = z.array(
       .min(1),
   }),
 );
-
-function extractBearerToken(headers: Headers): string | null {
-  const authHeader = headers.get("authorization");
-  if (!authHeader) return null;
-  const match = authHeader.match(/^Bearer\s+(.+)$/i);
-  return match?.[1]?.trim() || null;
-}
 
 /** Normalizes text for accent-insensitive, case-insensitive, whitespace-collapsed matching. */
 function normalizeForMatch(value: string): string {
@@ -160,8 +154,11 @@ async function authenticateAdmin(
 ) {
   if (!options.db) return { error: "Database connection unavailable", status: 503 as const };
 
-  const bearer = extractBearerToken(headers);
-  const desktopSession = bearer ? options.desktopSessionTokens.verifyToken(bearer) : null;
+  const desktopSession = resolveDesktopSessionFromRequest(
+    headers,
+    options.desktopSessionTokens,
+    "admin",
+  );
   if (!desktopSession || desktopSession.kind !== "admin") {
     return { error: "Admin authentication required", status: 401 as const };
   }

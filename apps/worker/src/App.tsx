@@ -22,8 +22,6 @@ import { AgendaPage } from "./pages/AgendaPage";
 import { HolidaysPage } from "./pages/HolidaysPage";
 import { HomePage } from "./pages/HomePage";
 
-/** Separate from the center app key: both apps share the same origin on the unified server. */
-const WORKER_TOKEN_KEY = "inout_worker_bearer_token";
 const OTP_DIGITS = [0, 1, 2, 3, 4, 5] as const;
 
 /** Router base derived from Vite `base` (e.g. "/worker/" -> "/worker"). */
@@ -40,27 +38,6 @@ function resolveDefaultApiBaseUrl(): string {
   return "http://localhost:4000";
 }
 
-function readStoredToken(): string | null {
-  try {
-    return typeof localStorage !== "undefined" ? localStorage.getItem(WORKER_TOKEN_KEY) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeStoredToken(token: string | null) {
-  try {
-    if (typeof localStorage === "undefined") return;
-    if (token) {
-      localStorage.setItem(WORKER_TOKEN_KEY, token);
-    } else {
-      localStorage.removeItem(WORKER_TOKEN_KEY);
-    }
-  } catch {
-    // Ignore storage errors in restricted webviews.
-  }
-}
-
 export interface WorkerAppProps {
   apiBaseUrl?: string;
   desktopClient?: DesktopApiClient;
@@ -70,19 +47,13 @@ export interface WorkerAppProps {
 
 export function WorkerApp(props: WorkerAppProps = {}) {
   const apiBaseUrl = () => props.apiBaseUrl ?? resolveDefaultApiBaseUrl();
-  const [bearerToken, setBearerToken] = createSignal<string | null>(readStoredToken());
-
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = bearerToken();
-    return token ? { Authorization: `Bearer ${token}` } : {};
-  };
 
   const desktopClient = createMemo<DesktopApiClient>(() => {
     if (props.desktopClient) return props.desktopClient;
     return createDesktopApiClient({
       baseUrl: apiBaseUrl(),
-      credentials: "omit",
-      getHeaders: getAuthHeaders,
+      credentials: "include",
+      getHeaders: () => ({ "X-Inout-App": "worker" }),
     });
   });
 
@@ -90,8 +61,7 @@ export function WorkerApp(props: WorkerAppProps = {}) {
     if (props.workerClient) return props.workerClient;
     return createWorkerApiClient({
       baseUrl: apiBaseUrl(),
-      credentials: "omit",
-      getHeaders: getAuthHeaders,
+      credentials: "include",
     });
   });
 
@@ -192,12 +162,10 @@ export function WorkerApp(props: WorkerAppProps = {}) {
     setAuthError(null);
     setVerifyingOtp(true);
     try {
-      const res = await desktopClient().auth.verifyOtp.mutate({
+      await desktopClient().auth.verifyOtp.mutate({
         userId: account.id,
         code,
       });
-      setBearerToken(res.token);
-      writeStoredToken(res.token);
       setSelectedAccount(null);
       setOtpTargetAccount(null);
       setOtpDigits(["", "", "", "", "", ""]);
@@ -248,15 +216,13 @@ export function WorkerApp(props: WorkerAppProps = {}) {
   };
 
   const handleSignOut = async () => {
-    if (bearerToken()) {
+    if (authState()?.authenticated) {
       try {
         await desktopClient().auth.logout.mutate();
       } catch {
-        // Ignore network/expired errors when revoking token on logout.
+        // Ignore network/expired errors when revoking session on logout.
       }
     }
-    setBearerToken(null);
-    writeStoredToken(null);
     setPendingWorktimeCount(0);
     setAuthState({ authenticated: false, user: null });
     setSelectedAccount(null);

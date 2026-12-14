@@ -8,7 +8,6 @@ import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 export interface WorkersTabProps {
   adminClient: AdminApiClient;
   apiBaseUrl: string;
-  getBearerToken: () => string | null;
   onManageHolidays?: (workerIndex: number) => void;
 }
 
@@ -248,11 +247,10 @@ export function WorkersTab(props: WorkersTabProps) {
     try {
       const formData = new FormData();
       formData.append("file", file);
-      const token = props.getBearerToken();
       const base = props.apiBaseUrl.replace(/\/+$/, "");
       const response = await fetch(`${base}/api/admin/workers/photo`, {
         method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: "include",
         body: formData,
       });
 

@@ -8,7 +8,6 @@ import { FinanceShell, useFinancePeriod } from "../../components/trimestres/Fina
 export interface FinanceExpensesBreakdownPageProps {
   adminClient: AdminApiClient;
   apiBaseUrl: string;
-  getBearerToken: () => string | null;
 }
 
 export function FinanceExpensesBreakdownPage(props: FinanceExpensesBreakdownPageProps) {
@@ -70,7 +69,6 @@ export function FinanceExpensesBreakdownPage(props: FinanceExpensesBreakdownPage
       title="Dónde va el dinero"
       subtitle="Distribución de gastos BBVA por categoría y principales proveedores"
       apiBaseUrl={props.apiBaseUrl}
-      getBearerToken={props.getBearerToken}
       periodState={periodState}
     >
       {error() && (

@@ -2,6 +2,7 @@ import type { getPinoLogger } from "@in-and-out/domain";
 import type { Context, Hono } from "hono";
 import type { Db } from "mongodb";
 import type { DesktopSessionTokenService } from "../auth/desktopSessionToken.js";
+import { resolveDesktopSessionFromRequest } from "../auth/desktopSessionCookie.js";
 import type { BillTokenService } from "../pdf/billToken.js";
 import { createBillPdfBuffer } from "../pdf/createBillPdf.js";
 import { resolveActiveDesktopSessionUser } from "../repositories/desktopAuth.js";
@@ -16,13 +17,6 @@ export interface RegisterBillPdfRoutesOptions {
 }
 
 const VALID_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-function extractBearerToken(headers: Headers): string | null {
-  const authHeader = headers.get("authorization");
-  if (!authHeader) return null;
-  const match = authHeader.match(/^Bearer\s+(.+)$/i);
-  return match?.[1]?.trim() || null;
-}
 
 /**
  * Registers client invoice PDF routes:
@@ -48,8 +42,11 @@ export function registerBillPdfRoutes(app: Hono, options: RegisterBillPdfRoutesO
     );
 
     if (!hasValidSignedToken) {
-      const bearer = extractBearerToken(c.req.raw.headers);
-      const desktopSession = bearer ? options.desktopSessionTokens.verifyToken(bearer) : null;
+      const desktopSession = resolveDesktopSessionFromRequest(
+        c.req.raw.headers,
+        options.desktopSessionTokens,
+        "desktop",
+      );
 
       if (!desktopSession) {
         return c.json(

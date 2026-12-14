@@ -6,7 +6,6 @@ import { QuarterBillsTab } from "../../components/trimestres/QuarterBillsTab";
 export interface FinanceIvaPageProps {
   adminClient: AdminApiClient;
   apiBaseUrl: string;
-  getBearerToken: () => string | null;
 }
 
 export function FinanceIvaPage(props: FinanceIvaPageProps) {
@@ -18,14 +17,12 @@ export function FinanceIvaPage(props: FinanceIvaPageProps) {
       title="Facturas e IVA (Modelo 303)"
       subtitle="Liquidación trimestral de IVA repercutido y soportado, retenciones IRPF y emisión de facturas"
       apiBaseUrl={props.apiBaseUrl}
-      getBearerToken={props.getBearerToken}
       periodState={periodState}
     >
       <section class="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs">
         <QuarterBillsTab
           adminClient={props.adminClient}
           apiBaseUrl={props.apiBaseUrl}
-          getBearerToken={props.getBearerToken}
           fromMs={periodState.period().fromMs}
           toMs={periodState.period().toMs}
           quarterKey={periodState.activeQuarterKey()}

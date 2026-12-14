@@ -2,7 +2,6 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 
 export interface DocumentsTabProps {
   apiBaseUrl: string;
-  getBearerToken: () => string | null;
 }
 
 interface PageRef {
@@ -101,11 +100,10 @@ export function DocumentsTab(props: DocumentsTabProps) {
         formData.append("files", file);
       }
 
-      const token = props.getBearerToken();
       const base = props.apiBaseUrl.replace(/\/+$/, "");
       const res = await fetch(`${base}/api/admin/worker-documents/preview`, {
         method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: "include",
         body: formData,
       });
 
@@ -220,11 +218,10 @@ export function DocumentsTab(props: DocumentsTabProps) {
         formData.append("files", file);
       }
 
-      const token = props.getBearerToken();
       const base = props.apiBaseUrl.replace(/\/+$/, "");
       const res = await fetch(`${base}/api/admin/worker-documents/send`, {
         method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: "include",
         body: formData,
       });
 

@@ -32,7 +32,6 @@ export interface BbvaExpensesPanelProps {
   fromMs: number;
   toMs: number;
   apiBaseUrl: string;
-  getBearerToken: () => string | null;
   /** Controlled view mode from URL (`iva` vs `gastos`). */
   viewMode: BbvaPanelViewMode;
   onViewModeChange: (mode: BbvaPanelViewMode) => void;
@@ -319,12 +318,11 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
     setExporting(true);
     setExportError(null);
     try {
-      const token = props.getBearerToken();
       const response = await fetch(`${props.apiBaseUrl}/api/admin/finance/bbva-export`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           fromMs: props.fromMs,

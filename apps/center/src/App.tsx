@@ -25,8 +25,6 @@ import { OnlineGiftsPage } from "./pages/OnlineGiftsPage";
 import { OnlineOrdersPage } from "./pages/OnlineOrdersPage";
 import { QrScannerModal } from "./pages/QrScannerModal";
 
-const DESKTOP_TOKEN_KEY = "inout_desktop_bearer_token";
-const ADMIN_TOKEN_KEY = "inout_admin_bearer_token";
 const OTP_DIGITS = [0, 1, 2, 3, 4, 5] as const;
 
 /** Router base derived from Vite `base` (e.g. "/center/" -> "/center"). */
@@ -43,42 +41,6 @@ function resolveDefaultApiBaseUrl(): string {
   return "http://localhost:4000";
 }
 
-function readStoredStorageKey(key: string): string | null {
-  try {
-    return typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
-  } catch {
-    return null;
-  }
-}
-
-function readStoredToken(): string | null {
-  return readStoredStorageKey(DESKTOP_TOKEN_KEY) ?? readStoredStorageKey(ADMIN_TOKEN_KEY);
-}
-
-function writeStoredToken(token: string | null) {
-  try {
-    if (typeof localStorage === "undefined") return;
-    if (token) {
-      localStorage.setItem(DESKTOP_TOKEN_KEY, token);
-    } else {
-      localStorage.removeItem(DESKTOP_TOKEN_KEY);
-    }
-  } catch {
-    // Ignore storage errors in restricted webviews.
-  }
-}
-
-function clearAdminTokenIfMatches(token: string | null) {
-  if (!token) return;
-  try {
-    if (typeof localStorage !== "undefined" && localStorage.getItem(ADMIN_TOKEN_KEY) === token) {
-      localStorage.removeItem(ADMIN_TOKEN_KEY);
-    }
-  } catch {
-    // Ignore storage errors in restricted webviews.
-  }
-}
-
 export interface DesktopAppProps {
   apiBaseUrl?: string;
   desktopClient?: DesktopApiClient;
@@ -87,17 +49,12 @@ export interface DesktopAppProps {
 
 export function DesktopApp(props: DesktopAppProps = {}) {
   const apiBaseUrl = () => props.apiBaseUrl ?? resolveDefaultApiBaseUrl();
-  const [bearerToken, setBearerToken] = createSignal<string | null>(readStoredToken());
 
   const desktopClient = createMemo<DesktopApiClient>(() => {
     if (props.desktopClient) return props.desktopClient;
     return createDesktopApiClient({
       baseUrl: apiBaseUrl(),
-      credentials: "omit",
-      getHeaders: (): Record<string, string> => {
-        const token = bearerToken();
-        return token ? { Authorization: `Bearer ${token}` } : {};
-      },
+      credentials: "include",
     });
   });
 
@@ -147,17 +104,7 @@ export function DesktopApp(props: DesktopAppProps = {}) {
     setLoadError(null);
     const client = desktopClient();
     try {
-      let [, me] = await Promise.all([client.health.query(), client.auth.me.query()]);
-
-      if (!me.authenticated) {
-        const adminToken = readStoredStorageKey(ADMIN_TOKEN_KEY);
-        if (adminToken && adminToken !== bearerToken()) {
-          writeStoredToken(null);
-          setBearerToken(adminToken);
-          me = await client.auth.me.query();
-        }
-      }
-
+      const [, me] = await Promise.all([client.health.query(), client.auth.me.query()]);
       setAuthState(me);
 
       if (!me.authenticated) {
@@ -186,19 +133,9 @@ export function DesktopApp(props: DesktopAppProps = {}) {
         void refreshPendingOrdersCount();
       }
     };
-    const handleStorageChange = (event: StorageEvent) => {
-      if (event.key !== ADMIN_TOKEN_KEY && event.key !== DESKTOP_TOKEN_KEY) return;
-      const nextToken = readStoredToken();
-      if (nextToken !== bearerToken()) {
-        setBearerToken(nextToken);
-        void refreshWorkspace();
-      }
-    };
     window.addEventListener("focus", handleWindowFocus);
-    window.addEventListener("storage", handleStorageChange);
     onCleanup(() => {
       window.removeEventListener("focus", handleWindowFocus);
-      window.removeEventListener("storage", handleStorageChange);
     });
   });
 
@@ -241,12 +178,10 @@ export function DesktopApp(props: DesktopAppProps = {}) {
     setAuthError(null);
     setVerifyingOtp(true);
     try {
-      const res = await desktopClient().auth.verifyOtp.mutate({
+      await desktopClient().auth.verifyOtp.mutate({
         userId: account.id,
         code,
       });
-      setBearerToken(res.token);
-      writeStoredToken(res.token);
       setSelectedAccount(null);
       setOtpTargetAccount(null);
       setOtpDigits(["", "", "", "", "", ""]);
@@ -297,17 +232,13 @@ export function DesktopApp(props: DesktopAppProps = {}) {
   };
 
   const handleSignOut = async () => {
-    const currentToken = bearerToken();
-    if (currentToken) {
+    if (authState()?.authenticated) {
       try {
         await desktopClient().auth.logout.mutate();
       } catch {
-        // Ignore network/expired errors when revoking token on logout.
+        // Ignore network/expired errors when revoking session on logout.
       }
     }
-    setBearerToken(null);
-    writeStoredToken(null);
-    clearAdminTokenIfMatches(currentToken);
     setAuthState({ authenticated: false, user: null });
     setPendingOrdersCount(0);
     setQrModalOpen(false);

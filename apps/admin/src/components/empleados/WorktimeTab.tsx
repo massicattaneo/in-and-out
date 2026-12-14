@@ -11,7 +11,6 @@ import { createEffect, createMemo, createResource, createSignal, For, Show } fro
 export interface WorktimeTabProps {
   adminClient: AdminApiClient;
   apiBaseUrl: string;
-  getBearerToken: () => string | null;
 }
 
 type DatePreset = "this_month" | "prev_month" | "last_3_months" | "this_year" | "custom";
@@ -185,7 +184,6 @@ export function WorktimeTab(props: WorktimeTabProps) {
     setPdfError(null);
     setDownloadingPdf(true);
     try {
-      const token = props.getBearerToken();
       const params = new URLSearchParams({
         from: fromDate(),
         to: toDate(),
@@ -198,7 +196,7 @@ export function WorktimeTab(props: WorktimeTabProps) {
 
       const base = props.apiBaseUrl.replace(/\/+$/, "");
       const res = await fetch(`${base}/api/admin/worker-hour-book?${params.toString()}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: "include",
       });
 
       if (!res.ok) {

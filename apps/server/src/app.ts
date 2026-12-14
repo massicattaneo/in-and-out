@@ -9,6 +9,7 @@ import {
   createDesktopSessionTokenService,
   type DesktopSessionTokenService,
 } from "./auth/desktopSessionToken.js";
+import { resolveDesktopSessionFromRequest } from "./auth/desktopSessionCookie.js";
 import type { AuthMailer } from "./auth/mailer.js";
 import type { AiChatEnvConfig, EmailInvoicesEnvConfig } from "./config/env.js";
 import type { BrevoConfig } from "./repositories/adminNewsletters.js";
@@ -92,7 +93,7 @@ export function createApp(options: CreateAppOptions = {}) {
     "*",
     cors({
       origin: corsOrigins,
-      allowHeaders: ["Content-Type", "Authorization"],
+      allowHeaders: ["Content-Type", "Authorization", "X-Inout-App"],
       allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       exposeHeaders: ["set-auth-token"],
       credentials: true,
@@ -216,29 +217,30 @@ export function createApp(options: CreateAppOptions = {}) {
     });
   }
 
-  const extractBearerToken = (headers: Headers): string | null => {
-    const authHeader = headers.get("authorization");
-    if (!authHeader) return null;
-    const match = authHeader.match(/^Bearer\s+(.+)$/i);
-    return match?.[1]?.trim() || null;
-  };
-
   const createContext = async (
     req: Request,
+    resHeaders: Headers | undefined,
     mode: "customer" | "desktop" | "admin" | "worker",
   ): Promise<TrpcContext> => {
     const session =
       mode === "customer" && options.auth
         ? await options.auth.api.getSession({ headers: req.headers })
         : null;
-    const bearer =
-      mode === "desktop" || mode === "admin" || mode === "worker"
-        ? extractBearerToken(req.headers)
+    const effectiveDesktopMode =
+      mode === "desktop" && req.headers.get("x-inout-app")?.trim().toLowerCase() === "worker"
+        ? "worker"
+        : mode;
+    const desktopSession =
+      effectiveDesktopMode === "desktop" ||
+      effectiveDesktopMode === "admin" ||
+      effectiveDesktopMode === "worker"
+        ? resolveDesktopSessionFromRequest(req.headers, desktopSessionTokens, effectiveDesktopMode)
         : null;
-    const desktopSession = bearer ? desktopSessionTokens.verifyToken(bearer) : null;
 
     return {
       headers: req.headers,
+      resHeaders,
+      requestUrl: req.url,
       session,
       desktopSession,
       authProviders,
@@ -268,7 +270,7 @@ export function createApp(options: CreateAppOptions = {}) {
       endpoint: "/trpc",
       req: c.req.raw,
       router: appRouter,
-      createContext: () => createContext(c.req.raw, "customer"),
+      createContext: ({ req, resHeaders }) => createContext(req, resHeaders, "customer"),
     });
   });
 
@@ -277,7 +279,7 @@ export function createApp(options: CreateAppOptions = {}) {
       endpoint: "/trpc-desktop",
       req: c.req.raw,
       router: desktopRouter,
-      createContext: () => createContext(c.req.raw, "desktop"),
+      createContext: ({ req, resHeaders }) => createContext(req, resHeaders, "desktop"),
     });
   });
 
@@ -286,7 +288,7 @@ export function createApp(options: CreateAppOptions = {}) {
       endpoint: "/trpc-admin",
       req: c.req.raw,
       router: adminRouter,
-      createContext: () => createContext(c.req.raw, "admin"),
+      createContext: ({ req, resHeaders }) => createContext(req, resHeaders, "admin"),
     });
   });
 
@@ -295,7 +297,7 @@ export function createApp(options: CreateAppOptions = {}) {
       endpoint: "/trpc-worker",
       req: c.req.raw,
       router: workerRouter,
-      createContext: () => createContext(c.req.raw, "worker"),
+      createContext: ({ req, resHeaders }) => createContext(req, resHeaders, "worker"),
     });
   });
 

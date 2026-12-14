@@ -10,7 +10,6 @@ import { RichTextEditor } from "../components/shared/RichTextEditor";
 export interface BeautyPartiesPageProps {
   adminClient: AdminApiClient;
   apiBaseUrl: string;
-  getBearerToken: () => string | null;
 }
 
 const NEW_ID = "__new__";
@@ -405,7 +404,6 @@ export function BeautyPartiesPage(props: BeautyPartiesPageProps) {
                   folder="beauty-parties"
                   value={photo()}
                   apiBaseUrl={props.apiBaseUrl}
-                  getBearerToken={props.getBearerToken}
                   onChange={setPhoto}
                 />
               </section>

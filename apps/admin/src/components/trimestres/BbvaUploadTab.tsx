@@ -3,7 +3,6 @@ import { createSignal, For, Show } from "solid-js";
 
 export interface BbvaUploadTabProps {
   apiBaseUrl: string;
-  getBearerToken: () => string | null;
   onUploaded: () => void;
 }
 
@@ -45,10 +44,9 @@ export function BbvaUploadTab(props: BbvaUploadTabProps) {
         formData.append("files", file, file.name);
       }
 
-      const token = props.getBearerToken();
       const response = await fetch(`${props.apiBaseUrl}/api/admin/finance/bbva-upload`, {
         method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: "include",
         body: formData,
       });
 

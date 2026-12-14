@@ -8,7 +8,6 @@ export interface MediaImageUploaderProps {
   value: string;
   folder: AdminMediaFolder;
   apiBaseUrl: string;
-  getBearerToken: () => string | null;
   onChange: (nextPath: string) => void;
   label?: string;
   helperText?: string;
@@ -42,7 +41,6 @@ export function MediaImageUploader(props: MediaImageUploaderProps) {
       return;
     }
 
-    const token = props.getBearerToken();
     const formData = new FormData();
     formData.append("folder", props.folder);
     formData.append("file", file);
@@ -53,7 +51,7 @@ export function MediaImageUploader(props: MediaImageUploaderProps) {
         `${props.apiBaseUrl.replace(/\/+$/, "")}/api/admin/media/upload`,
         {
           method: "POST",
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          credentials: "include",
           body: formData,
         },
       );

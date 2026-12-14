@@ -29,6 +29,8 @@ import { resolveActiveDesktopSessionUser } from "../repositories/desktopAuth.js"
 
 export interface TrpcContext {
   headers: Headers;
+  resHeaders?: Headers;
+  requestUrl?: string;
   session: Awaited<ReturnType<AuthInstance["api"]["getSession"]>> | null;
   desktopSession?: DesktopSessionPayload | null;
   authProviders?: AuthProviders;

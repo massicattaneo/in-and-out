@@ -39,8 +39,6 @@ import { FinanceExpensesBreakdownPage } from "./pages/finanzas/FinanceExpensesBr
 import { FinanceIvaPage } from "./pages/finanzas/FinanceIvaPage";
 import { FinanceReceivedInvoicesPage } from "./pages/finanzas/FinanceReceivedInvoicesPage";
 
-/** Separate from center and worker keys: all apps share the same origin on the unified server. */
-const ADMIN_TOKEN_KEY = "inout_admin_bearer_token";
 const OTP_DIGITS = [0, 1, 2, 3, 4, 5] as const;
 
 /** Router base derived from Vite `base` (e.g. "/admin/" -> "/admin"). */
@@ -57,27 +55,6 @@ function resolveDefaultApiBaseUrl(): string {
   return "http://localhost:4000";
 }
 
-function readStoredToken(): string | null {
-  try {
-    return typeof localStorage !== "undefined" ? localStorage.getItem(ADMIN_TOKEN_KEY) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeStoredToken(token: string | null) {
-  try {
-    if (typeof localStorage === "undefined") return;
-    if (token) {
-      localStorage.setItem(ADMIN_TOKEN_KEY, token);
-    } else {
-      localStorage.removeItem(ADMIN_TOKEN_KEY);
-    }
-  } catch {
-    // Ignore storage errors in restricted webviews.
-  }
-}
-
 export interface AdminAppProps {
   apiBaseUrl?: string;
   adminClient?: AdminApiClient;
@@ -86,17 +63,12 @@ export interface AdminAppProps {
 
 export function AdminApp(props: AdminAppProps = {}) {
   const apiBaseUrl = () => props.apiBaseUrl ?? resolveDefaultApiBaseUrl();
-  const [bearerToken, setBearerToken] = createSignal<string | null>(readStoredToken());
 
   const adminClient = createMemo<AdminApiClient>(() => {
     if (props.adminClient) return props.adminClient;
     return createAdminApiClient({
       baseUrl: apiBaseUrl(),
-      credentials: "omit",
-      getHeaders: (): Record<string, string> => {
-        const token = bearerToken();
-        return token ? { Authorization: `Bearer ${token}` } : {};
-      },
+      credentials: "include",
     });
   });
 
@@ -270,12 +242,10 @@ export function AdminApp(props: AdminAppProps = {}) {
     setAuthError(null);
     setVerifyingOtp(true);
     try {
-      const res = await adminClient().auth.verifyOtp.mutate({
+      await adminClient().auth.verifyOtp.mutate({
         userId: account.id,
         code,
       });
-      setBearerToken(res.token);
-      writeStoredToken(res.token);
       setSelectedAccount(null);
       setOtpTargetAccount(null);
       setOtpDigits(["", "", "", "", "", ""]);
@@ -326,15 +296,13 @@ export function AdminApp(props: AdminAppProps = {}) {
   };
 
   const handleSignOut = async () => {
-    if (bearerToken()) {
+    if (authState()?.authenticated) {
       try {
         await adminClient().auth.logout.mutate();
       } catch {
-        // Ignore network/expired errors when revoking token on logout.
+        // Ignore network/expired errors when revoking session on logout.
       }
     }
-    setBearerToken(null);
-    writeStoredToken(null);
     setAuthState({ authenticated: false, user: null });
     setSelectedAccount(null);
     setOtpTargetAccount(null);
@@ -839,35 +807,30 @@ export function AdminApp(props: AdminAppProps = {}) {
     <FinanceBbvaPage
       adminClient={adminClient()}
       apiBaseUrl={apiBaseUrl()}
-      getBearerToken={() => bearerToken()}
     />
   );
   const FinanceIvaShell = () => (
     <FinanceIvaPage
       adminClient={adminClient()}
       apiBaseUrl={apiBaseUrl()}
-      getBearerToken={() => bearerToken()}
     />
   );
   const FinanceReceivedInvoicesShell = () => (
     <FinanceReceivedInvoicesPage
       adminClient={adminClient()}
       apiBaseUrl={apiBaseUrl()}
-      getBearerToken={() => bearerToken()}
     />
   );
   const FinanceExpensesBreakdownShell = () => (
     <FinanceExpensesBreakdownPage
       adminClient={adminClient()}
       apiBaseUrl={apiBaseUrl()}
-      getBearerToken={() => bearerToken()}
     />
   );
   const FinanceBenefitsShell = () => (
     <FinanceBenefitsPage
       adminClient={adminClient()}
       apiBaseUrl={apiBaseUrl()}
-      getBearerToken={() => bearerToken()}
     />
   );
   const EstadisticasShell = () => <EstadisticasPage adminClient={adminClient()} />;
@@ -875,7 +838,6 @@ export function AdminApp(props: AdminAppProps = {}) {
     <EmpleadosPage
       adminClient={adminClient()}
       apiBaseUrl={apiBaseUrl()}
-      getBearerToken={() => bearerToken()}
     />
   );
   const CierresShell = () => <CierresPage adminClient={adminClient()} />;
@@ -887,14 +849,12 @@ export function AdminApp(props: AdminAppProps = {}) {
     <TratamientosPage
       adminClient={adminClient()}
       apiBaseUrl={apiBaseUrl()}
-      getBearerToken={() => bearerToken()}
     />
   );
   const ProductosShell = () => (
     <ProductosPage
       adminClient={adminClient()}
       apiBaseUrl={apiBaseUrl()}
-      getBearerToken={() => bearerToken()}
     />
   );
   const BonosShell = () => <BonosPage adminClient={adminClient()} />;
@@ -902,28 +862,24 @@ export function AdminApp(props: AdminAppProps = {}) {
     <BeautyPartiesPage
       adminClient={adminClient()}
       apiBaseUrl={apiBaseUrl()}
-      getBearerToken={() => bearerToken()}
     />
   );
   const FotosShell = () => (
     <FotosPage
       adminClient={adminClient()}
       apiBaseUrl={apiBaseUrl()}
-      getBearerToken={() => bearerToken()}
     />
   );
   const PromocionesShell = () => (
     <PromocionesPage
       adminClient={adminClient()}
       apiBaseUrl={apiBaseUrl()}
-      getBearerToken={() => bearerToken()}
     />
   );
   const NovedadesShell = () => (
     <NovedadesPage
       adminClient={adminClient()}
       apiBaseUrl={apiBaseUrl()}
-      getBearerToken={() => bearerToken()}
     />
   );
   const AjustesShell = () => <AjustesPage adminClient={adminClient()} />;

@@ -14,7 +14,6 @@ import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "so
 export interface SupplierInvoicesTabProps {
   adminClient: AdminApiClient;
   apiBaseUrl: string;
-  getBearerToken: () => string | null;
   fromMs: number;
   toMs: number;
   quarterKey?: string;
@@ -246,9 +245,8 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
 
     let cancelled = false;
     setLoadingPdf(true);
-    const token = props.getBearerToken();
     void fetch(`${props.apiBaseUrl}/api/admin/finance/supplier-invoices/${inv.id}/pdf`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: "include",
     })
       .then((res) => (res.ok ? res.blob() : null))
       .then((blob) => {
@@ -306,12 +304,11 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
       } else {
         formData.append("defaultDateMs", String(props.fromMs));
       }
-      const token = props.getBearerToken();
       const response = await fetch(
         `${props.apiBaseUrl}/api/admin/finance/supplier-invoices/upload`,
         {
           method: "POST",
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          credentials: "include",
           body: formData,
         },
       );
@@ -335,14 +332,13 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
     setExportingZip(true);
     setError(null);
     try {
-      const token = props.getBearerToken();
       const response = await fetch(
         `${props.apiBaseUrl}/api/admin/finance/supplier-invoices/export`,
         {
           method: "POST",
+          credentials: "include",
           headers: {
             "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
           body: JSON.stringify({
             fromMs: props.fromMs,

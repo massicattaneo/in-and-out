@@ -14,7 +14,6 @@ import { RichTextEditor } from "../components/shared/RichTextEditor";
 export interface PromocionesPageProps {
   adminClient: AdminApiClient;
   apiBaseUrl: string;
-  getBearerToken: () => string | null;
 }
 
 const NEW_ID = "__new__";
@@ -677,7 +676,6 @@ export function PromocionesPage(props: PromocionesPageProps) {
                   folder="promotions"
                   value={photo()}
                   apiBaseUrl={props.apiBaseUrl}
-                  getBearerToken={props.getBearerToken}
                   onChange={setPhoto}
                 />
               </section>

@@ -6,7 +6,6 @@ import { formatEuro } from "./quarterUtils";
 export interface QuarterBillsTabProps {
   adminClient: AdminApiClient;
   apiBaseUrl: string;
-  getBearerToken: () => string | null;
   fromMs: number;
   toMs: number;
   quarterKey?: string;
@@ -112,12 +111,11 @@ export function QuarterBillsTab(props: QuarterBillsTabProps) {
     setError(null);
     setStatusMessage(null);
     try {
-      const token = props.getBearerToken();
       const response = await fetch(`${props.apiBaseUrl}/api/admin/finance/bills-pdf`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           billNumbers: data.allBillNumbers,

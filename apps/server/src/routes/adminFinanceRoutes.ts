@@ -8,6 +8,7 @@ import {
 import type { Context, Hono } from "hono";
 import { ObjectId, type Db } from "mongodb";
 import type { DesktopSessionTokenService } from "../auth/desktopSessionToken.js";
+import { resolveDesktopSessionFromRequest } from "../auth/desktopSessionCookie.js";
 import type { EmailInvoicesEnvConfig } from "../config/env.js";
 import { createAnnualReportPdfBuffer } from "../pdf/createAnnualReportPdf.js";
 import { createQuarterBillsPdfBuffer } from "../pdf/createQuarterBillsPdf.js";
@@ -39,13 +40,6 @@ export interface RegisterAdminFinanceRoutesOptions {
   logger: ReturnType<typeof getPinoLogger>;
 }
 
-function extractBearerToken(headers: Headers): string | null {
-  const authHeader = headers.get("authorization");
-  if (!authHeader) return null;
-  const match = authHeader.match(/^Bearer\s+(.+)$/i);
-  return match?.[1]?.trim() || null;
-}
-
 async function requireAdminSession(
   c: Context,
   options: RegisterAdminFinanceRoutesOptions,
@@ -54,8 +48,11 @@ async function requireAdminSession(
     return c.json({ error: "Database connection unavailable" }, 503);
   }
 
-  const bearer = extractBearerToken(c.req.raw.headers);
-  const desktopSession = bearer ? options.desktopSessionTokens.verifyToken(bearer) : null;
+  const desktopSession = resolveDesktopSessionFromRequest(
+    c.req.raw.headers,
+    options.desktopSessionTokens,
+    "admin",
+  );
   if (!desktopSession || desktopSession.kind !== "admin") {
     return c.json({ error: "Admin authentication required" }, 401);
   }

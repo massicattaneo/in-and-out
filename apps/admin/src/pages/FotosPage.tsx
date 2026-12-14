@@ -5,7 +5,6 @@ import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 export interface FotosPageProps {
   adminClient: AdminApiClient;
   apiBaseUrl: string;
-  getBearerToken: () => string | null;
 }
 
 const CATEGORY_OPTIONS: readonly { id: GalleryCategoryId; label: string }[] = [
@@ -141,12 +140,6 @@ export function FotosPage(props: FotosPageProps) {
       setUploadError("El título en español es obligatorio.");
       return;
     }
-    const token = props.getBearerToken();
-    if (!token) {
-      setUploadError("Sesión de administrador expirada. Recarga la página.");
-      return;
-    }
-
     setUploading(true);
     setUploadError(null);
     setBannerSuccess(null);
@@ -164,7 +157,7 @@ export function FotosPage(props: FotosPageProps) {
       const base = props.apiBaseUrl.trim().replace(/\/+$/, "");
       const response = await fetch(`${base}/api/admin/gallery/upload`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: "include",
         body: formData,
       });
 

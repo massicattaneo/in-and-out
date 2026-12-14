@@ -2,6 +2,7 @@ import { adminHourBookInputSchema, type getPinoLogger } from "@in-and-out/domain
 import type { Hono } from "hono";
 import type { Db } from "mongodb";
 import type { DesktopSessionTokenService } from "../auth/desktopSessionToken.js";
+import { resolveDesktopSessionFromRequest } from "../auth/desktopSessionCookie.js";
 import { createWorkerHourBookPdf } from "../pdf/createWorkerHourBookPdf.js";
 import { getAdminHourBook } from "../repositories/adminHr.js";
 import { resolveActiveDesktopSessionUser } from "../repositories/desktopAuth.js";
@@ -11,13 +12,6 @@ export interface RegisterAdminWorkerHourBookRouteOptions {
   desktopSessionTokens: DesktopSessionTokenService;
   webmasterEmail?: string;
   logger: ReturnType<typeof getPinoLogger>;
-}
-
-function extractBearerToken(headers: Headers): string | null {
-  const authHeader = headers.get("authorization");
-  if (!authHeader) return null;
-  const match = authHeader.match(/^Bearer\s+(.+)$/i);
-  return match?.[1]?.trim() || null;
 }
 
 /**
@@ -33,8 +27,11 @@ export function registerAdminWorkerHourBookRoute(
       return c.json({ error: "Database connection unavailable" }, 503);
     }
 
-    const bearer = extractBearerToken(c.req.raw.headers);
-    const desktopSession = bearer ? options.desktopSessionTokens.verifyToken(bearer) : null;
+    const desktopSession = resolveDesktopSessionFromRequest(
+      c.req.raw.headers,
+      options.desktopSessionTokens,
+      "admin",
+    );
     if (!desktopSession || desktopSession.kind !== "admin") {
       return c.json({ error: "Admin authentication required" }, 401);
     }

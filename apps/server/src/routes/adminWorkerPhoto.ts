@@ -3,6 +3,7 @@ import { randomUUID } from "crypto";
 import type { Hono } from "hono";
 import { Binary, ObjectId, type Db } from "mongodb";
 import type { DesktopSessionTokenService } from "../auth/desktopSessionToken.js";
+import { resolveDesktopSessionFromRequest } from "../auth/desktopSessionCookie.js";
 import { resolveActiveDesktopSessionUser } from "../repositories/desktopAuth.js";
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -21,13 +22,6 @@ export interface RegisterAdminWorkerPhotoRouteOptions {
   logger: ReturnType<typeof getPinoLogger>;
 }
 
-function extractBearerToken(headers: Headers): string | null {
-  const authHeader = headers.get("authorization");
-  if (!authHeader) return null;
-  const match = authHeader.match(/^Bearer\s+(.+)$/i);
-  return match?.[1]?.trim() || null;
-}
-
 /**
  * Registers `POST /api/admin/workers/photo` for uploading worker profile images
  * into MongoDB (`media_assets`), served via `mediaProxy` under `/uploads/workers/*`.
@@ -43,8 +37,11 @@ export function registerAdminWorkerPhotoRoute(
       return c.json({ error: "Database connection unavailable" }, 503);
     }
 
-    const bearer = extractBearerToken(c.req.raw.headers);
-    const desktopSession = bearer ? options.desktopSessionTokens.verifyToken(bearer) : null;
+    const desktopSession = resolveDesktopSessionFromRequest(
+      c.req.raw.headers,
+      options.desktopSessionTokens,
+      "admin",
+    );
     if (!desktopSession || desktopSession.kind !== "admin") {
       return c.json({ error: "Admin authentication required" }, 401);
     }

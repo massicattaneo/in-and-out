@@ -9,7 +9,6 @@ import { WorktimeTab } from "../components/empleados/WorktimeTab";
 export interface EmpleadosPageProps {
   adminClient: AdminApiClient;
   apiBaseUrl: string;
-  getBearerToken: () => string | null;
 }
 
 type EmpleadosTabId = "equipo" | "vacaciones" | "horas" | "documentos";
@@ -99,7 +98,6 @@ export function EmpleadosPage(props: EmpleadosPageProps) {
               <WorkersTab
                 adminClient={props.adminClient}
                 apiBaseUrl={props.apiBaseUrl}
-                getBearerToken={props.getBearerToken}
                 onManageHolidays={handleManageHolidays}
               />
             </Match>
@@ -116,14 +114,12 @@ export function EmpleadosPage(props: EmpleadosPageProps) {
             <WorktimeTab
               adminClient={props.adminClient}
               apiBaseUrl={props.apiBaseUrl}
-              getBearerToken={props.getBearerToken}
             />
           </Match>
 
           <Match when={activeTab() === "documentos"}>
             <DocumentsTab
               apiBaseUrl={props.apiBaseUrl}
-              getBearerToken={props.getBearerToken}
             />
           </Match>
         </Switch>

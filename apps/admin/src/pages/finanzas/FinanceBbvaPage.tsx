@@ -29,7 +29,6 @@ const VALID_CATEGORY_FILTERS = new Set<string>(["all", "unclassified", ...BBVA_E
 export interface FinanceBbvaPageProps {
   adminClient: AdminApiClient;
   apiBaseUrl: string;
-  getBearerToken: () => string | null;
 }
 
 export function FinanceBbvaPage(props: FinanceBbvaPageProps) {
@@ -113,7 +112,6 @@ export function FinanceBbvaPage(props: FinanceBbvaPageProps) {
         title="Gastos BBVA"
         subtitle="Clasificación de movimientos bancarios por IVA, proveedor y categoría de gasto"
         apiBaseUrl={props.apiBaseUrl}
-        getBearerToken={props.getBearerToken}
         periodState={periodState}
         headerActions={
           <button
@@ -133,7 +131,6 @@ export function FinanceBbvaPage(props: FinanceBbvaPageProps) {
           <section class="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
             <BbvaUploadTab
               apiBaseUrl={props.apiBaseUrl}
-              getBearerToken={props.getBearerToken}
               onUploaded={() => setRefreshNonce((n) => n + 1)}
             />
           </section>
@@ -148,7 +145,6 @@ export function FinanceBbvaPage(props: FinanceBbvaPageProps) {
           fromMs={periodState.period().fromMs}
           toMs={periodState.period().toMs}
           apiBaseUrl={props.apiBaseUrl}
-          getBearerToken={props.getBearerToken}
           viewMode={panelViewMode()}
           onViewModeChange={(mode) =>
             setSearchParams({ view: mode === "iva" ? undefined : mode }, { replace: true })

@@ -100,6 +100,12 @@ import {
 } from "../repositories/emailInvoiceSync.js";
 import { createDesktopSessionTokenService } from "../auth/desktopSessionToken.js";
 import {
+  isHttpsRequest,
+  resolveCookieDomain,
+  serializeClearDesktopSessionCookie,
+  serializeDesktopSessionCookie,
+} from "../auth/desktopSessionCookie.js";
+import {
   createAdminBeautyParty,
   listAdminBeautyParties,
   softDeleteAdminBeautyParty,
@@ -281,7 +287,16 @@ export const adminRouter = router({
               ),
           })
           .run()
-          .map(({ logout }) => logout),
+          .map(({ logout }) => {
+            ctx.resHeaders?.append(
+              "set-cookie",
+              serializeClearDesktopSessionCookie("admin", {
+                secure: isHttpsRequest(ctx.headers, ctx.requestUrl),
+                domain: resolveCookieDomain(),
+              }),
+            );
+            return logout;
+          }),
       );
     }),
     requestOtp: publicProcedure.input(desktopRequestOtpInputSchema).mutation(({ ctx, input }) => {
@@ -345,7 +360,16 @@ export const adminRouter = router({
               }),
           })
           .run()
-          .map(({ otpVerify }) => otpVerify),
+          .map(({ otpVerify }) => {
+            ctx.resHeaders?.append(
+              "set-cookie",
+              serializeDesktopSessionCookie("admin", otpVerify.token, {
+                secure: isHttpsRequest(ctx.headers, ctx.requestUrl),
+                domain: resolveCookieDomain(),
+              }),
+            );
+            return otpVerify;
+          }),
       );
     }),
   }),

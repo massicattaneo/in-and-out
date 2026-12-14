@@ -22,7 +22,6 @@ function renderFinanceRouter(adminClient: AdminApiClient, initialUrl = "/finanza
   const sharedProps = {
     adminClient,
     apiBaseUrl: "http://localhost:4000",
-    getBearerToken: () => "test-token",
   };
   return {
     history,

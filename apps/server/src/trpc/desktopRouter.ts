@@ -44,6 +44,12 @@ import {
 } from "@in-and-out/domain";
 import { errAsync, okAsync } from "neverthrow";
 import { createDesktopSessionTokenService } from "../auth/desktopSessionToken.js";
+import {
+  isHttpsRequest,
+  resolveCookieDomain,
+  serializeClearDesktopSessionCookie,
+  serializeDesktopSessionCookie,
+} from "../auth/desktopSessionCookie.js";
 import { createBillTokenService } from "../pdf/billToken.js";
 import {
   fetchDesktopClientBillDays,
@@ -188,7 +194,16 @@ export const desktopRouter = router({
               ),
           })
           .run()
-          .map(({ logout }) => logout),
+          .map(({ logout }) => {
+            ctx.resHeaders?.append(
+              "set-cookie",
+              serializeClearDesktopSessionCookie(ctx.desktopSession.kind, {
+                secure: isHttpsRequest(ctx.headers, ctx.requestUrl),
+                domain: resolveCookieDomain(),
+              }),
+            );
+            return logout;
+          }),
       );
     }),
     requestOtp: publicProcedure.input(desktopRequestOtpInputSchema).mutation(({ ctx, input }) => {
@@ -224,7 +239,16 @@ export const desktopRouter = router({
               }),
           })
           .run()
-          .map(({ otpVerify }) => otpVerify),
+          .map(({ otpVerify }) => {
+            ctx.resHeaders?.append(
+              "set-cookie",
+              serializeDesktopSessionCookie(otpVerify.user.kind, otpVerify.token, {
+                secure: isHttpsRequest(ctx.headers, ctx.requestUrl),
+                domain: resolveCookieDomain(),
+              }),
+            );
+            return otpVerify;
+          }),
       );
     }),
   }),

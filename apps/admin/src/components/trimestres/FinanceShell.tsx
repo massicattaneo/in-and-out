@@ -122,7 +122,6 @@ export interface FinanceShellProps {
   title: string;
   subtitle: string;
   apiBaseUrl: string;
-  getBearerToken: () => string | null;
   periodState: FinancePeriodState;
   showQuarterSelector?: boolean;
   headerActions?: JSX.Element;
@@ -146,12 +145,11 @@ export function FinanceShell(props: FinanceShellProps) {
     setReportError(null);
     try {
       const year = reportYear();
-      const token = props.getBearerToken();
       const response = await fetch(`${props.apiBaseUrl}/api/admin/finance/annual-report-pdf`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ year }),
       });
