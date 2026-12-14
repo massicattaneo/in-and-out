@@ -23,6 +23,23 @@ const adminDistRoot = path.resolve(
   process.env.ADMIN_DIST_DIR ?? path.resolve(appRoot, "../admin/dist"),
 );
 
+export function resolvePublicOrigin(
+  requestUrl: string,
+  headers: Headers,
+  fallbackOrigin: string,
+): string {
+  const url = new URL(requestUrl, fallbackOrigin);
+  const forwardedProto = headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  if (forwardedProto === "https" || forwardedProto === "http") {
+    url.protocol = `${forwardedProto}:`;
+  }
+  const forwardedHost = headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  if (forwardedHost) {
+    url.host = forwardedHost;
+  }
+  return url.origin;
+}
+
 async function startUnifiedServer() {
   const resolvedPort = Number.isFinite(port) && port > 0 ? port : 3000;
   const localOrigin = `http://localhost:${resolvedPort}`;
@@ -40,8 +57,8 @@ async function startUnifiedServer() {
     appRoot,
     isProduction,
     registerHealthRoute: false,
-    resolveRenderOptions: (requestUrl) => {
-      const origin = new URL(requestUrl, localOrigin).origin;
+    resolveRenderOptions: (requestUrl, headers) => {
+      const origin = resolvePublicOrigin(requestUrl, headers, localOrigin);
       return {
         apiBaseUrl: origin,
         clientApiBaseUrl: origin,

@@ -1463,6 +1463,7 @@ describe("DesktopApp", () => {
       .toBeVisible();
     await expect.element(screen.getByText("Usuarios")).not.toBeInTheDocument();
     await expect.element(screen.getByText("Elena Ruiz")).not.toBeInTheDocument();
+    await expect.element(screen.getByText("Maxi")).not.toBeInTheDocument();
     await expect.element(screen.getByText("Centro Belleza").nth(1)).toBeVisible();
 
     await screen.getByRole("button", { name: /Salitre/ }).click();

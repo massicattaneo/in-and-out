@@ -26,6 +26,7 @@ import { OnlineOrdersPage } from "./pages/OnlineOrdersPage";
 import { QrScannerModal } from "./pages/QrScannerModal";
 
 const DESKTOP_TOKEN_KEY = "inout_desktop_bearer_token";
+const ADMIN_TOKEN_KEY = "inout_admin_bearer_token";
 const OTP_DIGITS = [0, 1, 2, 3, 4, 5] as const;
 
 /** Router base derived from Vite `base` (e.g. "/center/" -> "/center"). */
@@ -42,12 +43,16 @@ function resolveDefaultApiBaseUrl(): string {
   return "http://localhost:4000";
 }
 
-function readStoredToken(): string | null {
+function readStoredStorageKey(key: string): string | null {
   try {
-    return typeof localStorage !== "undefined" ? localStorage.getItem(DESKTOP_TOKEN_KEY) : null;
+    return typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
   } catch {
     return null;
   }
+}
+
+function readStoredToken(): string | null {
+  return readStoredStorageKey(DESKTOP_TOKEN_KEY) ?? readStoredStorageKey(ADMIN_TOKEN_KEY);
 }
 
 function writeStoredToken(token: string | null) {
@@ -57,6 +62,17 @@ function writeStoredToken(token: string | null) {
       localStorage.setItem(DESKTOP_TOKEN_KEY, token);
     } else {
       localStorage.removeItem(DESKTOP_TOKEN_KEY);
+    }
+  } catch {
+    // Ignore storage errors in restricted webviews.
+  }
+}
+
+function clearAdminTokenIfMatches(token: string | null) {
+  if (!token) return;
+  try {
+    if (typeof localStorage !== "undefined" && localStorage.getItem(ADMIN_TOKEN_KEY) === token) {
+      localStorage.removeItem(ADMIN_TOKEN_KEY);
     }
   } catch {
     // Ignore storage errors in restricted webviews.
@@ -111,8 +127,8 @@ export function DesktopApp(props: DesktopAppProps = {}) {
     );
   });
 
-  const adminAccounts = createMemo(() =>
-    filteredAccounts().filter((account) => account.adminLevel !== 1),
+  const centerAccounts = createMemo(() =>
+    filteredAccounts().filter((account) => account.kind === "center"),
   );
 
   const otpCode = createMemo(() => otpDigits().join(""));
@@ -131,7 +147,17 @@ export function DesktopApp(props: DesktopAppProps = {}) {
     setLoadError(null);
     const client = desktopClient();
     try {
-      const [, me] = await Promise.all([client.health.query(), client.auth.me.query()]);
+      let [, me] = await Promise.all([client.health.query(), client.auth.me.query()]);
+
+      if (!me.authenticated) {
+        const adminToken = readStoredStorageKey(ADMIN_TOKEN_KEY);
+        if (adminToken && adminToken !== bearerToken()) {
+          writeStoredToken(null);
+          setBearerToken(adminToken);
+          me = await client.auth.me.query();
+        }
+      }
+
       setAuthState(me);
 
       if (!me.authenticated) {
@@ -160,9 +186,19 @@ export function DesktopApp(props: DesktopAppProps = {}) {
         void refreshPendingOrdersCount();
       }
     };
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key !== ADMIN_TOKEN_KEY && event.key !== DESKTOP_TOKEN_KEY) return;
+      const nextToken = readStoredToken();
+      if (nextToken !== bearerToken()) {
+        setBearerToken(nextToken);
+        void refreshWorkspace();
+      }
+    };
     window.addEventListener("focus", handleWindowFocus);
+    window.addEventListener("storage", handleStorageChange);
     onCleanup(() => {
       window.removeEventListener("focus", handleWindowFocus);
+      window.removeEventListener("storage", handleStorageChange);
     });
   });
 
@@ -261,7 +297,8 @@ export function DesktopApp(props: DesktopAppProps = {}) {
   };
 
   const handleSignOut = async () => {
-    if (bearerToken()) {
+    const currentToken = bearerToken();
+    if (currentToken) {
       try {
         await desktopClient().auth.logout.mutate();
       } catch {
@@ -270,6 +307,7 @@ export function DesktopApp(props: DesktopAppProps = {}) {
     }
     setBearerToken(null);
     writeStoredToken(null);
+    clearAdminTokenIfMatches(currentToken);
     setAuthState({ authenticated: false, user: null });
     setPendingOrdersCount(0);
     setQrModalOpen(false);
@@ -483,7 +521,7 @@ export function DesktopApp(props: DesktopAppProps = {}) {
                                 class="block text-xs font-semibold tracking-wide text-stone-600 uppercase"
                                 for="desktop-account-search"
                               >
-                                Selecciona tu centro o administrador
+                                Selecciona tu centro
                               </label>
                               <div class="relative mt-1.5">
                                 <svg
@@ -503,7 +541,7 @@ export function DesktopApp(props: DesktopAppProps = {}) {
                                   type="text"
                                   value={accountQuery()}
                                   onInput={(e) => setAccountQuery(e.currentTarget.value)}
-                                  placeholder="Buscar centro o administrador..."
+                                  placeholder="Buscar centro..."
                                   class="w-full rounded-xl border border-stone-300 bg-stone-50/60 py-2.5 pr-3 pl-9 text-sm text-stone-900 transition placeholder:text-stone-400 focus:border-[#56ab29] focus:bg-white focus:ring-2 focus:ring-[#56ab29]/20 focus:outline-none"
                                 />
                               </div>
@@ -511,14 +549,14 @@ export function DesktopApp(props: DesktopAppProps = {}) {
 
                             <div class="max-h-64 space-y-1.5 overflow-y-auto rounded-2xl border border-stone-200/90 bg-stone-50/50 p-2">
                               <Show
-                                when={adminAccounts().length > 0}
+                                when={centerAccounts().length > 0}
                                 fallback={
                                   <p class="py-6 text-center text-xs text-stone-500">
-                                    No se encontraron cuentas disponibles.
+                                    No se encontraron centros disponibles.
                                   </p>
                                 }
                               >
-                                <For each={adminAccounts()}>
+                                <For each={centerAccounts()}>
                                   {(account) => {
                                     const isSelected = () => selectedAccount()?.id === account.id;
                                     return (
