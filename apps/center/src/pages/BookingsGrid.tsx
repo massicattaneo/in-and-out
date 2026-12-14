@@ -119,9 +119,21 @@ export function BookingsGrid(props: BookingsGridProps) {
     }, TOOLTIP_DELAY_MS);
   };
 
+  const clearSelection = () => {
+    setSelWorkerId(null);
+    setSelStartHour(null);
+    setSelEndHour(null);
+  };
+
   createEffect(() => {
     if (props.draggingEvent || props.dragProcess || isPointerSelecting() || props.selectionEvent) {
       hideTooltip();
+    }
+  });
+
+  createEffect(() => {
+    if (!props.dragProcess && !props.draggingEvent && !isPointerSelecting()) {
+      clearSelection();
     }
   });
 
@@ -233,6 +245,11 @@ export function BookingsGrid(props: BookingsGridProps) {
     <div
       ref={containerRef}
       onScroll={hideTooltip}
+      onDragLeave={(e) => {
+        if (!isPointerSelecting() && !e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          clearSelection();
+        }
+      }}
       class="isolate flex h-full min-h-0 w-full flex-1 overflow-auto rounded-xl border border-stone-200/80 bg-white shadow-xs select-none"
     >
       <div class="relative flex min-w-full text-xs">
@@ -383,6 +400,14 @@ export function BookingsGrid(props: BookingsGridProps) {
                       }}
                       onPointerUp={() => {
                         if (!props.isWorker) finishPointerSelection(worker.id);
+                      }}
+                      onDragLeave={(e) => {
+                        if (
+                          !isPointerSelecting() &&
+                          !e.currentTarget.contains(e.relatedTarget as Node | null)
+                        ) {
+                          clearSelection();
+                        }
                       }}
                     >
                       <For each={WORKING_HOUR_SLOTS}>
