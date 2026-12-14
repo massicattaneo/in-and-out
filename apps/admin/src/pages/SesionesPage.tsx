@@ -91,9 +91,7 @@ export function SesionesPage(props: SesionesPageProps) {
       });
       setData(res);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "No se pudieron cargar las sesiones activas.",
-      );
+      setError(err instanceof Error ? err.message : "No se pudieron cargar las sesiones activas.");
     } finally {
       setLoading(false);
     }
@@ -194,7 +192,11 @@ export function SesionesPage(props: SesionesPageProps) {
                 fallback={
                   <div class="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-sm">
                     <span class="font-medium text-red-800">
-                      ¿Cerrar todas las demás{kindFilter() !== "all" ? ` (${KIND_LABELS[kindFilter() as DesktopActorKind]})` : ""}?
+                      ¿Cerrar todas las demás
+                      {kindFilter() !== "all"
+                        ? ` (${KIND_LABELS[kindFilter() as DesktopActorKind]})`
+                        : ""}
+                      ?
                     </span>
                     <button
                       type="button"
@@ -230,21 +232,21 @@ export function SesionesPage(props: SesionesPageProps) {
           {/* KPI cards */}
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div class="rounded-xl border border-stone-200 bg-white p-4">
-              <div class="text-xs font-medium uppercase tracking-wide text-stone-500">
+              <div class="text-xs font-medium tracking-wide text-stone-500 uppercase">
                 Activas totales
               </div>
               <div class="mt-1 text-2xl font-semibold text-stone-900">{counts().activeTotal}</div>
             </div>
             <div class="rounded-xl border border-stone-200 bg-white p-4">
-              <div class="text-xs font-medium uppercase tracking-wide text-amber-700">Admins</div>
+              <div class="text-xs font-medium tracking-wide text-amber-700 uppercase">Admins</div>
               <div class="mt-1 text-2xl font-semibold text-stone-900">{counts().activeAdmin}</div>
             </div>
             <div class="rounded-xl border border-stone-200 bg-white p-4">
-              <div class="text-xs font-medium uppercase tracking-wide text-sky-700">Centros</div>
+              <div class="text-xs font-medium tracking-wide text-sky-700 uppercase">Centros</div>
               <div class="mt-1 text-2xl font-semibold text-stone-900">{counts().activeCenter}</div>
             </div>
             <div class="rounded-xl border border-stone-200 bg-white p-4">
-              <div class="text-xs font-medium uppercase tracking-wide text-emerald-700">
+              <div class="text-xs font-medium tracking-wide text-emerald-700 uppercase">
                 Empleados
               </div>
               <div class="mt-1 text-2xl font-semibold text-stone-900">{counts().activeWorker}</div>
@@ -280,19 +282,21 @@ export function SesionesPage(props: SesionesPageProps) {
               </div>
 
               <div class="inline-flex rounded-lg border border-stone-200 bg-stone-50 p-0.5 text-xs font-medium">
-                {(["all", "admin", "center", "worker"] as const).map((k) => (
-                  <button
-                    type="button"
-                    class={`rounded-md px-2.5 py-1 ${
-                      kindFilter() === k
-                        ? "bg-white text-stone-900 shadow-xs"
-                        : "text-stone-600 hover:text-stone-900"
-                    }`}
-                    onClick={() => handleKindChange(k)}
-                  >
-                    {k === "all" ? "Todos" : `${KIND_LABELS[k]}s`}
-                  </button>
-                ))}
+                <For each={["all", "admin", "center", "worker"] as const}>
+                  {(k) => (
+                    <button
+                      type="button"
+                      class={`rounded-md px-2.5 py-1 ${
+                        kindFilter() === k
+                          ? "bg-white text-stone-900 shadow-xs"
+                          : "text-stone-600 hover:text-stone-900"
+                      }`}
+                      onClick={() => handleKindChange(k)}
+                    >
+                      {k === "all" ? "Todos" : `${KIND_LABELS[k]}s`}
+                    </button>
+                  )}
+                </For>
               </div>
             </div>
 
@@ -335,7 +339,7 @@ export function SesionesPage(props: SesionesPageProps) {
               >
                 <div class="overflow-x-auto">
                   <table class="min-w-full divide-y divide-stone-200 text-sm">
-                    <thead class="bg-stone-50 text-left text-xs font-semibold uppercase tracking-wide text-stone-500">
+                    <thead class="bg-stone-50 text-left text-xs font-semibold tracking-wide text-stone-500 uppercase">
                       <tr>
                         <th class="px-4 py-3">Cuenta</th>
                         <th class="px-4 py-3">Estado</th>
@@ -397,7 +401,9 @@ export function SesionesPage(props: SesionesPageProps) {
                             </td>
                             <td class="px-4 py-3">
                               <div class="text-stone-800">
-                                {formatRelativeActivity(session.lastSeenAtMs ?? session.createdAtMs)}
+                                {formatRelativeActivity(
+                                  session.lastSeenAtMs ?? session.createdAtMs,
+                                )}
                               </div>
                               <div class="text-xs text-stone-400">
                                 {formatDateTime(session.lastSeenAtMs ?? session.createdAtMs)}

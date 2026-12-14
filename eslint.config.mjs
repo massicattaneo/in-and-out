@@ -52,5 +52,13 @@ export default tseslint.config(
       },
     },
   },
+  {
+    files: ["apps/web/**/*.js"],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+      },
+    },
+  },
   eslintConfigPrettier,
 );

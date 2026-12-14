@@ -31,6 +31,7 @@ export function createUnifiedApp({
   root.all("/trpc/*", (c) => apiApp.fetch(c.req.raw));
   root.all("/trpc-desktop/*", (c) => apiApp.fetch(c.req.raw));
   root.all("/trpc-admin/*", (c) => apiApp.fetch(c.req.raw));
+  root.all("/trpc-worker/*", (c) => apiApp.fetch(c.req.raw));
   root.all("/api/*", (c) => apiApp.fetch(c.req.raw));
   root.get("/google/drive/*", (c) => apiApp.fetch(c.req.raw));
   root.get("/uploads/*", (c) => apiApp.fetch(c.req.raw));

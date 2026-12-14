@@ -8,6 +8,7 @@ describe("createUnifiedApp", () => {
     apiApp.all("/trpc/*", (c) => c.json({ target: "api", path: c.req.path }));
     apiApp.all("/trpc-desktop/*", (c) => c.json({ target: "api", path: c.req.path }));
     apiApp.all("/trpc-admin/*", (c) => c.json({ target: "api", path: c.req.path }));
+    apiApp.all("/trpc-worker/*", (c) => c.json({ target: "api", path: c.req.path }));
     apiApp.all("/api/*", (c) => c.json({ target: "api", path: c.req.path }));
     apiApp.get("/google/drive/*", (c) => c.json({ target: "api", path: c.req.path }));
     apiApp.get("/uploads/*", (c) => c.json({ target: "api", path: c.req.path }));
@@ -34,6 +35,7 @@ describe("createUnifiedApp", () => {
       "/trpc/health.check",
       "/trpc-desktop/auth.me",
       "/trpc-admin/auth.me",
+      "/trpc-worker/health",
       "/api/auth/session",
       "/api/careers/apply",
       "/google/drive/treatments/cejas.jpg",

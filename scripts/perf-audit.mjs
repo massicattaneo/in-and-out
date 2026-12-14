@@ -1,4 +1,3 @@
-/* global AbortSignal, fetch */
 import { execFile, spawn } from "node:child_process";
 import console from "node:console";
 import fs from "node:fs";
