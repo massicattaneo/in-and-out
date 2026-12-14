@@ -272,6 +272,7 @@ pnpm build
 
 # Vitest (all unit + browser component tests)
 pnpm test
+pnpm test:coverage
 
 # Vitest subsets
 pnpm test:unit
@@ -280,3 +281,39 @@ pnpm test:components
 # Playwright E2E (install browsers once with: pnpm exec playwright install)
 pnpm test:e2e
 ```
+
+---
+
+## Local Code Quality with SonarQube (Docker)
+
+SonarQube Community Build is defined in `docker-compose.yml` under the `sonar` profile (so `docker compose up -d` continues to start only MongoDB).
+
+1. **Start SonarQube (`http://localhost:9000`):**
+
+   ```bash
+   pnpm sonar:up
+   ```
+
+2. **First-time setup in the browser:**
+   - Open `http://localhost:9000` (default login: `admin` / `admin`, you will be prompted to change the password).
+   - Create a local project with project key `in-and-out` and generate a token (Project Analysis Token or User Token).
+   - Add the token to the root `.env.local` (git-ignored):
+
+     ```env
+     SONAR_TOKEN=sqp_...
+     # Optional (defaults to http://localhost:9000):
+     # SONAR_HOST_URL=http://localhost:9000
+     ```
+
+3. **Run analysis:**
+
+   ```bash
+   # Run Vitest with LCOV coverage, then push analysis to local SonarQube
+   pnpm sonar
+
+   # Push analysis without re-running tests (reuses existing coverage/lcov.info if present)
+   pnpm sonar:scan
+
+   # Stop SonarQube & its Postgres DB (leaves MongoDB running)
+   pnpm sonar:down
+   ```

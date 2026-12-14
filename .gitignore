@@ -37,4 +37,7 @@ backups/
 # EvenNode deploy staging repo
 .deploy-evennode/
 
+# SonarScanner cache
+.scannerwork/
+
 .vitest-attachments

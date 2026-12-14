@@ -8,5 +8,6 @@ test-results/
 perf-reports/
 backups/
 .deploy-evennode/
+.scannerwork/
 apps/*/src-tauri/target/
 apps/*/src-tauri/gen/
