@@ -14,6 +14,7 @@ export default tseslint.config(
       "**/coverage/**",
       "**/playwright-report/**",
       "**/test-results/**",
+      ".deploy-evennode/**",
       "apps/*/src-tauri/target/**",
       "apps/*/src-tauri/gen/**",
     ],
@@ -21,7 +22,12 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ["apps/server/**/*.{ts,mts}", "packages/domain/**/*.ts", "packages/api-client/**/*.ts"],
+    files: [
+      "apps/server/**/*.{ts,mts}",
+      "packages/domain/**/*.ts",
+      "packages/api-client/**/*.ts",
+      "scripts/**/*.{js,mjs,ts,mts}",
+    ],
     languageOptions: {
       globals: {
         ...globals.node,

@@ -96,8 +96,8 @@ MONGODB_URI=mongodb://127.0.0.1:27017/in_and_out
 
 ### `apps/mobile/.env.local`, `apps/center/.env.local` and `apps/worker/.env.local`
 
-| Variable       | Description                                                                                                               |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Variable       | Description                                                                                                                                                                                                                                                |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `VITE_API_URL` | Base URL of `apps/server` (mobile default `http://localhost:4000`; use LAN IP / tunnel when testing on physical mobile devices). For `apps/center` and `apps/worker`, leave it unset in production builds so the app calls the same origin that serves it. |
 
 ---
@@ -136,15 +136,19 @@ pnpm dev
   ```
 
 - **Center App (`apps/center` — client-only Vite SPA, `http://localhost:5175/center/`):**
+
   ```bash
   pnpm --filter @in-and-out/center dev
   ```
+
   In production the unified server serves the center build (`apps/center/dist`) as static assets under `/center/*` (override the location with `CENTER_DIST_DIR`).
 
 - **Worker App (`apps/worker` — client-only Vite SPA for workers, `http://localhost:5176/worker/`):**
+
   ```bash
   pnpm --filter @in-and-out/worker dev
   ```
+
   In production the unified server serves the worker build (`apps/worker/dist`) as static assets under `/worker/*` (override the location with `WORKER_DIST_DIR`).
 
 - **Admin App (`apps/admin` — client-only Vite SPA for administrators, `http://localhost:5177/admin/`):**
@@ -197,6 +201,59 @@ If deploying `apps/server` and `apps/web` as two separate services:
    ```
 
 For Lighthouse audits on `http://localhost:3000/es`, run Chrome/Lighthouse in an **Incognito** window against the built `start` server rather than `pnpm dev`.
+
+---
+
+## Deploying to EvenNode
+
+Deployment uses **EvenNode Git SSH** (`git@git.evennode.com:<app>`) instead of FTP so it works reliably over 4G/5G mobile hotspots (single SSH connection, delta uploads, and automatic app restart).
+
+### First-Time SSH Key Setup
+
+1. Generate a dedicated SSH key pair (or reuse an existing key in `~/.ssh/`):
+
+   ```bash
+   ssh-keygen -t ed25519 -f ~/.ssh/evennode_deploy -N "" -C "evennode-deploy"
+   ```
+
+2. Print the **public** key and copy it:
+
+   ```bash
+   cat ~/.ssh/evennode_deploy.pub
+   ```
+
+3. Paste the public key in the EvenNode dashboard (**Information → Manage public keys**).
+4. Configure `~/.ssh/config` to use that key for EvenNode:
+
+   ```sshconfig
+   Host git.evennode.com
+     IdentityFile ~/.ssh/evennode_deploy
+     IdentitiesOnly yes
+   ```
+
+5. Add your EvenNode Git URL to the root `.env.local` (git-ignored):
+
+   ```env
+   EVENNODE_GIT_URL=git@git.evennode.com:your_app_here
+   # Optional (defaults to master):
+   # EVENNODE_GIT_BRANCH=master
+   ```
+
+### Running a Deploy
+
+1. Run a local dry run + `npm install --omit=dev` verification first:
+
+   ```bash
+   pnpm deploy:evennode --dry-run --verify
+   ```
+
+2. Deploy to EvenNode:
+
+   ```bash
+   pnpm deploy:evennode
+   ```
+
+   Useful flags: `--skip-checks` (skip `typecheck` + `test:unit`), `--skip-build` (reuse existing `dist/`), `--remote <url>`, `--branch <name>`.
 
 ---
 

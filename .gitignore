@@ -34,4 +34,7 @@ perf-reports/
 # Local MongoDB backups
 backups/
 
+# EvenNode deploy staging repo
+.deploy-evennode/
+
 .vitest-attachments
