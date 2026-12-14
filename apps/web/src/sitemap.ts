@@ -8,6 +8,7 @@ import {
   getCatalogTreatmentHref,
   getCatalogTreatmentsBasePath,
   getTreatmentCategorySlug,
+  stripTrailingSlashes,
   type PublicBeautyParty,
   type PublicBonus,
   type PublicNews,
@@ -91,7 +92,7 @@ function escapeXml(value: string): string {
 }
 
 function buildAbsoluteUrl(origin: string, routePath: string): string {
-  const normalizedOrigin = origin.replace(/\/+$/, "");
+  const normalizedOrigin = stripTrailingSlashes(origin);
   const normalizedPath = routePath.startsWith("/") ? routePath : `/${routePath}`;
   return `${normalizedOrigin}${normalizedPath}`;
 }

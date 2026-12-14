@@ -1,4 +1,8 @@
-import type { GalleryCategoryId, PublicGalleryPhoto } from "@in-and-out/domain";
+import {
+  stripTrailingSlashes,
+  type GalleryCategoryId,
+  type PublicGalleryPhoto,
+} from "@in-and-out/domain";
 import type { Locale, LocalizedText } from "./i18n";
 
 export type { GalleryCategoryId, PublicGalleryPhoto };
@@ -24,7 +28,7 @@ export function resolveGalleryUrl(rawUrl: string, apiBaseUrl?: string): string {
   ) {
     return trimmed;
   }
-  const base = apiBaseUrl?.trim().replace(/\/+$/, "");
+  const base = apiBaseUrl ? stripTrailingSlashes(apiBaseUrl.trim()) : undefined;
   return base ? `${base}${trimmed}` : trimmed;
 }
 

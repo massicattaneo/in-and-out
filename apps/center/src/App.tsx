@@ -1,7 +1,11 @@
 import "@in-and-out/ui/styles.css";
 import "./processColors.css";
 import { createDesktopApiClient, type DesktopApiClient } from "@in-and-out/api-client";
-import type { DesktopAuthMeResponse, DesktopUser } from "@in-and-out/domain";
+import {
+  stripTrailingSlashes,
+  type DesktopAuthMeResponse,
+  type DesktopUser,
+} from "@in-and-out/domain";
 import { InOutLogo } from "@in-and-out/ui";
 import {
   A,
@@ -28,7 +32,7 @@ import { QrScannerModal } from "./pages/QrScannerModal";
 const OTP_DIGITS = [0, 1, 2, 3, 4, 5] as const;
 
 /** Router base derived from Vite `base` (e.g. "/center/" -> "/center"). */
-const ROUTER_BASE = import.meta.env.BASE_URL.replace(/\/+$/, "");
+const ROUTER_BASE = stripTrailingSlashes(import.meta.env.BASE_URL);
 
 /**
  * API origin: explicit `VITE_API_URL` (dev against a separate API server), otherwise the

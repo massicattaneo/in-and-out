@@ -1,7 +1,11 @@
 import "@in-and-out/ui/styles.css";
 import "./admin.css";
 import { createAdminApiClient, type AdminApiClient } from "@in-and-out/api-client";
-import type { DesktopAuthMeResponse, DesktopUser } from "@in-and-out/domain";
+import {
+  stripTrailingSlashes,
+  type DesktopAuthMeResponse,
+  type DesktopUser,
+} from "@in-and-out/domain";
 import { InOutLogo } from "@in-and-out/ui";
 import {
   A,
@@ -42,7 +46,7 @@ import { FinanceReceivedInvoicesPage } from "./pages/finanzas/FinanceReceivedInv
 const OTP_DIGITS = [0, 1, 2, 3, 4, 5] as const;
 
 /** Router base derived from Vite `base` (e.g. "/admin/" -> "/admin"). */
-const ROUTER_BASE = import.meta.env.BASE_URL.replace(/\/+$/, "");
+const ROUTER_BASE = stripTrailingSlashes(import.meta.env.BASE_URL);
 
 /**
  * API origin: explicit `VITE_API_URL` (dev against a separate API server), otherwise the

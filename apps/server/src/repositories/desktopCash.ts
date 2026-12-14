@@ -74,7 +74,7 @@ function mapRawCashDoc(
   clientNameById: ReadonlyMap<string, string>,
 ): DesktopCashEntry | null {
   const id = asIdString(raw._id);
-  const date = typeof raw.date === "number" && Number.isFinite(raw.date) ? raw.date : NaN;
+  const date = typeof raw.date === "number" && Number.isFinite(raw.date) ? raw.date : Number.NaN;
   const amount = typeof raw.amount === "number" && Number.isFinite(raw.amount) ? raw.amount : 0;
   if (!id || !Number.isFinite(date)) return null;
 

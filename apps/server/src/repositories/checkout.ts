@@ -6,6 +6,8 @@ import {
   checkoutSubmitInputSchema,
   PRODUCT_PRICE_VISIBILITY_CONFIG,
   requiresAuthForProductPrice,
+  stripTrailingSlashes,
+  trimChar,
   type AuthSessionUser,
   type CheckoutGiftInput,
   type CheckoutItemInput,
@@ -159,9 +161,10 @@ export async function computeAuthoritativeOrderQuote(
     items: readonly CheckoutItemInput[];
     gifts: readonly CheckoutGiftInput[];
   },
-  options: { authenticated: boolean; nowMs?: number } = { authenticated: false },
+  options?: { authenticated: boolean; nowMs?: number },
 ): Promise<CheckoutQuoteResponse> {
-  const nowMs = options.nowMs ?? Date.now();
+  const resolvedOptions = options ?? { authenticated: false };
+  const nowMs = resolvedOptions.nowMs ?? Date.now();
   const [
     activeTreatments,
     treatmentPromos,
@@ -245,7 +248,7 @@ export async function computeAuthoritativeOrderQuote(
       }
       const brand = product.brand.trim() || product.brand;
       if (requiresAuthForProductPrice({ brand }, PRODUCT_PRICE_VISIBILITY_CONFIG)) {
-        if (!options.authenticated) {
+        if (!resolvedOptions.authenticated) {
           requiresAuth = true;
         }
       }
@@ -665,12 +668,14 @@ function classifyOrderLineCategory(id: string): OrderPdfLineCategory {
 }
 
 function sanitizePdfAttachmentName(rawName: string): string {
-  const clean = rawName
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+  const clean = trimChar(
+    rawName
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-"),
+    "-",
+  );
   return clean ? `regalo-${clean}.pdf` : "tarjeta-regalo.pdf";
 }
 
@@ -981,7 +986,7 @@ export async function confirmSabadellOrder(
           }
         }
 
-        const apiOrigin = (options.apiOrigin ?? options.webOrigin).replace(/\/+$/, "");
+        const apiOrigin = stripTrailingSlashes(options.apiOrigin ?? options.webOrigin);
         const orderPdfUrl = receiptToken
           ? `${apiOrigin}/api/order-pdf/${encodeURIComponent(cleanOrderId)}?lang=${locale}&download=1&token=${encodeURIComponent(receiptToken)}`
           : undefined;

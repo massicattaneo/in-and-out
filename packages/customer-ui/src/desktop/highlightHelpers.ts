@@ -1,4 +1,10 @@
-import type { HomeHighlights, PublicNews, PublicPromotion } from "@in-and-out/domain";
+import {
+  stripHtmlTags,
+  stripTrailingSlashes,
+  type HomeHighlights,
+  type PublicNews,
+  type PublicPromotion,
+} from "@in-and-out/domain";
 import {
   getCatalogNewsHref,
   getNewsItemSlug as getCatalogNewsItemSlug,
@@ -41,8 +47,7 @@ const HTML_ENTITY_MAP: Readonly<Record<string, string>> = {
 
 /** Decodes common HTML entities and strips HTML markup into clean plain text. */
 export function decodeHighlightHtmlText(raw: string): string {
-  return raw
-    .replace(/<[^>]*>/g, " ")
+  return stripHtmlTags(raw, " ")
     .replace(
       /&(?:nbsp|amp|quot|#39|apos|lt|gt|aacute|eacute|iacute|oacute|uacute|ntilde|uuml|Aacute|Eacute|Iacute|Oacute|Uacute|Ntilde|Uuml|iquest|iexcl|euro);/g,
       (entity) => HTML_ENTITY_MAP[entity] ?? " ",
@@ -135,7 +140,7 @@ export function resolveHighlightImage(
       trimmed.startsWith("/uploads/") ||
       trimmed.startsWith("/wp-uploads/")
     ) {
-      const base = apiBaseUrl?.trim().replace(/\/+$/, "");
+      const base = apiBaseUrl ? stripTrailingSlashes(apiBaseUrl.trim()) : undefined;
       return base ? `${base}${trimmed}` : trimmed;
     }
   }

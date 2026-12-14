@@ -280,8 +280,9 @@ function normalizeBookingEvent(
   processes: readonly { processId: number; treatments: string[] }[],
 ): DesktopBookingEvent | null {
   const id = asIdString(raw._id);
-  const start = typeof raw.start === "number" && Number.isFinite(raw.start) ? raw.start : NaN;
-  const end = typeof raw.end === "number" && Number.isFinite(raw.end) ? raw.end : NaN;
+  const start =
+    typeof raw.start === "number" && Number.isFinite(raw.start) ? raw.start : Number.NaN;
+  const end = typeof raw.end === "number" && Number.isFinite(raw.end) ? raw.end : Number.NaN;
   if (!id || !Number.isFinite(start) || !Number.isFinite(end)) return null;
 
   const rawProcessId = typeof raw.processId === "number" ? raw.processId : 98;
@@ -739,8 +740,8 @@ async function checkAdminSlotAvailability(
     const bid = asIdString(b._id);
     if (params.excludeBookingId && bid === params.excludeBookingId) continue;
     if (b.processId === 96) continue;
-    const bStart = typeof b.start === "number" ? b.start : NaN;
-    const bEnd = typeof b.end === "number" ? b.end : NaN;
+    const bStart = typeof b.start === "number" ? b.start : Number.NaN;
+    const bEnd = typeof b.end === "number" ? b.end : Number.NaN;
     if (!Number.isFinite(bStart) || !Number.isFinite(bEnd)) continue;
     if (adminRangesOverlap(params.start, params.end, bStart, bEnd)) {
       return { ok: false, reason: "Parece que ya hay una cita en esas horas" };

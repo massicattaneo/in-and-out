@@ -93,7 +93,8 @@ export async function syncCompletedWorkerHours(
   const workersByIndex = new Map<number, ActiveWorkerInfo>();
   for (const raw of rawWorkers) {
     if (raw.isWaitingList === true) continue;
-    const index = typeof raw.index === "number" && Number.isFinite(raw.index) ? raw.index : NaN;
+    const index =
+      typeof raw.index === "number" && Number.isFinite(raw.index) ? raw.index : Number.NaN;
     if (!Number.isFinite(index)) continue;
     workersByIndex.set(index, {
       index,

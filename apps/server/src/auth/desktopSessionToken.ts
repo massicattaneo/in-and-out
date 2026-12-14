@@ -132,8 +132,8 @@ export function createDesktopSessionTokenService(secret?: string): DesktopSessio
         const parsedKind = desktopActorKindSchema.safeParse(parsed.k);
         const parsedLevel = desktopAdminLevelSchema.safeParse(parsed.l);
         const subject = typeof parsed.sub === "string" ? parsed.sub.trim() : "";
-        const iat = typeof parsed.iat === "number" ? parsed.iat : NaN;
-        const exp = typeof parsed.exp === "number" ? parsed.exp : NaN;
+        const iat = typeof parsed.iat === "number" ? parsed.iat : Number.NaN;
+        const exp = typeof parsed.exp === "number" ? parsed.exp : Number.NaN;
 
         if (
           !sid ||

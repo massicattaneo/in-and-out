@@ -133,10 +133,11 @@ export function VatRulesModal(props: VatRulesModalProps) {
             class="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3 sm:grid-cols-12"
           >
             <div class="sm:col-span-6">
-              <label class="block text-[11px] font-medium text-stone-600">
+              <label for="vat-rule-pattern" class="block text-[11px] font-medium text-stone-600">
                 Texto / Patrón BBVA
               </label>
               <input
+                id="vat-rule-pattern"
                 type="text"
                 required
                 minLength={2}
@@ -148,8 +149,11 @@ export function VatRulesModal(props: VatRulesModalProps) {
             </div>
 
             <div class="sm:col-span-6">
-              <label class="block text-[11px] font-medium text-stone-600">Perfil IVA</label>
+              <label for="vat-rule-profile" class="block text-[11px] font-medium text-stone-600">
+                Perfil IVA
+              </label>
               <select
+                id="vat-rule-profile"
                 value={vatProfile()}
                 onChange={(e) => setVatProfile(e.currentTarget.value as BbvaVatProfile)}
                 class="mt-1 w-full rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-900 focus:border-[#56ab29] focus:outline-none"
@@ -161,10 +165,11 @@ export function VatRulesModal(props: VatRulesModalProps) {
             </div>
 
             <div class="sm:col-span-6">
-              <label class="block text-[11px] font-medium text-stone-600">
+              <label for="vat-rule-category" class="block text-[11px] font-medium text-stone-600">
                 Tipo de gasto (opcional)
               </label>
               <select
+                id="vat-rule-category"
                 value={expenseCategory()}
                 onChange={(e) =>
                   setExpenseCategory(e.currentTarget.value as BbvaExpenseCategory | "")
@@ -179,11 +184,12 @@ export function VatRulesModal(props: VatRulesModalProps) {
             </div>
 
             <div class="sm:col-span-6">
-              <label class="block text-[11px] font-medium text-stone-600">
+              <label for="vat-rule-label" class="block text-[11px] font-medium text-stone-600">
                 Etiqueta (opcional)
               </label>
               <div class="mt-1 flex gap-1.5">
                 <input
+                  id="vat-rule-label"
                   type="text"
                   placeholder="Ej: Gestoría"
                   value={label()}

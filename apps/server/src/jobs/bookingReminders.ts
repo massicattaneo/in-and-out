@@ -1,4 +1,9 @@
-import { calendarDocSchema, type CalendarDoc, type CenterDoc } from "@in-and-out/domain";
+import {
+  calendarDocSchema,
+  isBasicEmail,
+  type CalendarDoc,
+  type CenterDoc,
+} from "@in-and-out/domain";
 import { ObjectId, type Db } from "mongodb";
 import { buildBookingReminderEmailMessage, type AuthMailer } from "../auth/mailer.js";
 import {
@@ -14,7 +19,6 @@ const WEEK_MS = 7 * DAY_MS;
 const DAY_NOTE_PROCESS_ID = 96;
 const DEFAULT_DELAY_MS = 150;
 const DEFAULT_STALE_LOCK_MS = 15 * 60 * 1000;
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface BookingReminderFailure {
   bookingId: string;
@@ -156,7 +160,7 @@ function resolveBookingCenter(
 }
 
 function isValidEmail(email: string): boolean {
-  return EMAIL_REGEX.test(email);
+  return isBasicEmail(email);
 }
 
 /**
@@ -269,8 +273,9 @@ export async function runBookingReminders(
 
   for (const raw of rawBookings) {
     const bookingId = asIdString(raw._id);
-    const startMs = typeof raw.start === "number" && Number.isFinite(raw.start) ? raw.start : NaN;
-    const endMs = typeof raw.end === "number" && Number.isFinite(raw.end) ? raw.end : NaN;
+    const startMs =
+      typeof raw.start === "number" && Number.isFinite(raw.start) ? raw.start : Number.NaN;
+    const endMs = typeof raw.end === "number" && Number.isFinite(raw.end) ? raw.end : Number.NaN;
     const processId = typeof raw.processId === "number" ? raw.processId : 98;
     const reminderSent = typeof raw.reminderSent === "string" ? raw.reminderSent : "none";
     const reminderClaimedAt = typeof raw.reminderClaimedAt === "number" ? raw.reminderClaimedAt : 0;

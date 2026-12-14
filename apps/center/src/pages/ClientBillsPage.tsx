@@ -1,6 +1,7 @@
 import type { DesktopApiClient } from "@in-and-out/api-client";
 import {
   desktopBillInfoInputSchema,
+  stripTrailingSlashes,
   type DesktopBillInfo,
   type DesktopClientBillDay,
   type DesktopClientDetail,
@@ -25,7 +26,7 @@ function buildAbsolutePdfUrl(
   previewPath: string,
   options: { download?: boolean; revision?: number } = {},
 ): string {
-  const base = apiBaseUrl.replace(/\/+$/, "");
+  const base = stripTrailingSlashes(apiBaseUrl);
   const separator = previewPath.includes("?") ? "&" : "?";
   const extra = new URLSearchParams();
   if (options.download) extra.set("download", "1");

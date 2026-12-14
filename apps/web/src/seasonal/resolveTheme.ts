@@ -4,6 +4,7 @@ import {
   getFirstSundayOfMay,
   resolveScheduledSeasonalAnimation,
   SEASONAL_ANIMATION_IDS,
+  stripTrailingSlashes,
   type SeasonalAnimationId,
 } from "@in-and-out/domain";
 
@@ -59,7 +60,7 @@ export function isSeasonalThemeForced(search = ""): boolean {
  * Returns true only for the public homepage routes (`/`, `/es`, `/en`, with optional trailing slash).
  */
 export function isSeasonalHomepagePath(pathname: string): boolean {
-  const normalized = pathname.trim().toLowerCase().replace(/\/+$/, "") || "/";
+  const normalized = stripTrailingSlashes(pathname.trim().toLowerCase()) || "/";
   return normalized === "/" || normalized === "/es" || normalized === "/en";
 }
 
@@ -81,7 +82,7 @@ const SEASONAL_CATALOG_PREFIXES = [
  * a bounded seasonal canvas overlay (excludes booking, legal, account, etc.).
  */
 export function isSeasonalCatalogPath(pathname: string): boolean {
-  const normalized = pathname.trim().toLowerCase().replace(/\/+$/, "") || "/";
+  const normalized = stripTrailingSlashes(pathname.trim().toLowerCase()) || "/";
   return SEASONAL_CATALOG_PREFIXES.some(
     (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`),
   );

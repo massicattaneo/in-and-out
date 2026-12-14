@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from "@in-and-out/domain";
 import { createMemo, createSignal, For, Show } from "solid-js";
 
 export interface DocumentsTabProps {
@@ -100,7 +101,7 @@ export function DocumentsTab(props: DocumentsTabProps) {
         formData.append("files", file);
       }
 
-      const base = props.apiBaseUrl.replace(/\/+$/, "");
+      const base = stripTrailingSlashes(props.apiBaseUrl);
       const res = await fetch(`${base}/api/admin/worker-documents/preview`, {
         method: "POST",
         credentials: "include",
@@ -216,7 +217,7 @@ export function DocumentsTab(props: DocumentsTabProps) {
         formData.append("files", file);
       }
 
-      const base = props.apiBaseUrl.replace(/\/+$/, "");
+      const base = stripTrailingSlashes(props.apiBaseUrl);
       const res = await fetch(`${base}/api/admin/worker-documents/send`, {
         method: "POST",
         credentials: "include",

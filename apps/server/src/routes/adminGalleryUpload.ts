@@ -1,4 +1,4 @@
-import { galleryCategoryIdSchema, type getPinoLogger } from "@in-and-out/domain";
+import { galleryCategoryIdSchema, trimChar, type getPinoLogger } from "@in-and-out/domain";
 import { randomUUID } from "crypto";
 import type { Hono } from "hono";
 import { Binary, ObjectId, type Db } from "mongodb";
@@ -61,13 +61,12 @@ export interface RegisterAdminGalleryUploadRouteOptions {
 }
 
 function slugifyFilePart(value: string): string {
-  return value
+  const slug = value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
+    .replace(/[^a-z0-9]+/g, "-");
+  return trimChar(slug, "-").slice(0, 48);
 }
 
 /**

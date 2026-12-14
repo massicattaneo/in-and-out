@@ -1,14 +1,15 @@
-import type {
-  AuthSessionUser,
-  CancelBookingInput,
-  CancelBookingResponse,
-  CustomerAccountOverview,
-  CustomerBookingSummary,
-  CustomerOrderSummary,
-  DeleteCustomerAccountInput,
-  DeleteCustomerAccountResponse,
-  RequestCustomerOrderInvoiceInput,
-  RequestCustomerOrderInvoiceResponse,
+import {
+  stripTrailingSlashes,
+  type AuthSessionUser,
+  type CancelBookingInput,
+  type CancelBookingResponse,
+  type CustomerAccountOverview,
+  type CustomerBookingSummary,
+  type CustomerOrderSummary,
+  type DeleteCustomerAccountInput,
+  type DeleteCustomerAccountResponse,
+  type RequestCustomerOrderInvoiceInput,
+  type RequestCustomerOrderInvoiceResponse,
 } from "@in-and-out/domain";
 import { Button } from "@in-and-out/ui";
 import { RouterContext } from "@solidjs/router";
@@ -307,7 +308,7 @@ function DesktopAccountPortal(props: DesktopAccountPortalProps) {
   >({});
 
   const buildApiDownloadUrl = (path: string) =>
-    `${(platform().apiBaseUrl ?? "").replace(/\/+$/, "")}${path.startsWith("/") ? path : `/${path}`}`;
+    `${stripTrailingSlashes(platform().apiBaseUrl ?? "")}${path.startsWith("/") ? path : `/${path}`}`;
 
   const openInvoiceModal = (order: CustomerOrderSummary) => {
     const saved = overview().lastBillInfo;

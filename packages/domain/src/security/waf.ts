@@ -158,7 +158,7 @@ const SUSPICIOUS_QUERY_PATTERNS: readonly RegExp[] = [
   /\0|%00/i,
   /<\s*(script|iframe|object|embed|svg)\b|(javascript|vbscript)\s*:|data\s*:\s*text\/html|\bon[a-z]{2,20}\s*=/i,
   /\bunion\s+(all\s+)?select\b|\b(sleep|benchmark)\s*\(/i,
-  /(^|[&?])[^=&]*\[(\$where|\$ne|\$gt|\$gte|\$lt|\$lte|\$regex|\$expr|\$function|\$in|\$nin)\]/i,
+  /\[(\$where|\$ne|\$gt|\$gte|\$lt|\$lte|\$regex|\$expr|\$function|\$in|\$nin)\]/i,
   /(^|[&?])(\$where|\$expr|\$function)=/i,
 ];
 

@@ -1,4 +1,4 @@
-import type { getPinoLogger } from "@in-and-out/domain";
+import { stripTrailingSlashes, type getPinoLogger } from "@in-and-out/domain";
 import type { Hono } from "hono";
 import type { Db } from "mongodb";
 import type { NewsletterTokenService } from "../newsletter/tokens.js";
@@ -38,7 +38,7 @@ async function extractTokenFromRequest(
 
 /** Registers RFC 8058 one-click HTTP unsubscribe and browser fallback routes. */
 export function registerNewsletterRoutes(app: Hono, options: RegisterNewsletterRoutesOptions) {
-  const cleanWebOrigin = options.webOrigin.replace(/\/+$/, "");
+  const cleanWebOrigin = stripTrailingSlashes(options.webOrigin);
 
   app.post("/api/newsletter/one-click-unsubscribe", async (c) => {
     const token = await extractTokenFromRequest(c.req.query("token"), c.req.raw);

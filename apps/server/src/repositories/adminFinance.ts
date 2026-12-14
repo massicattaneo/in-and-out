@@ -183,8 +183,9 @@ function normalizeBbvaDoc(
   linkedInvoicesById?: ReadonlyMap<string, LinkedSupplierInvoiceTax>,
 ): AdminBbvaEntry | null {
   const id = asIdString(doc._id);
-  const date = typeof doc.date === "number" && Number.isFinite(doc.date) ? doc.date : NaN;
-  const amount = typeof doc.amount === "number" && Number.isFinite(doc.amount) ? doc.amount : NaN;
+  const date = typeof doc.date === "number" && Number.isFinite(doc.date) ? doc.date : Number.NaN;
+  const amount =
+    typeof doc.amount === "number" && Number.isFinite(doc.amount) ? doc.amount : Number.NaN;
   if (!id || !Number.isFinite(date) || !Number.isFinite(amount)) return null;
 
   const description = typeof doc.description === "string" ? doc.description : "";
@@ -427,9 +428,9 @@ export function reclassifyAdminBbvaEntries(
         if (doc.manualType === true) continue;
         const id = asIdString(doc._id);
         const currentDate =
-          typeof doc.date === "number" && Number.isFinite(doc.date) ? doc.date : NaN;
+          typeof doc.date === "number" && Number.isFinite(doc.date) ? doc.date : Number.NaN;
         const amount =
-          typeof doc.amount === "number" && Number.isFinite(doc.amount) ? doc.amount : NaN;
+          typeof doc.amount === "number" && Number.isFinite(doc.amount) ? doc.amount : Number.NaN;
         if (!id || !Number.isFinite(currentDate) || !Number.isFinite(amount)) continue;
 
         const rawDate =
@@ -569,8 +570,9 @@ export interface FinanceClientRow {
 
 function normalizeCashRow(doc: Record<string, unknown>): FinanceCashRow | null {
   const id = asIdString(doc._id);
-  const date = typeof doc.date === "number" && Number.isFinite(doc.date) ? doc.date : NaN;
-  const amount = typeof doc.amount === "number" && Number.isFinite(doc.amount) ? doc.amount : NaN;
+  const date = typeof doc.date === "number" && Number.isFinite(doc.date) ? doc.date : Number.NaN;
+  const amount =
+    typeof doc.amount === "number" && Number.isFinite(doc.amount) ? doc.amount : Number.NaN;
   if (!id || !Number.isFinite(date) || !Number.isFinite(amount)) return null;
 
   const rawType = typeof doc.type === "string" ? doc.type : "";
@@ -932,7 +934,9 @@ export function getAdminQuarterPreview(
       const clients: FinanceClientRow[] = [];
       for (const doc of clientDocs) {
         const created =
-          typeof doc.created === "number" && Number.isFinite(doc.created) ? doc.created : NaN;
+          typeof doc.created === "number" && Number.isFinite(doc.created)
+            ? doc.created
+            : Number.NaN;
         if (!Number.isFinite(created)) continue;
         clients.push({
           created,

@@ -53,9 +53,10 @@ export interface BuildPublicProductsOptions {
 export function buildPublicProducts(
   products: readonly ProductDoc[],
   promotions: readonly PromotionDoc[] = [],
-  options: BuildPublicProductsOptions = { authenticated: false },
+  options?: BuildPublicProductsOptions,
 ): PublicProduct[] {
-  const visibilityConfig = options.visibilityConfig ?? PRODUCT_PRICE_VISIBILITY_CONFIG;
+  const resolvedOptions = options ?? { authenticated: false };
+  const visibilityConfig = resolvedOptions.visibilityConfig ?? PRODUCT_PRICE_VISIBILITY_CONFIG;
   const bestMultiplierByProduct = new Map<
     string,
     { multiplier: number; title: string; translations?: PromotionTranslations }
@@ -79,7 +80,11 @@ export function buildPublicProducts(
   return products.map((product) => {
     const brand = product.brand.trim() || product.brand;
     const priceRequiresAuth = requiresAuthForProductPrice({ brand }, visibilityConfig);
-    const showPrice = canViewProductPrice({ brand }, options.authenticated, visibilityConfig);
+    const showPrice = canViewProductPrice(
+      { brand },
+      resolvedOptions.authenticated,
+      visibilityConfig,
+    );
 
     const promo = bestMultiplierByProduct.get(product.id);
     const promoPrice =
@@ -109,14 +114,15 @@ export function buildPublicProducts(
 /** Fetches active public products from MongoDB with active promotions and visibility policy applied. */
 export async function listPublicProducts(
   db: Db,
-  options: BuildPublicProductsOptions & { nowMs?: number } = { authenticated: false },
+  options?: BuildPublicProductsOptions & { nowMs?: number },
 ): Promise<PublicProduct[]> {
+  const resolvedOptions = options ?? { authenticated: false };
   const [products, promotions] = await Promise.all([
     fetchActiveProducts(db),
-    fetchActiveProductPromotions(db, options.nowMs),
+    fetchActiveProductPromotions(db, resolvedOptions.nowMs),
   ]);
 
-  return buildPublicProducts(products, promotions, options);
+  return buildPublicProducts(products, promotions, resolvedOptions);
 }
 
 const RECENT_CASH_SAMPLE_LIMIT = 2000;
@@ -182,10 +188,11 @@ export function buildBestSellingProducts(
   products: readonly ProductDoc[],
   promotions: readonly PromotionDoc[] = [],
   salesCounts: ReadonlyMap<string, number> = new Map(),
-  options: BuildPublicProductsOptions & { limit?: number } = { authenticated: false },
+  options?: BuildPublicProductsOptions & { limit?: number },
 ): PublicProduct[] {
-  const limit = options.limit ?? 5;
-  const publicProducts = buildPublicProducts(products, promotions, options);
+  const resolvedOptions = options ?? { authenticated: false };
+  const limit = resolvedOptions.limit ?? 5;
+  const publicProducts = buildPublicProducts(products, promotions, resolvedOptions);
 
   return [...publicProducts]
     .sort((a, b) => {
@@ -200,16 +207,15 @@ export function buildBestSellingProducts(
 /** Fetches the top selling public products ordered by historical sales popularity. */
 export async function listBestSellingProducts(
   db: Db,
-  options: BuildPublicProductsOptions & { limit?: number; nowMs?: number } = {
-    authenticated: false,
-  },
+  options?: BuildPublicProductsOptions & { limit?: number; nowMs?: number },
 ): Promise<PublicProduct[]> {
-  const limit = options.limit ?? 5;
+  const resolvedOptions = options ?? { authenticated: false };
+  const limit = resolvedOptions.limit ?? 5;
   const [products, promotions, salesCounts] = await Promise.all([
     fetchActiveProducts(db),
-    fetchActiveProductPromotions(db, options.nowMs),
+    fetchActiveProductPromotions(db, resolvedOptions.nowMs),
     fetchTopSoldProductIds(db, Math.max(limit * 5, 25)),
   ]);
 
-  return buildBestSellingProducts(products, promotions, salesCounts, options);
+  return buildBestSellingProducts(products, promotions, salesCounts, resolvedOptions);
 }

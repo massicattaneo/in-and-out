@@ -1,5 +1,7 @@
 import {
   apiError,
+  isBasicEmail,
+  stripTrailingSlashes,
   type AdminNewsletterCampaignItem,
   type ApiError,
   type CreateNewsletterCampaignInput,
@@ -16,7 +18,6 @@ import type { NewsletterTokenService } from "../newsletter/tokens.js";
 
 export const NEWSLETTER_CAMPAIGNS_COLLECTION = "newsletter_campaigns";
 const DAY_MS = 24 * 60 * 60 * 1000;
-const BASIC_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface BrevoConfig {
   apiKey: string;
@@ -91,8 +92,8 @@ export function buildNewsletterCampaignEmailMessage(params: {
 }): SendEmailPayload {
   const locale = params.locale ?? "es";
   const isEn = locale === "en";
-  const cleanWeb = params.webOrigin.replace(/\/+$/, "");
-  const cleanApi = (params.apiOrigin ?? params.webOrigin).replace(/\/+$/, "");
+  const cleanWeb = stripTrailingSlashes(params.webOrigin);
+  const cleanApi = stripTrailingSlashes(params.apiOrigin ?? params.webOrigin);
   const safeImage = sanitizeHttpUrl(params.imageUrl ?? "");
   const safeCtaUrl = sanitizeHttpUrl(params.ctaUrl ?? "");
   const ctaLabel = params.ctaLabel?.trim() || "";
@@ -319,7 +320,7 @@ export async function resolveNewsletterAudience(
   const webSubscribers: Array<{ email: string; locale: "es" | "en" }> = [];
   for (const sub of rawSubscribers) {
     const email = typeof sub.email === "string" ? sub.email.trim().toLowerCase() : "";
-    if (!email || !BASIC_EMAIL_RE.test(email)) continue;
+    if (!email || !isBasicEmail(email)) continue;
     if (sub.status === "unsubscribed") {
       explicitlyUnsubscribed.add(email);
     } else if (sub.status === "subscribed") {
@@ -336,7 +337,7 @@ export async function resolveNewsletterAudience(
 
   for (const u of rawUsers) {
     const email = typeof u.email === "string" ? u.email.trim().toLowerCase() : "";
-    if (!email || !BASIC_EMAIL_RE.test(email) || explicitlyUnsubscribed.has(email)) continue;
+    if (!email || !isBasicEmail(email) || explicitlyUnsubscribed.has(email)) continue;
 
     const userId = u._id ? String(u._id) : "";
     const stats =

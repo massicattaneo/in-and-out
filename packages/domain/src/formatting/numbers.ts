@@ -1,3 +1,5 @@
+import { formatThousands, stripTrailingChar } from "./strings.js";
+
 export interface FormatSpanishNumberOptions {
   minimumFractionDigits?: number;
   maximumFractionDigits?: number;
@@ -13,7 +15,7 @@ export interface FormatEurOptions {
 }
 
 function groupThousands(intPart: string): string {
-  return intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return formatThousands(intPart, ".");
 }
 
 /**
@@ -42,7 +44,7 @@ export function formatSpanishNumber(
 
   let decPart = rawDec;
   if (decPart.length > minDigits) {
-    decPart = decPart.replace(/0+$/, "");
+    decPart = stripTrailingChar(decPart, "0");
     if (decPart.length < minDigits) {
       decPart = decPart.padEnd(minDigits, "0");
     }

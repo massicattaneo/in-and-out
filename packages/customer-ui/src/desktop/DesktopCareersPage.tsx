@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from "@in-and-out/domain";
 import {
   CAREERS_ALLOWED_EXTENSIONS,
   CAREERS_ROLE_IDS,
@@ -122,7 +123,7 @@ export function DesktopCareersPage(props: DesktopCareersPageProps) {
       if (props.submitApplication) {
         result = await props.submitApplication(formData);
       } else {
-        const baseUrl = platform().apiBaseUrl?.trim().replace(/\/+$/, "") ?? "";
+        const baseUrl = stripTrailingSlashes(platform().apiBaseUrl?.trim() ?? "");
         const response = await fetch(`${baseUrl}/api/careers/apply`, {
           method: "POST",
           body: formData,

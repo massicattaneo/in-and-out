@@ -1,4 +1,4 @@
-import type { getPinoLogger } from "@in-and-out/domain";
+import { trimChar, type getPinoLogger } from "@in-and-out/domain";
 import type { Hono } from "hono";
 import type { Db } from "mongodb";
 import { createGiftPdfBuffer } from "../pdf/createGiftPdf.js";
@@ -12,12 +12,14 @@ export interface RegisterGiftPdfRouteOptions {
 }
 
 function sanitizePdfFilename(rawName: string): string {
-  const clean = rawName
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+  const clean = trimChar(
+    rawName
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-"),
+    "-",
+  );
   return clean ? `regalo-${clean}.pdf` : "tarjeta-regalo-inandout.pdf";
 }
 

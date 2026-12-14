@@ -152,8 +152,9 @@ function normalizeBbvaType(value: unknown, amount: number): BbvaEntryType {
 
 function normalizeBbvaDoc(doc: Record<string, unknown>): AdminBbvaEntry | null {
   const id = asIdString(doc._id);
-  const date = typeof doc.date === "number" && Number.isFinite(doc.date) ? doc.date : NaN;
-  const amount = typeof doc.amount === "number" && Number.isFinite(doc.amount) ? doc.amount : NaN;
+  const date = typeof doc.date === "number" && Number.isFinite(doc.date) ? doc.date : Number.NaN;
+  const amount =
+    typeof doc.amount === "number" && Number.isFinite(doc.amount) ? doc.amount : Number.NaN;
   if (!id || !Number.isFinite(date) || !Number.isFinite(amount)) return null;
 
   const parsedUser = legacyCenterIdSchema.safeParse(doc.user);

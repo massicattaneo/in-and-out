@@ -1,8 +1,9 @@
-import type {
-  AdminVatRule,
-  BbvaEntryType,
-  BbvaExpenseCategory,
-  BbvaExpenseCategorySource,
+import {
+  trimChar,
+  type AdminVatRule,
+  type BbvaEntryType,
+  type BbvaExpenseCategory,
+  type BbvaExpenseCategorySource,
 } from "@in-and-out/domain";
 import { matchesVatRule } from "./vatCalculator.js";
 
@@ -71,35 +72,80 @@ export const BUILTIN_EXPENSE_CATEGORY_RULES: readonly BuiltinExpenseCategoryRule
   },
 ];
 
+function isAsciiDigit(code: number): boolean {
+  return code >= 48 && code <= 57;
+}
+
+function isAsciiUpper(code: number): boolean {
+  return code >= 65 && code <= 90;
+}
+
+function extractAfterMaskedCard(description: string): string | null {
+  let pos = 0;
+  while (pos < description.length) {
+    const start = description.indexOf("****", pos);
+    if (start === -1) return null;
+    let end = start + 4;
+    while (end < description.length && description[end] === "*") {
+      end += 1;
+    }
+    if (
+      end + 4 <= description.length &&
+      isAsciiDigit(description.charCodeAt(end)) &&
+      isAsciiDigit(description.charCodeAt(end + 1)) &&
+      isAsciiDigit(description.charCodeAt(end + 2)) &&
+      isAsciiDigit(description.charCodeAt(end + 3))
+    ) {
+      return description.slice(end + 4).trimStart();
+    }
+    pos = end;
+  }
+  return null;
+}
+
+function stripTrailingCountryCode(value: string): string {
+  if (
+    value.length >= 3 &&
+    isAsciiUpper(value.charCodeAt(value.length - 1)) &&
+    isAsciiUpper(value.charCodeAt(value.length - 2)) &&
+    /\s/.test(value[value.length - 3]!)
+  ) {
+    return value.slice(0, -2).trimEnd();
+  }
+  return value;
+}
+
+function stripTrailingDigitId(value: string): string {
+  const lastSpace = value.lastIndexOf(" ");
+  if (lastSpace === -1) return value;
+  const tail = value.slice(lastSpace + 1);
+  if (tail.length >= 4 && /^\d+$/.test(tail)) {
+    return value.slice(0, lastSpace).trimEnd();
+  }
+  return value;
+}
+
 /** Extracts a clean, human-readable supplier/beneficiary name from a raw BBVA description. */
 export function extractSupplierName(description: string): string {
   // Handle BBVA card descriptions with masked card number: "... ,************2940 MERCHANT NAME ..."
-  const maskedCardIdx = description.search(/\*{4,}\d{4}\s*/);
+  const afterMaskedCard = extractAfterMaskedCard(description);
   let cleaned: string;
-  if (maskedCardIdx !== -1) {
-    cleaned = description
-      .slice(maskedCardIdx)
-      .replace(/^\*{4,}\d{4}\s*/, "")
-      .replace(/^"+|"+$/g, "")
-      .replace(/\s+[A-Z]{2}$/, "")
-      .replace(/\s+/g, " ")
-      .trim();
+  if (afterMaskedCard !== null) {
+    cleaned = stripTrailingCountryCode(trimChar(afterMaskedCard, '"')).replace(/\s+/g, " ").trim();
   } else {
-    cleaned = description
+    const withoutPrefix = description
       .replace(
         /^"?(TRANSFERENCIAS?,?|PA(GO)? CON TARJETA,?|COMPRA TARJETA,?|ADEUDO POR DOMICILIAC\w*\s*(N[oó]MINA)?,?|ADEUDO DE [^,]*,?|ADEUDO A SU CARGO,?|RECIBO DOMICILIADO,?|PAGO\s+N[oó]MINA,?|INGRESO EN EFECTIVO,?|LIQUIDACION REMESA DE COMERCIOS,?)\s*"?/i,
         "",
       )
-      .replace(/^N\s+\d{12,}\s+/i, "")
-      .replace(/^"+|"+$/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
+      .replace(/^N\s+\d{12,}\s+/i, "");
+    cleaned = trimChar(withoutPrefix, '"').replace(/\s+/g, " ").trim();
   }
 
   if (!cleaned) return description.trim().slice(0, 60);
 
   // Strip trailing card/reference numbers if meaningful text precedes them
-  const withoutTrailingIds = cleaned.replace(/\s+\d{4,}$/, "").trim();
+  const withoutTrailingIds = stripTrailingDigitId(cleaned).trim();
   const base = withoutTrailingIds.length >= 3 ? withoutTrailingIds : cleaned;
   return base.slice(0, 60);
 }

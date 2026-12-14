@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from "@in-and-out/domain";
 import { Button, InOutLogo } from "@in-and-out/ui";
 import { RouterContext } from "@solidjs/router";
 import { createEffect, createSignal, For, Show, Suspense, useContext } from "solid-js";
@@ -68,7 +69,7 @@ function resolveDbPhotoUrl(rawPhoto: string, apiBaseUrl?: string): string | null
     photo.startsWith("/uploads/") ||
     photo.startsWith("/wp-uploads/")
   ) {
-    const base = apiBaseUrl?.trim().replace(/\/+$/, "");
+    const base = apiBaseUrl ? stripTrailingSlashes(apiBaseUrl.trim()) : undefined;
     return base ? `${base}${photo}` : photo;
   }
   return null;

@@ -721,10 +721,14 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
                       <div class="mt-2.5 ml-7 space-y-2 rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs">
                         <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
                           <div class="sm:col-span-1">
-                            <label class="block text-[11px] font-medium text-stone-600">
+                            <label
+                              for={`bbva-type-${entry.id}`}
+                              class="block text-[11px] font-medium text-stone-600"
+                            >
                               Tipología BBVA
                             </label>
                             <select
+                              id={`bbva-type-${entry.id}`}
                               aria-label="Tipología BBVA"
                               value={draftType()}
                               onChange={(e) => {
@@ -749,10 +753,14 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
                           </div>
 
                           <div class="sm:col-span-2">
-                            <label class="block text-[11px] font-medium text-stone-600">
+                            <label
+                              for={`bbva-profile-${entry.id}`}
+                              class="block text-[11px] font-medium text-stone-600"
+                            >
                               Perfil fiscal IVA
                             </label>
                             <select
+                              id={`bbva-profile-${entry.id}`}
                               aria-label="Perfil fiscal IVA"
                               value={draftProfile()}
                               onChange={(e) =>
@@ -769,10 +777,14 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
                           </div>
 
                           <div class="sm:col-span-2">
-                            <label class="block text-[11px] font-medium text-stone-600">
+                            <label
+                              for={`bbva-category-${entry.id}`}
+                              class="block text-[11px] font-medium text-stone-600"
+                            >
                               Tipo de gasto (Categoría)
                             </label>
                             <select
+                              id={`bbva-category-${entry.id}`}
                               aria-label="Tipo de gasto"
                               value={draftCategory()}
                               onChange={(e) =>
@@ -789,10 +801,14 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
                           </div>
 
                           <div class="sm:col-span-1">
-                            <label class="block text-[11px] font-medium text-stone-600">
+                            <label
+                              for={`bbva-supplier-${entry.id}`}
+                              class="block text-[11px] font-medium text-stone-600"
+                            >
                               Proveedor
                             </label>
                             <input
+                              id={`bbva-supplier-${entry.id}`}
                               type="text"
                               placeholder="Nombre proveedor"
                               value={draftSupplierName()}
@@ -802,10 +818,14 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
                           </div>
 
                           <div>
-                            <label class="block text-[11px] font-medium text-stone-600">
+                            <label
+                              for={`bbva-base-${entry.id}`}
+                              class="block text-[11px] font-medium text-stone-600"
+                            >
                               Base exacta € (opc.)
                             </label>
                             <input
+                              id={`bbva-base-${entry.id}`}
                               type="text"
                               inputMode="decimal"
                               placeholder="Auto"
@@ -816,10 +836,14 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
                           </div>
 
                           <div>
-                            <label class="block text-[11px] font-medium text-stone-600">
+                            <label
+                              for={`bbva-vat-${entry.id}`}
+                              class="block text-[11px] font-medium text-stone-600"
+                            >
                               IVA exacto € (opc.)
                             </label>
                             <input
+                              id={`bbva-vat-${entry.id}`}
                               type="text"
                               inputMode="decimal"
                               placeholder="Auto"
@@ -830,8 +854,14 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
                           </div>
 
                           <div>
-                            <label class="block text-[11px] font-medium text-stone-600">Nota</label>
+                            <label
+                              for={`bbva-note-${entry.id}`}
+                              class="block text-[11px] font-medium text-stone-600"
+                            >
+                              Nota
+                            </label>
                             <input
+                              id={`bbva-note-${entry.id}`}
                               type="text"
                               placeholder="Ej: Factura mixta"
                               value={draftNote()}

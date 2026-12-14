@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from "@in-and-out/domain";
 import { useCart } from "@in-and-out/customer-ui/desktop/cartStore";
 import { useLocale, type Locale } from "@in-and-out/customer-ui/desktop/i18n";
 import {
@@ -101,7 +102,7 @@ function resolveCardPhoto(photo: string | undefined, apiBaseUrl: string): string
     trimmed.startsWith("/uploads/") ||
     trimmed.startsWith("/wp-uploads/")
   ) {
-    const base = apiBaseUrl.trim().replace(/\/+$/, "");
+    const base = stripTrailingSlashes(apiBaseUrl.trim());
     return base ? `${base}${trimmed}` : trimmed;
   }
   return null;
@@ -557,7 +558,7 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
     };
 
     try {
-      const apiBase = props.apiBaseUrl.trim().replace(/\/+$/, "");
+      const apiBase = stripTrailingSlashes(props.apiBaseUrl.trim());
       const endpoint = apiBase ? `${apiBase}/api/ai/chat` : "/api/ai/chat";
       const response = await fetch(endpoint, {
         method: "POST",

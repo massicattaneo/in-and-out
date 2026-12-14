@@ -1,6 +1,7 @@
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { trimSlashes } from "@in-and-out/domain";
 import { Client as BasicFtpClient } from "basic-ftp";
 import JSZip from "jszip";
 import { BSON, type Db } from "mongodb";
@@ -117,11 +118,11 @@ async function createBasicFtpTransport(config: FtpBackupConfig): Promise<FtpBack
     secure: config.secure,
   });
 
-  const cleanDir = config.remoteDir.replace(/^\/+|\/+$/g, "");
+  const cleanDir = trimSlashes(config.remoteDir);
 
   return {
     async uploadAtomic(localPath, remoteDir, fileName) {
-      const targetDir = remoteDir.replace(/^\/+|\/+$/g, "") || cleanDir;
+      const targetDir = trimSlashes(remoteDir) || cleanDir;
       if (targetDir) {
         await client.ensureDir(`/${targetDir}`);
       }
@@ -130,12 +131,12 @@ async function createBasicFtpTransport(config: FtpBackupConfig): Promise<FtpBack
       await client.rename(tempName, fileName);
     },
     async listFiles(remoteDir) {
-      const targetDir = remoteDir.replace(/^\/+|\/+$/g, "") || cleanDir;
+      const targetDir = trimSlashes(remoteDir) || cleanDir;
       const entries = await client.list(targetDir ? `/${targetDir}` : "/");
       return entries.map((e) => e.name);
     },
     async removeFile(remoteDir, fileName) {
-      const targetDir = remoteDir.replace(/^\/+|\/+$/g, "") || cleanDir;
+      const targetDir = trimSlashes(remoteDir) || cleanDir;
       const fullPath = targetDir ? `/${targetDir}/${fileName}` : `/${fileName}`;
       await client.remove(fullPath);
     },

@@ -1,4 +1,11 @@
-import { publicGiftSchema, type PublicGift, type PublicTreatment } from "@in-and-out/domain";
+import {
+  publicGiftSchema,
+  stripHtmlTags,
+  stripTrailingSlashes,
+  trimChar,
+  type PublicGift,
+  type PublicTreatment,
+} from "@in-and-out/domain";
 import { ObjectId, type Db } from "mongodb";
 
 export interface GiftPdfTreatmentItem {
@@ -12,18 +19,19 @@ export interface GiftPdfTreatmentItem {
 }
 
 function slugifyText(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+  return trimChar(
+    value
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-"),
+    "-",
+  );
 }
 
 /** Strips HTML tags and common entities from legacy treatment descriptions. */
 export function stripHtmlToPlainText(raw: string): string {
-  return raw
-    .replace(/<[^>]*>/g, " ")
+  return stripHtmlTags(raw, " ")
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
     .replace(/&quot;/gi, '"')
@@ -65,7 +73,7 @@ function buildTreatmentBookingUrl(
 
   const treatmentSlug =
     duplicates.length > 1 ? `${baseSlug}-${slugifyText(treatment.id)}` : baseSlug;
-  const normalizedOrigin = siteOrigin.replace(/\/+$/, "");
+  const normalizedOrigin = stripTrailingSlashes(siteOrigin);
   return `${normalizedOrigin}${basePath}/${categorySlug}/${treatmentSlug}?booking=true`;
 }
 

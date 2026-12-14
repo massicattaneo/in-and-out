@@ -1,4 +1,4 @@
-import type { AdminMediaFolder } from "@in-and-out/domain";
+import { stripTrailingSlashes, type AdminMediaFolder } from "@in-and-out/domain";
 import { createSignal, Show } from "solid-js";
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -19,7 +19,7 @@ function resolvePreviewUrl(value: string, apiBaseUrl: string): string {
   if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith("data:")) {
     return trimmed;
   }
-  const base = apiBaseUrl.replace(/\/+$/, "");
+  const base = stripTrailingSlashes(apiBaseUrl);
   const path = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
   return `${base}${path}`;
 }
@@ -48,7 +48,7 @@ export function MediaImageUploader(props: MediaImageUploaderProps) {
     setUploading(true);
     try {
       const response = await fetch(
-        `${props.apiBaseUrl.replace(/\/+$/, "")}/api/admin/media/upload`,
+        `${stripTrailingSlashes(props.apiBaseUrl)}/api/admin/media/upload`,
         {
           method: "POST",
           credentials: "include",

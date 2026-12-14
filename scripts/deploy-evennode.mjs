@@ -166,11 +166,34 @@ function parsePnpmWorkspaceYaml(yamlText) {
 
     if (!activeSection) continue;
 
-    const match = rawLine.match(/^\s+("[^"]+"|'[^']+'|[^:\s]+)\s*:\s*(.+?)\s*$/);
-    if (!match) continue;
+    let keyPart;
+    let valuePart;
+    if (trimmed.startsWith('"') || trimmed.startsWith("'")) {
+      const closeQuote = trimmed.indexOf(trimmed[0], 1);
+      if (closeQuote <= 1) continue;
+      keyPart = trimmed.slice(0, closeQuote + 1);
+      const rest = trimmed.slice(closeQuote + 1).trimStart();
+      if (!rest.startsWith(":")) continue;
+      valuePart = rest.slice(1).trim();
+    } else {
+      const colonIdx = trimmed.indexOf(":");
+      if (colonIdx <= 0) continue;
+      keyPart = trimmed.slice(0, colonIdx).trimEnd();
+      if (!keyPart || /\s/.test(keyPart)) continue;
+      valuePart = trimmed.slice(colonIdx + 1).trim();
+    }
+    if (!valuePart) continue;
 
-    const key = stripQuotes(match[1]);
-    const val = stripQuotes(match[2].replace(/\s+#.*$/, ""));
+    let cleanVal = valuePart;
+    for (let i = 1; i < cleanVal.length; i += 1) {
+      if (cleanVal[i] === "#" && /\s/.test(cleanVal[i - 1])) {
+        cleanVal = cleanVal.slice(0, i).trimEnd();
+        break;
+      }
+    }
+
+    const key = stripQuotes(keyPart);
+    const val = stripQuotes(cleanVal);
     sections[activeSection][key] = val;
   }
 

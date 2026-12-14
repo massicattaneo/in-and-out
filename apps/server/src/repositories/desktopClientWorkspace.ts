@@ -449,7 +449,7 @@ export async function fetchDesktopClientWorkspace(
   for (const raw of rawCash) {
     const row = raw as Record<string, unknown>;
     const id = asIdString(row._id);
-    const date = typeof row.date === "number" && Number.isFinite(row.date) ? row.date : NaN;
+    const date = typeof row.date === "number" && Number.isFinite(row.date) ? row.date : Number.NaN;
     if (!id || !Number.isFinite(date)) continue;
     cash.push({
       id,
@@ -490,7 +490,8 @@ export async function fetchDesktopClientWorkspace(
   for (const raw of rawBookings) {
     const row = raw as Record<string, unknown>;
     const id = asIdString(row._id);
-    const start = typeof row.start === "number" && Number.isFinite(row.start) ? row.start : NaN;
+    const start =
+      typeof row.start === "number" && Number.isFinite(row.start) ? row.start : Number.NaN;
     const end = typeof row.end === "number" && Number.isFinite(row.end) ? row.end : start;
     if (!id || !Number.isFinite(start)) continue;
 

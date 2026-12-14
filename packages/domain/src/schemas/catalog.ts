@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { trimChar } from "../formatting/strings.js";
 import {
   beautyPartyCodeSchema,
   bonusCardCodeSchema,
@@ -347,12 +348,14 @@ export type NewsDetail = z.infer<typeof newsDetailSchema>;
 
 /** Normalizes arbitrary text into a clean URL-safe ASCII slug. */
 export function slugifyCatalogText(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+  return trimChar(
+    value
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-"),
+    "-",
+  );
 }
 
 /** Returns a deterministic, collision-safe SEO slug for a news article in the given locale. */

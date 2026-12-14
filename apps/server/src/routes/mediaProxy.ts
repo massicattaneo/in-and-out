@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from "@in-and-out/domain";
 import type { Context, Hono } from "hono";
 import type { Binary, Db } from "mongodb";
 import { MEDIA_ASSETS_COLLECTION } from "./adminWorkerPhoto.js";
@@ -38,11 +39,9 @@ function isSafeMediaPath(requestPath: string): boolean {
 
 /** Registers legacy media proxy routes (`/google/drive/*`, `/uploads/*`, `/wp-uploads/*`) for database photo paths. */
 export function registerMediaProxyRoutes(app: Hono, options: MediaProxyOptions = {}): void {
-  const origin = (
-    options.legacyMediaOrigin ??
-    process.env.LEGACY_MEDIA_ORIGIN ??
-    DEFAULT_LEGACY_MEDIA_ORIGIN
-  ).replace(/\/+$/, "");
+  const origin = stripTrailingSlashes(
+    options.legacyMediaOrigin ?? process.env.LEGACY_MEDIA_ORIGIN ?? DEFAULT_LEGACY_MEDIA_ORIGIN,
+  );
   const fetchFn = options.fetchImpl ?? fetch;
 
   const handler = async (c: Context) => {

@@ -1,5 +1,9 @@
 import type { DesktopApiClient } from "@in-and-out/api-client";
-import type { DesktopClientDetail, DesktopClientSummary } from "@in-and-out/domain";
+import {
+  formatThousands,
+  type DesktopClientDetail,
+  type DesktopClientSummary,
+} from "@in-and-out/domain";
 import { createEffect, For, type JSX, onCleanup, onMount, Show, createSignal } from "solid-js";
 import { ClientFormModal } from "./ClientFormModal";
 
@@ -7,7 +11,7 @@ const CLIENTS_PAGE_SIZE = 50;
 const SEARCH_DEBOUNCE_MS = 200;
 
 export function formatClientPhone(raw: string): string {
-  return raw.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return formatThousands(raw, " ");
 }
 
 export interface ClientSearchRailProps {

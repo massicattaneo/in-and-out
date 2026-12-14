@@ -1,3 +1,5 @@
+import { stripTrailingSlashes } from "@in-and-out/domain";
+
 /** Formats a `YYYY-MM-DD` date string into `DD/MM/YYYY`. */
 export function formatSpanishShortDate(dateStr: string): string {
   const [y, m, d] = dateStr.split("-");
@@ -51,7 +53,7 @@ export function resolveWorkerPhotoUrl(apiBaseUrl: string, photo: string): string
   const trimmed = photo.trim();
   if (!trimmed) return null;
   if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith("data:")) return trimmed;
-  const base = apiBaseUrl.replace(/\/+$/, "");
+  const base = stripTrailingSlashes(apiBaseUrl);
   const path = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
   return `${base}${path}`;
 }

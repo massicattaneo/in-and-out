@@ -1,13 +1,14 @@
 import type { DesktopApiClient } from "@in-and-out/api-client";
-import type {
-  DesktopCatalogFinderItem,
-  DesktopClientBonus,
-  DesktopClientBonusTreatmentItem,
-  DesktopClientDetail,
-  DesktopClientOrder,
-  DesktopClientOrderActiveCartEntry,
-  DesktopClientOrderActiveTreatmentGroup,
-  DesktopClientWorkspaceResponse,
+import {
+  formatThousands,
+  type DesktopCatalogFinderItem,
+  type DesktopClientBonus,
+  type DesktopClientBonusTreatmentItem,
+  type DesktopClientDetail,
+  type DesktopClientOrder,
+  type DesktopClientOrderActiveCartEntry,
+  type DesktopClientOrderActiveTreatmentGroup,
+  type DesktopClientWorkspaceResponse,
 } from "@in-and-out/domain";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
@@ -43,7 +44,7 @@ const CLIENT_TABS: readonly { id: ClientTabKey; label: string }[] = [
 ];
 
 function formatPhone(raw: string): string {
-  return raw.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return formatThousands(raw, " ");
 }
 
 const compactSpanishDateFormatter = new Intl.DateTimeFormat("es-ES", {

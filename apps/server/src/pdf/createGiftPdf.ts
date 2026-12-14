@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from "@in-and-out/domain";
 import PdfDocument from "pdfkit";
 import QRCode from "qrcode";
 import type { GiftPdfTreatmentItem } from "../repositories/gifts.js";
@@ -440,7 +441,7 @@ function drawTreatmentPage(
 
 /** Generates a refreshed multi-page luxury PDF buffer for an In&Out gift card. */
 export async function createGiftPdfBuffer(input: CreateGiftPdfInput): Promise<Buffer> {
-  const normalizedOrigin = input.siteOrigin.replace(/\/+$/, "");
+  const normalizedOrigin = stripTrailingSlashes(input.siteOrigin);
   const cardPath =
     input.locale === "en"
       ? `/en/my-gift-card/${encodeURIComponent(input.giftId)}`

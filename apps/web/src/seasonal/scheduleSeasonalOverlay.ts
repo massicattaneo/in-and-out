@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from "@in-and-out/domain";
 import {
   isSeasonalThemeForced,
   resolveSeasonalMountMode,
@@ -123,7 +124,7 @@ export function syncSeasonalOverlay(options: SyncSeasonalOverlayOptions): void {
     return;
   }
 
-  const normalizedPath = options.pathname.trim().toLowerCase().replace(/\/+$/, "") || "/";
+  const normalizedPath = stripTrailingSlashes(options.pathname.trim().toLowerCase()) || "/";
   const nextKey =
     mountMode === "homepage"
       ? `homepage:${localThemeId}`

@@ -22,9 +22,11 @@ export function cookieNameForActorKind(kind: DesktopActorKind): string {
 
 export function extractBearerToken(headers: Headers): string | null {
   const authHeader = headers.get("authorization");
-  if (!authHeader) return null;
-  const match = authHeader.match(/^Bearer\s+(.+)$/i);
-  return match?.[1]?.trim() || null;
+  if (!authHeader || authHeader.length < 7) return null;
+  if (authHeader.slice(0, 6).toLowerCase() !== "bearer") return null;
+  const rest = authHeader.slice(6);
+  if (rest.trimStart() === rest) return null;
+  return rest.trim() || null;
 }
 
 export function parseCookieHeader(cookieHeader: string | null): Map<string, string> {

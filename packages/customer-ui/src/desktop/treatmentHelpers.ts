@@ -1,5 +1,7 @@
 import {
   formatEur,
+  stripHtmlTags,
+  stripTrailingSlashes,
   type PublicBeautyParty,
   type PublicBonus,
   type PublicBonusTreatment,
@@ -424,7 +426,7 @@ export function buildGiftPdfPreviewUrl(
   apiBaseUrl: string | undefined,
   params: GiftPdfPreviewParams,
 ): string {
-  const base = (apiBaseUrl ?? "").replace(/\/+$/, "");
+  const base = stripTrailingSlashes(apiBaseUrl ?? "");
   const search = new URLSearchParams();
   search.set("name", params.name.trim());
   search.set("credit", String(params.credit));
@@ -456,7 +458,7 @@ export function buildOrderPdfUrl(
   orderId: string,
   params: OrderPdfUrlParams,
 ): string {
-  const base = (apiBaseUrl ?? "").replace(/\/+$/, "");
+  const base = stripTrailingSlashes(apiBaseUrl ?? "");
   const search = new URLSearchParams();
   search.set("lang", params.locale);
   if (params.download) {
@@ -474,7 +476,7 @@ export function buildQrCodeUrl(
   subjectId: string,
   token?: string,
 ): string {
-  const base = (apiBaseUrl ?? "").replace(/\/+$/, "");
+  const base = stripTrailingSlashes(apiBaseUrl ?? "");
   const encodedId = encodeURIComponent(subjectId);
   if (token?.trim()) {
     return `${base}/api/qr-code/${encodedId}?token=${encodeURIComponent(token.trim())}`;
@@ -560,8 +562,7 @@ export function findTreatmentBySlugs(
 
 /** Strips legacy HTML markup and entities from treatment descriptions. */
 export function formatTreatmentDescription(raw: string): string {
-  return raw
-    .replace(/<[^>]*>/g, " ")
+  return stripHtmlTags(raw, " ")
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
     .replace(/&quot;/gi, '"')
@@ -701,7 +702,7 @@ export function buildAlternateLocalePath(
   beautyParties: readonly PublicBeautyParty[] = [],
   bonuses: readonly PublicBonus[] = [],
 ): string {
-  const cleanPath = pathname.replace(/\/+$/, "") || "/";
+  const cleanPath = stripTrailingSlashes(pathname) || "/";
   const segments = cleanPath.split("/").filter(Boolean);
   const currentLocale = detectLocaleFromPath(cleanPath);
 
@@ -912,7 +913,7 @@ export function resolveTreatmentImage(
       photo.startsWith("/uploads/") ||
       photo.startsWith("/wp-uploads/")
     ) {
-      const base = apiBaseUrl?.trim().replace(/\/+$/, "");
+      const base = apiBaseUrl ? stripTrailingSlashes(apiBaseUrl.trim()) : undefined;
       return base ? `${base}${photo}` : photo;
     }
   }

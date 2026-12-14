@@ -597,9 +597,19 @@ export function BookingsGrid(props: BookingsGridProps) {
 
                         return (
                           <div
+                            role="button"
+                            tabIndex={props.isWorker || props.selectionEvent ? -1 : 0}
                             data-booking-id={ev.id}
                             data-occupied={isFaded() ? "true" : "false"}
                             draggable={!props.isWorker && !props.selectionEvent}
+                            onKeyDown={(e) => {
+                              if (e.key !== "Enter" && e.key !== " ") return;
+                              if (props.isWorker || props.selectionEvent) return;
+                              e.preventDefault();
+                              hideTooltip();
+                              e.stopPropagation();
+                              props.onEventClick?.(ev, e.currentTarget);
+                            }}
                             onMouseEnter={(e) => {
                               if (isSelectionPreview() || isFaded()) return;
                               scheduleTooltip(ev, worker.label, e.currentTarget);

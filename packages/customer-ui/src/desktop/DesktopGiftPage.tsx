@@ -217,10 +217,10 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
       if (card && header) {
         const styles = window.getComputedStyle(card);
         const verticalChrome =
-          parseFloat(styles.paddingTop || "0") +
-          parseFloat(styles.paddingBottom || "0") +
-          parseFloat(styles.borderTopWidth || "0") +
-          parseFloat(styles.borderBottomWidth || "0");
+          Number.parseFloat(styles.paddingTop || "0") +
+          Number.parseFloat(styles.paddingBottom || "0") +
+          Number.parseFloat(styles.borderTopWidth || "0") +
+          Number.parseFloat(styles.borderBottomWidth || "0");
         offsetAbove += header.offsetHeight + verticalChrome + stepGap;
       }
     }

@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from "@in-and-out/domain";
 import { resolveSiteOrigin } from "./sitemap.js";
 
 export const ROBOTS_DISALLOW_PATHS = [
@@ -15,7 +16,7 @@ export const ROBOTS_DISALLOW_PATHS = [
 
 /** Renders `robots.txt` allowing public catalog/marketing pages while disallowing APIs and private routes. */
 export function renderRobotsTxt(siteOrigin = resolveSiteOrigin()): string {
-  const normalizedOrigin = siteOrigin.replace(/\/+$/, "");
+  const normalizedOrigin = stripTrailingSlashes(siteOrigin);
 
   return [
     "User-agent: *",

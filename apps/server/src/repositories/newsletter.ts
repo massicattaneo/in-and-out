@@ -5,6 +5,7 @@ import {
   newsletterRequestUnsubscribeResponseSchema,
   newsletterSubscribeResponseSchema,
   newsletterUnsubscribeTokenResponseSchema,
+  stripTrailingSlashes,
   type ApiError,
   type AuthSessionUser,
   type NewsletterConfirmResponse,
@@ -40,13 +41,13 @@ function buildNewsletterPageUrl(
   action: "confirm" | "unsubscribe",
   token: string,
 ): string {
-  const cleanOrigin = baseOrigin.replace(/\/+$/, "");
+  const cleanOrigin = stripTrailingSlashes(baseOrigin);
   const params = new URLSearchParams({ action, token });
   return `${cleanOrigin}/${locale}/newsletter?${params.toString()}`;
 }
 
 function buildOneClickUnsubscribeUrl(baseOrigin: string, token: string): string {
-  const cleanOrigin = baseOrigin.replace(/\/+$/, "");
+  const cleanOrigin = stripTrailingSlashes(baseOrigin);
   const params = new URLSearchParams({ token });
   return `${cleanOrigin}/api/newsletter/one-click-unsubscribe?${params.toString()}`;
 }
@@ -186,7 +187,7 @@ export function subscribeToNewsletter(
 ): ResultAsync<NewsletterSubscribeResponse, ApiError> {
   const nowMs = options.nowMs ?? Date.now();
   const email = normalizeEmail(input.email);
-  const apiOrigin = (options.apiOrigin ?? options.webOrigin).replace(/\/+$/, "");
+  const apiOrigin = stripTrailingSlashes(options.apiOrigin ?? options.webOrigin);
 
   const isOwnVerifiedAccount = Boolean(
     options.authenticatedCustomer &&
@@ -296,7 +297,7 @@ export function confirmNewsletterSubscription(
     );
   }
 
-  const apiOrigin = (options.apiOrigin ?? options.webOrigin).replace(/\/+$/, "");
+  const apiOrigin = stripTrailingSlashes(options.apiOrigin ?? options.webOrigin);
 
   return ResultAsync.fromPromise(
     (async () => {
@@ -362,7 +363,7 @@ export function requestNewsletterUnsubscribe(
 ): ResultAsync<NewsletterRequestUnsubscribeResponse, ApiError> {
   const nowMs = options.nowMs ?? Date.now();
   const email = normalizeEmail(input.email);
-  const apiOrigin = (options.apiOrigin ?? options.webOrigin).replace(/\/+$/, "");
+  const apiOrigin = stripTrailingSlashes(options.apiOrigin ?? options.webOrigin);
 
   const isOwnVerifiedAccount = Boolean(
     options.authenticatedCustomer &&

@@ -1,4 +1,4 @@
-import type { PublicBeautyParty } from "@in-and-out/domain";
+import { stripTrailingSlashes, type PublicBeautyParty } from "@in-and-out/domain";
 import {
   getCatalogBeautyPartiesBasePath,
   getCatalogBeautyPartyHref,
@@ -68,7 +68,7 @@ export function resolveBeautyPartyImage(
       photo.startsWith("/uploads/") ||
       photo.startsWith("/wp-uploads/")
     ) {
-      const base = apiBaseUrl?.trim().replace(/\/+$/, "");
+      const base = apiBaseUrl ? stripTrailingSlashes(apiBaseUrl.trim()) : undefined;
       return base ? `${base}${photo}` : photo;
     }
   }

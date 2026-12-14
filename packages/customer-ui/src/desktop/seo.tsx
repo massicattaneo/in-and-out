@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from "@in-and-out/domain";
 import { createContext, createEffect, createMemo, useContext, type ParentProps } from "solid-js";
 import { isServer } from "solid-js/web";
 
@@ -65,7 +66,7 @@ function escapeHtmlAttr(value: string): string {
 
 function resolveCanonicalUrl(origin: string, path: string): string {
   if (!origin) return path;
-  const normalizedOrigin = origin.replace(/\/+$/, "");
+  const normalizedOrigin = stripTrailingSlashes(origin);
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   return `${normalizedOrigin}${normalizedPath}`;
 }
@@ -74,7 +75,7 @@ function resolveAbsoluteImageUrl(origin: string, image?: string): string | undef
   if (!image) return undefined;
   if (image.startsWith("http://") || image.startsWith("https://")) return image;
   if (!origin) return image;
-  const normalizedOrigin = origin.replace(/\/+$/, "");
+  const normalizedOrigin = stripTrailingSlashes(origin);
   return `${normalizedOrigin}${image.startsWith("/") ? image : `/${image}`}`;
 }
 

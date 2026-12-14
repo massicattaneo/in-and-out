@@ -12,6 +12,7 @@ import {
   getMadridDateStartEndMs,
   settingsDocSchema,
   toMadridClosureDateSpan,
+  trimChars,
   workerAgendaOutputSchema,
   workerDocSchema,
   workerHolidayClosureItemSchema,
@@ -99,7 +100,82 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-const EMAIL_PATTERN = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+function isEmailLocalChar(ch: string): boolean {
+  const code = ch.charCodeAt(0);
+  return (
+    (code >= 48 && code <= 57) ||
+    (code >= 65 && code <= 90) ||
+    (code >= 97 && code <= 122) ||
+    ch === "." ||
+    ch === "_" ||
+    ch === "%" ||
+    ch === "+" ||
+    ch === "-"
+  );
+}
+
+function isEmailDomainChar(ch: string): boolean {
+  const code = ch.charCodeAt(0);
+  return (
+    (code >= 48 && code <= 57) ||
+    (code >= 65 && code <= 90) ||
+    (code >= 97 && code <= 122) ||
+    ch === "." ||
+    ch === "-"
+  );
+}
+
+function isAsciiLetter(ch: string): boolean {
+  const code = ch.charCodeAt(0);
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+function stripEmailAddresses(input: string): string {
+  let result = "";
+  let cursor = 0;
+  while (cursor < input.length) {
+    const at = input.indexOf("@", cursor);
+    if (at === -1) {
+      result += input.slice(cursor);
+      break;
+    }
+    let left = at;
+    while (left > cursor && isEmailLocalChar(input[left - 1]!)) {
+      left -= 1;
+    }
+    let right = at + 1;
+    while (right < input.length && isEmailDomainChar(input[right]!)) {
+      right += 1;
+    }
+    let matchEnd = -1;
+    if (left < at && right > at + 1) {
+      const domain = input.slice(at + 1, right);
+      let searchFrom = domain.length;
+      while (searchFrom > 1) {
+        const dot = domain.lastIndexOf(".", searchFrom - 1);
+        if (dot <= 0) break;
+        let tldEnd = dot + 1;
+        while (tldEnd < domain.length && isAsciiLetter(domain[tldEnd]!)) {
+          tldEnd += 1;
+        }
+        if (tldEnd - (dot + 1) >= 2) {
+          matchEnd = at + 1 + tldEnd;
+          break;
+        }
+        searchFrom = dot;
+      }
+    }
+    if (matchEnd !== -1) {
+      result += input.slice(cursor, left) + " ";
+      cursor = matchEnd;
+    } else {
+      result += input.slice(cursor, at + 1);
+      cursor = at + 1;
+    }
+  }
+  return result;
+}
+
 const URL_PATTERN =
   /(?:https?:\/\/|www\.)\S+|\b(?:instagram\.com|facebook\.com|wa\.me|tiktok\.com)\/\S*/gi;
 const SOCIAL_HANDLE_PATTERN = /(^|\s)@[a-zA-Z0-9._]{2,}/g;
@@ -113,8 +189,7 @@ const CONTACT_PREFIX_PATTERN =
  */
 export function stripClientContactInfo(raw: string): string {
   if (!raw) return "";
-  let cleaned = raw
-    .replace(EMAIL_PATTERN, " ")
+  let cleaned = stripEmailAddresses(raw)
     .replace(URL_PATTERN, " ")
     .replace(SOCIAL_HANDLE_PATTERN, "$1");
   cleaned = cleaned.replace(PHONE_CANDIDATE_PATTERN, (match) => {
@@ -122,10 +197,7 @@ export function stripClientContactInfo(raw: string): string {
     return digitCount >= 7 && digitCount <= 15 ? " " : match;
   });
   cleaned = cleaned.replace(CONTACT_PREFIX_PATTERN, " ");
-  cleaned = cleaned
-    .replace(/\s+/g, " ")
-    .replace(/^[\s\-–—,:;|/]+|[\s\-–—,:;|/]+$/g, "")
-    .trim();
+  cleaned = trimChars(cleaned.replace(/\s+/g, " "), " -–—,:;|/").trim();
   return cleaned;
 }
 

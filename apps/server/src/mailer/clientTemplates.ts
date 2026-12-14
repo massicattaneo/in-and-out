@@ -1,4 +1,4 @@
-import { formatEur } from "@in-and-out/domain";
+import { formatEur, stripHtmlTags } from "@in-and-out/domain";
 
 export interface RenderedClientEmail {
   subject: string;
@@ -123,36 +123,62 @@ export function sanitizeCustomEmailHtml(input: string): string {
     .replace(STRIP_WITH_CONTENT_RE, "")
     .replace(STRIP_SINGLE_DANGEROUS_RE, "");
 
-  cleaned = cleaned.replace(
-    /<(\/?)([a-z][a-z0-9]*)([^>]*)>/gi,
-    (_full, slash: string, tagRaw: string, attrs: string) => {
-      const tag = tagRaw.toLowerCase();
-      if (!SAFE_HTML_TAGS.has(tag)) {
-        return "";
-      }
-      if (slash) {
-        return VOID_SAFE_TAGS.has(tag) ? "" : `</${tag}>`;
-      }
-      if (VOID_SAFE_TAGS.has(tag)) {
-        return `<${tag} />`;
-      }
-      if (tag === "a") {
-        const safeHref = extractSafeHref(attrs);
-        if (!safeHref) return "<a>";
-        return `<a href="${escapeClientEmailHtml(safeHref)}" target="_blank" rel="noopener noreferrer" style="color:#36671b;text-decoration:underline;">`;
-      }
-      return `<${tag}>`;
-    },
-  );
+  cleaned = sanitizeAllowedHtmlTags(cleaned);
 
   return cleaned.trim();
 }
 
+function sanitizeAllowedHtmlTags(html: string): string {
+  let result = "";
+  let cursor = 0;
+  while (cursor < html.length) {
+    const open = html.indexOf("<", cursor);
+    if (open === -1) {
+      result += html.slice(cursor);
+      break;
+    }
+    const close = html.indexOf(">", open + 1);
+    if (close === -1) {
+      result += html.slice(cursor);
+      break;
+    }
+    result += html.slice(cursor, open);
+    const inner = html.slice(open + 1, close);
+    const tagMatch = /^(\/?)([a-z][a-z0-9]*)/i.exec(inner);
+    if (!tagMatch) {
+      result += "<";
+      cursor = open + 1;
+      continue;
+    }
+    const slash = tagMatch[1] ?? "";
+    const tag = (tagMatch[2] ?? "").toLowerCase();
+    const attrs = inner.slice(tagMatch[0].length);
+    if (SAFE_HTML_TAGS.has(tag)) {
+      if (slash) {
+        if (!VOID_SAFE_TAGS.has(tag)) {
+          result += `</${tag}>`;
+        }
+      } else if (VOID_SAFE_TAGS.has(tag)) {
+        result += `<${tag} />`;
+      } else if (tag === "a") {
+        const safeHref = extractSafeHref(attrs);
+        result += safeHref
+          ? `<a href="${escapeClientEmailHtml(safeHref)}" target="_blank" rel="noopener noreferrer" style="color:#36671b;text-decoration:underline;">`
+          : "<a>";
+      } else {
+        result += `<${tag}>`;
+      }
+    }
+    cursor = close + 1;
+  }
+  return result;
+}
+
 function htmlToPlainText(html: string): string {
-  return html
+  const withNewlines = html
     .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|li|h[1-4]|blockquote)>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
+    .replace(/<\/(p|div|li|h[1-4]|blockquote)>/gi, "\n");
+  return stripHtmlTags(withNewlines, "")
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<")

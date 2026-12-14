@@ -1,4 +1,4 @@
-import { formatEur } from "@in-and-out/domain";
+import { formatEur, stripTrailingSlashes } from "@in-and-out/domain";
 import nodemailer from "nodemailer";
 
 export type OtpEmailType = "sign-in" | "email-verification" | "forget-password" | "change-email";
@@ -339,7 +339,7 @@ export function buildBookingReminderEmailMessage(params: {
   });
   const formattedDate = dateFormatter.format(new Date(params.startMs));
   const manageUrl = params.webOrigin
-    ? `${params.webOrigin.replace(/\/+$/, "")}${params.locale === "en" ? "/en/account" : "/es/mi-cuenta"}`
+    ? `${stripTrailingSlashes(params.webOrigin)}${params.locale === "en" ? "/en/account" : "/es/mi-cuenta"}`
     : undefined;
   const phoneLine = params.centerPhone?.trim() ? ` · Tel. ${params.centerPhone.trim()}` : "";
 
@@ -529,7 +529,7 @@ export function buildOrderConfirmationEmailMessage(params: {
 }): SendEmailPayload {
   const isEn = params.locale === "en";
   const shortId = params.orderId.slice(-8).toUpperCase();
-  const normalizedOrigin = params.webOrigin.replace(/\/+$/, "");
+  const normalizedOrigin = stripTrailingSlashes(params.webOrigin);
 
   const itemsText = params.items.map((item) => `- ${item.quantity}x ${item.title}`).join("\n");
   const giftsText = params.gifts

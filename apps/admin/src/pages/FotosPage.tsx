@@ -1,5 +1,9 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import type { AdminGalleryPhoto, GalleryCategoryId } from "@in-and-out/domain";
+import {
+  stripTrailingSlashes,
+  type AdminGalleryPhoto,
+  type GalleryCategoryId,
+} from "@in-and-out/domain";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 
 export interface FotosPageProps {
@@ -23,7 +27,7 @@ function resolvePreviewUrl(url: string, apiBaseUrl: string): string {
   const trimmed = url.trim();
   if (!trimmed) return "";
   if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed;
-  const base = apiBaseUrl.trim().replace(/\/+$/, "");
+  const base = stripTrailingSlashes(apiBaseUrl.trim());
   return base ? `${base}${trimmed}` : trimmed;
 }
 
@@ -154,7 +158,7 @@ export function FotosPage(props: FotosPageProps) {
       }
       formData.append("featured", uploadFeatured() ? "true" : "false");
 
-      const base = props.apiBaseUrl.trim().replace(/\/+$/, "");
+      const base = stripTrailingSlashes(props.apiBaseUrl.trim());
       const response = await fetch(`${base}/api/admin/gallery/upload`, {
         method: "POST",
         credentials: "include",
@@ -394,8 +398,14 @@ export function FotosPage(props: FotosPageProps) {
               <div class="space-y-4 lg:col-span-8">
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label class="block text-xs font-semibold text-[#444444]">Categoría *</label>
+                    <label
+                      for="fotos-upload-category"
+                      class="block text-xs font-semibold text-[#444444]"
+                    >
+                      Categoría *
+                    </label>
                     <select
+                      id="fotos-upload-category"
                       value={uploadCategory()}
                       onChange={(e) =>
                         setUploadCategory(e.currentTarget.value as GalleryCategoryId)
@@ -422,10 +432,14 @@ export function FotosPage(props: FotosPageProps) {
                 </div>
 
                 <div>
-                  <label class="block text-xs font-semibold text-[#444444]">
+                  <label
+                    for="fotos-upload-title-es"
+                    class="block text-xs font-semibold text-[#444444]"
+                  >
                     Título / pie de foto (Español) *
                   </label>
                   <input
+                    id="fotos-upload-title-es"
                     type="text"
                     required
                     maxLength={200}
@@ -437,10 +451,14 @@ export function FotosPage(props: FotosPageProps) {
                 </div>
 
                 <div>
-                  <label class="block text-xs font-semibold text-[#444444]">
+                  <label
+                    for="fotos-upload-title-en"
+                    class="block text-xs font-semibold text-[#444444]"
+                  >
                     Título / pie de foto (Inglés — opcional)
                   </label>
                   <input
+                    id="fotos-upload-title-en"
                     type="text"
                     maxLength={200}
                     value={uploadTitleEn()}
@@ -683,8 +701,14 @@ export function FotosPage(props: FotosPageProps) {
                 <div class="mt-4 space-y-3.5">
                   <div class="grid grid-cols-2 gap-3">
                     <div>
-                      <label class="block text-xs font-semibold text-[#444444]">Categoría</label>
+                      <label
+                        for="fotos-edit-category"
+                        class="block text-xs font-semibold text-[#444444]"
+                      >
+                        Categoría
+                      </label>
                       <select
+                        id="fotos-edit-category"
                         value={editCategory()}
                         onChange={(e) =>
                           setEditCategory(e.currentTarget.value as GalleryCategoryId)
@@ -698,8 +722,14 @@ export function FotosPage(props: FotosPageProps) {
                     </div>
 
                     <div>
-                      <label class="block text-xs font-semibold text-[#444444]">Orden</label>
+                      <label
+                        for="fotos-edit-order"
+                        class="block text-xs font-semibold text-[#444444]"
+                      >
+                        Orden
+                      </label>
                       <input
+                        id="fotos-edit-order"
                         type="number"
                         min={0}
                         max={100000}
@@ -711,8 +741,14 @@ export function FotosPage(props: FotosPageProps) {
                   </div>
 
                   <div>
-                    <label class="block text-xs font-semibold text-[#444444]">Título (ES) *</label>
+                    <label
+                      for="fotos-edit-title-es"
+                      class="block text-xs font-semibold text-[#444444]"
+                    >
+                      Título (ES) *
+                    </label>
                     <input
+                      id="fotos-edit-title-es"
                       type="text"
                       required
                       maxLength={200}
@@ -723,8 +759,14 @@ export function FotosPage(props: FotosPageProps) {
                   </div>
 
                   <div>
-                    <label class="block text-xs font-semibold text-[#444444]">Título (EN)</label>
+                    <label
+                      for="fotos-edit-title-en"
+                      class="block text-xs font-semibold text-[#444444]"
+                    >
+                      Título (EN)
+                    </label>
                     <input
+                      id="fotos-edit-title-en"
                       type="text"
                       maxLength={200}
                       value={editTitleEn()}

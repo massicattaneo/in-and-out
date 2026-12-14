@@ -1,7 +1,8 @@
-import type {
-  BbvaVatProfile,
-  SupplierInvoiceExtractionStatus,
-  SupplierInvoiceVatLine,
+import {
+  stripTrailingSlashes,
+  type BbvaVatProfile,
+  type SupplierInvoiceExtractionStatus,
+  type SupplierInvoiceVatLine,
 } from "@in-and-out/domain";
 import { extractText, getDocumentProxy } from "unpdf";
 import { z } from "zod";
@@ -162,16 +163,19 @@ function parseDateSnippet(snippet: string): number | null {
 }
 
 function extractInvoiceDateMs(text: string): number | null {
-  const labeledPatterns = [
-    /(?:fecha\s*(?:de\s*)?(?:factura|emisi[oó]n|documento|expedici[oó]n)?|invoice\s*date|issue\s*date|date)\s*[:.]?\s*([^\n]{6,40})/gi,
-  ];
-  for (const regex of labeledPatterns) {
-    let match: RegExpExecArray | null;
-    while ((match = regex.exec(text)) !== null) {
-      if (!match[1]) continue;
-      const parsed = parseDateSnippet(match[1]);
-      if (parsed !== null) return parsed;
-    }
+  const labelRe =
+    /(?:fecha(?:[ \t]{1,4}de)?[ \t]{1,4}(?:factura|emisi[oó]n|documento|expedici[oó]n)|fecha|invoice[ \t]{1,4}date|issue[ \t]{1,4}date|date)/gi;
+  let match: RegExpExecArray | null;
+  while ((match = labelRe.exec(text)) !== null) {
+    const start = match.index + match[0].length;
+    const nl = text.indexOf("\n", start);
+    const rest = (nl === -1 ? text.slice(start) : text.slice(start, nl)).trimStart();
+    const afterSep =
+      rest.startsWith(":") || rest.startsWith(".") ? rest.slice(1).trimStart() : rest;
+    const snippet = afterSep.slice(0, 40);
+    if (snippet.length < 6) continue;
+    const parsed = parseDateSnippet(snippet);
+    if (parsed !== null) return parsed;
   }
 
   // Fallback: first plausible date in the top 1500 chars
@@ -179,20 +183,27 @@ function extractInvoiceDateMs(text: string): number | null {
 }
 
 function extractInvoiceNumber(text: string): string | null {
-  const patterns = [
-    /(?:n[º°.]?\s*(?:de\s*)?factura|factura\s*(?:n[º°.]?|num(?:ero)?\.?)|fra\.?\s*(?:n[º°.]?)?|invoice\s*(?:no\.?|number|#)|recibo\s*n[º°.]?)\s*[:#-]?\s*([A-Z0-9][A-Z0-9/_-]{2,30})/gi,
-  ];
-  for (const regex of patterns) {
-    let match: RegExpExecArray | null;
-    while ((match = regex.exec(text)) !== null) {
-      if (!match[1]) continue;
-      const candidate = match[1].trim().replace(/[.,;:]$/, "");
-      // Reject pure dates or common Spanish words
-      if (/^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/.test(candidate)) continue;
-      if (/^(FECHA|TOTAL|BASE|IVA|NIF|CIF|EUR|CLIENTE|CONCEPTO)$/i.test(candidate)) continue;
-      if (!/\d/.test(candidate)) continue;
-      return candidate;
+  const labelRe =
+    /(?:n[º°.]?[ \t]{0,3}(?:de[ \t]{1,3})?factura|factura[ \t]{0,3}(?:n[º°.]?|num(?:ero)?\.?)|fra\.?(?:[ \t]{0,3}n[º°.]?)?|invoice[ \t]{0,3}(?:no\.?|number|#)|recibo[ \t]{0,3}n[º°.]?)/gi;
+  let match: RegExpExecArray | null;
+  while ((match = labelRe.exec(text)) !== null) {
+    let cursor = match.index + match[0].length;
+    while (cursor < text.length && /\s/.test(text[cursor]!)) cursor += 1;
+    if (
+      cursor < text.length &&
+      (text[cursor] === ":" || text[cursor] === "#" || text[cursor] === "-")
+    ) {
+      cursor += 1;
+      while (cursor < text.length && /\s/.test(text[cursor]!)) cursor += 1;
     }
+    const numMatch = /^([A-Z0-9][A-Z0-9/_-]{2,30})/i.exec(text.slice(cursor, cursor + 35));
+    if (!numMatch?.[1]) continue;
+    const candidate = numMatch[1].trim().replace(/[.,;:]$/, "");
+    // Reject pure dates or common Spanish words
+    if (/^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/.test(candidate)) continue;
+    if (/^(FECHA|TOTAL|BASE|IVA|NIF|CIF|EUR|CLIENTE|CONCEPTO)$/i.test(candidate)) continue;
+    if (!/\d/.test(candidate)) continue;
+    return candidate;
   }
   return null;
 }
@@ -229,15 +240,53 @@ function extractSupplierNif(text: string): { nif: string | null; isIntraEu: bool
   return firstEs ?? firstCandidate;
 }
 
-function extractLabeledAmount(text: string, regexes: readonly RegExp[]): number | null {
-  for (const regex of regexes) {
-    const flags = regex.flags.includes("g") ? regex.flags : `${regex.flags}g`;
-    const re = new RegExp(regex.source, flags);
+interface LabeledAmountSpec {
+  labelRe: RegExp;
+  stripSign?: boolean;
+  requireMultiDigit?: boolean;
+}
+
+function extractAmountAfterLabel(
+  text: string,
+  startIndex: number,
+  spec: LabeledAmountSpec,
+): number | null {
+  let rest = text.slice(startIndex, startIndex + 40).trimStart();
+  if (rest.startsWith(":") || rest.startsWith(".")) {
+    rest = rest.slice(1).trimStart();
+  }
+  if (rest.startsWith("€")) {
+    rest = rest.slice(1).trimStart();
+  } else if (rest.slice(0, 3).toLowerCase() === "eur") {
+    rest = rest.slice(3).trimStart();
+  }
+  if (spec.stripSign && rest.startsWith("-")) {
+    rest = rest.slice(1).trimStart();
+  }
+  const numMatch = spec.stripSign
+    ? /^(\d[\d.,]{0,18})/.exec(rest)
+    : /^(-?\d[\d.,]{0,18})/.exec(rest);
+  if (!numMatch?.[1]) return null;
+  let rawNum = numMatch[1];
+  while (rawNum.endsWith(".") || rawNum.endsWith(",")) {
+    rawNum = rawNum.slice(0, -1);
+  }
+  if (!rawNum) return null;
+  if (spec.requireMultiDigit) {
+    const unsigned = rawNum.startsWith("-") ? rawNum.slice(1) : rawNum;
+    if (unsigned.length < 2) return null;
+  }
+  return parseLocalizedAmount(rawNum);
+}
+
+function extractLabeledAmount(text: string, specs: readonly LabeledAmountSpec[]): number | null {
+  for (const spec of specs) {
+    const flags = spec.labelRe.flags.includes("g") ? spec.labelRe.flags : `${spec.labelRe.flags}g`;
+    const re = new RegExp(spec.labelRe.source, flags);
     let lastValid: number | null = null;
     let m: RegExpExecArray | null;
     while ((m = re.exec(text)) !== null) {
-      if (!m[1]) continue;
-      const amount = parseLocalizedAmount(m[1]);
+      const amount = extractAmountAfterLabel(text, m.index + m[0].length, spec);
       if (amount !== null && amount >= 0 && amount < 500_000) {
         lastValid = amount;
       }
@@ -251,7 +300,7 @@ function extractVatRate(text: string): number | null {
   if (/(?:inversi[oó]n\s+del\s+sujeto\s+pasivo|reverse\s+charge|intracomunitari)/i.test(text)) {
     return 0;
   }
-  const explicit = text.match(/(?:i\.?v\.?a\.?|vat)\s*[:(\s]*(\d{1,2})(?:[.,]00)?\s*%/i);
+  const explicit = text.match(/(?:i\.?v\.?a\.?|vat)[:(\s]{0,12}(\d{1,2})(?:[.,]00)?\s{0,4}%/i);
   if (explicit) {
     const rate = Number(explicit[1]);
     if (rate === 21 || rate === 10 || rate === 4 || rate === 0) return rate;
@@ -365,12 +414,21 @@ function extractMultiVatLines(text: string): SupplierInvoiceVatLine[] {
 
   // Pattern A: "Base 21%: 100,00 € IVA: 21,00 €" or "Base Imponible 10% 50,00 Cuota 5,00"
   const baseFirstRe =
-    /(?:base(?:\s*imponible)?|b\.?\s*imp\.?)\s*(?:al\s*)?(21|10|4|0)(?:[.,]00)?\s*%\s*[:.]?\s*(?:€|eur)?\s*(\d[\d.,]*)\s*(?:€|eur)?[^\n]{0,40}?(?:i\.?v\.?a\.?|cuota)?\s*[:.]?\s*(?:€|eur)?\s*(\d[\d.,]*)/gi;
+    /(?:base(?:[ \t]{0,4}imponible)?|b\.?[ \t]{0,4}imp\.?)[ \t]{0,4}(?:al[ \t]{1,4})?(21|10|4|0)(?:[.,]00)?[ \t]{0,3}%/gi;
   let m: RegExpExecArray | null;
   while ((m = baseFirstRe.exec(text)) !== null) {
     const rate = Number(m[1]);
-    const base = m[2] ? parseLocalizedAmount(m[2]) : null;
-    const vat = m[3] ? parseLocalizedAmount(m[3]) : null;
+    const start = m.index + m[0].length;
+    const nl = text.indexOf("\n", start);
+    const restOfLine = (nl === -1 ? text.slice(start) : text.slice(start, nl)).slice(0, 100);
+    const firstMatch = /^[ \t]{0,6}[:.]?[ \t]{0,6}(?:€|eur)?[ \t]{0,6}(\d[\d.,]{0,18})/i.exec(
+      restOfLine,
+    );
+    if (!firstMatch?.[1]) continue;
+    const base = parseLocalizedAmount(firstMatch[1]);
+    const afterBase = restOfLine.slice(firstMatch[0].length, firstMatch[0].length + 60);
+    const secondMatch = /(\d[\d.,]{0,18})/.exec(afterBase);
+    const vat = secondMatch?.[1] ? parseLocalizedAmount(secondMatch[1]) : null;
     if (base !== null && vat !== null) registerLine(rate, base, vat);
   }
 
@@ -379,10 +437,11 @@ function extractMultiVatLines(text: string): SupplierInvoiceVatLine[] {
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line || line.length > 140) continue;
+    const normalizedLine = line.replace(/€|eur/gi, " ").replace(/\s+/g, " ").trim();
 
     // Case B1: "21%  100,00  21,00" or "IVA 21%  100,00  21,00"
-    const rateFirst = line.match(
-      /(?:^|\b)(?:i\.?v\.?a\.?\s*)?(21|10|4|0)(?:[.,]00)?\s*%\s+(?:€|eur)?\s*(\d[\d.,]*)\s*(?:€|eur)?\s+(?:€|eur)?\s*(\d[\d.,]*)/i,
+    const rateFirst = normalizedLine.match(
+      /(?:^|\b)(?:i\.?v\.?a\.? )?(21|10|4|0)(?:[.,]00)? ?% (\d[\d.,]{0,18}) (\d[\d.,]{0,18})/i,
     );
     if (rateFirst && rateFirst[1] && rateFirst[2] && rateFirst[3]) {
       const rate = Number(rateFirst[1]);
@@ -395,8 +454,8 @@ function extractMultiVatLines(text: string): SupplierInvoiceVatLine[] {
     }
 
     // Case B2: "100,00 €   21%   21,00 €"
-    const baseMidRate = line.match(
-      /(?:€|eur)?\s*(\d[\d.,]*)\s*(?:€|eur)?\s+(21|10|4|0)(?:[.,]00)?\s*%\s+(?:€|eur)?\s*(\d[\d.,]*)/i,
+    const baseMidRate = normalizedLine.match(
+      /(\d[\d.,]{0,18}) (21|10|4|0)(?:[.,]00)? ?% (\d[\d.,]{0,18})/i,
     );
     if (baseMidRate && baseMidRate[1] && baseMidRate[2] && baseMidRate[3]) {
       const base = parseLocalizedAmount(baseMidRate[1]);
@@ -429,18 +488,34 @@ export function parseSpanishInvoiceText(
   const detectedVatLines = extractMultiVatLines(trimmed);
 
   let baseEur = extractLabeledAmount(trimmed, [
-    /(?:base\s*imponible|b\.?\s*imponible|subtotal|importe\s*neto|total\s*neto|total\s*base)\s*[:.]?\s*(?:eur|€)?\s*(-?\d[\d.,]*\d|\d)/i,
+    {
+      labelRe:
+        /(?:base\s{0,4}imponible|b\.?\s{0,4}imponible|subtotal|importe\s{0,4}neto|total\s{0,4}neto|total\s{0,4}base)/i,
+    },
   ]);
   let vatRate = extractVatRate(trimmed);
   let vatEur = extractLabeledAmount(trimmed, [
-    /(?:cuota\s*i\.?v\.?a\.?|total\s*i\.?v\.?a\.?|i\.?v\.?a\.?\s*(?:\(?\d{1,2}(?:[.,]00)?\s*%\)?)?|total\s*vat|vat\s*(?:\(\d{1,2}%\))?)\s*[:.]?\s*(?:eur|€)?\s*(-?\d[\d.,]*\d|\d)/i,
+    {
+      labelRe:
+        /(?:cuota\s{0,4}i\.?v\.?a\.?|total\s{0,4}i\.?v\.?a\.?|i\.?v\.?a\.?(?:\s{0,4}\(?\d{1,2}(?:[.,]00)?\s{0,2}%\)?)?|total\s{0,4}vat|vat(?:\s{0,4}\(\d{1,2}%\))?)/i,
+    },
   ]);
   const irpfEur = extractLabeledAmount(trimmed, [
-    /(?:retenci[oó]n\s*(?:i\.?r\.?p\.?f\.?)?|i\.?r\.?p\.?f\.?)\s*(?:\(?-?\d{1,2}(?:[.,]00)?\s*%\)?)?\s*[:.]?\s*(?:eur|€)?\s*-?\s*(\d[\d.,]*\d|\d)/i,
+    {
+      labelRe:
+        /(?:retenci[oó]n(?:\s{0,4}i\.?r\.?p\.?f\.?)?|i\.?r\.?p\.?f\.?)(?:\s{0,4}\(?-?\d{1,2}(?:[.,]00)?\s{0,2}%\)?)?/i,
+      stripSign: true,
+    },
   ]);
   let totalEur = extractLabeledAmount(trimmed, [
-    /(?:total\s*(?:factura|a\s*pagar|importe|general|documento|eur|€)|importe\s*total|liquido\s*a\s*pagar|l[ií]quido\s*a\s*pagar|amount\s*due|grand\s*total)\s*[:.]?\s*(?:eur|€)?\s*(-?\d[\d.,]*\d|\d)/i,
-    /\btotal\s*[:.]?\s*(?:eur|€)?\s*(-?\d[\d.,]*\d)\s*(?:€|eur)?\b/i,
+    {
+      labelRe:
+        /(?:total\s{0,4}(?:factura|a\s{0,4}pagar|importe|general|documento|eur|€)|importe\s{0,4}total|l[ií]quido\s{0,4}a\s{0,4}pagar|amount\s{0,4}due|grand\s{0,4}total)/i,
+    },
+    {
+      labelRe: /\btotal\b/i,
+      requireMultiDigit: true,
+    },
   ]);
 
   const irpfVal = irpfEur ?? 0;
@@ -595,10 +670,18 @@ export type InvoiceAiFallbackResult =
   { ok: true; data: Partial<ParsedSupplierInvoiceData> } | { ok: false; error: string };
 
 function parseAiStructuredJson(rawText: string, providerLabel: string): InvoiceAiFallbackResult {
-  const cleanedJson = rawText
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/i, "")
-    .trim();
+  let cleanedJson = rawText.trim();
+  if (cleanedJson.startsWith("```")) {
+    cleanedJson = cleanedJson.slice(3);
+    if (cleanedJson.slice(0, 4).toLowerCase() === "json") {
+      cleanedJson = cleanedJson.slice(4);
+    }
+    cleanedJson = cleanedJson.trimStart();
+  }
+  if (cleanedJson.endsWith("```")) {
+    cleanedJson = cleanedJson.slice(0, -3).trimEnd();
+  }
+  cleanedJson = cleanedJson.trim();
 
   let rawObj: unknown;
   try {
@@ -665,7 +748,7 @@ async function runOllamaInvoiceExtraction(
   pdfBuffer: Buffer,
   config: InvoiceAiFallbackConfig,
 ): Promise<InvoiceAiFallbackResult> {
-  const baseUrl = (config.ollamaBaseUrl || "http://127.0.0.1:11434").replace(/\/+$/, "");
+  const baseUrl = stripTrailingSlashes(config.ollamaBaseUrl || "http://127.0.0.1:11434");
   const model = config.ollamaModel || "qwen2.5:7b";
 
   const { text } = await extractTextFromPdfBuffer(pdfBuffer);

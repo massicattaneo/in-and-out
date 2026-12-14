@@ -3,6 +3,7 @@ import {
   formatEur as formatDomainEur,
   formatSpanishNumber,
   formatSpanishPercent,
+  stripTrailingSlashes,
   type AdminWorktimeCenterOption,
   type AdminWorktimeWorkerContribution,
 } from "@in-and-out/domain";
@@ -93,7 +94,11 @@ function MetricTooltip(props: { text: string; align?: "left" | "center" | "right
         : "left-0";
 
   return (
-    <span class="group relative ml-1 inline-flex align-middle" aria-label={props.text} tabIndex={0}>
+    <button
+      type="button"
+      class="group relative ml-1 inline-flex appearance-none border-0 bg-transparent p-0 align-middle"
+      aria-label={props.text}
+    >
       <span class="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-stone-300 bg-white text-[9px] leading-none font-bold text-stone-500 transition group-hover:border-stone-500 group-hover:text-stone-800">
         ?
       </span>
@@ -103,7 +108,7 @@ function MetricTooltip(props: { text: string; align?: "left" | "center" | "right
       >
         {props.text}
       </span>
-    </span>
+    </button>
   );
 }
 
@@ -194,7 +199,7 @@ export function WorktimeTab(props: WorktimeTabProps) {
         params.set("workerIndex", String(specificWorkerIndex));
       }
 
-      const base = props.apiBaseUrl.replace(/\/+$/, "");
+      const base = stripTrailingSlashes(props.apiBaseUrl);
       const res = await fetch(`${base}/api/admin/worker-hour-book?${params.toString()}`, {
         credentials: "include",
       });

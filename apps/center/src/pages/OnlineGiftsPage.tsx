@@ -1,5 +1,9 @@
 import type { DesktopApiClient } from "@in-and-out/api-client";
-import { DESKTOP_REACTIVATE_EXPIRED_CODE, type DesktopPendingOnlineGift } from "@in-and-out/domain";
+import {
+  DESKTOP_REACTIVATE_EXPIRED_CODE,
+  stripTrailingSlashes,
+  type DesktopPendingOnlineGift,
+} from "@in-and-out/domain";
 import { A, useNavigate, useParams } from "@solidjs/router";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { ConfirmActionDialog, PromptCodeDialog } from "./ClientActionDialogs";
@@ -46,7 +50,7 @@ function buildGiftPdfUrl(
   if (download) {
     params.set("download", "1");
   }
-  const base = apiBaseUrl.replace(/\/+$/, "");
+  const base = stripTrailingSlashes(apiBaseUrl);
   return `${base}/api/gift-pdf/${encodeURIComponent(gift.giftId)}?${params.toString()}`;
 }
 

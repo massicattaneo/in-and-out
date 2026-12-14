@@ -726,8 +726,8 @@ export async function fetchDesktopTodayBookings(
 
   for (const raw of bookings) {
     const id = asIdString(raw._id);
-    const start = typeof raw.start === "number" ? raw.start : NaN;
-    const end = typeof raw.end === "number" ? raw.end : NaN;
+    const start = typeof raw.start === "number" ? raw.start : Number.NaN;
+    const end = typeof raw.end === "number" ? raw.end : Number.NaN;
     const rawProcessId = typeof raw.processId === "number" ? raw.processId : 98;
     if (!id || !Number.isFinite(start) || !Number.isFinite(end)) continue;
     if (end < nowMs) continue;

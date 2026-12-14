@@ -1,4 +1,4 @@
-import type { PublicProduct } from "@in-and-out/domain";
+import { stripTrailingSlashes, type PublicProduct } from "@in-and-out/domain";
 import {
   getCatalogProductBrandSlug,
   getCatalogProductHref,
@@ -124,7 +124,7 @@ export function resolveProductImage(
       photo.startsWith("/uploads/") ||
       photo.startsWith("/wp-uploads/")
     ) {
-      const base = apiBaseUrl?.trim().replace(/\/+$/, "");
+      const base = apiBaseUrl ? stripTrailingSlashes(apiBaseUrl.trim()) : undefined;
       return base ? `${base}${photo}` : photo;
     }
   }

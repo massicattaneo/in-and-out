@@ -8,6 +8,7 @@ import {
   type PublicGalleryPhoto,
   adminGalleryPhotoSchema,
   publicGalleryPhotoSchema,
+  trimSlashes,
 } from "@in-and-out/domain";
 import { Client as BasicFtpClient } from "basic-ftp";
 import { ObjectId, type Db } from "mongodb";
@@ -192,7 +193,7 @@ export function buildGalleryFtpDeleteConfig(
     user: ftpBackup.user,
     password: ftpBackup.password,
     secure: ftpBackup.secure,
-    photosRemoteRoot: photosRemoteRoot.trim().replace(/^\/+|\/+$/g, ""),
+    photosRemoteRoot: trimSlashes(photosRemoteRoot.trim()),
   };
 }
 

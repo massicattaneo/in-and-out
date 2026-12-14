@@ -168,9 +168,17 @@ async function sampleProcessTree(rootPid) {
       .trim()
       .split("\n")
       .map((line) => {
-        const match = line.trim().match(/^(\d+)\s+(\d+)\s+(.+)$/);
-        if (!match) return null;
-        return { pid: Number(match[1]), ppid: Number(match[2]), comm: match[3].trim() };
+        const trimmed = line.trim();
+        const firstSpace = trimmed.search(/\s/);
+        if (firstSpace <= 0) return null;
+        const pidStr = trimmed.slice(0, firstSpace);
+        const rest1 = trimmed.slice(firstSpace).trimStart();
+        const secondSpace = rest1.search(/\s/);
+        if (secondSpace <= 0) return null;
+        const ppidStr = rest1.slice(0, secondSpace);
+        const comm = rest1.slice(secondSpace).trim();
+        if (!comm || !/^\d+$/.test(pidStr) || !/^\d+$/.test(ppidStr)) return null;
+        return { pid: Number(pidStr), ppid: Number(ppidStr), comm };
       })
       .filter(Boolean);
 
@@ -230,9 +238,9 @@ async function sampleOsProcess(pid) {
     const { stdout } = await execFileAsync("ps", ["-p", String(pid), "-o", "%cpu=,rss=,vsz="]);
     const parts = stdout.trim().split(/\s+/);
     if (parts.length < 3) return null;
-    const osCpuPct = Number(parseFloat(parts[0]).toFixed(2));
-    const osRssMb = Number((parseInt(parts[1], 10) / 1024).toFixed(2));
-    const osVszMb = Number((parseInt(parts[2], 10) / 1024).toFixed(2));
+    const osCpuPct = Number(Number.parseFloat(parts[0]).toFixed(2));
+    const osRssMb = Number((Number.parseInt(parts[1], 10) / 1024).toFixed(2));
+    const osVszMb = Number((Number.parseInt(parts[2], 10) / 1024).toFixed(2));
     if ([osCpuPct, osRssMb, osVszMb].some((v) => Number.isNaN(v))) return null;
     return { ts: Date.now(), pid, osCpuPct, osRssMb, osVszMb };
   } catch {
@@ -418,7 +426,8 @@ async function main() {
   const resolvedPort = opts.url
     ? Number(new globalThis.URL(opts.url).port || (opts.url.startsWith("https") ? 443 : 80))
     : (opts.port ?? (opts.attach ? 3000 : 3199));
-  const baseUrl = (opts.url ?? `http://localhost:${resolvedPort}`).replace(/\/+$/, "");
+  let baseUrl = opts.url ?? `http://localhost:${resolvedPort}`;
+  while (baseUrl.endsWith("/")) baseUrl = baseUrl.slice(0, -1);
 
   const webRoot = path.join(rootDir, "apps/web");
   const serverEntry = path.join(webRoot, "dist/node/unified.js");

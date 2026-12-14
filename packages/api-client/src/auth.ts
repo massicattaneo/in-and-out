@@ -1,5 +1,6 @@
 import { createAuthClient } from "better-auth/client";
 import { emailOTPClient } from "better-auth/client/plugins";
+import { stripTrailingSlashes } from "@in-and-out/domain";
 
 export interface AuthApiClientOptions {
   baseUrl: string;
@@ -14,7 +15,7 @@ export interface AuthApiClientOptions {
  * and bearer-token native Tauri clients (Email+Password, Email OTP, OAuth).
  */
 export function createAuthApiClient(options: AuthApiClientOptions) {
-  const normalizedBaseUrl = options.baseUrl.replace(/\/+$/, "");
+  const normalizedBaseUrl = stripTrailingSlashes(options.baseUrl);
 
   return createAuthClient({
     baseURL: normalizedBaseUrl,

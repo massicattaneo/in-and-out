@@ -1,4 +1,9 @@
-import { checkoutSubmitInputSchema, extractClientIp, type getPinoLogger } from "@in-and-out/domain";
+import {
+  checkoutSubmitInputSchema,
+  extractClientIp,
+  stripTrailingSlashes,
+  type getPinoLogger,
+} from "@in-and-out/domain";
 import type { Hono } from "hono";
 import { ObjectId, type Db } from "mongodb";
 import { z } from "zod";
@@ -58,7 +63,7 @@ function buildCheckoutRedirectUrl(
   locale: "es" | "en",
   params: Record<string, string>,
 ): string {
-  const base = webOrigin.replace(/\/+$/, "");
+  const base = stripTrailingSlashes(webOrigin);
   const search = new URLSearchParams(params);
   return `${base}${getCheckoutPath(locale)}?${search.toString()}`;
 }
@@ -117,7 +122,7 @@ export function registerSabadellCheckoutRoutes(
   options: RegisterSabadellCheckoutRoutesOptions,
 ) {
   app.post("/api/sabadell/checkout", async (c) => {
-    const webOrigin = options.webOrigin.replace(/\/+$/, "");
+    const webOrigin = stripTrailingSlashes(options.webOrigin);
     let locale: "es" | "en" = "es";
 
     if (!isAllowedFormOrigin(c.req.raw.headers, c.req.url, webOrigin, options.corsOrigins)) {

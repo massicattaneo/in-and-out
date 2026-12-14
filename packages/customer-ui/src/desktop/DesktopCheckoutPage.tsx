@@ -1,8 +1,10 @@
-import type {
-  CheckoutOrderConfirmation,
-  CheckoutQuoteResponse,
-  CheckoutSubmitInput,
-  SabadellCheckoutConfig,
+import {
+  isBasicEmail,
+  stripTrailingSlashes,
+  type CheckoutOrderConfirmation,
+  type CheckoutQuoteResponse,
+  type CheckoutSubmitInput,
+  type SabadellCheckoutConfig,
 } from "@in-and-out/domain";
 import { Button } from "@in-and-out/ui";
 import { RouterContext } from "@solidjs/router";
@@ -74,7 +76,7 @@ const DEFAULT_CONFIG: SabadellCheckoutConfig = {
 };
 
 function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  return isBasicEmail(email);
 }
 
 function isValidSpanishCap(cap: string): boolean {
@@ -219,7 +221,7 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
   let lastConfirmedKey = "";
   let lastAppliedAddCartKey = "";
 
-  const apiBaseUrl = () => (platform().apiBaseUrl ?? "").replace(/\/+$/, "");
+  const apiBaseUrl = () => stripTrailingSlashes(platform().apiBaseUrl ?? "");
 
   const stripAddCartQueryParam = () => {
     if (isServer) return;

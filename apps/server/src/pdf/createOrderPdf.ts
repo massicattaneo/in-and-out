@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from "@in-and-out/domain";
 import PdfDocument from "pdfkit";
 import QRCode from "qrcode";
 import {
@@ -119,7 +120,7 @@ function drawOrderHero(
 ) {
   const isEn = input.locale === "en";
   const shortId = input.orderId.slice(-8).toUpperCase();
-  const cleanOrigin = input.siteOrigin.replace(/\/+$/, "");
+  const cleanOrigin = stripTrailingSlashes(input.siteOrigin);
 
   doc.rect(0, 0, A4_WIDTH, HERO_HEIGHT).fill(PDF_COLORS.ink);
 
@@ -461,7 +462,7 @@ export async function createOrderPdfBuffer(input: CreateOrderPdfInput): Promise<
     });
     cursorY += headerH;
 
-    const cleanOrigin = input.siteOrigin.replace(/\/+$/, "");
+    const cleanOrigin = stripTrailingSlashes(input.siteOrigin);
 
     for (const gift of input.gifts) {
       if (cursorY + rowH > maxBodyY) {

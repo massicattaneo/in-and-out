@@ -1,4 +1,5 @@
 import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import { stripTrailingSlashes } from "@in-and-out/domain";
 import type { AdminRouter } from "@in-and-out/server/adminRouter";
 import type { DesktopRouter } from "@in-and-out/server/desktopRouter";
 import type { AppRouter } from "@in-and-out/server/router";
@@ -12,7 +13,7 @@ export interface ApiClientOptions {
 }
 
 function createBatchLink(endpointPath: string, options: ApiClientOptions) {
-  const normalizedBaseUrl = options.baseUrl.replace(/\/+$/, "");
+  const normalizedBaseUrl = stripTrailingSlashes(options.baseUrl);
 
   return httpBatchLink({
     url: `${normalizedBaseUrl}${endpointPath}`,

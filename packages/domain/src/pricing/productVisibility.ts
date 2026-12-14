@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { trimChar } from "../formatting/strings.js";
 
 /** Configuration rule controlling whether a product brand or category requires sign-in to view prices. */
 export const productPriceVisibilityRuleSchema = z.object({
@@ -30,12 +31,14 @@ export const PRODUCT_PRICE_VISIBILITY_CONFIG: ProductPriceVisibilityConfig =
 
 /** Normalizes brand labels and slugs (e.g. "Biologique Recherche" / "biologique-recherche") for matching. */
 export function normalizeBrandKey(brand: string): string {
-  return brand
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+  return trimChar(
+    brand
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-"),
+    "-",
+  );
 }
 
 /** Returns the matching visibility rule for a product, if configured. */

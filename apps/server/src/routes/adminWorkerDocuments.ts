@@ -1,4 +1,4 @@
-import { workerDocSchema, type getPinoLogger, type WorkerDoc } from "@in-and-out/domain";
+import { trimChar, workerDocSchema, type getPinoLogger, type WorkerDoc } from "@in-and-out/domain";
 import type { Hono } from "hono";
 import type { Db } from "mongodb";
 import { PDFDocument } from "pdf-lib";
@@ -83,12 +83,13 @@ function buildExcerpt(pageText: string): string {
 }
 
 function sanitizeFilenameSegment(value: string): string {
-  const cleaned = value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-zA-Z0-9_-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
+  const cleaned = trimChar(
+    value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-zA-Z0-9_-]+/g, "-"),
+    "-",
+  ).slice(0, 60);
   return cleaned || "documento";
 }
 

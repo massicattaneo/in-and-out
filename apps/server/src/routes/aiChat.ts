@@ -3,6 +3,7 @@ import {
   getCatalogBonusHref,
   getCatalogProductHref,
   getCatalogTreatmentHref,
+  stripTrailingSlashes,
   type AppLocale,
   type BookingAvailabilityResponse,
   type PublicBeautyParty,
@@ -443,8 +444,14 @@ function buildSystemInstruction(
 
 function stripMarkdownFences(raw: string): string {
   const trimmed = raw.trim();
-  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  return fenced?.[1]?.trim() ?? trimmed;
+  if (!trimmed.startsWith("```") || !trimmed.endsWith("```") || trimmed.length < 6) {
+    return trimmed;
+  }
+  let inner = trimmed.slice(3, -3);
+  if (inner.slice(0, 4).toLowerCase() === "json") {
+    inner = inner.slice(4);
+  }
+  return inner.trim();
 }
 
 function parseLlmJson(rawText: string): z.infer<typeof llmOutputSchema> {
@@ -720,7 +727,7 @@ async function callOllamaChat(
   messages: Array<{ role: "user" | "assistant"; content: string }>,
   fetchImpl: typeof fetch,
 ): Promise<string> {
-  const baseUrl = (config.ollamaBaseUrl || "http://127.0.0.1:11434").replace(/\/+$/, "");
+  const baseUrl = stripTrailingSlashes(config.ollamaBaseUrl || "http://127.0.0.1:11434");
   const model = config.ollamaModel || "qwen2.5:7b";
 
   const res = await fetchImpl(`${baseUrl}/api/chat`, {
@@ -973,7 +980,7 @@ async function* streamOllamaChat(
   messages: Array<{ role: "user" | "assistant"; content: string }>,
   fetchImpl: typeof fetch,
 ): AsyncGenerator<string> {
-  const baseUrl = (config.ollamaBaseUrl || "http://127.0.0.1:11434").replace(/\/+$/, "");
+  const baseUrl = stripTrailingSlashes(config.ollamaBaseUrl || "http://127.0.0.1:11434");
   const model = config.ollamaModel || "qwen2.5:7b";
 
   const res = await fetchImpl(`${baseUrl}/api/chat`, {
@@ -1190,7 +1197,7 @@ export function registerAiChatRoutes(app: Hono, options: RegisterAiChatRouteOpti
                 pending += chunk;
                 const delimIdx = pending.indexOf(META_DELIMITER);
                 if (delimIdx !== -1) {
-                  const visiblePart = pending.slice(0, delimIdx).replace(/\s+$/, "");
+                  const visiblePart = pending.slice(0, delimIdx).trimEnd();
                   if (visiblePart) {
                     controller.enqueue(formatSseEvent("delta", { text: visiblePart }));
                   }
@@ -1207,7 +1214,7 @@ export function registerAiChatRoutes(app: Hono, options: RegisterAiChatRouteOpti
               }
 
               if (!inMeta && pending) {
-                const cleaned = pending.replace(/\s+$/, "");
+                const cleaned = pending.trimEnd();
                 if (cleaned) {
                   controller.enqueue(formatSseEvent("delta", { text: cleaned }));
                 }

@@ -1,4 +1,5 @@
 import { createApiClient, type ApiClient } from "@in-and-out/api-client";
+import { stripTrailingSlashes } from "@in-and-out/domain";
 import { CustomerPlatformProvider } from "@in-and-out/customer-ui/CustomerHomePage";
 import { DesktopHomePage } from "@in-and-out/customer-ui/desktop/DesktopHomePage";
 import { DesktopShell } from "@in-and-out/customer-ui/desktop/DesktopShell";
@@ -222,7 +223,7 @@ export function App(props: AppProps = {}) {
         setAiMessages(resumed.messages);
       }
 
-      const apiBase = resolvedApiBaseUrl.trim().replace(/\/+$/, "");
+      const apiBase = stripTrailingSlashes(resolvedApiBaseUrl.trim());
       const statusUrl = apiBase ? `${apiBase}/api/ai/status` : "/api/ai/status";
       let cancelled = false;
       void fetch(statusUrl, { credentials: "include" })

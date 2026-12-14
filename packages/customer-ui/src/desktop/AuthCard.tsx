@@ -1,3 +1,4 @@
+import { isBasicEmail } from "@in-and-out/domain";
 import { Button } from "@in-and-out/ui";
 import { createSignal, Show, Suspense } from "solid-js";
 import { isServer } from "solid-js/web";
@@ -16,7 +17,7 @@ export interface AuthCardProps {
 }
 
 function isValidEmail(value: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+  return isBasicEmail(value);
 }
 
 function getApiErrorMessage(err: unknown): string {

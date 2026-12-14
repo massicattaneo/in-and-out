@@ -181,8 +181,9 @@ function normalizeCenter(doc: Record<string, unknown>): FinanceCenterInfo | null
 
 function normalizeCash(doc: Record<string, unknown>): FinanceCashRow | null {
   const id = asIdString(doc._id);
-  const date = typeof doc.date === "number" && Number.isFinite(doc.date) ? doc.date : NaN;
-  const amount = typeof doc.amount === "number" && Number.isFinite(doc.amount) ? doc.amount : NaN;
+  const date = typeof doc.date === "number" && Number.isFinite(doc.date) ? doc.date : Number.NaN;
+  const amount =
+    typeof doc.amount === "number" && Number.isFinite(doc.amount) ? doc.amount : Number.NaN;
   if (!id || !Number.isFinite(date) || !Number.isFinite(amount)) return null;
   const rawType = typeof doc.type === "string" ? doc.type : "";
   if (
@@ -219,8 +220,9 @@ function normalizeBbva(
   userRules: readonly AdminVatRule[],
 ): AdminBbvaEntry | null {
   const id = asIdString(doc._id);
-  const date = typeof doc.date === "number" && Number.isFinite(doc.date) ? doc.date : NaN;
-  const amount = typeof doc.amount === "number" && Number.isFinite(doc.amount) ? doc.amount : NaN;
+  const date = typeof doc.date === "number" && Number.isFinite(doc.date) ? doc.date : Number.NaN;
+  const amount =
+    typeof doc.amount === "number" && Number.isFinite(doc.amount) ? doc.amount : Number.NaN;
   if (!id || !Number.isFinite(date) || !Number.isFinite(amount)) return null;
 
   const description = typeof doc.description === "string" ? doc.description : "";
@@ -616,7 +618,9 @@ export function loadAnnualFinancialReportData(
       const clientsYear: FinanceClientRow[] = [];
       for (const doc of clientDocs) {
         const created =
-          typeof doc.created === "number" && Number.isFinite(doc.created) ? doc.created : NaN;
+          typeof doc.created === "number" && Number.isFinite(doc.created)
+            ? doc.created
+            : Number.NaN;
         if (!Number.isFinite(created)) continue;
         clientsYear.push({ created, user: normalizeUser(doc.user) });
       }

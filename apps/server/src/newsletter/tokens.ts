@@ -99,7 +99,7 @@ export function createNewsletterTokenService(secret?: string): NewsletterTokenSe
         const action = parsed.a === "confirm" || parsed.a === "unsubscribe" ? parsed.a : null;
         const email = typeof parsed.e === "string" ? parsed.e.trim().toLowerCase() : "";
         const locale = parsed.l === "en" ? "en" : parsed.l === "es" ? "es" : null;
-        const exp = typeof parsed.exp === "number" ? parsed.exp : NaN;
+        const exp = typeof parsed.exp === "number" ? parsed.exp : Number.NaN;
 
         if (!action || !email || !locale || !Number.isFinite(exp)) return null;
         if (expectedAction && action !== expectedAction) return null;

@@ -24,10 +24,10 @@ export function StatsColumnTooltip(props: StatsColumnTooltipProps) {
   const hide = () => setCoords(null);
 
   return (
-    <span
-      class="ml-1 inline-flex align-middle"
+    <button
+      type="button"
+      class="ml-1 inline-flex appearance-none border-0 bg-transparent p-0 align-middle"
       aria-label={props.text}
-      tabIndex={0}
       onMouseEnter={(e) => show(e.currentTarget)}
       onMouseLeave={hide}
       onFocus={(e) => show(e.currentTarget)}
@@ -52,6 +52,6 @@ export function StatsColumnTooltip(props: StatsColumnTooltipProps) {
           </span>
         )}
       </Show>
-    </span>
+    </button>
   );
 }

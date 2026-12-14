@@ -6,6 +6,7 @@ import {
   desktopSaveClientBillResponseSchema,
   desktopSendClientBillEmailResponseSchema,
   legacyCenterIdSchema,
+  stripTrailingSlashes,
   type ApiError,
   type DesktopBillInfo,
   type DesktopClientBillDay,
@@ -300,7 +301,7 @@ export function fetchDesktopClientBillDays(
     const rows: RawCashRowForGrouping[] = rawCashDocs.map((doc) => {
       const r = doc as Record<string, unknown>;
       return {
-        date: typeof r.date === "number" ? r.date : NaN,
+        date: typeof r.date === "number" ? r.date : Number.NaN,
         amount: typeof r.amount === "number" ? r.amount : 0,
         description: typeof r.description === "string" ? r.description : "",
         user: r.user,
@@ -556,9 +557,8 @@ export function sendDesktopClientBillEmail(
     }
 
     const token = options.billTokens.signToken(cleanClientId, input.dateStr);
-    const origin = (options.apiOrigin ?? options.webOrigin ?? "http://localhost:4000").replace(
-      /\/+$/,
-      "",
+    const origin = stripTrailingSlashes(
+      options.apiOrigin ?? options.webOrigin ?? "http://localhost:4000",
     );
     const pdfUrl = `${origin}${buildSignedBillPdfPath(cleanClientId, input.dateStr, token, true)}`;
 
