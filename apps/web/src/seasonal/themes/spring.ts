@@ -72,9 +72,14 @@ export function createSpringTheme(initialViewport: ViewportState): SeasonalTheme
   const sprites = createPetalSprites();
   let viewport = { ...initialViewport };
 
-  const getTargetCount = (vp: ViewportState) =>
-    vp.isCompact ? Math.min(30, Math.round(vp.width / 15)) : Math.min(54, Math.round(vp.width / 26));
-  const getMaxSettled = (vp: ViewportState) => (vp.isCompact ? 45 : 95);
+  const getTargetCount = (vp: ViewportState) => {
+    const base = vp.isCompact
+      ? Math.min(30, Math.round(vp.width / 15))
+      : Math.min(54, Math.round(vp.width / 26));
+    return Math.max(10, Math.round(base * vp.densityScale));
+  };
+  const getMaxSettled = (vp: ViewportState) =>
+    Math.max(18, Math.round((vp.isCompact ? 45 : 95) * vp.densityScale));
 
   const settled: SettledPetal[] = [];
 

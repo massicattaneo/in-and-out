@@ -4,29 +4,37 @@ import type { PointerState, SeasonalThemeRenderer, ViewportState } from "./types
 const MAX_DPR = 2;
 const MAX_DT_SECONDS = 0.05;
 const COMPACT_BREAKPOINT_PX = 768;
+const BANNER_REFERENCE_HEIGHT_PX = 760;
 
 export interface OverlayController {
   destroy(): void;
 }
 
+export interface CanvasOverlayEngineOptions {
+  respectReducedMotion?: boolean;
+  host?: HTMLElement;
+}
+
 export function createCanvasOverlayEngine(
   themeId: SeasonalThemeId,
   createRenderer: (viewport: ViewportState) => SeasonalThemeRenderer,
-  options: { respectReducedMotion?: boolean } = {},
+  options: CanvasOverlayEngineOptions = {},
 ): OverlayController {
   const respectReducedMotion = options.respectReducedMotion ?? true;
+  const host = options.host;
 
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
+  canvas.className = "print:hidden";
   canvas.dataset.seasonalOverlay = themeId;
   Object.assign(canvas.style, {
     position: "absolute",
     top: "0",
     left: "0",
     width: "100%",
-    height: `${window.innerHeight}px`,
+    height: host ? "100%" : `${window.innerHeight}px`,
     pointerEvents: "none",
-    zIndex: "30",
+    zIndex: host ? "20" : "30",
     opacity: "0",
     transition: "opacity 600ms ease-out",
   });
@@ -36,25 +44,46 @@ export function createCanvasOverlayEngine(
     return { destroy() {} };
   }
 
-  document.body.appendChild(canvas);
+  (host ?? document.body).appendChild(canvas);
 
-  const getStageWidth = () => document.documentElement.clientWidth || window.innerWidth;
+  const getStageWidth = () => {
+    if (host) {
+      return Math.max(1, host.clientWidth || Math.round(host.getBoundingClientRect().width));
+    }
+    return document.documentElement.clientWidth || window.innerWidth;
+  };
 
+  const getStageHeight = () => {
+    if (host) {
+      return Math.max(1, host.clientHeight || Math.round(host.getBoundingClientRect().height));
+    }
+    return window.innerHeight;
+  };
+
+  const getDensityScale = (height: number) =>
+    host ? Math.max(0.35, Math.min(1, height / BANNER_REFERENCE_HEIGHT_PX)) : 1;
+
+  const initialWidth = getStageWidth();
+  const initialHeight = getStageHeight();
   const viewport: ViewportState = {
-    width: getStageWidth(),
-    height: window.innerHeight,
-    isCompact: getStageWidth() < COMPACT_BREAKPOINT_PX,
+    width: initialWidth,
+    height: initialHeight,
+    isCompact: initialWidth < COMPACT_BREAKPOINT_PX,
+    densityScale: getDensityScale(initialHeight),
   };
 
   let dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
 
   const syncCanvasSize = () => {
     viewport.width = getStageWidth();
-    viewport.height = window.innerHeight;
+    viewport.height = getStageHeight();
     viewport.isCompact = viewport.width < COMPACT_BREAKPOINT_PX;
+    viewport.densityScale = getDensityScale(viewport.height);
     dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
 
-    canvas.style.height = `${viewport.height}px`;
+    if (!host) {
+      canvas.style.height = `${viewport.height}px`;
+    }
     canvas.width = Math.max(1, Math.round(viewport.width * dpr));
     canvas.height = Math.max(1, Math.round(viewport.height * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -78,13 +107,29 @@ export function createCanvasOverlayEngine(
   let destroyed = false;
   let resizeTimer: number | undefined;
 
-  const isOffscreen = () => window.scrollY > viewport.height + 40;
+  const isOffscreen = () => {
+    if (host) {
+      if (!host.isConnected) return true;
+      const rect = host.getBoundingClientRect();
+      return rect.bottom < -40 || rect.top > window.innerHeight + 40;
+    }
+    return window.scrollY > viewport.height + 40;
+  };
 
   const onPointerMove = (event: PointerEvent) => {
-    const docX = event.pageX;
-    const docY = event.pageY;
+    let localX: number;
+    let localY: number;
 
-    if (docY < 0 || docY > viewport.height) {
+    if (host) {
+      const rect = host.getBoundingClientRect();
+      localX = event.clientX - rect.left;
+      localY = event.clientY - rect.top;
+    } else {
+      localX = event.pageX;
+      localY = event.pageY;
+    }
+
+    if (localX < 0 || localX > viewport.width || localY < 0 || localY > viewport.height) {
       pointer.active = false;
       pointer.vx = 0;
       pointer.vy = 0;
@@ -94,16 +139,16 @@ export function createCanvasOverlayEngine(
     const now = performance.now();
     const dtMs = Math.max(8, now - lastPointerTime);
     if (pointer.active) {
-      const nextVx = ((docX - pointer.x) / dtMs) * 1000;
-      const nextVy = ((docY - pointer.y) / dtMs) * 1000;
+      const nextVx = ((localX - pointer.x) / dtMs) * 1000;
+      const nextVy = ((localY - pointer.y) / dtMs) * 1000;
       pointer.vx = pointer.vx * 0.4 + nextVx * 0.6;
       pointer.vy = pointer.vy * 0.4 + nextVy * 0.6;
     } else {
       pointer.vx = 0;
       pointer.vy = 0;
     }
-    pointer.x = docX;
-    pointer.y = docY;
+    pointer.x = localX;
+    pointer.y = localY;
     pointer.active = true;
     lastPointerTime = now;
   };
@@ -201,6 +246,13 @@ export function createCanvasOverlayEngine(
     }
   };
 
+  const hostResizeObserver =
+    host && typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          onResize();
+        })
+      : null;
+
   const destroy = () => {
     if (destroyed) return;
     destroyed = true;
@@ -208,6 +260,7 @@ export function createCanvasOverlayEngine(
     if (resizeTimer !== undefined) {
       window.clearTimeout(resizeTimer);
     }
+    hostResizeObserver?.disconnect();
     window.removeEventListener("pointermove", onPointerMove);
     window.removeEventListener("pointerleave", onPointerLeave);
     window.removeEventListener("scroll", onScroll);
@@ -218,6 +271,9 @@ export function createCanvasOverlayEngine(
     canvas.remove();
   };
 
+  if (host && hostResizeObserver) {
+    hostResizeObserver.observe(host);
+  }
   window.addEventListener("pointermove", onPointerMove, { passive: true });
   window.addEventListener("pointerleave", onPointerLeave, { passive: true });
   window.addEventListener("scroll", onScroll, { passive: true });

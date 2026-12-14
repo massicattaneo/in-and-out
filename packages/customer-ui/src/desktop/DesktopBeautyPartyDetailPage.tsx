@@ -156,7 +156,10 @@ function DesktopBeautyPartyDetailPageContent(props: DesktopBeautyPartyDetailPage
         )}
       </Show>
 
-      <section class="relative overflow-hidden bg-[#111111] py-10 text-white md:py-12">
+      <section
+        data-seasonal-host="banner"
+        class="relative overflow-hidden bg-[#111111] py-10 text-white md:py-12"
+      >
         <div
           class="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[#feaeff]/18 blur-3xl"
           aria-hidden="true"

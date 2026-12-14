@@ -113,10 +113,16 @@ export function createWomensDayTheme(initialViewport: ViewportState): SeasonalTh
   const sprites = createMimosaSprites();
   let viewport = { ...initialViewport };
 
-  const getTargetCount = (vp: ViewportState) =>
-    vp.isCompact ? Math.min(34, Math.round(vp.width / 14)) : Math.min(62, Math.round(vp.width / 24));
-  const getMaxSettled = (vp: ViewportState) => (vp.isCompact ? 50 : 105);
-  const getMaxPileHeight = (vp: ViewportState) => (vp.isCompact ? 20 : 32);
+  const getTargetCount = (vp: ViewportState) => {
+    const base = vp.isCompact
+      ? Math.min(34, Math.round(vp.width / 14))
+      : Math.min(62, Math.round(vp.width / 24));
+    return Math.max(12, Math.round(base * vp.densityScale));
+  };
+  const getMaxSettled = (vp: ViewportState) =>
+    Math.max(20, Math.round((vp.isCompact ? 50 : 105) * vp.densityScale));
+  const getMaxPileHeight = (vp: ViewportState) =>
+    Math.max(12, Math.round((vp.isCompact ? 20 : 32) * Math.sqrt(vp.densityScale)));
 
   const settled: SettledMimosa[] = [];
 

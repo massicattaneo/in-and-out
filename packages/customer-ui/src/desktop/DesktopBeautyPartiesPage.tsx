@@ -76,7 +76,10 @@ function DesktopBeautyPartiesPageContent(props: DesktopBeautyPartiesPageProps) {
       />
 
       {/* Editorial Dark Hero */}
-      <section class="relative overflow-hidden bg-[#111111] py-14 text-white md:py-16">
+      <section
+        data-seasonal-host="banner"
+        class="relative overflow-hidden bg-[#111111] py-14 text-white md:py-16"
+      >
         <div
           class="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[#feaeff]/18 blur-3xl"
           aria-hidden="true"

@@ -3,8 +3,10 @@ import {
   getBlackFriday,
   getEasterSunday,
   getFirstSundayOfMay,
+  isSeasonalCatalogPath,
   isSeasonalHomepagePath,
   isSeasonalThemeForced,
+  resolveSeasonalMountMode,
   resolveSeasonalTheme,
   SEASONAL_THEME_IDS,
 } from "./resolveTheme";
@@ -97,5 +99,66 @@ describe("isSeasonalHomepagePath", () => {
     expect(isSeasonalHomepagePath("/en/products")).toBe(false);
     expect(isSeasonalHomepagePath("/es/reservar")).toBe(false);
     expect(isSeasonalHomepagePath("/en/book")).toBe(false);
+  });
+});
+
+describe("isSeasonalCatalogPath & resolveSeasonalMountMode", () => {
+  it("matches catalog list, category, and detail routes in ES and EN", () => {
+    const catalogPaths = [
+      "/es/tratamientos",
+      "/es/tratamientos/facial",
+      "/es/tratamientos/facial/higienes",
+      "/en/treatments",
+      "/en/treatments/facial/cleansing",
+      "/es/productos",
+      "/es/productos/cremas/serum",
+      "/en/products",
+      "/es/bonos",
+      "/es/bonos/bono-5",
+      "/en/packs",
+      "/en/packs/pack-5",
+      "/es/beauty-parties",
+      "/es/beauty-parties/party-vip",
+      "/en/beauty-parties",
+      "/es/tarifa-de-precios",
+      "/en/price-list",
+    ];
+
+    for (const path of catalogPaths) {
+      expect(isSeasonalCatalogPath(path)).toBe(true);
+      expect(resolveSeasonalMountMode(path)).toBe("banner");
+    }
+  });
+
+  it("excludes booking, legal, gift, editorial, and account pages", () => {
+    const excludedPaths = [
+      "/es/reservar",
+      "/en/book",
+      "/es/regala-belleza",
+      "/en/gift-beauty",
+      "/es/privacidad",
+      "/en/privacy",
+      "/es/terminos-y-condiciones",
+      "/en/terms",
+      "/es/novedades",
+      "/en/news",
+      "/es/comentarios",
+      "/es/fotos",
+      "/es/newsletter",
+      "/es/trabaja-con-nosotros",
+      "/es/mi-cuenta",
+      "/es/cesta",
+    ];
+
+    for (const path of excludedPaths) {
+      expect(isSeasonalCatalogPath(path)).toBe(false);
+      expect(resolveSeasonalMountMode(path)).toBeNull();
+    }
+  });
+
+  it("returns homepage mode for root and localized homepages", () => {
+    expect(resolveSeasonalMountMode("/")).toBe("homepage");
+    expect(resolveSeasonalMountMode("/es")).toBe("homepage");
+    expect(resolveSeasonalMountMode("/en/")).toBe("homepage");
   });
 });

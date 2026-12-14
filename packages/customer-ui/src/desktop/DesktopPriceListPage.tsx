@@ -232,7 +232,10 @@ export function DesktopPriceListPage() {
       />
 
       {/* Editorial dark hero */}
-      <section class="relative overflow-hidden bg-[#111111] py-14 text-white sm:py-18 print:bg-white print:py-6 print:text-[#111111]">
+      <section
+        data-seasonal-host="banner"
+        class="relative overflow-hidden bg-[#111111] py-14 text-white sm:py-18 print:bg-white print:py-6 print:text-[#111111]"
+      >
         <div
           class="pointer-events-none absolute -top-24 -right-24 h-96 w-96 rounded-full bg-[#56ab29]/20 blur-3xl print:hidden"
           aria-hidden="true"

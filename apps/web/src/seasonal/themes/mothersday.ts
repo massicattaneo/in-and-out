@@ -80,9 +80,14 @@ export function createMothersDayTheme(initialViewport: ViewportState): SeasonalT
   const sprites = createRoseSprites();
   let viewport = { ...initialViewport };
 
-  const getTargetCount = (vp: ViewportState) =>
-    vp.isCompact ? Math.min(24, Math.round(vp.width / 18)) : Math.min(44, Math.round(vp.width / 32));
-  const getMaxSettled = (vp: ViewportState) => (vp.isCompact ? 38 : 78);
+  const getTargetCount = (vp: ViewportState) => {
+    const base = vp.isCompact
+      ? Math.min(24, Math.round(vp.width / 18))
+      : Math.min(44, Math.round(vp.width / 32));
+    return Math.max(8, Math.round(base * vp.densityScale));
+  };
+  const getMaxSettled = (vp: ViewportState) =>
+    Math.max(16, Math.round((vp.isCompact ? 38 : 78) * vp.densityScale));
 
   const settled: SettledRosePetal[] = [];
 

@@ -119,10 +119,14 @@ export function createHalloweenTheme(initialViewport: ViewportState): SeasonalTh
   const sprites = createPumpkinSprites();
   let viewport = { ...initialViewport };
 
-  const getTargetPumpkins = (vp: ViewportState) => (vp.isCompact ? 9 : 16);
-  const getTargetBats = (vp: ViewportState) => (vp.isCompact ? 4 : 7);
-  const getMaxSettled = (vp: ViewportState) => (vp.isCompact ? 22 : 44);
-  const getMaxPileHeight = (vp: ViewportState) => (vp.isCompact ? 24 : 38);
+  const getTargetPumpkins = (vp: ViewportState) =>
+    Math.max(4, Math.round((vp.isCompact ? 9 : 16) * vp.densityScale));
+  const getTargetBats = (vp: ViewportState) =>
+    Math.max(2, Math.round((vp.isCompact ? 4 : 7) * vp.densityScale));
+  const getMaxSettled = (vp: ViewportState) =>
+    Math.max(10, Math.round((vp.isCompact ? 22 : 44) * vp.densityScale));
+  const getMaxPileHeight = (vp: ViewportState) =>
+    Math.max(14, Math.round((vp.isCompact ? 24 : 38) * Math.sqrt(vp.densityScale)));
 
   const settled: SettledPumpkin[] = [];
 

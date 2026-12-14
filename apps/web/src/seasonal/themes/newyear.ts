@@ -44,8 +44,12 @@ function drawFourPointStar(ctx: CanvasRenderingContext2D, r: number) {
 export function createNewYearTheme(initialViewport: ViewportState): SeasonalThemeRenderer {
   let viewport = { ...initialViewport };
 
-  const getTargetCount = (vp: ViewportState) =>
-    vp.isCompact ? Math.min(36, Math.round(vp.width / 12)) : Math.min(72, Math.round(vp.width / 20));
+  const getTargetCount = (vp: ViewportState) => {
+    const base = vp.isCompact
+      ? Math.min(36, Math.round(vp.width / 12))
+      : Math.min(72, Math.round(vp.width / 20));
+    return Math.max(12, Math.round(base * vp.densityScale));
+  };
 
   const sparkles: Sparkle[] = [];
 

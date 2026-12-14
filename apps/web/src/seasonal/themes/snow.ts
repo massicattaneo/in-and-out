@@ -121,10 +121,15 @@ export function createSnowTheme(initialViewport: ViewportState): SeasonalThemeRe
   const sprites = createSnowSprites();
   let viewport = { ...initialViewport };
 
-  const getTargetFlakeCount = (vp: ViewportState) =>
-    vp.isCompact ? Math.min(48, Math.round(vp.width / 11)) : Math.min(95, Math.round(vp.width / 16));
+  const getTargetFlakeCount = (vp: ViewportState) => {
+    const base = vp.isCompact
+      ? Math.min(48, Math.round(vp.width / 11))
+      : Math.min(95, Math.round(vp.width / 16));
+    return Math.max(16, Math.round(base * vp.densityScale));
+  };
 
-  const getMaxSnowDepth = (vp: ViewportState) => (vp.isCompact ? 22 : 34);
+  const getMaxSnowDepth = (vp: ViewportState) =>
+    Math.max(12, Math.round((vp.isCompact ? 22 : 34) * Math.sqrt(vp.densityScale)));
 
   let bucketCount = Math.max(8, Math.ceil(viewport.width / BUCKET_WIDTH) + 1);
   let heights = new Float32Array(bucketCount);

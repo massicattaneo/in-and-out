@@ -2,6 +2,8 @@ export interface ViewportState {
   width: number;
   height: number;
   isCompact: boolean;
+  /** 1 on full-viewport hero, scaled down (0.35..1) inside shorter banner hosts. */
+  densityScale: number;
 }
 
 export interface PointerState {

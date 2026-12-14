@@ -60,3 +60,35 @@ export function isSeasonalHomepagePath(pathname: string): boolean {
   const normalized = pathname.trim().toLowerCase().replace(/\/+$/, "") || "/";
   return normalized === "/" || normalized === "/es" || normalized === "/en";
 }
+
+const SEASONAL_CATALOG_PREFIXES = [
+  "/es/tratamientos",
+  "/en/treatments",
+  "/es/productos",
+  "/en/products",
+  "/es/bonos",
+  "/en/packs",
+  "/es/beauty-parties",
+  "/en/beauty-parties",
+  "/es/tarifa-de-precios",
+  "/en/price-list",
+] as const;
+
+/**
+ * Returns true for public catalog pages whose dark `#111111` hero header hosts
+ * a bounded seasonal canvas overlay (excludes booking, legal, account, etc.).
+ */
+export function isSeasonalCatalogPath(pathname: string): boolean {
+  const normalized = pathname.trim().toLowerCase().replace(/\/+$/, "") || "/";
+  return SEASONAL_CATALOG_PREFIXES.some(
+    (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`),
+  );
+}
+
+export type SeasonalMountMode = "homepage" | "banner" | null;
+
+export function resolveSeasonalMountMode(pathname: string): SeasonalMountMode {
+  if (isSeasonalHomepagePath(pathname)) return "homepage";
+  if (isSeasonalCatalogPath(pathname)) return "banner";
+  return null;
+}

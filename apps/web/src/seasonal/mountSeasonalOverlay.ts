@@ -4,11 +4,13 @@ import type { SeasonalThemeRenderer, ViewportState } from "./types";
 
 let activeController: OverlayController | null = null;
 let activeTheme: SeasonalThemeId | null = null;
+let activeHost: HTMLElement | null = null;
 
 export function unmountSeasonalOverlay(): void {
   activeController?.destroy();
   activeController = null;
   activeTheme = null;
+  activeHost = null;
 }
 
 async function loadThemeFactory(
@@ -42,9 +44,19 @@ async function loadThemeFactory(
 
 export async function mountSeasonalOverlay(
   themeId: SeasonalThemeId,
-  options: { respectReducedMotion?: boolean; shouldAbort?: () => boolean } = {},
+  options: {
+    respectReducedMotion?: boolean;
+    shouldAbort?: () => boolean;
+    host?: HTMLElement;
+  } = {},
 ): Promise<OverlayController | null> {
-  if (activeController && activeTheme === themeId) {
+  const nextHost = options.host ?? null;
+  if (
+    activeController &&
+    activeTheme === themeId &&
+    activeHost === nextHost &&
+    (nextHost === null || nextHost.isConnected)
+  ) {
     return activeController;
   }
 
@@ -52,8 +64,13 @@ export async function mountSeasonalOverlay(
 
   const createRenderer = await loadThemeFactory(themeId);
   if (options.shouldAbort?.()) return null;
+  if (nextHost && !nextHost.isConnected) return null;
 
   activeTheme = themeId;
-  activeController = createCanvasOverlayEngine(themeId, createRenderer, options);
+  activeHost = nextHost;
+  activeController = createCanvasOverlayEngine(themeId, createRenderer, {
+    respectReducedMotion: options.respectReducedMotion,
+    host: options.host,
+  });
   return activeController;
 }

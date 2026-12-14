@@ -111,10 +111,16 @@ export function createEasterTheme(initialViewport: ViewportState): SeasonalTheme
   const sprites = createEggSprites();
   let viewport = { ...initialViewport };
 
-  const getTargetCount = (vp: ViewportState) =>
-    vp.isCompact ? Math.min(14, Math.round(vp.width / 30)) : Math.min(24, Math.round(vp.width / 56));
-  const getMaxSettled = (vp: ViewportState) => (vp.isCompact ? 28 : 56);
-  const getMaxPileHeight = (vp: ViewportState) => (vp.isCompact ? 24 : 36);
+  const getTargetCount = (vp: ViewportState) => {
+    const base = vp.isCompact
+      ? Math.min(14, Math.round(vp.width / 30))
+      : Math.min(24, Math.round(vp.width / 56));
+    return Math.max(5, Math.round(base * vp.densityScale));
+  };
+  const getMaxSettled = (vp: ViewportState) =>
+    Math.max(12, Math.round((vp.isCompact ? 28 : 56) * vp.densityScale));
+  const getMaxPileHeight = (vp: ViewportState) =>
+    Math.max(14, Math.round((vp.isCompact ? 24 : 36) * Math.sqrt(vp.densityScale)));
 
   const settled: SettledEgg[] = [];
 

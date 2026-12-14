@@ -46,8 +46,12 @@ function drawSparkle(ctx: CanvasRenderingContext2D, r: number) {
 export function createBlackFridayTheme(initialViewport: ViewportState): SeasonalThemeRenderer {
   let viewport = { ...initialViewport };
 
-  const getTargetCount = (vp: ViewportState) =>
-    vp.isCompact ? Math.min(28, Math.round(vp.width / 15)) : Math.min(56, Math.round(vp.width / 26));
+  const getTargetCount = (vp: ViewportState) => {
+    const base = vp.isCompact
+      ? Math.min(28, Math.round(vp.width / 15))
+      : Math.min(56, Math.round(vp.width / 26));
+    return Math.max(8, Math.round(base * vp.densityScale));
+  };
 
   const trail: TrailSpark[] = [];
   let trailCooldown = 0;

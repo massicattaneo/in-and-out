@@ -18,8 +18,12 @@ interface Ember {
 export function createSanJuanTheme(initialViewport: ViewportState): SeasonalThemeRenderer {
   let viewport = { ...initialViewport };
 
-  const getTargetCount = (vp: ViewportState) =>
-    vp.isCompact ? Math.min(34, Math.round(vp.width / 13)) : Math.min(68, Math.round(vp.width / 22));
+  const getTargetCount = (vp: ViewportState) => {
+    const base = vp.isCompact
+      ? Math.min(34, Math.round(vp.width / 13))
+      : Math.min(68, Math.round(vp.width / 22));
+    return Math.max(12, Math.round(base * vp.densityScale));
+  };
 
   const spawnEmber = (randomY: boolean): Ember => ({
     x: Math.random() * viewport.width,

@@ -64,7 +64,10 @@ export function createFerragostoTheme(initialViewport: ViewportState): SeasonalT
       Math.random() < 0.45
         ? "#f59e0b"
         : FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)]!;
-    const count = viewport.isCompact ? 24 : 36;
+    const count = Math.max(
+      14,
+      Math.round((viewport.isCompact ? 24 : 36) * Math.sqrt(viewport.densityScale)),
+    );
 
     for (let i = 0; i < count; i++) {
       if (sparks.length >= MAX_SPARKS) break;

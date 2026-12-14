@@ -93,11 +93,17 @@ export function createHeartsTheme(initialViewport: ViewportState): SeasonalTheme
   const sprites = createHeartSprites();
   let viewport = { ...initialViewport };
 
-  const getTargetFallingCount = (vp: ViewportState) =>
-    vp.isCompact ? Math.min(26, Math.round(vp.width / 18)) : Math.min(48, Math.round(vp.width / 30));
+  const getTargetFallingCount = (vp: ViewportState) => {
+    const base = vp.isCompact
+      ? Math.min(26, Math.round(vp.width / 18))
+      : Math.min(48, Math.round(vp.width / 30));
+    return Math.max(8, Math.round(base * vp.densityScale));
+  };
 
-  const getMaxSettledCount = (vp: ViewportState) => (vp.isCompact ? 42 : 88);
-  const getMaxPileHeight = (vp: ViewportState) => (vp.isCompact ? 22 : 36);
+  const getMaxSettledCount = (vp: ViewportState) =>
+    Math.max(18, Math.round((vp.isCompact ? 42 : 88) * vp.densityScale));
+  const getMaxPileHeight = (vp: ViewportState) =>
+    Math.max(14, Math.round((vp.isCompact ? 22 : 36) * Math.sqrt(vp.densityScale)));
 
   const settled: SettledHeart[] = [];
   const floating: FloatingHeart[] = [];
