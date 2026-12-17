@@ -485,6 +485,29 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
     }
   });
 
+  let lastPathname = location.pathname;
+  let ignoreNextLocaleNav = false;
+
+  const handleLocaleSwitch = (nextLocale: "es" | "en") => {
+    if (locale() === nextLocale) return;
+    ignoreNextLocaleNav = true;
+    switchLocale(nextLocale);
+  };
+
+  createEffect(() => {
+    const currentPath = location.pathname;
+    if (currentPath !== lastPathname) {
+      lastPathname = currentPath;
+      if (ignoreNextLocaleNav) {
+        ignoreNextLocaleNav = false;
+        return;
+      }
+      if (props.open) {
+        props.onClose();
+      }
+    }
+  });
+
   createEffect(() => {
     // Re-scroll whenever messages or loading state changes.
     props.messages();
@@ -822,7 +845,7 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
               />
               <button
                 type="button"
-                onClick={() => switchLocale("es")}
+                onClick={() => handleLocaleSwitch("es")}
                 aria-pressed={locale() === "es"}
                 class={`relative z-10 cursor-pointer rounded-lg px-1.5 py-1 whitespace-nowrap transition-colors sm:px-2 ${
                   locale() === "es" ? "text-white" : "text-stone-300 hover:text-white"
@@ -832,7 +855,7 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
               </button>
               <button
                 type="button"
-                onClick={() => switchLocale("en")}
+                onClick={() => handleLocaleSwitch("en")}
                 aria-pressed={locale() === "en"}
                 class={`relative z-10 cursor-pointer rounded-lg px-1.5 py-1 whitespace-nowrap transition-colors sm:px-2 ${
                   locale() === "en" ? "text-white" : "text-stone-300 hover:text-white"
@@ -892,27 +915,27 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
             <Show
               when={hasMessages()}
               fallback={
-                <div class="my-auto flex flex-col items-center py-8 text-center">
-                  <div class="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-[#d3ff00]/40 bg-[#d3ff00]/12 text-[#d3ff00] shadow-[0_0_32px_rgba(211,255,0,0.18)]">
-                    <AiAppleIcon class="h-9 w-9" />
+                <div class="my-auto flex flex-col items-center py-3 text-center sm:py-8">
+                  <div class="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#d3ff00]/40 bg-[#d3ff00]/12 text-[#d3ff00] shadow-[0_0_32px_rgba(211,255,0,0.18)] sm:mb-5 sm:h-16 sm:w-16">
+                    <AiAppleIcon class="h-7 w-7 sm:h-9 sm:w-9" />
                   </div>
 
                   <h1 class="text-2xl font-bold tracking-tight text-white sm:text-4xl">
                     {isEn() ? "How can we pamper you today?" : "¿En qué podemos cuidarte hoy?"}
                   </h1>
-                  <p class="mt-3 max-w-xl text-sm text-stone-300 sm:text-base">
+                  <p class="mt-2 max-w-xl text-sm text-stone-300 sm:mt-3 sm:text-base">
                     {isEn()
                       ? "Ask about treatments, prices, bonus packs, skincare products, or our beauty centers in Málaga."
                       : "Pregúntame sobre tratamientos, precios, bonos, cosmética, horarios o nuestros centros en Málaga."}
                   </p>
 
-                  <div class="mt-8 grid w-full max-w-2xl grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div class="mt-5 grid w-full max-w-2xl grid-cols-1 gap-2 sm:mt-8 sm:grid-cols-2 sm:gap-2.5">
                     <For each={STARTER_PROMPTS[locale()]}>
                       {(prompt) => (
                         <button
                           type="button"
                           onClick={() => void sendMessage(prompt)}
-                          class="group flex cursor-pointer items-start justify-between gap-3 rounded-2xl border border-white/12 bg-white/5 p-4 text-left text-sm text-stone-200 transition-all hover:border-[#d3ff00]/50 hover:bg-white/10 hover:text-white"
+                          class="group flex cursor-pointer items-start justify-between gap-3 rounded-2xl border border-white/12 bg-white/5 px-3.5 py-3 text-left text-sm text-stone-200 transition-all hover:border-[#d3ff00]/50 hover:bg-white/10 hover:text-white sm:p-4"
                         >
                           <span>{prompt}</span>
                           <span class="mt-0.5 shrink-0 text-[#d3ff00] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100">
@@ -1127,12 +1150,8 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
               onKeyDown={handleKeyDown}
               disabled={sending()}
               maxLength={1000}
-              placeholder={
-                isEn()
-                  ? "Ask anything about In&Out Belleza…"
-                  : "Pregunta lo que quieras sobre In&Out Belleza…"
-              }
-              class="max-h-32 min-h-10 flex-1 resize-none bg-transparent py-2 text-[15px] text-white placeholder-stone-400 focus:outline-none disabled:opacity-60"
+              placeholder={isEn() ? "Ask about In&Out Belleza…" : "Pregunta sobre In&Out Belleza…"}
+              class="max-h-32 min-h-10 flex-1 resize-none bg-transparent py-2 text-base leading-6 text-white placeholder-stone-400 focus:outline-none disabled:opacity-60 sm:text-[15px]"
             />
             <button
               type="submit"

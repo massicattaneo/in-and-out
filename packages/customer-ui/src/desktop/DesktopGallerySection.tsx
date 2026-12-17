@@ -13,18 +13,18 @@ import { getPhotosBasePath } from "./treatmentHelpers";
 
 function getBentoTileClass(index: number, total: number): string {
   if (total === 1) return "col-span-2 lg:col-span-12 h-72 sm:h-80 lg:h-96";
-  if (total === 2) return "col-span-2 sm:col-span-1 lg:col-span-6 h-64 sm:h-72 lg:h-80";
+  if (total === 2) return "col-span-2 sm:col-span-1 lg:col-span-6 h-72 sm:h-72 lg:h-80";
   if (total === 3) {
     const spans = ["lg:col-span-5", "lg:col-span-4", "lg:col-span-3"];
-    return `h-56 sm:h-64 lg:h-72 ${spans[index] ?? "lg:col-span-4"}`;
+    return `h-72 sm:h-64 lg:h-72 ${spans[index] ?? "lg:col-span-4"}`;
   }
   if (total === 4) {
     const spans = ["lg:col-span-7", "lg:col-span-5", "lg:col-span-5", "lg:col-span-7"];
-    return `h-56 sm:h-64 lg:h-72 ${spans[index] ?? "lg:col-span-6"}`;
+    return `h-72 sm:h-64 lg:h-72 ${spans[index] ?? "lg:col-span-6"}`;
   }
   if (total === 5) {
-    if (index === 0) return "col-span-2 lg:col-span-6 lg:row-span-2 h-64 sm:h-72 lg:h-full";
-    return "lg:col-span-3 h-56 sm:h-64 lg:h-72";
+    if (index === 0) return "col-span-2 lg:col-span-6 lg:row-span-2 h-72 sm:h-72 lg:h-full";
+    return "lg:col-span-3 h-72 sm:h-64 lg:h-72";
   }
   const spans = [
     "lg:col-span-5",
@@ -34,7 +34,7 @@ function getBentoTileClass(index: number, total: number): string {
     "lg:col-span-5",
     "lg:col-span-4",
   ];
-  return `h-56 sm:h-64 lg:h-72 ${spans[index % spans.length] ?? "lg:col-span-4"}`;
+  return `h-72 sm:h-64 lg:h-72 ${spans[index % spans.length] ?? "lg:col-span-4"}`;
 }
 
 /** Editorial dark Bento photo gallery showcase for the desktop home page, backed by MongoDB. */
@@ -94,15 +94,15 @@ export function DesktopGallerySection() {
               </a>
             </div>
 
-            {/* 6-photo editorial Bento grid */}
-            <div class="mt-10 grid grid-cols-2 gap-4 lg:grid-cols-12">
+            {/* 6-photo editorial Bento grid: horizontal snap carousel on mobile, Bento grid on tablet/desktop */}
+            <div class="-mx-2 mt-8 flex snap-x snap-mandatory scroll-px-2 [scrollbar-width:none] gap-3 overflow-x-auto overscroll-x-contain px-2 pb-2 sm:mx-0 sm:mt-10 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-12 [&::-webkit-scrollbar]:hidden">
               <For each={featuredPhotos()}>
                 {(photo, index) => (
                   <button
                     type="button"
                     onClick={() => setLightboxIndex(index())}
                     aria-label={`${t(COPY.gallery.openPhotoAria)}: ${t(photo.title)}`}
-                    class={`group relative cursor-pointer overflow-hidden rounded-3xl border border-white/10 bg-stone-900 text-left ${getBentoTileClass(
+                    class={`group relative w-[78vw] max-w-[310px] shrink-0 cursor-pointer snap-start overflow-hidden rounded-3xl border border-white/10 bg-stone-900 text-left sm:w-auto sm:max-w-none sm:shrink ${getBentoTileClass(
                       index(),
                       featuredPhotos().length,
                     )}`}
@@ -110,7 +110,7 @@ export function DesktopGallerySection() {
                     <img
                       src={resolveGalleryUrl(photo.urlTablet, apiBaseUrl())}
                       srcset={buildGalleryPhotoSrcSet(photo, apiBaseUrl())}
-                      sizes="(max-width: 1024px) 50vw, 33vw"
+                      sizes="(max-width: 640px) 78vw, (max-width: 1024px) 50vw, 33vw"
                       alt={t(photo.title)}
                       loading="lazy"
                       decoding="async"

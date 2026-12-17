@@ -52,6 +52,32 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+
+  /* Lock background scroll and disable overscroll chaining whenever any modal dialog is open */
+  html:has([role="dialog"][aria-modal="true"]),
+  body:has([role="dialog"][aria-modal="true"]) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  [role="dialog"][aria-modal="true"],
+  [role="dialog"][aria-modal="true"] * {
+    overscroll-behavior: none;
+  }
+
+  .animate-backdrop-in,
+  .desktop-modal-backdrop {
+    touch-action: none;
+  }
+}
+
+/* Prevent iOS Safari auto-zoom on form focus when inputs use text-sm / text-xs */
+@media (pointer: coarse) and (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }
 
 @keyframes inout-fade-up {

@@ -51,7 +51,7 @@ export function DesktopAuthPage(props: DesktopAuthPageProps) {
         alternates={{ es: "/es/acceso", en: "/en/login" }}
       />
 
-      <section class="relative overflow-hidden bg-[#eeeeee] py-10 md:py-16">
+      <section class="relative overflow-hidden bg-[#eeeeee] py-5 md:py-16">
         <div
           class="pointer-events-none absolute -top-24 right-0 h-80 w-80 rounded-full bg-[#d3edc4]/60 blur-3xl"
           aria-hidden="true"
@@ -62,8 +62,8 @@ export function DesktopAuthPage(props: DesktopAuthPageProps) {
         />
 
         <div class="relative mx-auto grid max-w-[1200px] grid-cols-1 gap-3 px-2 sm:gap-8 sm:px-6 lg:grid-cols-[1fr_1.05fr] lg:items-start xl:px-8">
-          {/* Editorial brand column */}
-          <div class="rounded-3xl bg-[#111111] p-8 text-[#eeeeee] shadow-xl md:p-10">
+          {/* Editorial brand column (below login form on mobile, left column on desktop) */}
+          <div class="order-2 rounded-3xl bg-[#111111] p-8 text-[#eeeeee] shadow-xl md:p-10 lg:order-1">
             <InOutLogo tone="light" size="sm" />
             <p class="mt-6 text-xs font-semibold tracking-[0.2em] text-[#d3ff00] uppercase">
               {t(COPY.auth.eyebrow)}
@@ -113,8 +113,8 @@ export function DesktopAuthPage(props: DesktopAuthPageProps) {
             </div>
           </div>
 
-          {/* Interactive Auth Card */}
-          <div class="rounded-3xl border border-stone-200 bg-white p-6 shadow-xl md:p-9">
+          {/* Interactive Auth Card (above the fold on mobile, right column on desktop) */}
+          <div class="order-1 rounded-3xl border border-stone-200 bg-white p-6 shadow-xl md:p-9 lg:order-2">
             <AuthCard
               idPrefix="auth"
               initialMode={props.initialMode}

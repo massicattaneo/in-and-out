@@ -49,8 +49,8 @@ function DesktopTreatmentsSectionContent(props: DesktopTreatmentsSectionProps) {
         </div>
       </div>
 
-      {/* 4 Editorial Specialty Cards linking to the dedicated treatment catalog pages */}
-      <div class="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+      {/* 4 Editorial Specialty Cards: horizontal snap carousel on mobile, grid on tablet/desktop */}
+      <div class="-mx-2 mt-8 flex snap-x snap-mandatory scroll-px-2 [scrollbar-width:none] gap-3 overflow-x-auto overscroll-x-contain px-2 pb-2 sm:mx-0 sm:mt-10 sm:grid sm:grid-cols-2 sm:gap-6 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4 [&::-webkit-scrollbar]:hidden">
         <For each={specialties()}>
           {(cat) => {
             const href = () => {
@@ -61,7 +61,7 @@ function DesktopTreatmentsSectionContent(props: DesktopTreatmentsSectionProps) {
             return (
               <a
                 href={href()}
-                class="group relative flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-3xl bg-[#111111] text-left text-white shadow-sm transition-shadow hover:shadow-lg"
+                class="group relative flex aspect-[4/5] w-[78vw] max-w-[310px] shrink-0 snap-start flex-col justify-end overflow-hidden rounded-3xl bg-[#111111] text-left text-white shadow-sm transition-shadow hover:shadow-lg sm:w-auto sm:max-w-none sm:shrink"
               >
                 <picture>
                   <source srcset={cat.image.replace(/\.jpg$/, ".webp")} type="image/webp" />

@@ -470,10 +470,10 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
           <Show
             when={liveShowcaseProducts().length > 0}
             fallback={
-              <div class="mx-auto mt-10 grid max-w-7xl grid-cols-1 gap-3 px-2 sm:grid-cols-2 sm:gap-6 sm:px-6 lg:grid-cols-4 xl:px-8">
+              <div class="mx-auto mt-8 flex max-w-7xl snap-x snap-mandatory scroll-px-2 [scrollbar-width:none] gap-3 overflow-x-auto overscroll-x-contain px-2 pb-2 sm:mt-10 sm:grid sm:grid-cols-2 sm:gap-6 sm:overflow-visible sm:px-6 sm:pb-0 lg:grid-cols-4 xl:px-8 [&::-webkit-scrollbar]:hidden">
                 <For each={SHOP_PRODUCTS}>
                   {(product) => (
-                    <article class="group flex flex-col overflow-hidden rounded-3xl border border-black/8 bg-white shadow-xs transition-shadow hover:shadow-md">
+                    <article class="group flex w-[78vw] max-w-[310px] shrink-0 snap-start flex-col overflow-hidden rounded-3xl border border-black/8 bg-white shadow-xs transition-shadow hover:shadow-md sm:w-auto sm:max-w-none sm:shrink">
                       <div class="relative aspect-square overflow-hidden bg-[#eeeeee]">
                         <img
                           src={product.image}
@@ -544,9 +544,13 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
               </div>
             }
           >
-            <div class="mx-auto mt-10 grid max-w-7xl grid-cols-1 gap-3 px-2 sm:grid-cols-2 sm:gap-6 sm:px-6 lg:grid-cols-4 xl:px-8">
+            <div class="mx-auto mt-8 flex max-w-7xl snap-x snap-mandatory scroll-px-2 [scrollbar-width:none] gap-3 overflow-x-auto overscroll-x-contain px-2 pb-2 sm:mt-10 sm:grid sm:grid-cols-2 sm:gap-6 sm:overflow-visible sm:px-6 sm:pb-0 lg:grid-cols-4 xl:px-8 [&::-webkit-scrollbar]:hidden">
               <For each={liveShowcaseProducts()}>
-                {(product, index) => <ProductCard product={product} rank={index() + 1} />}
+                {(product, index) => (
+                  <div class="flex w-[78vw] max-w-[310px] shrink-0 snap-start sm:w-auto sm:max-w-none sm:shrink [&>*]:w-full">
+                    <ProductCard product={product} rank={index() + 1} />
+                  </div>
+                )}
               </For>
             </div>
           </Show>

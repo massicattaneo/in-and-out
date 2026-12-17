@@ -16,6 +16,8 @@ import {
 
 export interface CartDrawerProps {
   onCheckoutClick?: () => void;
+  /** Called right before navigating away from the drawer (e.g. checkout or shop link). */
+  onBeforeNavigate?: () => void;
 }
 
 /** Slide-over shopping bag drawer accessible from any view in the desktop web app. */
@@ -123,7 +125,10 @@ export function CartDrawer(props: CartDrawerProps) {
                   <p class="mt-1.5 max-w-xs text-sm text-[#7d7d7d]">{t(COPY.cart.emptyDesc)}</p>
                   <a
                     href={getProductsBasePath(locale())}
-                    onClick={closeDrawer}
+                    onClick={() => {
+                      closeDrawer();
+                      props.onBeforeNavigate?.();
+                    }}
                     class="mt-6 inline-flex items-center rounded-xl bg-[#111111] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-black"
                   >
                     {t(COPY.cart.exploreShop)}
@@ -297,6 +302,7 @@ export function CartDrawer(props: CartDrawerProps) {
                   class="w-full"
                   onClick={() => {
                     closeDrawer();
+                    props.onBeforeNavigate?.();
                     if (props.onCheckoutClick) {
                       props.onCheckoutClick();
                     } else {

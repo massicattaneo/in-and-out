@@ -12,7 +12,6 @@ import {
   batch,
   createEffect,
   createMemo,
-  createResource,
   createSignal,
   For,
   onCleanup,
@@ -328,38 +327,64 @@ export function DesktopCheckoutPage(props: DesktopCheckoutPageProps) {
     }
   });
 
-  const [configResource] = createResource(
-    () => (props.initialConfig ? false : Boolean(props.fetchConfig ?? platform().apiClient)),
-    async (enabled) => {
-      if (!enabled) return DEFAULT_CONFIG;
-      if (props.fetchConfig) return props.fetchConfig();
-      const client = platform().apiClient;
-      if (!client) return DEFAULT_CONFIG;
-      return client.checkout.config.query();
-    },
-  );
+  const [fetchedConfig, setFetchedConfig] = createSignal<SabadellCheckoutConfig | null>(null);
 
-  const checkoutConfig = () => props.initialConfig ?? configResource() ?? DEFAULT_CONFIG;
+  createEffect(() => {
+    if (isServer || props.initialConfig) return;
+    const fetcher = props.fetchConfig;
+    const client = platform().apiClient;
+    if (!fetcher && !client) return;
+    let cancelled = false;
+    void (fetcher ? fetcher() : client!.checkout.config.query())
+      .then((cfg) => {
+        if (!cancelled) setFetchedConfig(cfg);
+      })
+      .catch(() => {
+        // Keep DEFAULT_CONFIG fallback on network failure.
+      });
+    onCleanup(() => {
+      cancelled = true;
+    });
+  });
+
+  const checkoutConfig = () => props.initialConfig ?? fetchedConfig() ?? DEFAULT_CONFIG;
 
   const quotePayload = createMemo(() => buildQuoteRequestFromCart(items()));
+  const [quoteRefreshTick, setQuoteRefreshTick] = createSignal(0);
+  const [fetchedQuote, setFetchedQuote] = createSignal<CheckoutQuoteResponse | null>(null);
 
-  const [quoteResource, { refetch: refetchQuote }] = createResource(
-    () => {
-      if (props.initialQuote) return null;
-      const payload = quotePayload();
-      if (payload.items.length === 0 && payload.gifts.length === 0) return null;
-      if (!props.fetchQuote && !platform().apiClient) return null;
-      return JSON.stringify(payload);
-    },
-    async (serialized) => {
-      const parsed = JSON.parse(serialized) as ReturnType<typeof buildQuoteRequestFromCart>;
-      if (props.fetchQuote) return props.fetchQuote(parsed);
-      const client = platform().apiClient!;
-      return client.checkout.quote.query(parsed);
-    },
-  );
+  const refetchQuote = () => {
+    setQuoteRefreshTick((tick) => tick + 1);
+  };
 
-  const serverQuote = () => props.initialQuote ?? quoteResource() ?? null;
+  createEffect(() => {
+    quoteRefreshTick();
+    if (isServer || props.initialQuote) return;
+    const payload = quotePayload();
+    if (payload.items.length === 0 && payload.gifts.length === 0) {
+      setFetchedQuote(null);
+      return;
+    }
+    const fetcher = props.fetchQuote;
+    const client = platform().apiClient;
+    if (!fetcher && !client) return;
+
+    // Clear stale server quote immediately so local cart totals update on the same frame without flashing.
+    setFetchedQuote(null);
+    let cancelled = false;
+    void (fetcher ? fetcher(payload) : client!.checkout.quote.query(payload))
+      .then((quote) => {
+        if (!cancelled) setFetchedQuote(quote);
+      })
+      .catch(() => {
+        // Keep local cart totals if quote request fails.
+      });
+    onCleanup(() => {
+      cancelled = true;
+    });
+  });
+
+  const serverQuote = () => props.initialQuote ?? fetchedQuote() ?? null;
 
   const hasProducts = createMemo(
     () => serverQuote()?.hasProducts ?? items().some((item) => item.kind === "product"),

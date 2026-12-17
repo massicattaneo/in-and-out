@@ -344,7 +344,14 @@ export function DesktopShell(props: DesktopShellProps) {
                               onBookClick={props.onBookClick}
                               onAccountClick={props.onAccountClick}
                             />
-                            <CartDrawer onCheckoutClick={props.onCheckoutClick} />
+                            <CartDrawer
+                              onCheckoutClick={props.onCheckoutClick}
+                              onBeforeNavigate={() => {
+                                if (props.aiModeOpen) {
+                                  props.onAiModeToggle?.();
+                                }
+                              }}
+                            />
                             <WelcomePrivacyModal
                               enabled={props.showWelcomeModal}
                               onAccept={() => setWelcomeOpen(false)}
