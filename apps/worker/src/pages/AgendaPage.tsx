@@ -97,7 +97,7 @@ export function AgendaPage(props: AgendaPageProps) {
   const statusBanner = createMemo(() => getDayStatusBanner(agenda()?.dayStatus ?? "day_off"));
 
   return (
-    <section aria-label="Agenda" class="space-y-4">
+    <section aria-label="Agenda" class="space-y-4 overflow-x-clip">
       {/* Date Header + 7-Day Mobile Strip */}
       <div class="rounded-3xl border border-stone-200/80 bg-white p-4 shadow-2xs">
         <div class="flex items-start justify-between gap-2">
@@ -121,7 +121,7 @@ export function AgendaPage(props: AgendaPageProps) {
             >
               Hoy
             </button>
-            <label class="relative flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-stone-200 bg-stone-50 px-2.5 text-stone-700 hover:bg-stone-100">
+            <label class="relative flex min-h-[38px] cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-stone-200 bg-stone-50 px-2.5 text-stone-700 hover:bg-stone-100">
               <span class="sr-only">Elegir fecha</span>
               <svg
                 viewBox="0 0 24 24"
@@ -147,7 +147,7 @@ export function AgendaPage(props: AgendaPageProps) {
                     setSelectedDate(val);
                   }
                 }}
-                class="absolute inset-0 cursor-pointer opacity-0"
+                class="absolute inset-0 h-full w-full min-w-0 cursor-pointer opacity-0"
               />
             </label>
           </div>
@@ -377,7 +377,7 @@ export function AgendaPage(props: AgendaPageProps) {
                           </Show>
 
                           <Show when={appt.label.trim().length > 0}>
-                            <p class="mt-2 rounded-xl bg-amber-50/80 px-2.5 py-1.5 text-xs text-amber-900 ring-1 ring-amber-200/70">
+                            <p class="mt-2 rounded-xl bg-amber-50/80 px-2.5 py-1.5 text-xs break-words text-amber-900 ring-1 ring-amber-200/70">
                               {appt.label}
                             </p>
                           </Show>
