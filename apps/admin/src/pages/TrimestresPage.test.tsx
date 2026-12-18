@@ -158,6 +158,10 @@ function makeBbvaFixture(
     supplierNote: null,
     matchedRuleId: null,
     linkedInvoiceId: null,
+    linkedInvoiceIds: [],
+    invoiceNotRequired: false,
+    invoiceMatchStatus: partial.amount < 0 ? "unmatched" : "not_required",
+    linkedInvoicesTotalEur: 0,
     vatLines: [],
     expenseCategory: partial.type === "salary-payment" ? "personal" : "otros",
     expenseCategorySource: partial.type === "salary-payment" ? "rule" : "default",
@@ -260,6 +264,7 @@ function createMockAdminClient(
         vatProfile: "standard_21",
         vatLines: [{ rate: 21, baseEur: 100, vatEur: 21 }],
         linkedBbvaId: null,
+        linkedBbvaIds: [],
         suggestedBbvaMatches: [
           {
             bbvaId: "bbva-1",

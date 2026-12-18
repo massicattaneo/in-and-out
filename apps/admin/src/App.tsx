@@ -42,6 +42,7 @@ import { FinanceBenefitsPage } from "./pages/finanzas/FinanceBenefitsPage";
 import { FinanceExpensesBreakdownPage } from "./pages/finanzas/FinanceExpensesBreakdownPage";
 import { FinanceIvaPage } from "./pages/finanzas/FinanceIvaPage";
 import { FinanceReceivedInvoicesPage } from "./pages/finanzas/FinanceReceivedInvoicesPage";
+import { FinanceReconciliationPage } from "./pages/finanzas/FinanceReconciliationPage";
 
 const OTP_DIGITS = [0, 1, 2, 3, 4, 5] as const;
 
@@ -112,6 +113,7 @@ export function AdminApp(props: AdminAppProps = {}) {
       label: "Finanzas",
       items: [
         { href: "/finanzas/bbva", label: "Gastos BBVA" },
+        { href: "/finanzas/conciliacion", label: "Conciliación" },
         { href: "/finanzas/iva", label: "Facturas e IVA" },
         { href: "/finanzas/recibidas", label: "Facturas recibidas" },
         { href: "/finanzas/gastos", label: "Dónde va el dinero" },
@@ -804,6 +806,9 @@ export function AdminApp(props: AdminAppProps = {}) {
   const FinanceBbvaShell = () => (
     <FinanceBbvaPage adminClient={adminClient()} apiBaseUrl={apiBaseUrl()} />
   );
+  const FinanceReconciliationShell = () => (
+    <FinanceReconciliationPage adminClient={adminClient()} apiBaseUrl={apiBaseUrl()} />
+  );
   const FinanceIvaShell = () => (
     <FinanceIvaPage adminClient={adminClient()} apiBaseUrl={apiBaseUrl()} />
   );
@@ -851,6 +856,7 @@ export function AdminApp(props: AdminAppProps = {}) {
       <Route path="/" component={HomeShell} />
       <Route path="/trimestres" component={TrimestresShell} />
       <Route path="/finanzas/bbva" component={FinanceBbvaShell} />
+      <Route path="/finanzas/conciliacion" component={FinanceReconciliationShell} />
       <Route path="/finanzas/iva" component={FinanceIvaShell} />
       <Route path="/finanzas/recibidas" component={FinanceReceivedInvoicesShell} />
       <Route path="/finanzas/gastos" component={FinanceExpensesBreakdownShell} />

@@ -40,6 +40,7 @@ export interface EmailInvoicesEnvConfig {
   geminiModel: string;
   ollamaBaseUrl?: string;
   ollamaModel: string;
+  ollamaStructuringModel?: string;
 }
 
 export interface ServerEnv {
@@ -304,6 +305,7 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
         geminiModel: optionalEnv(env.GEMINI_MODEL) ?? "gemini-3.5-flash-lite",
         ollamaBaseUrl,
         ollamaModel: optionalEnv(env.OLLAMA_MODEL) ?? "qwen2.5:7b",
+        ollamaStructuringModel: optionalEnv(env.OLLAMA_STRUCTURING_MODEL),
       };
     })(),
     aiChat: (() => {

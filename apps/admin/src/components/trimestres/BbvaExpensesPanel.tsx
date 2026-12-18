@@ -20,7 +20,7 @@ import {
 } from "./quarterUtils";
 
 export type BbvaPanelViewMode = "iva" | "gastos";
-export type VatStatusFilter = "all" | "estimated" | "verified" | "zero";
+export type VatStatusFilter = "all" | "no_invoice" | "estimated" | "verified" | "zero";
 export type ExpenseCategoryFilter = "all" | "unclassified" | BbvaExpenseCategory;
 
 export interface BbvaExpensesPanelProps {
@@ -119,6 +119,12 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
 
     return entriesBySelectedTypes().filter((item) => {
       if (isIvaView) {
+        if (
+          vf === "no_invoice" &&
+          !(item.invoiceMatchStatus === "unmatched" || item.invoiceMatchStatus === "partial")
+        ) {
+          return false;
+        }
         if (vf === "estimated" && !(item.vatSource === "default" && !item.reconciled)) {
           return false;
         }
@@ -540,6 +546,7 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
               each={
                 [
                   { id: "all", label: "Todos" },
+                  { id: "no_invoice", label: "Sin factura / Parcial" },
                   { id: "estimated", label: "Por revisar (Estimados)" },
                   { id: "verified", label: "Verificados / Regla" },
                   { id: "zero", label: "Sin IVA (0% / ISP)" },
@@ -673,6 +680,23 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
                               >
                                 {sourceMeta().label}
                               </span>
+                              <Show when={entry.invoiceMatchStatus === "unmatched"}>
+                                <span class="rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
+                                  Sin factura
+                                </span>
+                              </Show>
+                              <Show when={entry.invoiceMatchStatus === "partial"}>
+                                <span class="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                  Factura parcial ({entry.linkedInvoiceIds.length})
+                                </span>
+                              </Show>
+                              <Show when={entry.invoiceMatchStatus === "matched"}>
+                                <span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                                  {entry.linkedInvoiceIds.length > 1
+                                    ? `${entry.linkedInvoiceIds.length} facturas ✓`
+                                    : "Factura ✓"}
+                                </span>
+                              </Show>
                             </Show>
                           </div>
                           <div class="text-right">

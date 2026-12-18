@@ -22,7 +22,13 @@ import {
 } from "../../components/trimestres/FinanceShell";
 import { VatRulesModal } from "../../components/trimestres/VatRulesModal";
 
-const VALID_VAT_FILTERS = new Set<VatStatusFilter>(["all", "estimated", "verified", "zero"]);
+const VALID_VAT_FILTERS = new Set<VatStatusFilter>([
+  "all",
+  "no_invoice",
+  "estimated",
+  "verified",
+  "zero",
+]);
 const VALID_BBVA_TYPES = new Set<string>(BBVA_ENTRY_TYPES);
 const VALID_CATEGORY_FILTERS = new Set<string>(["all", "unclassified", ...BBVA_EXPENSE_CATEGORIES]);
 

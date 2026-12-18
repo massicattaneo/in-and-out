@@ -4,6 +4,7 @@ import type {
   AdminVatProfileBreakdown,
   AdminVatRule,
   BbvaEntryType,
+  BbvaInvoiceMatchStatus,
   BbvaVatProfile,
   BbvaVatSource,
   SupplierInvoiceVatLine,
@@ -203,11 +204,13 @@ export function matchesVatRule(description: string, pattern: string): boolean {
 
 export interface PersistedBbvaTaxFields {
   reconciled?: boolean;
+  invoiceNotRequired?: boolean;
   manualVatProfile?: BbvaVatProfile | null;
   customBaseEur?: number | null;
   customVatEur?: number | null;
   supplierNote?: string | null;
   linkedInvoiceId?: string | null;
+  linkedInvoiceIds?: string[];
 }
 
 export interface LinkedSupplierInvoiceTax {
@@ -216,11 +219,16 @@ export interface LinkedSupplierInvoiceTax {
   baseEur: number;
   vatEur: number;
   irpfEur: number;
+  totalEur?: number;
   vatLines?: SupplierInvoiceVatLine[];
+  linkedBbvaIds?: string[];
 }
 
 export interface ComputedBbvaTax {
   reconciled: boolean;
+  invoiceNotRequired: boolean;
+  invoiceMatchStatus: BbvaInvoiceMatchStatus;
+  linkedInvoicesTotalEur: number;
   vatProfile: BbvaVatProfile;
   vatSource: BbvaVatSource;
   vatBaseEur: number;
@@ -231,25 +239,64 @@ export interface ComputedBbvaTax {
   supplierNote: string | null;
   matchedRuleId: string | null;
   linkedInvoiceId: string | null;
+  linkedInvoiceIds: string[];
   vatLines: SupplierInvoiceVatLine[];
+}
+
+export function normalizeLinkedIdArray(
+  list: readonly string[] | undefined | null,
+  legacySingle: string | null | undefined,
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  if (Array.isArray(list)) {
+    for (const id of list) {
+      if (typeof id === "string" && id.trim() && !seen.has(id.trim())) {
+        seen.add(id.trim());
+        out.push(id.trim());
+      }
+    }
+  }
+  if (typeof legacySingle === "string" && legacySingle.trim() && !seen.has(legacySingle.trim())) {
+    seen.add(legacySingle.trim());
+    out.push(legacySingle.trim());
+  }
+  return out;
+}
+
+function isInvoiceNotRequiredByDefault(args: {
+  amount: number;
+  type: BbvaEntryType;
+  vatProfile: BbvaVatProfile;
+  matchedRuleId: string | null;
+  invoiceNotRequired: boolean;
+}): boolean {
+  if (args.amount >= 0) return true;
+  if (args.invoiceNotRequired) return true;
+  if (LEGALLY_EXEMPT_BBVA_TYPES.has(args.type)) return true;
+  if (args.vatProfile === "non_deductible") return true;
+  if (args.matchedRuleId === "builtin-bank-fees") return true;
+  return false;
 }
 
 /**
  * Resolves the effective VAT profile & amounts for a single BBVA entry following the strict
  * precision hierarchy:
- * 1. Linked real supplier invoice (`invoice`)
+ * 1. Linked real supplier invoice(s) (`invoice`) — supports 1:1, 1:N, and pro-rata N:1
  * 2. Manual override saved on the BBVA entry (`manual`)
  * 3. Legally exempt BBVA types (SS / salaries / taxes -> `exempt_0`)
  * 4. User-defined supplier rules, then built-in Spanish rules (`rule`)
  * 5. Fallback default (`standard_21` for expenses, `exempt_0` for deposits) (`default`)
  */
 export function computeBbvaEntryTax(
-  entry: { amount: number; type: BbvaEntryType; description: string },
+  entry: { id?: string; amount: number; type: BbvaEntryType; description: string },
   persisted: PersistedBbvaTaxFields,
   userRules: readonly AdminVatRule[] = [],
-  linkedInvoice?: LinkedSupplierInvoiceTax | null,
+  linkedInvoiceOrList?: LinkedSupplierInvoiceTax | readonly LinkedSupplierInvoiceTax[] | null,
+  bbvaAmountsById?: ReadonlyMap<string, number>,
 ): ComputedBbvaTax {
   const reconciled = Boolean(persisted.reconciled);
+  const invoiceNotRequired = Boolean(persisted.invoiceNotRequired);
   const customBaseEur =
     typeof persisted.customBaseEur === "number" && Number.isFinite(persisted.customBaseEur)
       ? roundCurrency(persisted.customBaseEur)
@@ -259,12 +306,25 @@ export function computeBbvaEntryTax(
       ? roundCurrency(persisted.customVatEur)
       : null;
   const supplierNote = persisted.supplierNote?.trim() ? persisted.supplierNote.trim() : null;
-  const linkedInvoiceId = linkedInvoice?.id ?? persisted.linkedInvoiceId ?? null;
+
+  const linkedList: LinkedSupplierInvoiceTax[] = Array.isArray(linkedInvoiceOrList)
+    ? [...linkedInvoiceOrList]
+    : linkedInvoiceOrList
+      ? [linkedInvoiceOrList]
+      : [];
+  const linkedInvoiceIds = normalizeLinkedIdArray(
+    linkedList.length > 0 ? linkedList.map((i) => i.id) : persisted.linkedInvoiceIds,
+    linkedList[0]?.id ?? persisted.linkedInvoiceId,
+  );
+  const linkedInvoiceId = linkedInvoiceIds[0] ?? null;
 
   // Positive inflows (deposits) do not contribute to IVA soportado
   if (entry.amount >= 0) {
     return {
       reconciled,
+      invoiceNotRequired: true,
+      invoiceMatchStatus: "not_required",
+      linkedInvoicesTotalEur: 0,
       vatProfile: "exempt_0",
       vatSource: "default",
       vatBaseEur: 0,
@@ -275,29 +335,127 @@ export function computeBbvaEntryTax(
       supplierNote,
       matchedRuleId: null,
       linkedInvoiceId,
+      linkedInvoiceIds,
       vatLines: [],
     };
   }
 
   const grossOutflow = Math.abs(entry.amount);
 
-  // Priority 1: Linked real supplier invoice (Plan 2 bridge)
-  if (linkedInvoice) {
+  // Priority 1: Linked real supplier invoice(s) (1:1, 1:N, or pro-rata N:1)
+  if (linkedList.length > 0) {
+    let totalBase = 0;
+    let totalVat = 0;
+    let totalIrpf = 0;
+    let allocatedInvoicesTotal = 0;
+    const mergedVatLinesByRate = new Map<number, { baseEur: number; vatEur: number }>();
+
+    for (const inv of linkedList) {
+      let share = 1;
+      const peerBbvaIds = inv.linkedBbvaIds ?? [];
+      if (peerBbvaIds.length > 1) {
+        if (bbvaAmountsById && entry.id) {
+          let sumPeers = 0;
+          for (const peerId of peerBbvaIds) {
+            const peerAmt = bbvaAmountsById.get(peerId);
+            if (typeof peerAmt === "number") sumPeers += Math.abs(peerAmt);
+          }
+          if (sumPeers > 0) {
+            share = grossOutflow / sumPeers;
+          } else {
+            share = 1 / peerBbvaIds.length;
+          }
+        } else {
+          share = 1 / peerBbvaIds.length;
+        }
+      }
+
+      const invBase = inv.baseEur * share;
+      const invVat = inv.vatEur * share;
+      const invIrpf = inv.irpfEur * share;
+      const invTotal =
+        typeof inv.totalEur === "number" && Number.isFinite(inv.totalEur)
+          ? inv.totalEur * share
+          : (inv.baseEur + inv.vatEur - inv.irpfEur) * share;
+
+      totalBase += invBase;
+      totalVat += invVat;
+      totalIrpf += invIrpf;
+      allocatedInvoicesTotal += invTotal;
+
+      const lines =
+        inv.vatLines && inv.vatLines.length > 0
+          ? inv.vatLines
+          : inv.baseEur > 0 || inv.vatEur > 0
+            ? [
+                {
+                  rate:
+                    inv.baseEur > 0
+                      ? Math.round((inv.vatEur / inv.baseEur) * 100)
+                      : inv.vatProfile === "exempt_0" || inv.vatProfile === "intra_eu_isp"
+                        ? 0
+                        : 21,
+                  baseEur: inv.baseEur,
+                  vatEur: inv.vatEur,
+                },
+              ]
+            : [];
+      for (const line of lines) {
+        const prev = mergedVatLinesByRate.get(line.rate) ?? { baseEur: 0, vatEur: 0 };
+        mergedVatLinesByRate.set(line.rate, {
+          baseEur: roundCurrency(prev.baseEur + line.baseEur * share),
+          vatEur: roundCurrency(prev.vatEur + line.vatEur * share),
+        });
+      }
+    }
+
+    const roundedAllocatedTotal = roundCurrency(allocatedInvoicesTotal);
+    const mergedVatLines: SupplierInvoiceVatLine[] =
+      linkedList.length === 1 && (linkedList[0]!.vatLines?.length ?? 0) <= 1
+        ? (linkedList[0]!.vatLines ?? [])
+        : Array.from(mergedVatLinesByRate.entries())
+            .map(([rate, vals]) => ({ rate, baseEur: vals.baseEur, vatEur: vals.vatEur }))
+            .sort((a, b) => b.rate - a.rate);
+
+    const diffEur = Math.abs(grossOutflow - roundedAllocatedTotal);
+    const invoiceMatchStatus: BbvaInvoiceMatchStatus = diffEur <= 0.5 ? "matched" : "partial";
+
     return {
       reconciled: true,
-      vatProfile: linkedInvoice.vatProfile,
+      invoiceNotRequired: false,
+      invoiceMatchStatus,
+      linkedInvoicesTotalEur: roundedAllocatedTotal,
+      vatProfile: linkedList[0]!.vatProfile,
       vatSource: "invoice",
-      vatBaseEur: roundCurrency(linkedInvoice.baseEur),
-      vatAmountEur: roundCurrency(linkedInvoice.vatEur),
-      irpfAmountEur: roundCurrency(linkedInvoice.irpfEur),
+      vatBaseEur: roundCurrency(totalBase),
+      vatAmountEur: roundCurrency(totalVat),
+      irpfAmountEur: roundCurrency(totalIrpf),
       customBaseEur,
       customVatEur,
       supplierNote,
       matchedRuleId: null,
-      linkedInvoiceId: linkedInvoice.id,
-      vatLines: linkedInvoice.vatLines ?? [],
+      linkedInvoiceId,
+      linkedInvoiceIds,
+      vatLines: mergedVatLines,
     };
   }
+
+  // Helper to compute match status when no invoice tax payload was resolved
+  const resolveUnlinkedStatus = (
+    vatProfile: BbvaVatProfile,
+    matchedRuleId: string | null,
+  ): BbvaInvoiceMatchStatus => {
+    if (linkedInvoiceIds.length > 0) return "partial";
+    return isInvoiceNotRequiredByDefault({
+      amount: entry.amount,
+      type: entry.type,
+      vatProfile,
+      matchedRuleId,
+      invoiceNotRequired,
+    })
+      ? "not_required"
+      : "unmatched";
+  };
 
   // Priority 2: Explicit manual override (custom amounts or manual profile)
   if (customVatEur !== null) {
@@ -308,6 +466,9 @@ export function computeBbvaEntryTax(
         : roundCurrency(Math.max(0, grossOutflow - customVatEur));
     return {
       reconciled,
+      invoiceNotRequired,
+      invoiceMatchStatus: resolveUnlinkedStatus(profile, null),
+      linkedInvoicesTotalEur: 0,
       vatProfile: profile,
       vatSource: "manual",
       vatBaseEur: base,
@@ -318,6 +479,7 @@ export function computeBbvaEntryTax(
       supplierNote,
       matchedRuleId: null,
       linkedInvoiceId,
+      linkedInvoiceIds,
       vatLines: [],
     };
   }
@@ -326,6 +488,9 @@ export function computeBbvaEntryTax(
     const calc = computeAmountsForVatProfile(grossOutflow, persisted.manualVatProfile);
     return {
       reconciled,
+      invoiceNotRequired,
+      invoiceMatchStatus: resolveUnlinkedStatus(persisted.manualVatProfile, null),
+      linkedInvoicesTotalEur: 0,
       vatProfile: persisted.manualVatProfile,
       vatSource: "manual",
       vatBaseEur: calc.baseEur,
@@ -336,6 +501,7 @@ export function computeBbvaEntryTax(
       supplierNote,
       matchedRuleId: null,
       linkedInvoiceId,
+      linkedInvoiceIds,
       vatLines: [],
     };
   }
@@ -344,6 +510,9 @@ export function computeBbvaEntryTax(
   if (LEGALLY_EXEMPT_BBVA_TYPES.has(entry.type)) {
     return {
       reconciled,
+      invoiceNotRequired: true,
+      invoiceMatchStatus: "not_required",
+      linkedInvoicesTotalEur: 0,
       vatProfile: "exempt_0",
       vatSource: "rule",
       vatBaseEur: roundCurrency(grossOutflow),
@@ -354,6 +523,7 @@ export function computeBbvaEntryTax(
       supplierNote,
       matchedRuleId: null,
       linkedInvoiceId,
+      linkedInvoiceIds,
       vatLines: [],
     };
   }
@@ -365,6 +535,9 @@ export function computeBbvaEntryTax(
       const calc = computeAmountsForVatProfile(grossOutflow, rule.vatProfile);
       return {
         reconciled,
+        invoiceNotRequired,
+        invoiceMatchStatus: resolveUnlinkedStatus(rule.vatProfile, rule.id),
+        linkedInvoicesTotalEur: 0,
         vatProfile: rule.vatProfile,
         vatSource: "rule",
         vatBaseEur: calc.baseEur,
@@ -375,6 +548,7 @@ export function computeBbvaEntryTax(
         supplierNote,
         matchedRuleId: rule.id,
         linkedInvoiceId,
+        linkedInvoiceIds,
         vatLines: [],
       };
     }
@@ -384,6 +558,9 @@ export function computeBbvaEntryTax(
   const calc = computeAmountsForVatProfile(grossOutflow, "standard_21");
   return {
     reconciled,
+    invoiceNotRequired,
+    invoiceMatchStatus: resolveUnlinkedStatus("standard_21", null),
+    linkedInvoicesTotalEur: 0,
     vatProfile: "standard_21",
     vatSource: "default",
     vatBaseEur: calc.baseEur,
@@ -394,6 +571,7 @@ export function computeBbvaEntryTax(
     supplierNote,
     matchedRuleId: null,
     linkedInvoiceId,
+    linkedInvoiceIds,
     vatLines: [],
   };
 }

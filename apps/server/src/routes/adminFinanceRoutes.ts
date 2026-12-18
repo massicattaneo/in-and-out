@@ -365,6 +365,7 @@ export function registerAdminFinanceRoutes(
         model: options.emailInvoices?.geminiModel,
         ollamaBaseUrl: options.emailInvoices?.ollamaBaseUrl,
         ollamaModel: options.emailInvoices?.ollamaModel,
+        ollamaStructuringModel: options.emailInvoices?.ollamaStructuringModel,
       },
     });
 

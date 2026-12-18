@@ -4,8 +4,18 @@ import {
   type SupplierInvoiceExtractionStatus,
   type SupplierInvoiceVatLine,
 } from "@in-and-out/domain";
-import { extractText, getDocumentProxy } from "unpdf";
+import { execFile } from "child_process";
+import { randomBytes } from "crypto";
+import { mkdtemp, readFile, rm, writeFile } from "fs/promises";
+import { tmpdir } from "os";
+import { join } from "path";
+import { PDFDocument } from "pdf-lib";
+import sharp from "sharp";
+import { extractImages, extractText, getDocumentProxy } from "unpdf";
+import { promisify } from "util";
 import { z } from "zod";
+
+const execFileAsync = promisify(execFile);
 
 export const OUR_COMPANY_NIF = "B93140986";
 
@@ -23,6 +33,7 @@ export interface InvoiceAiFallbackConfig {
   model?: string;
   ollamaBaseUrl?: string;
   ollamaModel?: string;
+  ollamaStructuringModel?: string;
 }
 
 export function isInvoiceAiConfigured(config?: InvoiceAiFallbackConfig): boolean {
@@ -744,28 +755,190 @@ function parseAiStructuredJson(rawText: string, providerLabel: string): InvoiceA
   };
 }
 
-async function runOllamaInvoiceExtraction(
-  pdfBuffer: Buffer,
-  config: InvoiceAiFallbackConfig,
-): Promise<InvoiceAiFallbackResult> {
-  const baseUrl = stripTrailingSlashes(config.ollamaBaseUrl || "http://127.0.0.1:11434");
-  const model = config.ollamaModel || "qwen2.5:7b";
+export function isPureOcrModel(model: string): boolean {
+  return /\b(?:glm-ocr|deepseek-ocr|got-ocr|olmocr|dots\.ocr)\b|ocr/i.test(model);
+}
 
-  const { text } = await extractTextFromPdfBuffer(pdfBuffer);
-  const trimmedText = text.trim();
-  if (trimmedText.length < 20) {
-    return {
-      ok: false,
-      error:
-        "Este PDF parece una imagen escaneada sin texto seleccionable. Ollama necesita un PDF con texto (o configura Gemini para OCR de imágenes).",
-    };
+export function isVisionCapableOllamaModel(model: string): boolean {
+  return (
+    isPureOcrModel(model) ||
+    /(?:vision|llava|minicpm-v|qwen2\.5-?vl|qwen3-?vl|gemma3|pixtral|moondream|llama3\.2-vision)/i.test(
+      model,
+    )
+  );
+}
+
+/**
+ * Normalizes OCR output (Markdown tables, HTML tables, bold/italic markers from models like glm-ocr)
+ * into clean line-oriented text suitable for `parseSpanishInvoiceText`.
+ */
+export function normalizeOcrTextForParsing(raw: string): string {
+  let text = raw;
+  // Convert HTML table cells/rows into spaced columns and line breaks
+  text = text
+    .replace(/<\/t[dh]>\s*<t[dh][^>]*>/gi, "   ")
+    .replace(/<\/tr>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, " ");
+  // Remove Markdown table separator rows like | --- | ---: |
+  text = text.replace(/^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*$/gm, "");
+  // Convert Markdown pipe separators into column spaces
+  text = text.replace(/\|/g, "   ");
+  // Strip Markdown bold/italic/heading markers
+  text = text.replace(/\*\*|__|`/g, "").replace(/^\s*#{1,6}\s+/gm, "");
+  // Collapse excessive horizontal whitespace while preserving line breaks
+  text = text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/[ \t]{2,}/g, "  ").trim())
+    .filter((line) => line.length > 0)
+    .join("\n");
+  return text;
+}
+
+async function renderPdfPagesWithSystemTool(
+  pdfBuffer: Buffer,
+  maxPages: number,
+): Promise<Buffer[]> {
+  const workDir = await mkdtemp(join(tmpdir(), `inout-ocr-${randomBytes(4).toString("hex")}-`));
+  try {
+    // Try pdftoppm first (Linux / Homebrew poppler)
+    const inputPath = join(workDir, "input.pdf");
+    await writeFile(inputPath, pdfBuffer);
+
+    try {
+      const outPrefix = join(workDir, "page");
+      await execFileAsync(
+        "pdftoppm",
+        ["-png", "-r", "180", "-f", "1", "-l", String(maxPages), inputPath, outPrefix],
+        { timeout: 30_000 },
+      );
+      const rendered: Buffer[] = [];
+      for (let i = 1; i <= maxPages; i += 1) {
+        const candidates = [
+          join(workDir, `page-${i}.png`),
+          join(workDir, `page-${String(i).padStart(2, "0")}.png`),
+          join(workDir, `page-${String(i).padStart(3, "0")}.png`),
+        ];
+        for (const candidate of candidates) {
+          try {
+            const buf = await readFile(candidate);
+            if (buf.byteLength > 0) {
+              rendered.push(buf);
+              break;
+            }
+          } catch {
+            // Try next padding format
+          }
+        }
+      }
+      if (rendered.length > 0) return rendered;
+    } catch {
+      // pdftoppm not available; fall through to macOS sips
+    }
+
+    if (process.platform === "darwin") {
+      // Split up to maxPages using pdf-lib so macOS `sips` renders every page individually
+      const srcDoc = await PDFDocument.load(pdfBuffer, { ignoreEncryption: true });
+      const totalPages = Math.min(srcDoc.getPageCount(), maxPages);
+      const rendered: Buffer[] = [];
+
+      for (let idx = 0; idx < totalPages; idx += 1) {
+        let singlePdfPath = inputPath;
+        if (srcDoc.getPageCount() > 1) {
+          const singleDoc = await PDFDocument.create();
+          const [copied] = await singleDoc.copyPages(srcDoc, [idx]);
+          if (!copied) continue;
+          singleDoc.addPage(copied);
+          singlePdfPath = join(workDir, `single-${idx + 1}.pdf`);
+          await writeFile(singlePdfPath, await singleDoc.save());
+        }
+        const outPng = join(workDir, `sips-${idx + 1}.png`);
+        await execFileAsync(
+          "sips",
+          ["-s", "format", "png", "--resampleWidth", "1600", singlePdfPath, "--out", outPng],
+          { timeout: 25_000 },
+        );
+        const pngBuf = await readFile(outPng);
+        if (pngBuf.byteLength > 0) {
+          rendered.push(pngBuf);
+        }
+      }
+      if (rendered.length > 0) return rendered;
+    }
+
+    return [];
+  } catch {
+    return [];
+  } finally {
+    await rm(workDir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+async function extractEmbeddedImagesFallback(
+  pdfBuffer: Buffer,
+  maxPages: number,
+): Promise<Buffer[]> {
+  try {
+    const pdf = await getDocumentProxy(new Uint8Array(pdfBuffer));
+    const totalPages = Math.min(typeof pdf.numPages === "number" ? pdf.numPages : 1, maxPages);
+    const images: Buffer[] = [];
+
+    for (let pageNum = 1; pageNum <= totalPages; pageNum += 1) {
+      const pageImgs = await extractImages(pdf, pageNum, { format: "png" });
+      // Pick the largest meaningful image on the page (e.g. a full-page scan)
+      const largest = pageImgs
+        .filter((img) => img.width >= 200 && img.height >= 200)
+        .sort((a, b) => b.width * b.height - a.width * a.height)[0];
+      if (largest) {
+        const optimized = await sharp(Buffer.from(largest.data))
+          .resize({ width: 1600, withoutEnlargement: true })
+          .png()
+          .toBuffer();
+        images.push(optimized);
+      }
+    }
+    return images;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Renders up to `maxPages` pages of a PDF (or optimizes a direct image buffer) into PNG buffers
+ * suitable for local vision/OCR models like `glm-ocr`.
+ */
+export async function renderInvoiceToPngBuffers(
+  buffer: Buffer,
+  mimeType = "application/pdf",
+  maxPages = 3,
+): Promise<Buffer[]> {
+  if (mimeType.toLowerCase().startsWith("image/")) {
+    try {
+      const png = await sharp(buffer)
+        .resize({ width: 1600, withoutEnlargement: true })
+        .png()
+        .toBuffer();
+      return [png];
+    } catch {
+      return [];
+    }
   }
 
-  // Keep header (supplier/NIF/date/number) and footer (VAT breakdown & totals) compact for fast local inference
+  const fromSystemTool = await renderPdfPagesWithSystemTool(buffer, maxPages);
+  if (fromSystemTool.length > 0) return fromSystemTool;
+
+  return extractEmbeddedImagesFallback(buffer, maxPages);
+}
+
+async function callOllamaTextStructuring(
+  rawText: string,
+  baseUrl: string,
+  model: string,
+): Promise<InvoiceAiFallbackResult> {
   const compactText =
-    trimmedText.length <= 4_500
-      ? trimmedText
-      : `${trimmedText.slice(0, 2_200)}\n\n[...]\n\n${trimmedText.slice(-2_300)}`;
+    rawText.length <= 4_500
+      ? rawText
+      : `${rawText.slice(0, 2_200)}\n\n[...]\n\n${rawText.slice(-2_300)}`;
 
   const prompt = [
     "Extract Spanish/EU supplier invoice fields from the invoice text below as a single JSON object (not an array).",
@@ -812,12 +985,12 @@ async function runOllamaInvoiceExtraction(
       message?: { content?: string };
       response?: string;
     };
-    const rawText = (payload.message?.content ?? payload.response ?? "").trim();
-    if (!rawText) {
+    const responseText = (payload.message?.content ?? payload.response ?? "").trim();
+    if (!responseText) {
       return { ok: false, error: "Ollama devolvió una respuesta vacía." };
     }
 
-    return parseAiStructuredJson(rawText, "Ollama");
+    return parseAiStructuredJson(responseText, "Ollama");
   } catch (err) {
     const msg =
       err instanceof Error && err.name === "AbortError"
@@ -829,6 +1002,170 @@ async function runOllamaInvoiceExtraction(
   } finally {
     clearTimeout(timeout);
   }
+}
+
+async function runOllamaVisionOcrExtraction(
+  pdfBuffer: Buffer,
+  mimeType: string,
+  baseUrl: string,
+  model: string,
+  structuringModel?: string,
+): Promise<InvoiceAiFallbackResult> {
+  const pngPages = await renderInvoiceToPngBuffers(pdfBuffer, mimeType, 3);
+  if (pngPages.length === 0) {
+    return {
+      ok: false,
+      error:
+        "No se pudieron renderizar las páginas del PDF a imagen para OCR local (instala poppler/pdftoppm o usa macOS sips).",
+    };
+  }
+
+  const pageTexts: string[] = [];
+  for (const pagePng of pngPages) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 120_000);
+    try {
+      const response = await fetch(`${baseUrl}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model,
+          stream: false,
+          keep_alive: "10m",
+          options: {
+            temperature: 0,
+          },
+          messages: [
+            {
+              role: "user",
+              content: "Text Recognition:",
+              images: [pagePng.toString("base64")],
+            },
+          ],
+        }),
+      });
+
+      if (!response.ok) {
+        const errText = await response.text().catch(() => "");
+        return {
+          ok: false,
+          error: `Ollama OCR (${response.status}): ${errText.slice(0, 180) || response.statusText}`,
+        };
+      }
+
+      const payload = (await response.json()) as {
+        message?: { content?: string };
+        response?: string;
+      };
+      const text = (payload.message?.content ?? payload.response ?? "").trim();
+      if (text) pageTexts.push(text);
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.name === "AbortError"
+          ? "Tiempo de espera agotado al ejecutar OCR en Ollama (120s)."
+          : err instanceof Error
+            ? `No se pudo conectar con Ollama en ${baseUrl}: ${err.message}`
+            : `Error de red al conectar con Ollama en ${baseUrl}.`;
+      return { ok: false, error: msg };
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  const combinedOcr = normalizeOcrTextForParsing(pageTexts.join("\n\n"));
+  if (combinedOcr.length < 10) {
+    return {
+      ok: false,
+      error: `El modelo OCR (${model}) no devolvió texto legible de esta factura.`,
+    };
+  }
+
+  const parsed = parseSpanishInvoiceText(combinedOcr, undefined, pngPages.length);
+  const baseData: Partial<ParsedSupplierInvoiceData> = {
+    invoiceDateMs: parsed.invoiceDateMs,
+    invoiceNumber: parsed.invoiceNumber,
+    supplierName: parsed.supplierName,
+    supplierNif: parsed.supplierNif,
+    baseEur: parsed.baseEur,
+    vatRate: parsed.vatRate,
+    vatEur: parsed.vatEur,
+    irpfEur: parsed.irpfEur,
+    totalEur: parsed.totalEur,
+    vatProfile: parsed.vatProfile,
+    vatLines: parsed.vatLines,
+    usedAiFallback: true,
+  };
+
+  // Optional 2nd stage: if a separate local text-structuring model is configured and fields are incomplete
+  if (structuringModel && parsed.extractionStatus !== "parsed") {
+    const structured = await callOllamaTextStructuring(combinedOcr, baseUrl, structuringModel);
+    if (structured.ok) {
+      return {
+        ok: true,
+        data: {
+          ...baseData,
+          invoiceDateMs: structured.data.invoiceDateMs ?? baseData.invoiceDateMs,
+          invoiceNumber: structured.data.invoiceNumber ?? baseData.invoiceNumber,
+          supplierName: structured.data.supplierName ?? baseData.supplierName,
+          supplierNif: structured.data.supplierNif ?? baseData.supplierNif,
+          baseEur: structured.data.baseEur ?? baseData.baseEur,
+          vatRate: structured.data.vatRate ?? baseData.vatRate,
+          vatEur: structured.data.vatEur ?? baseData.vatEur,
+          irpfEur: structured.data.irpfEur ?? baseData.irpfEur,
+          totalEur: structured.data.totalEur ?? baseData.totalEur,
+          vatLines:
+            structured.data.vatLines && structured.data.vatLines.length > 0
+              ? structured.data.vatLines
+              : baseData.vatLines,
+          usedAiFallback: true,
+        },
+      };
+    }
+  }
+
+  return { ok: true, data: baseData };
+}
+
+async function runOllamaInvoiceExtraction(
+  pdfBuffer: Buffer,
+  mimeType: string,
+  config: InvoiceAiFallbackConfig,
+): Promise<InvoiceAiFallbackResult> {
+  const baseUrl = stripTrailingSlashes(config.ollamaBaseUrl || "http://127.0.0.1:11434");
+  const model = config.ollamaModel || "qwen2.5:7b";
+
+  // Dedicated OCR models (e.g. glm-ocr) always work visually on rendered page images
+  if (isPureOcrModel(model)) {
+    return runOllamaVisionOcrExtraction(
+      pdfBuffer,
+      mimeType,
+      baseUrl,
+      model,
+      config.ollamaStructuringModel,
+    );
+  }
+
+  const { text } = await extractTextFromPdfBuffer(pdfBuffer);
+  const trimmedText = text.trim();
+  if (trimmedText.length < 20) {
+    if (isVisionCapableOllamaModel(model)) {
+      return runOllamaVisionOcrExtraction(
+        pdfBuffer,
+        mimeType,
+        baseUrl,
+        model,
+        config.ollamaStructuringModel,
+      );
+    }
+    return {
+      ok: false,
+      error:
+        "Este PDF parece una imagen escaneada sin texto seleccionable. Configura un modelo OCR/visión en Ollama (ej. OLLAMA_MODEL=glm-ocr) o Gemini.",
+    };
+  }
+
+  return callOllamaTextStructuring(trimmedText, baseUrl, model);
 }
 
 /**
@@ -845,7 +1182,7 @@ export async function runInvoiceAiFallbackDetailed(
   const provider =
     config.provider ?? (config.ollamaBaseUrl && !config.apiKey ? "ollama" : "gemini");
   if (provider === "ollama") {
-    return runOllamaInvoiceExtraction(pdfBuffer, config);
+    return runOllamaInvoiceExtraction(pdfBuffer, mimeType, config);
   }
 
   if (!config.apiKey) {

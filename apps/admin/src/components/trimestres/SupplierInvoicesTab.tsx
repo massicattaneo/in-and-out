@@ -191,7 +191,7 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
     return items.filter((inv) => {
       if (mb !== "all" && inv.mailbox !== mb) return false;
       if (tab === "all") return inv.status !== "discarded";
-      if (tab === "unlinked") return inv.status !== "discarded" && !inv.linkedBbvaId;
+      if (tab === "unlinked") return inv.status !== "discarded" && inv.linkedBbvaIds.length === 0;
       return inv.status === tab;
     });
   });
@@ -856,9 +856,11 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
                               <span class="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-medium text-stone-600">
                                 {MAILBOX_LABELS[inv.mailbox]}
                               </span>
-                              <Show when={inv.linkedBbvaId}>
+                              <Show when={inv.linkedBbvaIds.length > 0}>
                                 <span class="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
-                                  BBVA ✓
+                                  {inv.linkedBbvaIds.length > 1
+                                    ? `${inv.linkedBbvaIds.length} BBVA ✓`
+                                    : "BBVA ✓"}
                                 </span>
                               </Show>
                               <Show when={inv.vatLines.length > 1}>
@@ -1181,24 +1183,27 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
                     <span class="text-[11px] font-bold text-stone-800">
                       Vinculación con gasto BBVA
                     </span>
-                    <Show when={inv().linkedBbvaId}>
+                    <Show when={inv().linkedBbvaIds.length > 0}>
                       <button
                         type="button"
                         disabled={Boolean(savingId())}
                         onClick={() => void handleLinkBbva(inv().id, null)}
                         class="cursor-pointer text-[11px] font-semibold text-rose-600 hover:underline"
                       >
-                        Desvincular
+                        Desvincular todo
                       </button>
                     </Show>
                   </div>
 
                   <Show
-                    when={!inv().linkedBbvaId}
+                    when={inv().linkedBbvaIds.length === 0}
                     fallback={
                       <p class="mt-1 text-[11px] font-medium text-emerald-700">
-                        ✓ Vinculada al movimiento BBVA. El cálculo IVA del trimestre usa esta
-                        factura.
+                        ✓ Vinculada a{" "}
+                        {inv().linkedBbvaIds.length === 1
+                          ? "1 movimiento BBVA"
+                          : `${inv().linkedBbvaIds.length} movimientos BBVA`}
+                        . Puedes gestionar cruces 1:N o N:1 en la pestaña Conciliación.
                       </p>
                     }
                   >
@@ -1266,8 +1271,8 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
                         disabled={Boolean(extractingAiId()) || syncStatus()?.aiAvailable === false}
                         title={
                           syncStatus()?.aiAvailable === false
-                            ? "Configura GEMINI_API_KEY en el servidor para activar la lectura con IA"
-                            : "Extraer proveedor, fechas, importes y desglose IVA con Gemini IA"
+                            ? "Configura Ollama (ej. glm-ocr) o GEMINI_API_KEY en el servidor para activar la lectura OCR/IA"
+                            : "Extraer proveedor, fechas, importes y desglose IVA con OCR/IA"
                         }
                         onClick={() => void handleExtractWithAi(inv().id)}
                         class="cursor-pointer rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-50"

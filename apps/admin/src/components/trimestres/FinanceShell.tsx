@@ -15,6 +15,7 @@ export interface FinanceNavLink {
 
 export const FINANCE_SUB_NAV_LINKS: readonly FinanceNavLink[] = [
   { href: "/finanzas/bbva", label: "Gastos BBVA" },
+  { href: "/finanzas/conciliacion", label: "Conciliación" },
   { href: "/finanzas/iva", label: "Facturas e IVA" },
   { href: "/finanzas/recibidas", label: "Facturas recibidas" },
   { href: "/finanzas/gastos", label: "Dónde va el dinero" },

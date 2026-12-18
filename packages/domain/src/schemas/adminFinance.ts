@@ -99,6 +99,15 @@ export const supplierInvoiceVatLineSchema = z.object({
 });
 export type SupplierInvoiceVatLine = z.infer<typeof supplierInvoiceVatLineSchema>;
 
+export const BBVA_INVOICE_MATCH_STATUSES = [
+  "matched",
+  "partial",
+  "unmatched",
+  "not_required",
+] as const;
+export const bbvaInvoiceMatchStatusSchema = z.enum(BBVA_INVOICE_MATCH_STATUSES);
+export type BbvaInvoiceMatchStatus = z.infer<typeof bbvaInvoiceMatchStatusSchema>;
+
 export const adminBbvaEntrySchema = z.object({
   id: z.string().min(1),
   date: z.number(),
@@ -117,6 +126,10 @@ export const adminBbvaEntrySchema = z.object({
   supplierNote: z.string().nullable().default(null),
   matchedRuleId: z.string().nullable().default(null),
   linkedInvoiceId: z.string().nullable().default(null),
+  linkedInvoiceIds: z.array(z.string()).default([]),
+  invoiceNotRequired: z.boolean().default(false),
+  invoiceMatchStatus: bbvaInvoiceMatchStatusSchema.default("unmatched"),
+  linkedInvoicesTotalEur: z.number().default(0),
   vatLines: z.array(supplierInvoiceVatLineSchema).default([]),
   expenseCategory: bbvaExpenseCategorySchema.default("otros"),
   expenseCategorySource: bbvaExpenseCategorySourceSchema.default("default"),
@@ -128,6 +141,7 @@ export const adminUpdateBbvaEntryTaxInputSchema = z.object({
   id: z.string().min(1),
   type: bbvaEntryTypeSchema.optional(),
   reconciled: z.boolean().optional(),
+  invoiceNotRequired: z.boolean().optional(),
   vatProfile: bbvaVatProfileSchema.optional(),
   customBaseEur: z.number().nonnegative().nullable().optional(),
   customVatEur: z.number().nonnegative().nullable().optional(),
@@ -426,6 +440,7 @@ export const supplierInvoiceSchema = z.object({
   vatProfile: bbvaVatProfileSchema.default("standard_21"),
   vatLines: z.array(supplierInvoiceVatLineSchema).default([]),
   linkedBbvaId: z.string().nullable().default(null),
+  linkedBbvaIds: z.array(z.string()).default([]),
   suggestedBbvaMatches: z.array(supplierInvoiceSuggestedBbvaSchema).default([]),
   quarterKey: quarterKeySchema.nullable().default(null),
   notes: z.string().nullable().default(null),
@@ -530,6 +545,7 @@ export const adminUpdateSupplierInvoiceInputSchema = z.object({
   vatProfile: bbvaVatProfileSchema.optional(),
   vatLines: z.array(supplierInvoiceVatLineSchema).optional(),
   linkedBbvaId: z.string().min(1).nullable().optional(),
+  linkedBbvaIds: z.array(z.string().min(1)).optional(),
   notes: z.string().trim().max(500).nullable().optional(),
 });
 export type AdminUpdateSupplierInvoiceInput = z.infer<typeof adminUpdateSupplierInvoiceInputSchema>;
@@ -553,3 +569,66 @@ export const adminGestoriaExportInputSchema = z
     message: "fromMs must be less than or equal to toMs",
   });
 export type AdminGestoriaExportInput = z.infer<typeof adminGestoriaExportInputSchema>;
+
+// ---------------------------------------------------------------------------
+// M:N BBVA <-> Supplier Invoice Reconciliation
+// ---------------------------------------------------------------------------
+
+export const RECONCILIATION_SUGGESTION_KINDS = ["1_to_1", "1_to_n", "n_to_1"] as const;
+export const reconciliationSuggestionKindSchema = z.enum(RECONCILIATION_SUGGESTION_KINDS);
+export type ReconciliationSuggestionKind = z.infer<typeof reconciliationSuggestionKindSchema>;
+
+export const reconciliationSuggestionSchema = z.object({
+  kind: reconciliationSuggestionKindSchema,
+  bbvaIds: z.array(z.string().min(1)).min(1),
+  invoiceIds: z.array(z.string().min(1)).min(1),
+  bbvaTotalEur: z.number(),
+  invoicesTotalEur: z.number(),
+  diffEur: z.number(),
+  score: z.number(),
+  reason: z.string(),
+});
+export type ReconciliationSuggestion = z.infer<typeof reconciliationSuggestionSchema>;
+
+export const adminReconciliationSummarySchema = z.object({
+  totalOperationalExpenses: z.number().int().nonnegative(),
+  matchedCount: z.number().int().nonnegative(),
+  partialCount: z.number().int().nonnegative(),
+  unmatchedCount: z.number().int().nonnegative(),
+  notRequiredCount: z.number().int().nonnegative(),
+  unmatchedTotalEur: z.number(),
+  partialMissingTotalEur: z.number(),
+  coveragePct: z.number(),
+  unlinkedInvoicesCount: z.number().int().nonnegative(),
+  unlinkedInvoicesTotalEur: z.number(),
+});
+export type AdminReconciliationSummary = z.infer<typeof adminReconciliationSummarySchema>;
+
+export const adminReconciliationOverviewResponseSchema = z.object({
+  bbvaEntries: z.array(adminBbvaEntrySchema),
+  invoices: z.array(supplierInvoiceSchema),
+  suggestions: z.array(reconciliationSuggestionSchema),
+  summary: adminReconciliationSummarySchema,
+});
+export type AdminReconciliationOverviewResponse = z.infer<
+  typeof adminReconciliationOverviewResponseSchema
+>;
+
+export const adminReconcileGroupInputSchema = z.object({
+  bbvaIds: z.array(z.string().min(1)).min(1),
+  invoiceIds: z.array(z.string().min(1)).min(1),
+});
+export type AdminReconcileGroupInput = z.infer<typeof adminReconcileGroupInputSchema>;
+
+export const adminUnlinkReconciliationPairInputSchema = z.object({
+  bbvaId: z.string().min(1),
+  invoiceId: z.string().min(1),
+});
+export type AdminUnlinkReconciliationPairInput = z.infer<
+  typeof adminUnlinkReconciliationPairInputSchema
+>;
+
+export const adminReconcileMutationResponseSchema = z.object({
+  linkedPairs: z.number().int().nonnegative(),
+});
+export type AdminReconcileMutationResponse = z.infer<typeof adminReconcileMutationResponseSchema>;

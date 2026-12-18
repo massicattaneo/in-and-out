@@ -57,6 +57,7 @@ import {
   computeBbvaEntryTax,
   type LinkedSupplierInvoiceTax,
   computeQuarterVatSummary,
+  normalizeLinkedIdArray,
   roundCurrency,
   type PersistedBbvaTaxFields,
 } from "./vatCalculator.js";
@@ -161,8 +162,15 @@ async function fetchUserVatRules(db: Db): Promise<AdminVatRule[]> {
 }
 
 function extractPersistedTaxFields(doc: Record<string, unknown>): PersistedBbvaTaxFields {
+  const linkedInvoiceIds = normalizeLinkedIdArray(
+    Array.isArray(doc.linkedInvoiceIds)
+      ? doc.linkedInvoiceIds.filter((v): v is string => typeof v === "string")
+      : undefined,
+    typeof doc.linkedInvoiceId === "string" ? doc.linkedInvoiceId : null,
+  );
   return {
     reconciled: doc.reconciled === true,
+    invoiceNotRequired: doc.invoiceNotRequired === true,
     manualVatProfile: normalizeOptionalVatProfile(doc.manualVatProfile),
     customBaseEur:
       typeof doc.customBaseEur === "number" && Number.isFinite(doc.customBaseEur)
@@ -173,14 +181,41 @@ function extractPersistedTaxFields(doc: Record<string, unknown>): PersistedBbvaT
         ? doc.customVatEur
         : null,
     supplierNote: typeof doc.supplierNote === "string" ? doc.supplierNote : null,
-    linkedInvoiceId: typeof doc.linkedInvoiceId === "string" ? doc.linkedInvoiceId : null,
+    linkedInvoiceId: linkedInvoiceIds[0] ?? null,
+    linkedInvoiceIds,
   };
+}
+
+function collectLinkedInvoiceIdsFromDocs(docs: readonly Record<string, unknown>[]): string[] {
+  const seen = new Set<string>();
+  for (const doc of docs) {
+    const ids = normalizeLinkedIdArray(
+      Array.isArray(doc.linkedInvoiceIds)
+        ? doc.linkedInvoiceIds.filter((v): v is string => typeof v === "string")
+        : undefined,
+      typeof doc.linkedInvoiceId === "string" ? doc.linkedInvoiceId : null,
+    );
+    for (const id of ids) seen.add(id);
+  }
+  return Array.from(seen);
+}
+
+function buildBbvaAmountsMap(docs: readonly Record<string, unknown>[]): Map<string, number> {
+  const map = new Map<string, number>();
+  for (const doc of docs) {
+    const id = asIdString(doc._id);
+    if (id && typeof doc.amount === "number" && Number.isFinite(doc.amount)) {
+      map.set(id, doc.amount);
+    }
+  }
+  return map;
 }
 
 function normalizeBbvaDoc(
   doc: Record<string, unknown>,
   userRules: readonly AdminVatRule[] = [],
   linkedInvoicesById?: ReadonlyMap<string, LinkedSupplierInvoiceTax>,
+  bbvaAmountsById?: ReadonlyMap<string, number>,
 ): AdminBbvaEntry | null {
   const id = asIdString(doc._id);
   const date = typeof doc.date === "number" && Number.isFinite(doc.date) ? doc.date : Number.NaN;
@@ -191,15 +226,19 @@ function normalizeBbvaDoc(
   const description = typeof doc.description === "string" ? doc.description : "";
   const type = normalizeBbvaType(doc.type, amount);
   const persisted = extractPersistedTaxFields(doc);
-  const linkedInvoice =
-    persisted.linkedInvoiceId && linkedInvoicesById
-      ? (linkedInvoicesById.get(persisted.linkedInvoiceId) ?? null)
-      : null;
+  const linkedInvoices: LinkedSupplierInvoiceTax[] = [];
+  if (linkedInvoicesById && persisted.linkedInvoiceIds) {
+    for (const invId of persisted.linkedInvoiceIds) {
+      const found = linkedInvoicesById.get(invId);
+      if (found) linkedInvoices.push(found);
+    }
+  }
   const tax = computeBbvaEntryTax(
-    { amount, type, description },
+    { id, amount, type, description },
     persisted,
     userRules,
-    linkedInvoice,
+    linkedInvoices,
+    bbvaAmountsById,
   );
   const expenseMeta = computeBbvaExpenseMeta(
     { amount, type, description },
@@ -249,17 +288,16 @@ export function listAdminBbvaEntries(
           .toArray(),
         fetchUserVatRules(db),
       ]);
-      const linkedIds = docs
-        .map((d) => (typeof d.linkedInvoiceId === "string" ? d.linkedInvoiceId : ""))
-        .filter(Boolean);
+      const linkedIds = collectLinkedInvoiceIdsFromDocs(docs);
       const linkedInvoicesById = await loadLinkedSupplierInvoicesMap(db, linkedIds);
-      return { docs, userRules, linkedInvoicesById };
+      const bbvaAmountsById = buildBbvaAmountsMap(docs);
+      return { docs, userRules, linkedInvoicesById, bbvaAmountsById };
     })(),
     "Failed to list BBVA entries",
-  ).map(({ docs, userRules, linkedInvoicesById }) => {
+  ).map(({ docs, userRules, linkedInvoicesById, bbvaAmountsById }) => {
     const items: AdminBbvaEntry[] = [];
     for (const doc of docs) {
-      const parsed = normalizeBbvaDoc(doc, userRules, linkedInvoicesById);
+      const parsed = normalizeBbvaDoc(doc, userRules, linkedInvoicesById, bbvaAmountsById);
       if (parsed) items.push(parsed);
     }
     return adminBbvaListResponseSchema.parse({ items });
@@ -888,9 +926,7 @@ export function getAdminQuarterPreview(
             .findOne({ quarterKey: input.quarterKey })
         : Promise.resolve(null),
     ]).then(async ([centerDocs, bbvaDocs, cashDocs, clientDocs, userRules, taxSettingsDoc]) => {
-      const linkedIds = bbvaDocs
-        .map((d) => (typeof d.linkedInvoiceId === "string" ? d.linkedInvoiceId : ""))
-        .filter(Boolean);
+      const linkedIds = collectLinkedInvoiceIdsFromDocs(bbvaDocs);
       const linkedInvoicesById = await loadLinkedSupplierInvoicesMap(db, linkedIds);
       return [
         centerDocs,
@@ -919,9 +955,10 @@ export function getAdminQuarterPreview(
         if (c) centers.push(c);
       }
 
+      const bbvaAmountsById = buildBbvaAmountsMap(bbvaDocs);
       const bbva: AdminBbvaEntry[] = [];
       for (const doc of bbvaDocs) {
-        const b = normalizeBbvaDoc(doc, userRules, linkedInvoicesById);
+        const b = normalizeBbvaDoc(doc, userRules, linkedInvoicesById, bbvaAmountsById);
         if (b) bbva.push(b);
       }
 
@@ -974,6 +1011,9 @@ export function updateAdminBbvaEntryTax(
 
   if (input.reconciled !== undefined) {
     $set.reconciled = input.reconciled;
+  }
+  if (input.invoiceNotRequired !== undefined) {
+    $set.invoiceNotRequired = input.invoiceNotRequired;
   }
   if (input.supplierNote !== undefined) {
     if (input.supplierNote === null || input.supplierNote.trim() === "") {
@@ -1033,16 +1073,19 @@ export function updateAdminBbvaEntryTax(
         db.collection<Record<string, unknown>>("bbva").findOne(filter),
         fetchUserVatRules(db),
       ]);
-      return { updatedDoc, userRules };
+      const linkedIds = updatedDoc ? collectLinkedInvoiceIdsFromDocs([updatedDoc]) : [];
+      const linkedInvoicesById =
+        linkedIds.length > 0 ? await loadLinkedSupplierInvoicesMap(db, linkedIds) : undefined;
+      return { updatedDoc, userRules, linkedInvoicesById };
     })(),
     "Failed to update BBVA entry tax classification",
-  ).andThen(({ updatedDoc, userRules }) => {
+  ).andThen(({ updatedDoc, userRules, linkedInvoicesById }) => {
     if (!updatedDoc) {
       return errAsync<AdminBbvaEntry, ApiError>(
         apiError({ code: "NOT_FOUND", service: "adminFinance", message: "BBVA entry not found" }),
       );
     }
-    const normalized = normalizeBbvaDoc(updatedDoc, userRules);
+    const normalized = normalizeBbvaDoc(updatedDoc, userRules, linkedInvoicesById);
     if (!normalized) {
       return errAsync<AdminBbvaEntry, ApiError>(
         apiError({

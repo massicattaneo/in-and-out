@@ -36,7 +36,7 @@ import {
   runInvoiceAiFallbackDetailed,
   type InvoiceAiFallbackConfig,
 } from "./supplierInvoiceParser.js";
-import type { LinkedSupplierInvoiceTax } from "./vatCalculator.js";
+import { normalizeLinkedIdArray, type LinkedSupplierInvoiceTax } from "./vatCalculator.js";
 
 export const SUPPLIER_INVOICES_COLLECTION = "supplier_invoices";
 export const EMAIL_SYNC_RUNS_COLLECTION = "email_sync_runs";
@@ -79,6 +79,7 @@ export interface BbvaCandidateDoc {
   description: string;
   amount: number;
   linkedInvoiceId: string | null;
+  linkedInvoiceIds?: string[];
 }
 
 function fromMongoPromise<T>(promise: Promise<T>, message: string): ResultAsync<T, ApiError> {
@@ -322,7 +323,8 @@ export function computeSuggestedBbvaMatches(
 
   for (const bbva of bbvaDocs) {
     if (bbva.amount >= 0) continue;
-    if (bbva.linkedInvoiceId) continue;
+    const bbvaLinkedIds = normalizeLinkedIdArray(bbva.linkedInvoiceIds, bbva.linkedInvoiceId);
+    if (bbvaLinkedIds.length > 0) continue;
 
     const absAmount = Math.abs(bbva.amount);
     const diffDays = Math.abs(bbva.date - refDateMs) / DAY_MS;
@@ -519,6 +521,12 @@ function normalizeSupplierInvoiceDoc(
 ): SupplierInvoice | null {
   const id = asIdString(doc._id);
   if (!id) return null;
+  const linkedBbvaIds = normalizeLinkedIdArray(
+    Array.isArray(doc.linkedBbvaIds)
+      ? doc.linkedBbvaIds.filter((v): v is string => typeof v === "string")
+      : undefined,
+    typeof doc.linkedBbvaId === "string" ? doc.linkedBbvaId : null,
+  );
   const parsed = supplierInvoiceSchema.safeParse({
     id,
     mailbox: doc.mailbox ?? "manual",
@@ -546,7 +554,8 @@ function normalizeSupplierInvoiceDoc(
     totalEur: typeof doc.totalEur === "number" ? doc.totalEur : null,
     vatProfile: doc.vatProfile ?? "standard_21",
     vatLines: Array.isArray(doc.vatLines) ? doc.vatLines : [],
-    linkedBbvaId: typeof doc.linkedBbvaId === "string" ? doc.linkedBbvaId : null,
+    linkedBbvaId: linkedBbvaIds[0] ?? null,
+    linkedBbvaIds,
     suggestedBbvaMatches,
     quarterKey: typeof doc.quarterKey === "string" ? doc.quarterKey : null,
     notes: typeof doc.notes === "string" ? doc.notes : null,
@@ -568,6 +577,7 @@ function buildAiFallbackConfig(
     model: config?.geminiModel,
     ollamaBaseUrl: config?.ollamaBaseUrl,
     ollamaModel: config?.ollamaModel,
+    ollamaStructuringModel: config?.ollamaStructuringModel,
   };
 }
 
@@ -899,27 +909,48 @@ export function listSupplierInvoices(
           },
           amount: { $lt: 0 },
         })
-        .project({ _id: 1, date: 1, description: 1, amount: 1, linkedInvoiceId: 1 })
+        .project({
+          _id: 1,
+          date: 1,
+          description: 1,
+          amount: 1,
+          linkedInvoiceId: 1,
+          linkedInvoiceIds: 1,
+        })
         .toArray(),
     ]),
     "Failed to list supplier invoices",
   ).map(([docs, rawBbva]) => {
     const bbvaCandidates: BbvaCandidateDoc[] = rawBbva
-      .map((d) => ({
-        id: asIdString(d._id),
-        date: typeof d.date === "number" ? d.date : 0,
-        description: typeof d.description === "string" ? d.description : "",
-        amount: typeof d.amount === "number" ? d.amount : 0,
-        linkedInvoiceId: typeof d.linkedInvoiceId === "string" ? d.linkedInvoiceId : null,
-      }))
+      .map((d) => {
+        const linkedInvoiceIds = normalizeLinkedIdArray(
+          Array.isArray(d.linkedInvoiceIds)
+            ? d.linkedInvoiceIds.filter((v): v is string => typeof v === "string")
+            : undefined,
+          typeof d.linkedInvoiceId === "string" ? d.linkedInvoiceId : null,
+        );
+        return {
+          id: asIdString(d._id),
+          date: typeof d.date === "number" ? d.date : 0,
+          description: typeof d.description === "string" ? d.description : "",
+          amount: typeof d.amount === "number" ? d.amount : 0,
+          linkedInvoiceId: linkedInvoiceIds[0] ?? null,
+          linkedInvoiceIds,
+        };
+      })
       .filter((b) => Boolean(b.id) && b.amount < 0);
 
     const allItems: SupplierInvoice[] = [];
     for (const doc of docs) {
-      const linkedBbvaId = typeof doc.linkedBbvaId === "string" ? doc.linkedBbvaId : null;
+      const linkedBbvaIds = normalizeLinkedIdArray(
+        Array.isArray(doc.linkedBbvaIds)
+          ? doc.linkedBbvaIds.filter((v): v is string => typeof v === "string")
+          : undefined,
+        typeof doc.linkedBbvaId === "string" ? doc.linkedBbvaId : null,
+      );
       const status = (doc.status ?? "pending_review") as SupplierInvoiceStatus;
       const suggestions =
-        !linkedBbvaId && status !== "discarded"
+        linkedBbvaIds.length === 0 && status !== "discarded"
           ? computeSuggestedBbvaMatches(
               {
                 totalEur: typeof doc.totalEur === "number" ? doc.totalEur : null,
@@ -939,7 +970,8 @@ export function listSupplierInvoices(
       all: allItems.filter((i) => i.status !== "discarded").length,
       pendingReview: allItems.filter((i) => i.status === "pending_review").length,
       confirmed: allItems.filter((i) => i.status === "confirmed").length,
-      unlinked: allItems.filter((i) => i.status !== "discarded" && !i.linkedBbvaId).length,
+      unlinked: allItems.filter((i) => i.status !== "discarded" && i.linkedBbvaIds.length === 0)
+        .length,
       missingAttachment: allItems.filter((i) => i.status === "missing_attachment").length,
       discarded: allItems.filter((i) => i.status === "discarded").length,
     };
@@ -947,7 +979,10 @@ export function listSupplierInvoices(
     const filtered = allItems.filter((item) => {
       if (input.mailbox && item.mailbox !== input.mailbox) return false;
       if (input.status && item.status !== input.status) return false;
-      if (input.unlinkedOnly && (item.linkedBbvaId !== null || item.status === "discarded")) {
+      if (
+        input.unlinkedOnly &&
+        (item.linkedBbvaIds.length > 0 || item.status === "discarded")
+      ) {
         return false;
       }
       return true;
@@ -1038,33 +1073,77 @@ export function updateSupplierInvoice(
         setFields.extractionStatus = "parsed";
       }
 
-      // Bidirectional BBVA linking
-      if (input.linkedBbvaId !== undefined) {
-        const previousBbvaId =
-          typeof existing.linkedBbvaId === "string" ? existing.linkedBbvaId : null;
-        if (previousBbvaId && previousBbvaId !== input.linkedBbvaId) {
+      // Bidirectional M:N BBVA linking (supports both `linkedBbvaIds` array and legacy `linkedBbvaId`)
+      if (input.linkedBbvaIds !== undefined || input.linkedBbvaId !== undefined) {
+        const previousBbvaIds = normalizeLinkedIdArray(
+          Array.isArray(existing.linkedBbvaIds)
+            ? existing.linkedBbvaIds.filter((v): v is string => typeof v === "string")
+            : undefined,
+          typeof existing.linkedBbvaId === "string" ? existing.linkedBbvaId : null,
+        );
+        const nextBbvaIds =
+          input.linkedBbvaIds !== undefined
+            ? normalizeLinkedIdArray(input.linkedBbvaIds, null)
+            : input.linkedBbvaId
+              ? [input.linkedBbvaId]
+              : [];
+
+        const removedBbvaIds = previousBbvaIds.filter((id) => !nextBbvaIds.includes(id));
+        const addedBbvaIds = nextBbvaIds.filter((id) => !previousBbvaIds.includes(id));
+
+        for (const bbvaId of removedBbvaIds) {
+          const bbvaDoc = await bbvaCol.findOne({ _id: toObjectIdIfValid(bbvaId) as ObjectId });
+          if (!bbvaDoc) continue;
+          const remaining = normalizeLinkedIdArray(
+            Array.isArray(bbvaDoc.linkedInvoiceIds)
+              ? bbvaDoc.linkedInvoiceIds.filter((v): v is string => typeof v === "string")
+              : undefined,
+            typeof bbvaDoc.linkedInvoiceId === "string" ? bbvaDoc.linkedInvoiceId : null,
+          ).filter((invId) => invId !== input.id);
           await bbvaCol.updateOne(
-            { _id: toObjectIdIfValid(previousBbvaId) as ObjectId },
-            { $set: { linkedInvoiceId: null } },
+            { _id: bbvaDoc._id },
+            {
+              $set: {
+                linkedInvoiceIds: remaining,
+                linkedInvoiceId: remaining[0] ?? null,
+              },
+            },
           );
         }
 
-        if (input.linkedBbvaId) {
-          // Detach any other invoice currently pointing to this BBVA entry
-          await invoicesCol.updateMany(
-            { _id: { $ne: invoiceOid }, linkedBbvaId: input.linkedBbvaId },
-            { $set: { linkedBbvaId: null, updatedAt: Date.now() } },
+        for (const bbvaId of addedBbvaIds) {
+          const bbvaDoc = await bbvaCol.findOne({ _id: toObjectIdIfValid(bbvaId) as ObjectId });
+          if (!bbvaDoc) continue;
+          const merged = normalizeLinkedIdArray(
+            [
+              ...(Array.isArray(bbvaDoc.linkedInvoiceIds)
+                ? bbvaDoc.linkedInvoiceIds.filter((v): v is string => typeof v === "string")
+                : []),
+              input.id,
+            ],
+            typeof bbvaDoc.linkedInvoiceId === "string" ? bbvaDoc.linkedInvoiceId : null,
           );
           await bbvaCol.updateOne(
-            { _id: toObjectIdIfValid(input.linkedBbvaId) as ObjectId },
-            { $set: { linkedInvoiceId: input.id, reconciled: true } },
+            { _id: bbvaDoc._id },
+            {
+              $set: {
+                linkedInvoiceIds: merged,
+                linkedInvoiceId: merged[0] ?? null,
+                reconciled: true,
+                invoiceNotRequired: false,
+              },
+            },
           );
-          setFields.linkedBbvaId = input.linkedBbvaId;
-          if (input.status === undefined && existing.status === "pending_review") {
-            setFields.status = "confirmed";
-          }
-        } else {
-          setFields.linkedBbvaId = null;
+        }
+
+        setFields.linkedBbvaIds = nextBbvaIds;
+        setFields.linkedBbvaId = nextBbvaIds[0] ?? null;
+        if (
+          nextBbvaIds.length > 0 &&
+          input.status === undefined &&
+          existing.status === "pending_review"
+        ) {
+          setFields.status = "confirmed";
         }
       }
 
@@ -1389,13 +1468,31 @@ export async function loadLinkedSupplierInvoicesMap(
     .collection<Record<string, unknown>>(SUPPLIER_INVOICES_COLLECTION)
     .find(
       { _id: { $in: validObjectIds }, status: { $ne: "discarded" } },
-      { projection: { _id: 1, vatProfile: 1, baseEur: 1, vatEur: 1, irpfEur: 1, vatLines: 1 } },
+      {
+        projection: {
+          _id: 1,
+          vatProfile: 1,
+          baseEur: 1,
+          vatEur: 1,
+          irpfEur: 1,
+          totalEur: 1,
+          vatLines: 1,
+          linkedBbvaId: 1,
+          linkedBbvaIds: 1,
+        },
+      },
     )
     .toArray();
 
   for (const doc of docs) {
     const id = asIdString(doc._id);
     if (!id) continue;
+    const linkedBbvaIds = normalizeLinkedIdArray(
+      Array.isArray(doc.linkedBbvaIds)
+        ? doc.linkedBbvaIds.filter((v): v is string => typeof v === "string")
+        : undefined,
+      typeof doc.linkedBbvaId === "string" ? doc.linkedBbvaId : null,
+    );
     if (typeof doc.baseEur === "number" && typeof doc.vatEur === "number") {
       map.set(id, {
         id,
@@ -1405,7 +1502,9 @@ export async function loadLinkedSupplierInvoicesMap(
         baseEur: doc.baseEur,
         vatEur: doc.vatEur,
         irpfEur: typeof doc.irpfEur === "number" ? doc.irpfEur : 0,
+        totalEur: typeof doc.totalEur === "number" ? doc.totalEur : undefined,
         vatLines: Array.isArray(doc.vatLines) ? (doc.vatLines as SupplierInvoiceVatLine[]) : [],
+        linkedBbvaIds,
       });
     }
   }

@@ -11,8 +11,10 @@ import {
   adminHourBookInputSchema,
   adminListSupplierInvoicesInputSchema,
   adminQuarterPreviewInputSchema,
+  adminReconcileGroupInputSchema,
   adminStatisticsOverviewInputSchema,
   adminSyncEmailInvoicesInputSchema,
+  adminUnlinkReconciliationPairInputSchema,
   adminUpdateBbvaEntryTaxInputSchema,
   adminUpdateGalleryPhotoInputSchema,
   adminUpdateQuarterTaxSettingsInputSchema,
@@ -99,6 +101,11 @@ import {
   syncEmailInvoices,
   updateSupplierInvoice,
 } from "../repositories/emailInvoiceSync.js";
+import {
+  getAdminReconciliationOverview,
+  reconcileBbvaInvoiceGroup,
+  unlinkBbvaInvoicePair,
+} from "../repositories/bbvaReconciliation.js";
 import { createDesktopSessionTokenService } from "../auth/desktopSessionToken.js";
 import {
   isHttpsRequest,
@@ -1355,6 +1362,45 @@ export const adminRouter = router({
             })
             .run()
             .map(({ extractedSupplierInvoice }) => extractedSupplierInvoice),
+        );
+      }),
+    reconciliationOverview: desktopAdminProcedure
+      .input(adminFinancePeriodInputSchema)
+      .query(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "reconciliationOverview",
+              execute: ({ mongodb }) => getAdminReconciliationOverview(mongodb, input),
+            })
+            .run()
+            .map(({ reconciliationOverview }) => reconciliationOverview),
+        );
+      }),
+    reconcileGroup: desktopAdminProcedure
+      .input(adminReconcileGroupInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "reconciledGroup",
+              execute: ({ mongodb }) => reconcileBbvaInvoiceGroup(mongodb, input),
+            })
+            .run()
+            .map(({ reconciledGroup }) => reconciledGroup),
+        );
+      }),
+    unlinkReconciliationPair: desktopAdminProcedure
+      .input(adminUnlinkReconciliationPairInputSchema)
+      .mutation(({ ctx, input }) => {
+        return unwrapOrThrowTRPC(
+          ctx.orchestrator
+            .step({
+              name: "unlinkedPair",
+              execute: ({ mongodb }) => unlinkBbvaInvoicePair(mongodb, input),
+            })
+            .run()
+            .map(({ unlinkedPair }) => unlinkedPair),
         );
       }),
   }),
