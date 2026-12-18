@@ -65,6 +65,7 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
 
   const [searchQuery, setSearchQuery] = createSignal("");
   const [selectedCategory, setSelectedCategory] = createSignal<string>("all");
+  const [showAllCatalog, setShowAllCatalog] = createSignal(false);
   const [previewMode, setPreviewMode] = createSignal<"card" | "pdf">("card");
   const [previewPage, setPreviewPage] = createSignal(1);
 
@@ -204,6 +205,12 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
     setGiftDraft((prev) => ({ ...prev, activeStep: step }));
     if (isServer || typeof window === "undefined") return;
 
+    const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (window.innerWidth < 1024) {
+      window.scrollTo({ top: 0, behavior: prefersReducedMotion ? "auto" : "smooth" });
+      return;
+    }
+
     const firstStepEl = stepCardRefs[0];
     if (!firstStepEl) return;
 
@@ -227,7 +234,6 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
 
     const stickyHeaderClearance = 92;
     const destinationTop = Math.max(0, firstStepTop + offsetAbove - stickyHeaderClearance);
-    const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
     window.scrollTo({
       top: destinationTop,
@@ -510,8 +516,8 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
         image="/assets/images/promo-editorial.jpg"
       />
 
-      {/* Hero Editorial Banner */}
-      <section class="relative overflow-hidden bg-[#111111] py-14 text-white md:py-16">
+      {/* Hero Editorial Banner (compact 3-step wizard bar on mobile) */}
+      <section class="relative overflow-hidden bg-[#111111] py-4 text-white lg:py-16">
         <div
           class="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[#56ab29]/20 blur-3xl"
           aria-hidden="true"
@@ -521,8 +527,11 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
           aria-hidden="true"
         />
 
-        <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
-          <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-stone-400">
+        <div class="relative mx-auto max-w-7xl px-3 sm:px-6 xl:px-8">
+          <nav
+            aria-label="Breadcrumb"
+            class="hidden items-center gap-2 text-xs text-stone-400 lg:flex"
+          >
             <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
               {t(COPY.categories.homeBreadcrumb)}
             </a>
@@ -530,20 +539,93 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
             <span class="text-[#d3ff00]">{t(COPY.nav.gift)}</span>
           </nav>
 
-          <div class="mt-5 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+          <div class="flex flex-col justify-between gap-3 lg:mt-5 lg:flex-row lg:items-end lg:gap-6">
             <div class="max-w-2xl">
-              <span class="inline-block rounded-full border border-[#feaeff]/30 bg-[#feaeff]/10 px-3.5 py-1 text-xs font-semibold tracking-wider text-[#feaeff] uppercase">
+              <span class="hidden rounded-full border border-[#feaeff]/30 bg-[#feaeff]/10 px-3.5 py-1 text-xs font-semibold tracking-wider text-[#feaeff] uppercase lg:inline-block">
                 {t(COPY.giftPage.heroBadge)}
               </span>
-              <h1 class="font-display mt-4 text-4xl font-bold tracking-tight uppercase md:text-5xl">
+              <h1 class="font-display text-xl font-bold tracking-tight uppercase sm:text-2xl lg:mt-4 lg:text-5xl">
                 {t(COPY.giftPage.heroTitle)}
               </h1>
-              <p class="mt-3 text-sm leading-relaxed text-stone-300 md:text-base">
+              <p class="mt-3 hidden text-sm leading-relaxed text-stone-300 lg:block lg:text-base">
                 {t(COPY.giftPage.heroSubtitle)}
               </p>
             </div>
 
-            <div class="flex flex-wrap gap-2">
+            {/* Mobile 3-step segmented bar */}
+            <div class="grid grid-cols-3 gap-1 rounded-2xl border border-white/12 bg-white/6 p-1 lg:hidden">
+              <button
+                type="button"
+                onClick={() => setStep(0)}
+                class={`flex cursor-pointer items-center justify-center gap-1 rounded-xl px-2 py-2 text-[11px] font-semibold transition-all ${
+                  giftDraft().activeStep === 0
+                    ? "bg-[#56ab29] text-white shadow-sm"
+                    : "text-stone-300 hover:text-white"
+                }`}
+              >
+                <span
+                  class={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                    giftTotal() > 0 && giftDraft().activeStep > 0
+                      ? "bg-[#d3ff00] text-[#111111]"
+                      : giftDraft().activeStep === 0
+                        ? "bg-white/25 text-white"
+                        : "bg-white/15 text-stone-300"
+                  }`}
+                >
+                  {giftTotal() > 0 && giftDraft().activeStep > 0 ? "✓" : "1"}
+                </span>
+                <span class="truncate">{locale() === "en" ? "Gift" : "Regalo"}</span>
+              </button>
+              <button
+                type="button"
+                disabled={giftTotal() <= 0}
+                onClick={() => setStep(1)}
+                class={`flex cursor-pointer items-center justify-center gap-1 rounded-xl px-2 py-2 text-[11px] font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
+                  giftDraft().activeStep === 1
+                    ? "bg-[#56ab29] text-white shadow-sm"
+                    : "text-stone-300 hover:text-white"
+                }`}
+              >
+                <span
+                  class={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                    giftDraft().name.trim().length > 0 && giftDraft().activeStep > 1
+                      ? "bg-[#d3ff00] text-[#111111]"
+                      : giftDraft().activeStep === 1
+                        ? "bg-white/25 text-white"
+                        : "bg-white/15 text-stone-300"
+                  }`}
+                >
+                  {giftDraft().name.trim().length > 0 && giftDraft().activeStep > 1 ? "✓" : "2"}
+                </span>
+                <span class="truncate">{locale() === "en" ? "Message" : "Mensaje"}</span>
+              </button>
+              <button
+                type="button"
+                disabled={giftTotal() <= 0 || !giftDraft().name.trim()}
+                onClick={() => {
+                  setPreviewPage(1);
+                  setStep(2);
+                }}
+                class={`flex cursor-pointer items-center justify-center gap-1 rounded-xl px-2 py-2 text-[11px] font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
+                  giftDraft().activeStep === 2
+                    ? "bg-[#56ab29] text-white shadow-sm"
+                    : "text-stone-300 hover:text-white"
+                }`}
+              >
+                <span
+                  class={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                    giftDraft().activeStep === 2
+                      ? "bg-white/25 text-white"
+                      : "bg-white/15 text-stone-300"
+                  }`}
+                >
+                  3
+                </span>
+                <span class="truncate">{locale() === "en" ? "Preview" : "Tarjeta"}</span>
+              </button>
+            </div>
+
+            <div class="hidden flex-wrap gap-2 lg:flex">
               <span class="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-stone-200">
                 ✓ {t(COPY.giftPage.pillPdf)}
               </span>
@@ -559,19 +641,19 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
       </section>
 
       {/* Main 2-Column Gift Studio */}
-      <section class="mx-auto max-w-7xl px-2 py-12 sm:px-6 xl:px-8">
+      <section class="mx-auto max-w-7xl px-2 pt-4 pb-40 sm:px-6 lg:py-12 xl:px-8">
         <div class="grid grid-cols-1 items-start gap-3 sm:gap-8 lg:grid-cols-12">
           {/* Left Column: 3-Step Interactive Builder */}
-          <div class="space-y-5 lg:col-span-7">
+          <div class="space-y-4 lg:col-span-7 lg:space-y-5">
             {/* STEP 1: CHOOSE CREDIT & TREATMENTS */}
             <div
               ref={(el) => {
                 stepCardRefs[0] = el;
               }}
-              class={`rounded-3xl border bg-white p-6 transition-[border-color,box-shadow] duration-300 md:p-8 ${
+              class={`rounded-3xl border bg-white p-4 transition-[border-color,box-shadow] duration-300 sm:p-6 md:p-8 ${
                 giftDraft().activeStep === 0
-                  ? "border-[#56ab29]/45 shadow-md"
-                  : "border-black/8 shadow-xs"
+                  ? "block border-[#56ab29]/45 shadow-md"
+                  : "hidden border-black/8 shadow-xs lg:block"
               }`}
             >
               <div
@@ -665,7 +747,7 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
                     </div>
 
                     {/* Treatments Search & Catalog Picker */}
-                    <div class="border-t border-stone-100 pt-6">
+                    <div class="border-t border-stone-100 pt-5">
                       <label
                         for="gift-treatment-search"
                         class="block text-xs font-bold tracking-wider text-[#111111] uppercase"
@@ -673,66 +755,86 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
                         {t(COPY.giftPage.treatmentsLabel)}
                       </label>
 
-                      <div class="mt-3 flex items-center gap-2.5 rounded-2xl border border-black/12 bg-[#f7f7f6] px-4 py-2.5 focus-within:border-[#56ab29] focus-within:bg-white">
-                        <svg
-                          class="h-4 w-4 shrink-0 text-[#56ab29]"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2"
-                          aria-hidden="true"
-                        >
-                          <circle cx="11" cy="11" r="8" />
-                          <path d="m21 21-4.3-4.3" />
-                        </svg>
-                        <input
-                          id="gift-treatment-search"
-                          type="search"
-                          value={searchQuery()}
-                          onInput={(e) => setSearchQuery(e.currentTarget.value)}
-                          placeholder={t(COPY.giftPage.treatmentsSearchPlaceholder)}
-                          class="w-full bg-transparent text-sm text-[#111111] placeholder:text-[#7d7d7d] focus:outline-none"
-                        />
-                      </div>
-
-                      {/* Category filter pills */}
-                      <Show when={categoryTabs().length > 0}>
-                        <div class="mt-3 flex flex-wrap gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedCategory("all")}
-                            class={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
-                              selectedCategory() === "all"
-                                ? "bg-[#111111] text-white"
-                                : "bg-[#eeeeee] text-[#555555] hover:text-[#111111]"
-                            }`}
+                      {/* Dark Search & Category Filter Dock */}
+                      <div class="mt-3 rounded-2xl bg-[#111111] p-3 text-white shadow-sm sm:p-3.5">
+                        <div class="relative">
+                          <svg
+                            class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#d3ff00]"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            aria-hidden="true"
                           >
-                            {t(COPY.categories.allFilter)}
-                          </button>
-                          <For each={categoryTabs().slice(0, 7)}>
-                            {(cat) => (
+                            <circle cx="11" cy="11" r="8" />
+                            <path d="m21 21-4.3-4.3" />
+                          </svg>
+                          <input
+                            id="gift-treatment-search"
+                            type="search"
+                            value={searchQuery()}
+                            onInput={(e) => setSearchQuery(e.currentTarget.value)}
+                            placeholder={t(COPY.giftPage.treatmentsSearchPlaceholder)}
+                            class="w-full rounded-xl border border-white/15 bg-white/10 py-2.5 pr-16 pl-10 text-sm text-white transition-colors placeholder:text-stone-400 focus:border-[#d3ff00] focus:bg-white/15 focus:outline-none"
+                          />
+                          <Show when={searchQuery().trim().length > 0}>
+                            <div class="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1.5">
+                              <span class="rounded-full bg-[#d3ff00]/20 px-2 py-0.5 text-[10px] font-bold text-[#d3ff00] tabular-nums">
+                                {filteredCatalog().length}
+                              </span>
                               <button
                                 type="button"
-                                onClick={() => setSelectedCategory(cat.type)}
-                                class={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
-                                  selectedCategory() === cat.type
-                                    ? "bg-[#56ab29] text-white"
-                                    : "bg-[#eeeeee] text-[#555555] hover:text-[#111111]"
-                                }`}
+                                onClick={() => setSearchQuery("")}
+                                aria-label={t(COPY.nav.searchClose)}
+                                class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg bg-white/10 text-xs font-bold text-stone-200 transition-colors hover:bg-white/25 hover:text-white"
                               >
-                                {cat.displayType}
+                                ×
                               </button>
-                            )}
-                          </For>
+                            </div>
+                          </Show>
                         </div>
-                      </Show>
 
-                      {/* Available treatments list */}
-                      <div class="mt-3 max-h-64 space-y-2 overflow-y-auto pr-1">
+                        {/* Horizontal Category Filter Pills */}
+                        <Show when={categoryTabs().length > 0}>
+                          <div class="mt-2.5 flex [scrollbar-width:none] items-center gap-1.5 overflow-x-auto py-0.5 [&::-webkit-scrollbar]:hidden">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedCategory("all")}
+                              class={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
+                                selectedCategory() === "all"
+                                  ? "bg-[#d3ff00] text-[#111111] shadow-xs"
+                                  : "border border-white/12 bg-white/8 text-stone-200 hover:bg-white/16 hover:text-white"
+                              }`}
+                            >
+                              {t(COPY.categories.allFilter)}{" "}
+                              <span class="tabular-nums opacity-75">({treatments().length})</span>
+                            </button>
+                            <For each={categoryTabs().slice(0, 8)}>
+                              {(cat) => (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedCategory(cat.type)}
+                                  class={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
+                                    selectedCategory() === cat.type
+                                      ? "bg-[#d3ff00] text-[#111111] shadow-xs"
+                                      : "border border-white/12 bg-white/8 text-stone-200 hover:bg-white/16 hover:text-white"
+                                  }`}
+                                >
+                                  {cat.displayType}{" "}
+                                  <span class="tabular-nums opacity-70">({cat.count})</span>
+                                </button>
+                              )}
+                            </For>
+                          </div>
+                        </Show>
+                      </div>
+
+                      {/* Available treatments tactile cards */}
+                      <div class="mt-3">
                         <Show
                           when={!isLoading() || treatments().length > 0}
                           fallback={
-                            <div class="rounded-2xl border border-dashed border-stone-200 p-6 text-center text-xs text-[#7d7d7d]">
+                            <div class="rounded-2xl border border-dashed border-stone-300 bg-[#f7f7f4] p-6 text-center text-xs text-[#666666]">
                               {t(COPY.categories.loading)}
                             </div>
                           }
@@ -740,56 +842,122 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
                           <Show
                             when={filteredCatalog().length > 0}
                             fallback={
-                              <div class="rounded-2xl border border-dashed border-stone-200 p-6 text-center text-xs text-[#7d7d7d]">
+                              <div class="rounded-2xl border border-dashed border-stone-300 bg-[#f7f7f4] p-6 text-center text-xs text-[#666666]">
                                 {t(COPY.categories.empty)}
                               </div>
                             }
                           >
-                            <For each={filteredCatalog()}>
-                              {(tr) => {
-                                const effective = tr.promoPrice ?? tr.price;
-                                const title = () => getLocalizedTreatmentTitle(tr, locale());
-                                const type = () => getLocalizedTreatmentType(tr, locale());
-                                return (
-                                  <div class="flex items-center justify-between gap-3 rounded-2xl border border-stone-200/80 bg-[#fafaf9] px-4 py-3 transition-colors hover:border-[#56ab29]/45 hover:bg-white">
-                                    <div class="min-w-0 flex-1">
-                                      <div class="text-[11px] font-semibold text-[#36671b] uppercase">
-                                        {type()} · {tr.averageDuration}{" "}
-                                        {t(COPY.categories.durationMin)}
-                                      </div>
-                                      <div class="truncate text-sm font-semibold text-[#111111]">
-                                        {title()}
-                                      </div>
-                                    </div>
+                            {(() => {
+                              const hasFilter = () =>
+                                searchQuery().trim().length > 0 || selectedCategory() !== "all";
+                              const visibleList = () =>
+                                hasFilter() || showAllCatalog()
+                                  ? filteredCatalog()
+                                  : filteredCatalog().slice(0, 6);
+                              const selectedCountById = createMemo(() => {
+                                const m = new Map<string, number>();
+                                for (const id of giftDraft().treatmentIds) {
+                                  m.set(id, (m.get(id) ?? 0) + 1);
+                                }
+                                return m;
+                              });
+                              return (
+                                <>
+                                  <div
+                                    class={`grid grid-cols-1 gap-2 sm:grid-cols-2 ${
+                                      visibleList().length > 8
+                                        ? "lg:max-h-[420px] lg:overflow-y-auto lg:pr-1"
+                                        : ""
+                                    }`}
+                                  >
+                                    <For each={visibleList()}>
+                                      {(tr) => {
+                                        const effective = tr.promoPrice ?? tr.price;
+                                        const isPromo =
+                                          tr.promoPrice !== undefined && tr.promoPrice < tr.price;
+                                        const title = () =>
+                                          getLocalizedTreatmentTitle(tr, locale());
+                                        const type = () => getLocalizedTreatmentType(tr, locale());
+                                        const qty = () => selectedCountById().get(tr.id) ?? 0;
+                                        return (
+                                          <div
+                                            class={`flex flex-col justify-between gap-2.5 rounded-2xl border p-3.5 transition-all ${
+                                              qty() > 0
+                                                ? "border-[#56ab29] bg-[#eef8e6] ring-1 ring-[#56ab29]/60"
+                                                : "border-black/8 bg-[#f7f7f4] hover:border-[#56ab29]/50 hover:bg-white hover:shadow-xs"
+                                            }`}
+                                          >
+                                            <div class="min-w-0">
+                                              <div class="flex flex-wrap items-center gap-1.5">
+                                                <span class="rounded-full bg-[#e7f3de] px-2 py-0.5 text-[10px] font-semibold text-[#36671b]">
+                                                  {type()}
+                                                </span>
+                                                <span class="rounded-full bg-black/5 px-2 py-0.5 text-[10px] font-medium text-[#555555] tabular-nums">
+                                                  {tr.averageDuration}{" "}
+                                                  {t(COPY.categories.durationMin)}
+                                                </span>
+                                                <Show when={isPromo}>
+                                                  <span class="rounded-full bg-[#111111] px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#d3ff00] uppercase">
+                                                    {locale() === "en" ? "Offer" : "Promo"}
+                                                  </span>
+                                                </Show>
+                                              </div>
+                                              <div class="mt-1.5 text-sm leading-snug font-bold text-[#111111]">
+                                                {title()}
+                                              </div>
+                                            </div>
 
-                                    <div class="flex shrink-0 items-center gap-3">
-                                      <div class="text-right">
-                                        <span class="font-display text-base font-bold text-[#111111] tabular-nums">
-                                          {formatEuroPrice(effective)}
-                                        </span>
-                                        <Show
-                                          when={
-                                            tr.promoPrice !== undefined && tr.promoPrice < tr.price
-                                          }
-                                        >
-                                          <span class="block text-[11px] text-[#7d7d7d] tabular-nums line-through">
-                                            {formatEuroPrice(tr.price)}
-                                          </span>
-                                        </Show>
-                                      </div>
-                                      <button
-                                        type="button"
-                                        onClick={() => addTreatmentId(tr.id)}
-                                        aria-label={`${t(COPY.giftPage.addTreatment)} ${title()}`}
-                                        class="cursor-pointer rounded-xl bg-[#111111] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#56ab29]"
-                                      >
-                                        + {t(COPY.giftPage.addTreatment)}
-                                      </button>
-                                    </div>
+                                            <div class="flex items-center justify-between gap-2 border-t border-black/6 pt-2">
+                                              <div class="flex items-baseline gap-1.5">
+                                                <span class="font-display text-base font-bold text-[#111111] tabular-nums">
+                                                  {formatEuroPrice(effective)}
+                                                </span>
+                                                <Show when={isPromo}>
+                                                  <span class="text-[11px] text-[#7d7d7d] tabular-nums line-through">
+                                                    {formatEuroPrice(tr.price)}
+                                                  </span>
+                                                </Show>
+                                              </div>
+                                              <button
+                                                type="button"
+                                                onClick={() => addTreatmentId(tr.id)}
+                                                aria-label={`${t(COPY.giftPage.addTreatment)} ${title()}`}
+                                                class={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                                  qty() > 0
+                                                    ? "bg-[#56ab29] text-white hover:bg-[#36671b]"
+                                                    : "bg-[#111111] text-white hover:bg-[#56ab29]"
+                                                }`}
+                                              >
+                                                {qty() > 0
+                                                  ? `+ ${t(COPY.giftPage.addTreatment)} (${qty()})`
+                                                  : `+ ${t(COPY.giftPage.addTreatment)}`}
+                                              </button>
+                                            </div>
+                                          </div>
+                                        );
+                                      }}
+                                    </For>
                                   </div>
-                                );
-                              }}
-                            </For>
+
+                                  <Show
+                                    when={
+                                      !hasFilter() &&
+                                      !showAllCatalog() &&
+                                      filteredCatalog().length > 6
+                                    }
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() => setShowAllCatalog(true)}
+                                      class="mt-3 w-full cursor-pointer rounded-2xl border border-black/10 bg-[#f4f4f1] px-4 py-2.5 text-xs font-bold text-[#111111] transition-colors hover:border-[#111111] hover:bg-[#111111] hover:text-white"
+                                    >
+                                      {t(COPY.booking.showAllTreatments)} (
+                                      {filteredCatalog().length}) →
+                                    </button>
+                                  </Show>
+                                </>
+                              );
+                            })()}
                           </Show>
                         </Show>
                       </div>
@@ -916,10 +1084,10 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
               ref={(el) => {
                 stepCardRefs[1] = el;
               }}
-              class={`rounded-3xl border bg-white p-6 transition-[border-color,box-shadow] duration-300 md:p-8 ${
+              class={`rounded-3xl border bg-white p-4 transition-[border-color,box-shadow] duration-300 sm:p-6 md:p-8 ${
                 giftDraft().activeStep === 1
-                  ? "border-[#56ab29]/45 shadow-md"
-                  : "border-black/8 shadow-xs"
+                  ? "block border-[#56ab29]/45 shadow-md"
+                  : "hidden border-black/8 shadow-xs lg:block"
               }`}
             >
               <div
@@ -1047,10 +1215,10 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
               ref={(el) => {
                 stepCardRefs[2] = el;
               }}
-              class={`rounded-3xl border bg-white p-6 transition-[border-color,box-shadow] duration-300 md:p-8 ${
+              class={`rounded-3xl border bg-white p-4 transition-[border-color,box-shadow] duration-300 sm:p-6 md:p-8 ${
                 giftDraft().activeStep === 2
-                  ? "border-[#56ab29]/45 shadow-md"
-                  : "border-black/8 shadow-xs"
+                  ? "block border-[#56ab29]/45 shadow-md"
+                  : "hidden border-black/8 shadow-xs lg:block"
               }`}
             >
               <div
@@ -1221,8 +1389,8 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
             </div>
           </div>
 
-          {/* Right Column: Sticky Live Gift Card Showcase */}
-          <aside class="space-y-5 lg:sticky lg:top-24 lg:col-span-5">
+          {/* Right Column: Sticky Live Gift Card Showcase (desktop only; mobile shows full preview on Step 3) */}
+          <aside class="hidden space-y-5 lg:sticky lg:top-24 lg:col-span-5 lg:block">
             <div class="rounded-3xl border border-black/8 bg-white p-5 shadow-xs">
               <div class="mb-4 flex items-center justify-between">
                 <span class="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-[#36671b] uppercase">
@@ -1299,7 +1467,7 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
         </div>
 
         {/* How it works editorial strip */}
-        <div class="mt-16 rounded-3xl border border-black/8 bg-white p-8 md:p-10">
+        <div class="mt-10 rounded-3xl border border-black/8 bg-white p-6 sm:mt-16 sm:p-8 md:p-10">
           <h2 class="font-display text-2xl font-bold tracking-tight text-[#111111] uppercase md:text-3xl">
             {t(COPY.giftPage.howItWorksTitle)}
           </h2>
@@ -1325,6 +1493,82 @@ function DesktopGiftPageContent(props: DesktopGiftPageProps) {
           </div>
         </div>
       </section>
+
+      {/* Mobile Sticky Bottom Action Bar (flush above MobileBottomBar, hidden while iOS keyboard is open) */}
+      <div class="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 transform-gpu border-t border-black/10 bg-white/96 px-3 py-2.5 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur-md lg:hidden [[data-keyboard-open]_&]:hidden">
+        <div class="mx-auto flex max-w-lg items-center justify-between gap-3">
+          <Show when={giftDraft().activeStep === 0}>
+            <div class="min-w-0">
+              <div class="font-display text-base font-bold text-[#111111] tabular-nums">
+                {formatEuroPrice(giftTotal())}
+              </div>
+              <div class="truncate text-[11px] text-[#7d7d7d]">
+                {giftTotal() > 0
+                  ? summaryText()
+                  : locale() === "en"
+                    ? "Pick credit or treatments"
+                    : "Elige cheque o tratamientos"}
+              </div>
+            </div>
+            <Button
+              variant="brand"
+              disabled={giftTotal() <= 0}
+              onClick={() => setStep(1)}
+              class="shrink-0 px-4 py-2.5 text-xs font-semibold whitespace-nowrap"
+            >
+              {locale() === "en" ? "Personalize →" : "Personalizar →"}
+            </Button>
+          </Show>
+
+          <Show when={giftDraft().activeStep === 1}>
+            <button
+              type="button"
+              onClick={() => setStep(0)}
+              class="shrink-0 cursor-pointer rounded-xl border border-black/12 px-3 py-2 text-xs font-semibold text-[#111111] hover:bg-[#f4f4f1]"
+            >
+              ← {t(COPY.giftPage.prevStep)}
+            </button>
+            <div class="min-w-0 flex-1 text-center">
+              <div class="truncate text-xs font-bold text-[#111111]">
+                {giftDraft().name.trim() ||
+                  (locale() === "en" ? "Recipient name" : "Nombre del destinatario")}
+              </div>
+              <div class="text-[11px] text-[#7d7d7d] tabular-nums">
+                {formatEuroPrice(giftTotal())}
+              </div>
+            </div>
+            <Button
+              variant="brand"
+              disabled={!giftDraft().name.trim()}
+              onClick={() => {
+                setPreviewPage(1);
+                setStep(2);
+              }}
+              class="shrink-0 px-4 py-2.5 text-xs font-semibold whitespace-nowrap"
+            >
+              {locale() === "en" ? "Preview →" : "Ver tarjeta →"}
+            </Button>
+          </Show>
+
+          <Show when={giftDraft().activeStep === 2}>
+            <button
+              type="button"
+              onClick={() => setStep(1)}
+              class="shrink-0 cursor-pointer rounded-xl border border-black/12 px-3 py-2 text-xs font-semibold text-[#111111] hover:bg-[#f4f4f1]"
+            >
+              ← {t(COPY.giftPage.prevStep)}
+            </button>
+            <Button
+              variant="brand"
+              disabled={!giftDraft().name.trim() || giftTotal() <= 0}
+              onClick={handleAddGiftToCart}
+              class="flex-1 px-4 py-2.5 text-xs font-semibold whitespace-nowrap"
+            >
+              {t(COPY.giftPage.addGiftToCart)} · {formatEuroPrice(giftTotal())}
+            </Button>
+          </Show>
+        </div>
+      </div>
     </>
   );
 }

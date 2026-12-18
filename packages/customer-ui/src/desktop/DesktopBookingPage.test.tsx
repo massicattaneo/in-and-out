@@ -113,7 +113,7 @@ function createMockAuthClient() {
 }
 
 describe("DesktopBookingPage", () => {
-  it("selects multiple treatments, auto-switches to center with slots, and completes login via modal without losing selection", async () => {
+  it("selects multiple treatments, keeps selected center without auto-switching, lets user switch manually, and completes login via modal", async () => {
     const authClient = createMockAuthClient();
     let authenticated = false;
 
@@ -289,10 +289,10 @@ describe("DesktopBookingPage", () => {
     await expect.element(screen.getByRole("button", { name: /^Editar$/i })).toBeVisible();
     scrollIntoViewSpy.mockRestore();
 
-    // Verify availability queried & auto-switched to Buenaventura because Salitre had 0 slots
-    await expect
-      .element(screen.getByText(/Mostramos el centro con horarios libres/i))
-      .toBeVisible();
+    // Stays on Salitre (0 slots) instead of auto-switching; user explicitly clicks to view Buenaventura
+    const switchBtn = screen.getByRole("button", { name: /Ver horarios en Buenaventura/i });
+    await expect.element(switchBtn).toBeVisible();
+    await switchBtn.click();
     await expect.element(screen.getByRole("button", { name: "10:30" })).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "16:00" })).toBeVisible();
 

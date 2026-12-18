@@ -27,12 +27,35 @@ export interface MobileBottomBarProps {
   onAccountClick?: () => void;
 }
 
+const NON_TEXT_INPUT_TYPES = new Set([
+  "button",
+  "submit",
+  "reset",
+  "checkbox",
+  "radio",
+  "file",
+  "range",
+  "color",
+]);
+
+function isTextInputElement(el: Element | null): boolean {
+  if (!el) return false;
+  const tag = el.tagName;
+  if (tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (tag === "INPUT") {
+    const type = ((el as HTMLInputElement).type || "text").toLowerCase();
+    return !NON_TEXT_INPUT_TYPES.has(type);
+  }
+  return (el as HTMLElement).isContentEditable === true;
+}
+
 /** Fixed bottom navigation bar on mobile/tablet viewports (< lg) exposing all items omitted from the compact header. */
 export function MobileBottomBar(props: MobileBottomBarProps) {
   const { locale, t } = useLocale();
   const auth = useAuth();
   const { centers, selectedCenterId, selectCenter } = useCenters();
   const [moreOpen, setMoreOpen] = createSignal(false);
+  const [keyboardOpen, setKeyboardOpen] = createSignal(false);
 
   // Plain accessor (not createMemo) so SSR <Suspense> picks up resolved auth state.
   const accountHref = () =>
@@ -42,6 +65,32 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
 
   onMount(() => {
     if (isServer) return;
+    let blurTimer: number | undefined;
+
+    const syncKeyboardState = () => {
+      const vv = window.visualViewport;
+      const viewportShrunk = Boolean(
+        vv && window.innerHeight > 0 && vv.height < window.innerHeight * 0.78,
+      );
+      const open = isTextInputElement(document.activeElement) || viewportShrunk;
+      setKeyboardOpen(open);
+      document.documentElement.toggleAttribute("data-keyboard-open", open);
+      if (open) setMoreOpen(false);
+    };
+
+    const handleFocusIn = () => {
+      if (blurTimer !== undefined) {
+        window.clearTimeout(blurTimer);
+        blurTimer = undefined;
+      }
+      syncKeyboardState();
+    };
+
+    const handleFocusOut = () => {
+      if (blurTimer !== undefined) window.clearTimeout(blurTimer);
+      blurTimer = window.setTimeout(syncKeyboardState, 80);
+    };
+
     const handleOutside = (event: MouseEvent) => {
       if (containerRef && !containerRef.contains(event.target as Node)) {
         setMoreOpen(false);
@@ -54,14 +103,27 @@ export function MobileBottomBar(props: MobileBottomBarProps) {
     };
     document.addEventListener("mousedown", handleOutside);
     document.addEventListener("keydown", handleEscape);
+    document.addEventListener("focusin", handleFocusIn);
+    document.addEventListener("focusout", handleFocusOut);
+    window.visualViewport?.addEventListener("resize", syncKeyboardState);
     onCleanup(() => {
+      if (blurTimer !== undefined) window.clearTimeout(blurTimer);
       document.removeEventListener("mousedown", handleOutside);
       document.removeEventListener("keydown", handleEscape);
+      document.removeEventListener("focusin", handleFocusIn);
+      document.removeEventListener("focusout", handleFocusOut);
+      window.visualViewport?.removeEventListener("resize", syncKeyboardState);
+      document.documentElement.removeAttribute("data-keyboard-open");
     });
   });
 
   return (
-    <div ref={containerRef} class="fixed inset-x-0 bottom-0 z-40 lg:hidden">
+    <div
+      ref={containerRef}
+      class={`fixed inset-x-0 bottom-0 z-40 transform-gpu lg:hidden ${
+        keyboardOpen() ? "hidden" : ""
+      }`}
+    >
       {/* Upward sheet for Promos, Regala, Beauty Parties, and 3 Centers */}
       <Show when={moreOpen()}>
         <div class="animate-fade-up mx-3 mb-2 rounded-2xl border border-white/15 bg-[#111111]/96 p-3 text-[#eeeeee] shadow-2xl backdrop-blur-md">

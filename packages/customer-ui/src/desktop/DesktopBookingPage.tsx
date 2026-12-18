@@ -227,6 +227,7 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
   const initialTreatmentIds = props.initialTreatmentIds ?? parsedInitial.treatmentIds;
   const [selectedIds, setSelectedIds] = createSignal<string[]>(initialTreatmentIds);
   const [step1Expanded, setStep1Expanded] = createSignal(initialTreatmentIds.length === 0);
+  const [mobileStep, setMobileStep] = createSignal<1 | 2>(initialTreatmentIds.length > 0 ? 2 : 1);
   const [searchQuery, setSearchQuery] = createSignal("");
   const [activeCategory, setActiveCategory] = createSignal<string>("all");
   const [showAllTreatments, setShowAllTreatments] = createSignal(false);
@@ -241,7 +242,6 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
   const [selectedCenterId, setSelectedCenterId] = createSignal<string | null>(
     props.initialCenterId ?? parsedInitial.centerId ?? centersStore.selectedCenterId(),
   );
-  const [autoSwitchedCenterLabel, setAutoSwitchedCenterLabel] = createSignal<string | null>(null);
   const [selectedSlot, setSelectedSlot] = createSignal<BookingSlot | null>(null);
   const [pendingRestoreSlotStart, setPendingRestoreSlotStart] = createSignal<number | null>(
     parsedInitial.slotStart,
@@ -472,31 +472,13 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
     setBookingError(null);
   });
 
-  // Reset auto-switch notice only when date changes
-  createEffect(() => {
-    selectedDate();
-    setAutoSwitchedCenterLabel(null);
-  });
-
-  // Auto-select first center with availability if the active center has 0 slots, and restore OAuth slot if present
+  // Restore OAuth slot if present without auto-switching away from the user's selected center
   createEffect(() => {
     const data = availabilityData();
     if (!data || !data.bookingOnlineEnabled) return;
 
     const currentId = selectedCenterId();
     const currentCenterAvail = data.centers.find((c) => c.centerId === currentId);
-    if (!currentCenterAvail || currentCenterAvail.slots.length === 0) {
-      const firstAvailable = data.centers.find((c) => !c.closed && c.slots.length > 0);
-      if (firstAvailable && firstAvailable.centerId !== currentId) {
-        setSelectedCenterId(firstAvailable.centerId);
-        const matchedCenter = centers().find((c) => c.id === firstAvailable.centerId);
-        if (matchedCenter) {
-          setAutoSwitchedCenterLabel(getCenterDisplayName(matchedCenter));
-        }
-        return;
-      }
-    }
-
     const restoreStart = pendingRestoreSlotStart();
     if (restoreStart !== null && currentCenterAvail) {
       const matchedSlot = currentCenterAvail.slots.find((s) => s.start === restoreStart);
@@ -567,19 +549,32 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
   createEffect(() => {
     if (selectedOnlineTreatments().length === 0) {
       setStep1Expanded(true);
+      setMobileStep(1);
     }
   });
 
+  const goToMobileStep = (step: 1 | 2) => {
+    if (step === 2 && selectedOnlineTreatments().length === 0) return;
+    setMobileStep(step);
+    if (step === 1) {
+      setStep1Expanded(true);
+    }
+    if (!isServer && typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
   const collapseAndScrollToStep2 = () => {
+    if (isMobileViewport()) {
+      goToMobileStep(2);
+      return;
+    }
     setStep1Expanded(false);
     scrollToSectionAfterPaint("booking-step-2");
   };
 
   const handleSelectSlot = (slot: BookingSlot) => {
     setSelectedSlot(slot);
-    if (isMobileViewport()) {
-      scrollToSectionAfterPaint("booking-summary");
-    }
   };
 
   const toggleTreatment = (id: string) => {
@@ -588,7 +583,7 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
-    if (!wasSelected && prevOnlineCount === 0) {
+    if (!wasSelected && prevOnlineCount === 0 && !isMobileViewport()) {
       collapseAndScrollToStep2();
     }
   };
@@ -697,8 +692,8 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
         alternates={{ es: "/es/reservar", en: "/en/book" }}
       />
 
-      {/* Compact Dark Editorial Hero Header */}
-      <section class="relative overflow-hidden bg-[#111111] py-7 text-white md:py-9">
+      {/* Compact Dark Editorial Hero Header (ultra-compact 2-step bar on mobile) */}
+      <section class="relative overflow-hidden bg-[#111111] py-4 text-white lg:py-9">
         <div
           class="pointer-events-none absolute -top-24 -right-20 h-80 w-80 rounded-full bg-[#56ab29]/22 blur-3xl"
           aria-hidden="true"
@@ -708,8 +703,11 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
           aria-hidden="true"
         />
 
-        <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
-          <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-stone-400">
+        <div class="relative mx-auto max-w-7xl px-3 sm:px-6 xl:px-8">
+          <nav
+            aria-label="Breadcrumb"
+            class="hidden items-center gap-2 text-xs text-stone-400 lg:flex"
+          >
             <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
               {t(COPY.categories.homeBreadcrumb)}
             </a>
@@ -717,18 +715,74 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
             <span class="text-[#d3ff00]">{t(COPY.nav.booking)}</span>
           </nav>
 
-          <div class="mt-3 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+          <div class="flex flex-col justify-between gap-3 lg:mt-3 lg:flex-row lg:items-end lg:gap-4">
             <div>
-              <h1 class="font-display text-2xl font-bold tracking-tight uppercase md:text-4xl">
+              <h1 class="font-display text-xl font-bold tracking-tight uppercase sm:text-2xl md:text-4xl">
                 {t(COPY.booking.title)}
               </h1>
-              <p class="mt-1.5 max-w-2xl text-xs leading-relaxed text-stone-300 md:text-sm">
+              <p class="mt-1.5 hidden max-w-2xl text-xs leading-relaxed text-stone-300 lg:block lg:text-sm">
                 {t(COPY.booking.subtitle)}
               </p>
             </div>
 
-            {/* Interactive 3-step progress bar */}
-            <div class="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+            {/* Mobile 2-step segmented bar */}
+            <Show when={!confirmedBooking()}>
+              <div class="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/12 bg-white/6 p-1 lg:hidden">
+                <button
+                  type="button"
+                  onClick={() => goToMobileStep(1)}
+                  class={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all ${
+                    mobileStep() === 1
+                      ? "bg-[#56ab29] text-white shadow-sm"
+                      : "text-stone-300 hover:text-white"
+                  }`}
+                >
+                  <span
+                    class={`inline-flex h-4.5 w-4.5 items-center justify-center rounded-full text-[10px] font-bold ${
+                      selectedOnlineTreatments().length > 0 && mobileStep() === 2
+                        ? "bg-[#d3ff00] text-[#111111]"
+                        : mobileStep() === 1
+                          ? "bg-white/25 text-white"
+                          : "bg-white/15 text-stone-300"
+                    }`}
+                  >
+                    {selectedOnlineTreatments().length > 0 && mobileStep() === 2 ? "✓" : "1"}
+                  </span>
+                  <span>{locale() === "en" ? "Services" : "Servicios"}</span>
+                  <Show when={selectedOnlineTreatments().length > 0}>
+                    <span class="rounded-full bg-black/25 px-1.5 py-0.25 text-[10px] font-bold tabular-nums">
+                      {selectedOnlineTreatments().length}
+                    </span>
+                  </Show>
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedOnlineTreatments().length === 0}
+                  onClick={() => goToMobileStep(2)}
+                  class={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
+                    mobileStep() === 2
+                      ? "bg-[#56ab29] text-white shadow-sm"
+                      : "text-stone-300 hover:text-white"
+                  }`}
+                >
+                  <span
+                    class={`inline-flex h-4.5 w-4.5 items-center justify-center rounded-full text-[10px] font-bold ${
+                      selectedSlot()
+                        ? "bg-[#d3ff00] text-[#111111]"
+                        : mobileStep() === 2
+                          ? "bg-white/25 text-white"
+                          : "bg-white/15 text-stone-300"
+                    }`}
+                  >
+                    {selectedSlot() ? "✓" : "2"}
+                  </span>
+                  <span>{locale() === "en" ? "Studio & time" : "Centro y hora"}</span>
+                </button>
+              </div>
+            </Show>
+
+            {/* Desktop interactive 3-step progress bar */}
+            <div class="hidden flex-wrap items-center gap-2 self-start lg:flex lg:self-auto">
               <For
                 each={[
                   { num: 1, id: "booking-step-1", label: COPY.booking.step1Title },
@@ -776,7 +830,7 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
       </section>
 
       {/* Main 2-Column Booking Flow or Confirmed State */}
-      <section class="mx-auto max-w-7xl px-2 py-10 sm:px-6 xl:px-8">
+      <section class="mx-auto max-w-7xl px-2 pt-4 pb-40 sm:px-6 lg:py-10 xl:px-8">
         <Show
           when={!confirmedBooking()}
           fallback={
@@ -859,12 +913,38 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
           }
         >
           <div class="grid grid-cols-1 gap-3 sm:gap-8 lg:grid-cols-12 lg:items-start">
-            {/* Left 7/8 cols: Clean 3-Step Progressive Flow */}
-            <div class="space-y-5 lg:col-span-7 xl:col-span-8">
-              {/* Step 1: Treatment Selection (auto-collapses after first selection with Edit toggle) */}
+            {/* Left 7/8 cols: Clean 3-Step Progressive Flow (2-step wizard on mobile) */}
+            <div class="space-y-4 lg:col-span-7 lg:space-y-5 xl:col-span-8">
+              {/* Mobile Step 2: Compact Selected Treatments Recap Bar */}
+              <Show when={mobileStep() === 2 && selectedOnlineTreatments().length > 0}>
+                <div class="flex items-center justify-between gap-3 rounded-2xl border border-[#56ab29]/30 bg-[#f5f9f2] px-4 py-3 lg:hidden">
+                  <div class="min-w-0">
+                    <div class="truncate text-xs font-bold text-[#111111]">
+                      {selectedOnlineTreatments()
+                        .map((tr) => getLocalizedTreatmentTitle(tr, locale()))
+                        .join(" + ")}
+                    </div>
+                    <div class="mt-0.5 text-[11px] font-medium text-[#36671b] tabular-nums">
+                      {estimatedDurationMinutes()} {t(COPY.categories.durationMin)} ·{" "}
+                      {formatEuroPrice(bundlePricing().finalTotal)}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => goToMobileStep(1)}
+                    class="shrink-0 cursor-pointer rounded-full border border-[#56ab29]/40 bg-white px-3 py-1 text-xs font-semibold text-[#36671b] transition-colors hover:bg-[#56ab29] hover:text-white"
+                  >
+                    ← {locale() === "en" ? "Edit" : "Cambiar"}
+                  </button>
+                </div>
+              </Show>
+
+              {/* Step 1: Treatment Selection (auto-collapses on desktop after first selection; dedicated step on mobile) */}
               <div
                 id="booking-step-1"
-                class="scroll-mt-24 rounded-3xl border border-black/8 bg-white p-6 shadow-xs md:p-7"
+                class={`scroll-mt-24 rounded-3xl border border-black/8 bg-white p-4 shadow-xs sm:p-6 md:p-7 ${
+                  mobileStep() === 1 ? "block" : "hidden lg:block"
+                }`}
               >
                 <div class="flex flex-wrap items-center justify-between gap-3">
                   <div class="flex items-center gap-3">
@@ -881,7 +961,13 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
                       <h2 class="font-display text-xl font-bold text-[#111111] uppercase md:text-2xl">
                         {t(COPY.booking.step1Title)}
                       </h2>
-                      <Show when={step1Expanded() || selectedOnlineTreatments().length === 0}>
+                      <Show
+                        when={
+                          step1Expanded() ||
+                          selectedOnlineTreatments().length === 0 ||
+                          mobileStep() === 1
+                        }
+                      >
                         <p class="text-xs text-[#7d7d7d]">{t(COPY.booking.step1Subtitle)}</p>
                       </Show>
                     </div>
@@ -970,12 +1056,16 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
                   </div>
                 </Show>
 
-                <Show when={step1Expanded() || selectedOnlineTreatments().length === 0}>
-                  {/* Search & Single-Row Category Filter */}
-                  <div class="mt-5 space-y-2.5">
+                <Show
+                  when={
+                    step1Expanded() || selectedOnlineTreatments().length === 0 || mobileStep() === 1
+                  }
+                >
+                  {/* Elevated Dark Search & Category Filter Dock */}
+                  <div class="mt-4 rounded-2xl bg-[#111111] p-3 text-white shadow-sm sm:mt-5 sm:p-4">
                     <div class="relative">
                       <svg
-                        class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#7d7d7d]"
+                        class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#d3ff00]"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
@@ -991,30 +1081,35 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
                         onInput={(e) => setSearchQuery(e.currentTarget.value)}
                         placeholder={t(COPY.booking.searchPlaceholder)}
                         aria-label={t(COPY.booking.searchPlaceholder)}
-                        class="w-full rounded-xl border border-stone-200 bg-[#fafafa] py-2.5 pr-10 pl-10 text-sm text-[#111111] transition-colors focus:border-[#56ab29] focus:bg-white focus:outline-none"
+                        class="w-full rounded-xl border border-white/15 bg-white/10 py-2.5 pr-16 pl-10 text-sm text-white transition-colors placeholder:text-stone-400 focus:border-[#d3ff00] focus:bg-white/15 focus:outline-none"
                       />
                       <Show when={searchQuery().trim().length > 0}>
-                        <button
-                          type="button"
-                          onClick={() => setSearchQuery("")}
-                          aria-label={t(COPY.nav.searchClose)}
-                          class="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-lg px-2 py-0.5 text-xs font-bold text-[#7d7d7d] hover:bg-stone-200 hover:text-[#111111]"
-                        >
-                          ×
-                        </button>
+                        <div class="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1.5">
+                          <span class="rounded-full bg-[#d3ff00]/20 px-2 py-0.5 text-[10px] font-bold text-[#d3ff00] tabular-nums">
+                            {filteredTreatments().length}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setSearchQuery("")}
+                            aria-label={t(COPY.nav.searchClose)}
+                            class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg bg-white/10 text-xs font-bold text-stone-200 transition-colors hover:bg-white/25 hover:text-white"
+                          >
+                            ×
+                          </button>
+                        </div>
                       </Show>
                     </div>
 
                     {/* Single-row horizontal category tabs */}
                     <Suspense>
                       <Show when={categoryTabs().length > 0}>
-                        <div class="flex items-center gap-1.5">
+                        <div class="mt-2.5 flex items-center gap-1.5">
                           <Show when={categoryTabs().length > 4}>
                             <button
                               type="button"
                               onClick={() => scrollElementBy(categoryStripRef, -220)}
                               aria-label="Scroll categories left"
-                              class="hidden h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-stone-200 bg-white text-xs text-[#555555] transition-colors hover:border-stone-400 hover:text-[#111111] sm:inline-flex"
+                              class="hidden h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/8 text-xs text-stone-200 transition-colors hover:bg-white/20 hover:text-white sm:inline-flex"
                             >
                               ‹
                             </button>
@@ -1026,26 +1121,30 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
                             <button
                               type="button"
                               onClick={() => setActiveCategory("all")}
-                              class={`shrink-0 cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                              class={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
                                 activeCategory() === "all"
-                                  ? "border-[#111111] bg-[#111111] text-white"
-                                  : "border-stone-200 bg-white text-[#555555] hover:border-stone-400 hover:text-[#111111]"
+                                  ? "bg-[#d3ff00] text-[#111111] shadow-xs"
+                                  : "border border-white/12 bg-white/8 text-stone-200 hover:bg-white/16 hover:text-white"
                               }`}
                             >
-                              {t(COPY.booking.allCategories)} ({onlineTreatments().length})
+                              {t(COPY.booking.allCategories)}{" "}
+                              <span class="tabular-nums opacity-75">
+                                ({onlineTreatments().length})
+                              </span>
                             </button>
                             <For each={categoryTabs()}>
                               {(tab) => (
                                 <button
                                   type="button"
                                   onClick={() => setActiveCategory(tab.type)}
-                                  class={`shrink-0 cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                                  class={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
                                     activeCategory() === tab.type
-                                      ? "border-[#111111] bg-[#111111] text-white"
-                                      : "border-stone-200 bg-white text-[#555555] hover:border-stone-400 hover:text-[#111111]"
+                                      ? "bg-[#d3ff00] text-[#111111] shadow-xs"
+                                      : "border border-white/12 bg-white/8 text-stone-200 hover:bg-white/16 hover:text-white"
                                   }`}
                                 >
-                                  {tab.displayType}
+                                  {tab.displayType}{" "}
+                                  <span class="tabular-nums opacity-70">({tab.count})</span>
                                 </button>
                               )}
                             </For>
@@ -1055,7 +1154,7 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
                               type="button"
                               onClick={() => scrollElementBy(categoryStripRef, 220)}
                               aria-label="Scroll categories right"
-                              class="hidden h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-stone-200 bg-white text-xs text-[#555555] transition-colors hover:border-stone-400 hover:text-[#111111] sm:inline-flex"
+                              class="hidden h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/8 text-xs text-stone-200 transition-colors hover:bg-white/20 hover:text-white sm:inline-flex"
                             >
                               ›
                             </button>
@@ -1081,7 +1180,7 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
                               class={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                                 isSelected()
                                   ? "border-[#56ab29] bg-[#d3edc4] text-[#36671b]"
-                                  : "border-stone-200 bg-[#fafafa] text-[#111111] hover:border-[#56ab29] hover:bg-white"
+                                  : "border-stone-200 bg-[#f7f7f4] text-[#111111] hover:border-[#56ab29] hover:bg-white"
                               }`}
                             >
                               <span class="font-bold text-[#36671b]">
@@ -1098,21 +1197,21 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
                     </div>
                   </Show>
 
-                  {/* Single Unified Treatment List */}
+                  {/* Tactile Treatment Card Grid */}
                   <Suspense>
-                    <div class="mt-5">
+                    <div class="mt-4 sm:mt-5">
                       <Show
                         when={visibleTreatments().length > 0}
                         fallback={
-                          <div class="rounded-2xl border border-dashed border-stone-300 p-6 text-center text-sm text-[#7d7d7d]">
+                          <div class="rounded-2xl border border-dashed border-stone-300 bg-[#f7f7f4] p-6 text-center text-sm text-[#666666]">
                             {onlineTreatments().length === 0
                               ? t(COPY.categories.loading)
                               : t(COPY.booking.noSearchMatches)}
                           </div>
                         }
                       >
-                        <div class="mb-2 flex items-center justify-between gap-2">
-                          <p class="text-[11px] font-semibold tracking-wider text-[#7d7d7d] uppercase">
+                        <div class="mb-2.5 flex items-center justify-between gap-2">
+                          <p class="text-[11px] font-bold tracking-wider text-[#555555] uppercase">
                             {treatmentListHeading()}
                           </p>
                           <Show when={showAllTreatments() && !hasActiveFilter()}>
@@ -1127,58 +1226,80 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
                         </div>
 
                         <div
-                          class={`divide-y divide-stone-100 overflow-hidden rounded-2xl border border-stone-200 bg-white ${
-                            visibleTreatments().length > 8 ? "max-h-[420px] overflow-y-auto" : ""
+                          class={`grid grid-cols-1 gap-2.5 md:grid-cols-2 ${
+                            visibleTreatments().length > 10
+                              ? "lg:max-h-[520px] lg:overflow-y-auto lg:pr-1"
+                              : ""
                           }`}
                         >
                           <For each={visibleTreatments()}>
                             {(tr) => {
                               const selected = () => selectedIds().includes(tr.id);
                               const effectivePrice = () => tr.promoPrice ?? tr.price;
+                              const isPromo = () =>
+                                tr.promoPrice !== undefined && tr.promoPrice < tr.price;
+                              const desc = () => getLocalizedTreatmentDescription(tr, locale());
                               return (
                                 <button
                                   type="button"
                                   onClick={() => toggleTreatment(tr.id)}
                                   aria-pressed={selected()}
-                                  class={`flex w-full cursor-pointer items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors ${
-                                    selected() ? "bg-[#f5f9f2]" : "bg-white hover:bg-[#fafafa]"
+                                  class={`group flex w-full cursor-pointer flex-col justify-between gap-3 rounded-2xl border p-3.5 text-left transition-all sm:p-4 ${
+                                    selected()
+                                      ? "border-[#56ab29] bg-[#eef8e6] shadow-xs ring-1 ring-[#56ab29]"
+                                      : "border-black/8 bg-[#f7f7f4] hover:border-[#56ab29]/55 hover:bg-white hover:shadow-sm"
                                   }`}
                                 >
-                                  <div class="min-w-0 flex-1">
-                                    <div class="text-sm leading-snug font-semibold text-[#111111]">
-                                      {getLocalizedTreatmentTitle(tr, locale())}
-                                    </div>
-                                    <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[#7d7d7d]">
-                                      <span class="font-medium text-[#36671b]">
+                                  <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                      <span
+                                        class={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                          selected()
+                                            ? "bg-[#56ab29]/18 text-[#36671b]"
+                                            : "bg-[#e7f3de] text-[#36671b]"
+                                        }`}
+                                      >
                                         {getLocalizedTreatmentType(tr, locale())}
                                       </span>
-                                      <span>·</span>
-                                      <span class="tabular-nums">
+                                      <span class="rounded-full bg-black/5 px-2 py-0.5 text-[10px] font-medium text-[#555555] tabular-nums">
                                         {tr.averageDuration} {t(COPY.categories.durationMin)}
                                       </span>
+                                      <Show when={isPromo()}>
+                                        <span class="rounded-full bg-[#111111] px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#d3ff00] uppercase">
+                                          {locale() === "en" ? "Offer" : "Promo"}
+                                        </span>
+                                      </Show>
                                     </div>
+
+                                    <div class="mt-2 text-sm leading-snug font-bold text-[#111111] sm:text-[15px]">
+                                      {getLocalizedTreatmentTitle(tr, locale())}
+                                    </div>
+
+                                    <Show when={desc()}>
+                                      {(summaryText) => (
+                                        <p class="mt-1 line-clamp-1 text-xs text-[#666666]">
+                                          {summaryText()}
+                                        </p>
+                                      )}
+                                    </Show>
                                   </div>
 
-                                  <div class="flex shrink-0 items-center gap-3">
+                                  <div class="flex items-center justify-between gap-3 border-t border-black/6 pt-2.5">
                                     <div class="flex items-baseline gap-1.5">
-                                      <span class="font-display text-sm font-bold text-[#111111] tabular-nums">
+                                      <span class="font-display text-lg font-bold text-[#111111] tabular-nums">
                                         {formatEuroPrice(effectivePrice())}
                                       </span>
-                                      <Show
-                                        when={
-                                          tr.promoPrice !== undefined && tr.promoPrice < tr.price
-                                        }
-                                      >
+                                      <Show when={isPromo()}>
                                         <span class="text-xs text-[#7d7d7d] tabular-nums line-through">
                                           {formatEuroPrice(tr.price)}
                                         </span>
                                       </Show>
                                     </div>
                                     <span
-                                      class={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                                      class={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                                         selected()
-                                          ? "bg-[#56ab29] text-white"
-                                          : "border border-stone-300 bg-white text-[#111111]"
+                                          ? "bg-[#56ab29] text-white shadow-xs"
+                                          : "bg-[#111111] text-white group-hover:bg-[#56ab29]"
                                       }`}
                                     >
                                       {selected()
@@ -1199,13 +1320,13 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
                             onlineTreatments().length > visibleTreatments().length
                           }
                         >
-                          <div class="mt-3.5 text-center">
+                          <div class="mt-3.5">
                             <button
                               type="button"
                               onClick={() => setShowAllTreatments(true)}
-                              class="cursor-pointer rounded-full border border-stone-300 bg-white px-5 py-2 text-xs font-semibold text-[#111111] transition-colors hover:border-[#111111] hover:bg-[#fafafa]"
+                              class="w-full cursor-pointer rounded-2xl border border-black/10 bg-[#f4f4f1] px-5 py-3 text-xs font-bold text-[#111111] transition-colors hover:border-[#111111] hover:bg-[#111111] hover:text-white"
                             >
-                              {t(COPY.booking.showAllTreatments)} ({onlineTreatments().length})
+                              {t(COPY.booking.showAllTreatments)} ({onlineTreatments().length}) →
                             </button>
                           </div>
                         </Show>
@@ -1219,7 +1340,11 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
               <div
                 id="booking-step-2"
                 class={`scroll-mt-24 rounded-3xl border border-black/8 bg-white shadow-xs transition-opacity ${
-                  selectedOnlineTreatments().length > 0 ? "p-6 md:p-7" : "p-5 opacity-80 md:px-7"
+                  mobileStep() === 2 ? "block" : "hidden lg:block"
+                } ${
+                  selectedOnlineTreatments().length > 0
+                    ? "p-4 sm:p-6 md:p-7"
+                    : "p-4 opacity-80 sm:p-5 md:px-7"
                 }`}
               >
                 <div class="flex flex-wrap items-start justify-between gap-3">
@@ -1252,7 +1377,7 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
                     <p class="text-[11px] font-semibold tracking-wider text-[#7d7d7d] uppercase">
                       {t(COPY.booking.studioSubheading)}
                     </p>
-                    <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div class="mt-2 grid grid-cols-3 gap-2 sm:gap-3">
                       <For each={centers()}>
                         {(center) => {
                           const avail = () =>
@@ -1273,19 +1398,18 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
                               onClick={() => {
                                 setSelectedCenterId(center.id);
                                 setSelectedSlot(null);
-                                setAutoSwitchedCenterLabel(null);
                                 centersStore.selectCenter(center.id);
                               }}
                               aria-pressed={isSelected()}
-                              class={`flex cursor-pointer flex-col justify-between rounded-2xl border p-4 text-left transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
+                              class={`flex cursor-pointer flex-col justify-between rounded-2xl border p-2.5 text-center transition-all disabled:cursor-not-allowed disabled:opacity-50 sm:p-4 sm:text-left ${
                                 isSelected()
                                   ? "border-[#56ab29] bg-[#f5f9f2] ring-1 ring-[#56ab29]"
                                   : "border-black/10 bg-white hover:border-black/30"
                               }`}
                             >
                               <div>
-                                <div class="flex items-center justify-between gap-2">
-                                  <span class="text-sm font-bold text-[#111111]">
+                                <div class="flex flex-col items-center justify-between gap-1 sm:flex-row sm:gap-2">
+                                  <span class="truncate text-xs font-bold text-[#111111] sm:text-sm">
                                     {getCenterDisplayName(center)}
                                   </span>
                                   <Show when={hasData()}>
@@ -1306,21 +1430,15 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
                                     </span>
                                   </Show>
                                 </div>
-                                <p class="mt-1 text-xs text-[#7d7d7d]">{center.address}</p>
+                                <p class="mt-1 hidden text-xs text-[#7d7d7d] sm:block">
+                                  {center.address}
+                                </p>
                               </div>
                             </button>
                           );
                         }}
                       </For>
                     </div>
-
-                    <Show when={autoSwitchedCenterLabel()}>
-                      {(label) => (
-                        <p class="mt-3 rounded-xl bg-[#f5f9f2] px-3.5 py-2 text-xs text-[#36671b]">
-                          {t(COPY.booking.autoSwitchedCenterNotice)} <strong>{label()}</strong>
-                        </p>
-                      )}
-                    </Show>
                   </div>
 
                   {/* Sub-section B: Date Selection */}
@@ -1416,7 +1534,11 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
               <div
                 id="booking-step-3"
                 class={`scroll-mt-24 rounded-3xl border border-black/8 bg-white shadow-xs transition-opacity ${
-                  selectedOnlineTreatments().length > 0 ? "p-6 md:p-7" : "p-5 opacity-80 md:px-7"
+                  mobileStep() === 2 ? "block" : "hidden lg:block"
+                } ${
+                  selectedOnlineTreatments().length > 0
+                    ? "p-4 sm:p-6 md:p-7"
+                    : "p-4 opacity-80 sm:p-5 md:px-7"
                 }`}
               >
                 <div class="flex flex-wrap items-start justify-between gap-3">
@@ -1525,7 +1647,11 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
                                       {(other) => (
                                         <button
                                           type="button"
-                                          onClick={() => setSelectedCenterId(other().id)}
+                                          onClick={() => {
+                                            setSelectedCenterId(other().id);
+                                            setSelectedSlot(null);
+                                            centersStore.selectCenter(other().id);
+                                          }}
                                           class="cursor-pointer rounded-xl bg-[#56ab29] px-4 py-2 text-xs font-semibold text-white hover:bg-[#36671b]"
                                         >
                                           {t(COPY.booking.tryOtherCenter)}:{" "}
@@ -1606,12 +1732,24 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
                   </div>
                 </Show>
               </div>
+
+              {/* Mobile booking error alert */}
+              <Show when={bookingError()}>
+                {(err) => (
+                  <div
+                    role="alert"
+                    class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 lg:hidden"
+                  >
+                    {err()}
+                  </div>
+                )}
+              </Show>
             </div>
 
-            {/* Right 5/4 cols: Sticky Summary Sidebar */}
+            {/* Right 5/4 cols: Sticky Summary Sidebar (desktop only; mobile uses sticky bottom bar) */}
             <aside
               id="booking-summary"
-              class="scroll-mt-24 lg:sticky lg:top-24 lg:col-span-5 xl:col-span-4"
+              class="hidden scroll-mt-24 lg:sticky lg:top-24 lg:col-span-5 lg:block xl:col-span-4"
             >
               <div class="rounded-3xl border border-black/8 bg-white p-6 shadow-md md:p-7">
                 <h2 class="font-display text-xl font-bold text-[#111111] uppercase">
@@ -1785,6 +1923,77 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
           </div>
         </Show>
       </section>
+
+      {/* Mobile Sticky Bottom Action Bar (sits flush above MobileBottomBar, hidden while iOS keyboard is open) */}
+      <Show when={!confirmedBooking() && selectedOnlineTreatments().length > 0}>
+        <div class="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 transform-gpu border-t border-black/10 bg-white/96 px-3 py-2.5 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur-md lg:hidden [[data-keyboard-open]_&]:hidden">
+          <div class="mx-auto flex max-w-lg items-center justify-between gap-3">
+            <Show
+              when={mobileStep() === 1}
+              fallback={
+                <>
+                  <div class="min-w-0">
+                    <div class="truncate text-xs font-bold text-[#111111]">
+                      {activeCenter() ? getCenterDisplayName(activeCenter()!) : ""}
+                      <Show when={selectedSlot()}>
+                        {(slot) => (
+                          <span class="text-[#36671b] tabular-nums"> · {slot().timeLabel}</span>
+                        )}
+                      </Show>
+                    </div>
+                    <div class="text-[11px] text-[#7d7d7d] tabular-nums">
+                      {selectedSlot()
+                        ? `${formatEuroPrice(bundlePricing().finalTotal)} · ${estimatedDurationMinutes()} ${t(COPY.categories.durationMin)}`
+                        : t(COPY.booking.ctaHintSelectSlot)}
+                    </div>
+                  </div>
+                  <Button
+                    variant="brand"
+                    disabled={!canProceedToBook() || submittingBooking()}
+                    onClick={handlePrimaryAction}
+                    class="shrink-0 px-4 py-2.5 text-xs font-semibold whitespace-nowrap"
+                  >
+                    {submittingBooking()
+                      ? t(COPY.booking.confirmingBooking)
+                      : auth.authenticated()
+                        ? t(COPY.booking.confirmBookingCta)
+                        : t(COPY.booking.continueToBook)}
+                  </Button>
+                </>
+              }
+            >
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-[#111111] tabular-nums">
+                  {selectedOnlineTreatments().length}{" "}
+                  {selectedOnlineTreatments().length === 1
+                    ? locale() === "en"
+                      ? "service"
+                      : "servicio"
+                    : locale() === "en"
+                      ? "services"
+                      : "servicios"}{" "}
+                  · {formatEuroPrice(bundlePricing().finalTotal)}
+                </div>
+                <div class="text-[11px] text-[#7d7d7d] tabular-nums">
+                  {estimatedDurationMinutes()} {t(COPY.categories.durationMin)}
+                  <Show when={bundlePricing().discount > 0}>
+                    <span class="ml-1 font-semibold text-[#36671b]">
+                      (-{formatEuroPrice(bundlePricing().discount)})
+                    </span>
+                  </Show>
+                </div>
+              </div>
+              <Button
+                variant="brand"
+                onClick={() => goToMobileStep(2)}
+                class="shrink-0 px-4 py-2.5 text-xs font-semibold whitespace-nowrap"
+              >
+                {locale() === "en" ? "Choose time →" : "Elegir horario →"}
+              </Button>
+            </Show>
+          </div>
+        </div>
+      </Show>
 
       {/* Branded Auth Modal triggered when an unauthenticated user proceeds to book */}
       <AuthModal
