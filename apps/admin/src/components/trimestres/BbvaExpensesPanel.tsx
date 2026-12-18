@@ -66,6 +66,9 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
   const [actionError, setActionError] = createSignal<string | null>(null);
   const [reclassifying, setReclassifying] = createSignal(false);
   const [reclassifyNotice, setReclassifyNotice] = createSignal<string | null>(null);
+  const [runningAutoOcr, setRunningAutoOcr] = createSignal(false);
+  const [autoOcrStatus, setAutoOcrStatus] = createSignal<string | null>(null);
+  let cancelAutoOcr = false;
 
   // Inline VAT, Type & Expense Category editor state
   const [editingId, setEditingId] = createSignal<string | null>(null);
@@ -295,6 +298,99 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
     }
   };
 
+  const handleRunOcrAndReconcile = async () => {
+    if (runningAutoOcr()) return;
+    cancelAutoOcr = false;
+    setRunningAutoOcr(true);
+    setActionError(null);
+    setReclassifyNotice(null);
+    setAutoOcrStatus("Analizando facturas y movimientos BBVA...");
+
+    let ocrOk = 0;
+    let ocrFailed = 0;
+    let linkedGroups = 0;
+
+    try {
+      const overview = await props.adminClient.finance.reconciliationOverview.query({
+        fromMs: props.fromMs,
+        toMs: props.toMs,
+      });
+
+      const toExtract = overview.invoices.filter(
+        (inv) =>
+          inv.status !== "discarded" &&
+          Boolean(inv.fileId) &&
+          (inv.extractionStatus !== "parsed" || inv.totalEur === null || inv.baseEur === null),
+      );
+
+      for (let i = 0; i < toExtract.length; i += 1) {
+        if (cancelAutoOcr) break;
+        const inv = toExtract[i]!;
+        setAutoOcrStatus(`OCR (${i + 1}/${toExtract.length})...`);
+        try {
+          await props.adminClient.finance.extractSupplierInvoiceWithAi.mutate({ id: inv.id });
+          ocrOk += 1;
+        } catch {
+          ocrFailed += 1;
+        }
+      }
+
+      if (!cancelAutoOcr) {
+        setAutoOcrStatus("Buscando cruces BBVA ↔ Facturas...");
+        const refreshed = await props.adminClient.finance.reconciliationOverview.query({
+          fromMs: props.fromMs,
+          toMs: props.toMs,
+        });
+
+        const highConfidence = refreshed.suggestions.filter((s) => s.score >= 85);
+        for (let i = 0; i < highConfidence.length; i += 1) {
+          if (cancelAutoOcr) break;
+          const sug = highConfidence[i]!;
+          setAutoOcrStatus(`Vinculando (${i + 1}/${highConfidence.length})...`);
+          try {
+            await props.adminClient.finance.reconcileGroup.mutate({
+              bbvaIds: sug.bbvaIds,
+              invoiceIds: sug.invoiceIds,
+            });
+            linkedGroups += 1;
+          } catch {
+            // Skip failed group and continue
+          }
+        }
+      }
+
+      setAutoOcrStatus("Recalculando IVA y clasificación BBVA...");
+      await props.adminClient.finance.reclassifyBbva.mutate({
+        fromMs: props.fromMs,
+        toMs: props.toMs,
+      });
+
+      const finalOverview = await props.adminClient.finance.reconciliationOverview.query({
+        fromMs: props.fromMs,
+        toMs: props.toMs,
+      });
+
+      const prefix = cancelAutoOcr ? "Proceso detenido: " : "OCR + Conciliación completada: ";
+      const ocrPart =
+        toExtract.length > 0
+          ? `${ocrOk}/${toExtract.length} facturas leídas con OCR${ocrFailed > 0 ? ` (${ocrFailed} errores)` : ""}`
+          : "0 facturas pendientes de OCR";
+      setReclassifyNotice(
+        `${prefix}${ocrPart} · ${linkedGroups} cruces vinculados automáticamente · ${finalOverview.summary.unmatchedCount} salidas sin factura.`,
+      );
+      props.onReclassified();
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo completar la extracción OCR y conciliación.",
+      );
+    } finally {
+      setRunningAutoOcr(false);
+      setAutoOcrStatus(null);
+    }
+  };
+
   const handleResetAuto = async (entry: AdminBbvaEntry) => {
     if (savingId() === entry.id) return;
     setSavingId(entry.id);
@@ -404,13 +500,37 @@ export function BbvaExpensesPanel(props: BbvaExpensesPanelProps) {
         <div class="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            disabled={reclassifying() || props.entries.length === 0}
+            disabled={reclassifying() || runningAutoOcr() || props.entries.length === 0}
             onClick={() => void handleReclassify()}
             title="Re-ejecuta el detector automático (nóminas de empleadas, domiciliaciones, impuestos...) sobre el periodo seleccionado"
             class="cursor-pointer rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-700 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {reclassifying() ? "Recalculando..." : "Recalcular"}
           </button>
+          <Show
+            when={runningAutoOcr()}
+            fallback={
+              <button
+                type="button"
+                disabled={reclassifying() || props.entries.length === 0}
+                onClick={() => void handleRunOcrAndReconcile()}
+                title="Ejecuta OCR en facturas pendientes, vincula automáticamente cruces seguros (1:1, 1:N, N:1) y recalcula BBVA"
+                class="cursor-pointer rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                OCR + Conciliar
+              </button>
+            }
+          >
+            <button
+              type="button"
+              onClick={() => {
+                cancelAutoOcr = true;
+              }}
+              class="cursor-pointer rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
+            >
+              Detener ({autoOcrStatus() ?? "Procesando..."})
+            </button>
+          </Show>
           <button
             type="button"
             onClick={() => props.onOpenRulesModal()}
