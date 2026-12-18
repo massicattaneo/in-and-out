@@ -478,8 +478,16 @@ export function computeReconciliationSuggestions(
     if (s.invoiceIds.some((id) => usedInvoices.has(id))) continue;
     for (const id of s.bbvaIds) usedBbva.add(id);
     for (const id of s.invoiceIds) usedInvoices.add(id);
-    const { avgDateDiffDays: _ignore, ...clean } = s;
-    finalSuggestions.push(clean);
+    finalSuggestions.push({
+      kind: s.kind,
+      bbvaIds: s.bbvaIds,
+      invoiceIds: s.invoiceIds,
+      bbvaTotalEur: s.bbvaTotalEur,
+      invoicesTotalEur: s.invoicesTotalEur,
+      diffEur: s.diffEur,
+      score: s.score,
+      reason: s.reason,
+    });
     if (finalSuggestions.length >= 25) break;
   }
 

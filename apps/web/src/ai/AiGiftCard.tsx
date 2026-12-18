@@ -1,7 +1,7 @@
 import { useCart } from "@in-and-out/customer-ui/desktop/cartStore";
 import { COPY, useLocale } from "@in-and-out/customer-ui/desktop/i18n";
 import { formatEuroPrice, getGiftBasePath } from "@in-and-out/customer-ui/desktop/treatmentHelpers";
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show, untrack } from "solid-js";
 
 export interface AiGiftProposalTreatment {
   id: string;
@@ -31,12 +31,13 @@ export function AiGiftCard(props: AiGiftCardProps) {
   const { locale } = useLocale();
   const cart = useCart();
 
+  const initialProposal = untrack(() => props.proposal);
   const [treatments, setTreatments] = createSignal<AiGiftProposalTreatment[]>([
-    ...props.proposal.treatments,
+    ...initialProposal.treatments,
   ]);
-  const [credit, setCredit] = createSignal<number>(props.proposal.credit);
-  const [recipientName, setRecipientName] = createSignal<string>(props.proposal.recipientName);
-  const [message, setMessage] = createSignal<string>(props.proposal.message);
+  const [credit, setCredit] = createSignal<number>(initialProposal.credit);
+  const [recipientName, setRecipientName] = createSignal<string>(initialProposal.recipientName);
+  const [message, setMessage] = createSignal<string>(initialProposal.message);
   const [addedToCart, setAddedToCart] = createSignal(false);
 
   const isEn = () => locale() === "en";

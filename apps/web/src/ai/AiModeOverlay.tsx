@@ -817,7 +817,7 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
           <div class="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
-              onClick={props.onClose}
+              onClick={() => props.onClose()}
               aria-label={isEn() ? "Exit AI Mode" : "Volver a la web"}
               title={isEn() ? "Exit AI Mode" : "Volver a la web"}
               class="cursor-pointer transition-opacity hover:opacity-85"
@@ -889,7 +889,7 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
 
             <button
               type="button"
-              onClick={props.onClose}
+              onClick={() => props.onClose()}
               aria-label={isEn() ? "Exit AI Mode" : "Volver a la web"}
               title={isEn() ? "Exit AI Mode" : "Volver a la web"}
               class="inline-flex h-8 w-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/10 text-xs font-semibold text-white transition-colors hover:border-white/35 hover:bg-white/20 sm:h-9 sm:w-auto sm:px-3.5"

@@ -7,7 +7,7 @@ import {
   getAccountBasePath,
 } from "@in-and-out/customer-ui/desktop/treatmentHelpers";
 import type { CreatedBookingResponse } from "@in-and-out/domain";
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
 import { Portal } from "solid-js/web";
 import {
   clearAiOAuthResume,
@@ -104,9 +104,10 @@ export function AiBookingCard(props: AiBookingCardProps) {
   const auth = useAuth();
   const platform = useCustomerPlatform();
 
-  const [proposal, setProposal] = createSignal<AiBookingProposal>(props.proposal);
+  const initialProposal = untrack(() => props.proposal);
+  const [proposal, setProposal] = createSignal<AiBookingProposal>(initialProposal);
   const initialCenterId = (() => {
-    const initial = props.proposal;
+    const initial = initialProposal;
     if (
       initial.preferredCenterId &&
       initial.centers.some((c) => c.centerId === initial.preferredCenterId)
