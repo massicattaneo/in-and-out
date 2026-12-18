@@ -300,7 +300,7 @@ describe("EstadisticasPage", () => {
     expect(demandHeatmapQuery).toHaveBeenCalledTimes(1);
     expect(history.get()).toContain("tab=heatmap");
 
-    await screen.getByRole("button", { name: "Ana" }).click();
+    await screen.getByRole("button", { name: "Ana", exact: true }).click();
     expect(demandHeatmapQuery).toHaveBeenCalledTimes(2);
     expect(demandHeatmapQuery.mock.calls[1]?.[0]).toMatchObject({ workerIds: ["ana"] });
   });

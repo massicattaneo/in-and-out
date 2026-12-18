@@ -1867,11 +1867,11 @@ describe("DesktopApp", () => {
     expect(getComputedStyle(occupiedCard!).backgroundImage).toContain("linear-gradient");
 
     // Select client from left search rail
-    await screen.getByRole("button", { name: /Lucía/i }).click();
+    await screen.getByRole("button", { name: /Lucía Gómez 600 111 222 online/i }).click();
     await expect.element(screen.getByText(/lucia@example\.com/i)).toBeVisible();
 
     // Add treatment from TreatmentsFinder
-    await screen.getByRole("button", { name: /Lpg Corporal/i }).click();
+    await screen.getByRole("button", { name: /\+ Corporales: Lpg Corporal/i }).click();
     await expect.element(screen.getByText("TOTAL: 50,00 €")).toBeVisible();
 
     // Apply estimated duration (1h)

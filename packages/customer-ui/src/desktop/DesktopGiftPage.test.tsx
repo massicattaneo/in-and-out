@@ -138,7 +138,7 @@ describe("DesktopGiftPage", () => {
     await expect.element(screen.getByText("Página 3 de 3")).toBeVisible();
 
     // Add gift card to bag and verify CartDrawer opens with gift + Ver PDF link
-    await screen.getByRole("button", { name: /Añadir a la cesta/i }).click();
+    await screen.getByRole("button", { name: /Añadir a la cesta/i }).first().click();
     await expect.element(screen.getByRole("dialog", { name: "Tu cesta" })).toBeVisible();
     await expect.element(screen.getByText("Regalo para Lucía Fernández")).toBeVisible();
     await expect.element(screen.getByRole("link", { name: /Ver PDF/i })).toBeVisible();
@@ -192,7 +192,7 @@ describe("DesktopGiftPage", () => {
     await screen.getByRole("button", { name: /Siguiente/i }).click();
     await screen.getByLabelText(/Nombre del destinatario/i).fill("Elena");
     await screen.getByRole("button", { name: /Siguiente/i }).click();
-    await screen.getByRole("button", { name: /Añadir a la cesta/i }).click();
+    await screen.getByRole("button", { name: /Añadir a la cesta/i }).first().click();
 
     await expect.element(screen.getByRole("dialog", { name: "Tu cesta" })).toBeVisible();
     await expect.element(screen.getByText("Regalo para Elena")).toBeVisible();

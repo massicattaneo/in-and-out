@@ -570,6 +570,7 @@ function DesktopBookingPageContent(props: DesktopBookingPageProps) {
       return;
     }
     setStep1Expanded(false);
+    setMobileStep(2);
     scrollToSectionAfterPaint("booking-step-2");
   };
 

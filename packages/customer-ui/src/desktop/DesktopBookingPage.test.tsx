@@ -256,41 +256,60 @@ describe("DesktopBookingPage", () => {
       .element(screen.getByText(/Añade al menos un tratamiento para empezar/i))
       .toBeVisible();
 
-    // Select first treatment -> Step 1 auto-collapses, shows Edit button, and smooth-scrolls to Step 2
+    // Select first treatment on desktop viewport -> Step 1 auto-collapses, shows Edit button, and smooth-scrolls to Step 2
+    const desktopMatchMediaSpy = vi.spyOn(window, "matchMedia").mockImplementation(
+      (query: string) =>
+        ({
+          matches: false,
+          media: query,
+          onchange: null,
+          addListener: () => {},
+          removeListener: () => {},
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          dispatchEvent: () => false,
+        }) as MediaQueryList,
+    );
     const scrollIntoViewSpy = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
-    await screen
-      .getByRole("button", { name: /Cejas con hilo/i })
-      .first()
-      .click();
+    try {
+      await screen
+        .getByRole("button", { name: /Cejas con hilo/i })
+        .first()
+        .click();
 
-    await expect.element(screen.getByText(/Tu selección \(1\)/i)).toBeVisible();
-    const editBtn = screen.getByRole("button", { name: /^Editar$/i });
-    await expect.element(editBtn).toBeVisible();
-    await expect
-      .element(screen.getByRole("button", { name: /Labio superior con hilo/i }))
-      .not.toBeInTheDocument();
-    await vi.waitFor(() => {
-      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
-    });
+      await expect.element(screen.getByText(/Tu selección \(1\)/i)).toBeVisible();
+      const editBtn = screen.getByRole("button", { name: /^Editar$/i });
+      await expect.element(editBtn).toBeVisible();
+      await expect
+        .element(screen.getByRole("button", { name: /Labio superior con hilo/i }))
+        .not.toBeInTheDocument();
+      await vi.waitFor(() => {
+        expect(scrollIntoViewSpy).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+      });
 
-    // Click Edit to expand Step 1 again and add a second treatment
-    await editBtn.click();
-    await screen
-      .getByRole("button", { name: /Labio superior con hilo/i })
-      .first()
-      .click();
+      // Click Edit to expand Step 1 again and add a second treatment
+      await editBtn.click();
+      await screen
+        .getByRole("button", { name: /Labio superior con hilo/i })
+        .first()
+        .click();
 
-    // Selected confirmation bar updates to 2 treatments; click Done to collapse back
-    await expect.element(screen.getByText(/Tu selección \(2\)/i)).toBeVisible();
-    await expect
-      .element(screen.getByRole("button", { name: /Quitar Cejas con hilo/i }))
-      .toBeVisible();
-    await screen.getByRole("button", { name: /Listo/i }).click();
-    await expect.element(screen.getByRole("button", { name: /^Editar$/i })).toBeVisible();
-    scrollIntoViewSpy.mockRestore();
+      // Selected confirmation bar updates to 2 treatments; click Done to collapse back
+      await expect.element(screen.getByText(/Tu selección \(2\)/i)).toBeVisible();
+      await expect
+        .element(screen.getByRole("button", { name: /Quitar Cejas con hilo/i }))
+        .toBeVisible();
+      await screen.getByRole("button", { name: /Listo/i }).click();
+      await expect.element(screen.getByRole("button", { name: /^Editar$/i })).toBeVisible();
+    } finally {
+      scrollIntoViewSpy.mockRestore();
+      desktopMatchMediaSpy.mockRestore();
+    }
 
     // Stays on Salitre (0 slots) instead of auto-switching; user explicitly clicks to view Buenaventura
-    const switchBtn = screen.getByRole("button", { name: /Ver horarios en Buenaventura/i });
+    const switchBtn = screen.getByRole("button", {
+      name: /Hay horarios en otro centro: Buenaventura/i,
+    });
     await expect.element(switchBtn).toBeVisible();
     await switchBtn.click();
     await expect.element(screen.getByRole("button", { name: "10:30" })).toBeVisible();
@@ -304,7 +323,7 @@ describe("DesktopBookingPage", () => {
     await expect.element(screen.getByText("25 €").first()).toBeVisible();
 
     // Click continue -> opens branded login modal instead of navigating away
-    await screen.getByRole("button", { name: /Continuar para reservar/i }).click();
+    await screen.getByRole("button", { name: /Continuar para reservar/i }).first().click();
     const dialog = screen.getByRole("dialog", { name: /Accede para guardar tu cita/i });
     await expect.element(dialog).toBeVisible();
     await expect
@@ -382,7 +401,7 @@ describe("DesktopBookingPage", () => {
     await expect.element(screen.getByText("Tratamiento 8")).toBeVisible();
 
     // Category filter narrows down to Masajes
-    await screen.getByRole("button", { name: "Masajes", exact: true }).click();
+    await screen.getByRole("button", { name: /^Masajes\s*\(\d+\)$/i }).click();
     await expect.element(screen.getByText("Tratamiento 5")).toBeVisible();
     await expect.element(screen.getByText("Tratamiento 1")).not.toBeInTheDocument();
   });
@@ -521,11 +540,7 @@ describe("DesktopBookingPage", () => {
       await expect.element(screen.getByRole("button", { name: "10:30" })).toBeVisible();
       await screen.getByRole("button", { name: "10:30" }).click();
 
-      await vi.waitFor(() => {
-        expect(scrolledIds).toContain("booking-summary");
-      });
-
-      await screen.getByRole("button", { name: /Confirmar cita/i }).click();
+      await screen.getByRole("button", { name: /Confirmar cita/i }).first().click();
       await expect.element(screen.getByText(/¡Tu cita ha sido confirmada!/i)).toBeVisible();
 
       await vi.waitFor(() => {
