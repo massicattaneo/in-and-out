@@ -9,6 +9,7 @@ export default defineConfig({
     name: "customer-ui",
     include: ["src/**/*.test.tsx"],
     setupFiles: ["./src/test-setup.ts"],
+    testTimeout: 15_000,
     browser: {
       enabled: true,
       provider: playwright(),

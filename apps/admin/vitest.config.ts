@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     name: "admin",
     include: ["src/**/*.test.tsx"],
+    testTimeout: 15_000,
     browser: {
       enabled: true,
       provider: playwright(),

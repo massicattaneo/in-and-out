@@ -368,6 +368,14 @@ export function DesktopApp(props: DesktopAppProps = {}) {
                     Caja
                   </A>
                   <A
+                    href="/regalos"
+                    activeClass="bg-white/15 text-white"
+                    inactiveClass="text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
+                    class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
+                  >
+                    Regalos
+                  </A>
+                  <A
                     href="/pedidos"
                     activeClass="bg-white/15 text-white"
                     inactiveClass="text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
@@ -383,14 +391,6 @@ export function DesktopApp(props: DesktopAppProps = {}) {
                         {pendingOrdersCount()}
                       </span>
                     </Show>
-                  </A>
-                  <A
-                    href="/regalos"
-                    activeClass="bg-white/15 text-white"
-                    inactiveClass="text-stone-400 hover:bg-white/[0.06] hover:text-stone-200"
-                    class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
-                  >
-                    Regalos
                   </A>
                 </Show>
               </nav>

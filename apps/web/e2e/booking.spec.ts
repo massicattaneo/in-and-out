@@ -22,16 +22,18 @@ test("navigates to booking page, loads real availability, opens login modal, and
   await page.getByRole("link", { name: "Reservar cita" }).click();
   await expect(page).toHaveURL(/\/es\/reservar/);
 
-  await expect(
-    page.getByRole("heading", { level: 1, name: /Tu cita en menos de un minuto/i }),
-  ).toBeVisible();
+  const bookingHeading = page.getByRole("heading", {
+    level: 1,
+    name: /Tu cita en menos de un minuto/i,
+  });
+  await expect(bookingHeading).toBeVisible();
 
   // Verify clicking around the booking flow never reloads or unmounts the page
   let fullNavigations = 0;
   page.on("framenavigated", (frame) => {
     if (frame === page.mainFrame()) fullNavigations += 1;
   });
-  const h1Handle = await page.locator("h1").elementHandle();
+  const h1Handle = await bookingHeading.elementHandle();
 
   // Select the first online treatment from the list
   const firstTreatmentBtn = page

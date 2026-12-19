@@ -15,7 +15,7 @@ test("handles login tabs, registration, authenticated SSR hydration, and account
     );
   });
 
-  await page.goto("/es/acceso");
+  await page.goto("/es/acceso", { waitUntil: "networkidle" });
 
   await expect(page.getByRole("tab", { name: "Código Email" })).toHaveAttribute(
     "aria-selected",
@@ -52,13 +52,13 @@ test("handles login tabs, registration, authenticated SSR hydration, and account
   await expect(page.getByRole("heading", { name: /Lucia Navarro/i })).toBeVisible();
 
   // Reload while authenticated to ensure SSR and client hydration match cleanly
-  await page.reload();
+  await page.reload({ waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { name: /Lucia Navarro/i })).toBeVisible();
 
   await page.getByRole("tab", { name: /Perfil/i }).click();
   await expect(page.getByLabel(/^Nombre$/i)).toHaveValue("Lucia");
 
-  await page.goto("/es/acceso");
+  await page.goto("/es/acceso", { waitUntil: "networkidle" });
   await expect(page.getByText("Sesión iniciada")).toBeVisible();
 
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
