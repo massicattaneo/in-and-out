@@ -12,7 +12,16 @@ import {
   type DesktopBookingsDayResponse,
   type DesktopBookingWorker,
 } from "@in-and-out/domain";
-import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import {
+  batch,
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  onMount,
+  Show,
+} from "solid-js";
 import { formatClientPhone } from "./ClientSearchRail";
 import { getTodayMadridDateStr } from "./cashDateUtils";
 import { CLOSURE_TYPE_LABELS, normalizeSlotRange, WORKING_HOUR_SLOTS } from "./appointmentUtils";
@@ -22,6 +31,7 @@ const WORKER_HEADER_HEIGHT = 28;
 const COLUMN_HEADER_TOTAL = NOTE_HEIGHT + WORKER_HEADER_HEIGHT;
 const TOOLTIP_DELAY_MS = 280;
 const TOOLTIP_WIDTH = 272;
+const BREAK_TIME_PROCESS_ID = 102;
 
 interface HoverTooltipState {
   event: DesktopBookingEvent;
@@ -120,9 +130,11 @@ export function BookingsGrid(props: BookingsGridProps) {
   };
 
   const clearSelection = () => {
-    setSelWorkerId(null);
-    setSelStartHour(null);
-    setSelEndHour(null);
+    batch(() => {
+      setSelWorkerId(null);
+      setSelStartHour(null);
+      setSelEndHour(null);
+    });
   };
 
   createEffect(() => {
@@ -228,18 +240,43 @@ export function BookingsGrid(props: BookingsGridProps) {
     return COLUMN_HEADER_TOTAL + (dec - ADMIN_STARTING_HOUR) * ADMIN_HOUR_TIME_SLOTS * slotHeight();
   });
 
-  const finishPointerSelection = (fallbackWorkerId: string) => {
+  const finishPointerSelection = (fallbackWorkerId?: string) => {
     if (!isPointerSelecting()) return;
-    setIsPointerSelecting(false);
     const range = currentSelectionRange();
-    const workerId = selWorkerId() ?? fallbackWorkerId;
-    setSelWorkerId(null);
-    setSelStartHour(null);
-    setSelEndHour(null);
-    if (range) {
+    const workerId = selWorkerId() ?? fallbackWorkerId ?? null;
+    batch(() => {
+      setIsPointerSelecting(false);
+      clearSelection();
+    });
+    if (range && workerId) {
       props.onSelectRange(workerId, range.start, range.end);
     }
   };
+
+  const cancelPointerSelection = () => {
+    if (!isPointerSelecting()) return;
+    batch(() => {
+      setIsPointerSelecting(false);
+      clearSelection();
+    });
+  };
+
+  onMount(() => {
+    const handleWindowPointerUp = () => {
+      if (!props.isWorker && isPointerSelecting()) {
+        finishPointerSelection();
+      }
+    };
+    const handleWindowPointerCancel = () => {
+      cancelPointerSelection();
+    };
+    window.addEventListener("pointerup", handleWindowPointerUp);
+    window.addEventListener("pointercancel", handleWindowPointerCancel);
+    onCleanup(() => {
+      window.removeEventListener("pointerup", handleWindowPointerUp);
+      window.removeEventListener("pointercancel", handleWindowPointerCancel);
+    });
+  });
 
   return (
     <div
@@ -457,12 +494,14 @@ export function BookingsGrid(props: BookingsGridProps) {
                                     ? "border-t border-stone-300/95"
                                     : "border-t border-stone-200/70"
                               }`}
-                              onPointerDown={() => {
-                                if (props.isWorker || slotDisabled()) return;
-                                setIsPointerSelecting(true);
-                                setSelWorkerId(worker.id);
-                                setSelStartHour(slot.decimalHour);
-                                setSelEndHour(slot.decimalHour);
+                              onPointerDown={(e) => {
+                                if (props.isWorker || slotDisabled() || e.button !== 0) return;
+                                batch(() => {
+                                  setIsPointerSelecting(true);
+                                  setSelWorkerId(worker.id);
+                                  setSelStartHour(slot.decimalHour);
+                                  setSelEndHour(slot.decimalHour);
+                                });
                               }}
                               onPointerMove={() => {
                                 if (props.isWorker || slotDisabled()) return;
@@ -611,7 +650,15 @@ export function BookingsGrid(props: BookingsGridProps) {
                               props.onEventClick?.(ev, e.currentTarget);
                             }}
                             onMouseEnter={(e) => {
-                              if (isSelectionPreview() || isFaded()) return;
+                              if (
+                                isSelectionPreview() ||
+                                isFaded() ||
+                                slotCount() > 2 ||
+                                ev.processId === BREAK_TIME_PROCESS_ID ||
+                                ev.resolvedProcessId === BREAK_TIME_PROCESS_ID
+                              ) {
+                                return;
+                              }
                               scheduleTooltip(ev, worker.label, e.currentTarget);
                             }}
                             onMouseLeave={hideTooltip}

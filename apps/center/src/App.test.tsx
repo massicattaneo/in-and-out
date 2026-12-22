@@ -1843,6 +1843,137 @@ describe("DesktopApp", () => {
     expect(screen.getByText("Cargando citas...").query()).toBeNull();
   });
 
+  it("opens the new appointment editor when clicking or dragging a slot range in Citas", async () => {
+    await page.viewport(1280, 800);
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[0]!,
+    });
+
+    // 1. Single click (pointerdown + pointerup) on a 15-min slot opens the editor for that slot
+    const clickScreen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/citas" />
+    ));
+    await expect.element(clickScreen.getByRole("button", { name: "Elena" })).toBeVisible();
+
+    const slot12 = document.querySelector(
+      '[data-worker-id="w-1"][data-hour="12"]',
+    ) as HTMLElement | null;
+    expect(slot12).not.toBeNull();
+    slot12!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+    slot12!.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0 }));
+
+    await expect
+      .element(clickScreen.getByRole("region", { name: "Formulario de cita" }))
+      .toBeVisible();
+    await expect.element(clickScreen.getByText("12:00 - 12:15")).toBeVisible();
+    await expect.element(clickScreen.getByRole("button", { name: "GUARDAR CITA" })).toBeVisible();
+
+    clickScreen.unmount();
+
+    // 2. Drag selection (pointerdown + pointermove + pointerup) opens the editor with the dragged range
+    const dragScreen = render(() => (
+      <DesktopApp desktopClient={desktopClient} initialUrl="/citas" />
+    ));
+    await expect.element(dragScreen.getByRole("button", { name: "Elena" })).toBeVisible();
+
+    const slot13 = document.querySelector(
+      '[data-worker-id="w-1"][data-hour="13"]',
+    ) as HTMLElement | null;
+    const slot1345 = document.querySelector(
+      '[data-worker-id="w-1"][data-hour="13.75"]',
+    ) as HTMLElement | null;
+    expect(slot13).not.toBeNull();
+    expect(slot1345).not.toBeNull();
+
+    slot13!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+    slot1345!.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, button: 0 }));
+    slot1345!.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0 }));
+
+    await expect
+      .element(dragScreen.getByRole("region", { name: "Formulario de cita" }))
+      .toBeVisible();
+    await expect.element(dragScreen.getByText("13:00 - 14:00")).toBeVisible();
+  });
+
+  it("shows hover tooltip in Citas only for 1-slot (15m) and 2-slot (30m) non-break appointments", async () => {
+    await page.viewport(1280, 800);
+    const desktopClient = createMockDesktopClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[0]!,
+    });
+
+    const todayStr = getAdminMadridParts(Date.now()).dateStr;
+    await desktopClient.bookings.create.mutate({
+      workerId: "w-1",
+      start: adminMadridHourToUtcMs(todayStr, 12),
+      end: adminMadridHourToUtcMs(todayStr, 12.25),
+      summary: "Cita 15 min",
+      label: "",
+      processId: 98,
+      clientId: "",
+      email: "",
+      treatments: [],
+      blockedWith: "",
+      sendConfirmationEmail: false,
+      skipCheckAvailability: true,
+    });
+    await desktopClient.bookings.create.mutate({
+      workerId: "w-1",
+      start: adminMadridHourToUtcMs(todayStr, 13),
+      end: adminMadridHourToUtcMs(todayStr, 13.5),
+      summary: "Cita 30 min",
+      label: "",
+      processId: 98,
+      clientId: "",
+      email: "",
+      treatments: [],
+      blockedWith: "",
+      sendConfirmationEmail: false,
+      skipCheckAvailability: true,
+    });
+    await desktopClient.bookings.create.mutate({
+      workerId: "w-1",
+      start: adminMadridHourToUtcMs(todayStr, 14),
+      end: adminMadridHourToUtcMs(todayStr, 14.5),
+      summary: "Pausa comida",
+      label: "",
+      processId: 102,
+      clientId: "",
+      email: "",
+      treatments: [],
+      blockedWith: "",
+      sendConfirmationEmail: false,
+      skipCheckAvailability: true,
+    });
+
+    const screen = render(() => <DesktopApp desktopClient={desktopClient} initialUrl="/citas" />);
+    await expect.element(screen.getByText("Lucía Gómez")).toBeVisible();
+    await expect.element(screen.getByText("Cita 15 min")).toBeVisible();
+    await expect.element(screen.getByText("Cita 30 min")).toBeVisible();
+    await expect.element(screen.getByText("Pausa comida")).toBeVisible();
+
+    // 1-slot (15 min) appointment -> tooltip appears on hover
+    await screen.getByText("Cita 15 min").hover();
+    await expect.element(screen.getByRole("tooltip")).toBeVisible();
+    await expect.element(screen.getByRole("tooltip")).toHaveTextContent("Cita 15 min");
+
+    // 2-slot (30 min) appointment -> tooltip appears on hover
+    await screen.getByText("Cita 30 min").hover();
+    await expect.element(screen.getByRole("tooltip")).toBeVisible();
+    await expect.element(screen.getByRole("tooltip")).toHaveTextContent("Cita 30 min");
+
+    // 2-slot (30 min) pausa comida (processId 102) -> tooltip must NOT appear
+    await screen.getByText("Pausa comida").hover();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.getByRole("tooltip").query()).toBeNull();
+
+    // 4-slot (1h) appointment (Lucía Gómez) -> tooltip must NOT appear
+    await screen.getByText("Lucía Gómez").hover();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.getByRole("tooltip").query()).toBeNull();
+  });
+
   it("creates a booking via AppointmentDetailPage with client, treatment, duration, and confirmation email", async () => {
     await page.viewport(1280, 800);
     const desktopClient = createMockDesktopClient({
