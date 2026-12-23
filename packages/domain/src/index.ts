@@ -34,6 +34,7 @@ export function canOperateInCenter(
   return memberships.some((membership) => membership.centerId === centerId);
 }
 
+export * from "./assertNever.js";
 export * from "./catalogPaths.js";
 export * from "./formatting/numbers.js";
 export * from "./formatting/strings.js";
@@ -72,7 +73,9 @@ export * from "./orchestrator/unwrapOrThrowTRPC.js";
 export * from "./pricing/bonusPricing.js";
 export * from "./pricing/cartPricing.js";
 export * from "./pricing/productVisibility.js";
+export * from "./pricing/vatMath.js";
 export * from "./scheduling/adminAvailability.js";
 export * from "./scheduling/holidays.js";
+export * from "./scheduling/shiftSchedule.js";
 export * from "./seasonalAnimations.js";
 export * from "./security/waf.js";

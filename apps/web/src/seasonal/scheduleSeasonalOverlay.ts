@@ -89,6 +89,110 @@ export interface SyncSeasonalOverlayOptions {
   fetchActiveAnimation?: () => Promise<SeasonalThemeId | null>;
 }
 
+interface OverlayTarget {
+  mountMode: "homepage" | "banner";
+  localThemeId: SeasonalThemeId;
+  forced: boolean;
+  nextKey: string;
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+function resolveOverlayTarget(options: SyncSeasonalOverlayOptions): OverlayTarget | null {
+  const mountMode = resolveSeasonalMountMode(options.pathname);
+  if (!mountMode) return null;
+
+  const localThemeId = resolveSeasonalTheme({ search: options.search });
+  if (!localThemeId) return null;
+
+  const forced = isSeasonalThemeForced(options.search);
+  if (!forced && prefersReducedMotion()) return null;
+
+  const normalizedPath = stripTrailingSlashes(options.pathname.trim().toLowerCase()) || "/";
+  const nextKey =
+    mountMode === "homepage"
+      ? `homepage:${localThemeId}`
+      : `banner:${normalizedPath}:${localThemeId}`;
+
+  return { mountMode, localThemeId, forced, nextKey };
+}
+
+async function resolveActiveSeasonalTheme(params: {
+  forced: boolean;
+  localThemeId: SeasonalThemeId;
+  fetchActiveAnimation?: () => Promise<SeasonalThemeId | null>;
+}): Promise<SeasonalThemeId | null> {
+  if (params.forced || !params.fetchActiveAnimation) return params.localThemeId;
+  if (!cachedRemoteAnimation) {
+    cachedRemoteAnimation = params.fetchActiveAnimation().catch(() => undefined);
+  }
+  const remote = await cachedRemoteAnimation;
+  // Fall back to local schedule only on network error (`undefined`); explicit `null` means disabled in Admin.
+  return remote === undefined ? params.localThemeId : remote;
+}
+
+async function mountResolvedOverlay(params: {
+  target: OverlayTarget;
+  runGeneration: number;
+  fetchActiveAnimation?: () => Promise<SeasonalThemeId | null>;
+}): Promise<void> {
+  const { target, runGeneration, fetchActiveAnimation } = params;
+  const isStale = () => runGeneration !== generation;
+
+  const activeThemeId = await resolveActiveSeasonalTheme({
+    forced: target.forced,
+    localThemeId: target.localThemeId,
+    fetchActiveAnimation,
+  });
+  if (!activeThemeId || isStale()) return;
+
+  let host: HTMLElement | undefined;
+  if (target.mountMode === "banner") {
+    const found = await waitForBannerHost(isStale);
+    if (!found || isStale()) return;
+    host = found;
+  }
+
+  const mod = await import("./mountSeasonalOverlay");
+  loadedModule = mod;
+  if (isStale()) {
+    mod.unmountSeasonalOverlay();
+    return;
+  }
+  lastMountedHost = host ?? null;
+  await mod.mountSeasonalOverlay(activeThemeId, {
+    respectReducedMotion: !target.forced,
+    shouldAbort: isStale,
+    host,
+  });
+}
+
+function scheduleAfterLoadAndIdle(runGeneration: number, task: () => void): void {
+  const scheduleWhenIdle = () => {
+    if (runGeneration !== generation) return;
+    const idleWin = window as IdleCallbackWindow;
+    if (typeof idleWin.requestIdleCallback === "function") {
+      const id = idleWin.requestIdleCallback(task, { timeout: 2500 });
+      pendingCancel = () => idleWin.cancelIdleCallback?.(id);
+    } else {
+      const id = window.setTimeout(task, 1200);
+      pendingCancel = () => window.clearTimeout(id);
+    }
+  };
+
+  if (document.readyState === "complete") {
+    scheduleWhenIdle();
+  } else {
+    window.addEventListener("load", scheduleWhenIdle, { once: true });
+    pendingCancel = () => window.removeEventListener("load", scheduleWhenIdle);
+  }
+}
+
 /**
  * Synchronizes the seasonal canvas overlay with the current route.
  * - Runs full-viewport on the homepage (`/`, `/es`, `/en`) and bounded inside
@@ -102,108 +206,36 @@ export interface SyncSeasonalOverlayOptions {
 export function syncSeasonalOverlay(options: SyncSeasonalOverlayOptions): void {
   if (typeof window === "undefined" || typeof document === "undefined") return;
 
-  const mountMode = resolveSeasonalMountMode(options.pathname);
-  if (!mountMode) {
+  const target = resolveOverlayTarget(options);
+  if (!target) {
     teardownSeasonalOverlay();
     return;
   }
 
-  const localThemeId = resolveSeasonalTheme({ search: options.search });
-  if (!localThemeId) {
-    teardownSeasonalOverlay();
-    return;
-  }
-
-  const forced = isSeasonalThemeForced(options.search);
-  if (
-    !forced &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  ) {
-    teardownSeasonalOverlay();
-    return;
-  }
-
-  const normalizedPath = stripTrailingSlashes(options.pathname.trim().toLowerCase()) || "/";
-  const nextKey =
-    mountMode === "homepage"
-      ? `homepage:${localThemeId}`
-      : `banner:${normalizedPath}:${localThemeId}`;
-
-  if (desiredKey === nextKey) {
+  if (desiredKey === target.nextKey) {
     return;
   }
 
   cancelPendingSchedule();
   // Immediately unmount when switching between homepage and banner modes, or when
   // the previously mounted banner element has been removed from the DOM.
-  if (lastMountMode !== mountMode || (lastMountedHost && !lastMountedHost.isConnected)) {
+  if (lastMountMode !== target.mountMode || (lastMountedHost && !lastMountedHost.isConnected)) {
     loadedModule?.unmountSeasonalOverlay();
     lastMountedHost = null;
   }
-  lastMountMode = mountMode;
-  desiredKey = nextKey;
+  lastMountMode = target.mountMode;
+  desiredKey = target.nextKey;
   const runGeneration = ++generation;
 
-  const loadOverlay = () => {
+  scheduleAfterLoadAndIdle(runGeneration, () => {
     pendingCancel = null;
     if (runGeneration !== generation) return;
-
-    const resolveActiveTheme = async (): Promise<SeasonalThemeId | null> => {
-      if (forced || !options.fetchActiveAnimation) return localThemeId;
-      if (!cachedRemoteAnimation) {
-        cachedRemoteAnimation = options.fetchActiveAnimation().catch(() => undefined);
-      }
-      const remote = await cachedRemoteAnimation;
-      // Fall back to local schedule only on network error (`undefined`); explicit `null` means disabled in Admin.
-      return remote === undefined ? localThemeId : remote;
-    };
-
-    void resolveActiveTheme()
-      .then(async (activeThemeId) => {
-        if (!activeThemeId || runGeneration !== generation) return;
-
-        let host: HTMLElement | undefined;
-        if (mountMode === "banner") {
-          const found = await waitForBannerHost(() => runGeneration !== generation);
-          if (!found || runGeneration !== generation) return;
-          host = found;
-        }
-
-        const mod = await import("./mountSeasonalOverlay");
-        loadedModule = mod;
-        if (runGeneration !== generation) {
-          mod.unmountSeasonalOverlay();
-          return;
-        }
-        lastMountedHost = host ?? null;
-        return mod.mountSeasonalOverlay(activeThemeId, {
-          respectReducedMotion: !forced,
-          shouldAbort: () => runGeneration !== generation,
-          host,
-        });
-      })
-      .catch(() => {
-        // Non-critical decorative embellishment: fail silently if chunk/endpoint cannot load.
-      });
-  };
-
-  const scheduleWhenIdle = () => {
-    if (runGeneration !== generation) return;
-    const idleWin = window as IdleCallbackWindow;
-    if (typeof idleWin.requestIdleCallback === "function") {
-      const id = idleWin.requestIdleCallback(loadOverlay, { timeout: 2500 });
-      pendingCancel = () => idleWin.cancelIdleCallback?.(id);
-    } else {
-      const id = window.setTimeout(loadOverlay, 1200);
-      pendingCancel = () => window.clearTimeout(id);
-    }
-  };
-
-  if (document.readyState === "complete") {
-    scheduleWhenIdle();
-  } else {
-    window.addEventListener("load", scheduleWhenIdle, { once: true });
-    pendingCancel = () => window.removeEventListener("load", scheduleWhenIdle);
-  }
+    void mountResolvedOverlay({
+      target,
+      runGeneration,
+      fetchActiveAnimation: options.fetchActiveAnimation,
+    }).catch(() => {
+      // Non-critical decorative embellishment: fail silently if chunk/endpoint cannot load.
+    });
+  });
 }

@@ -100,6 +100,30 @@ interface TopRequestedCacheEntry {
 
 const topRequestedCacheByDb = new WeakMap<Db, TopRequestedCacheEntry>();
 
+function readCachedTopRequestedCounts(
+  db: Db,
+  nowMs: number,
+  cacheTtlMs: number,
+): Map<string, number> | undefined {
+  if (cacheTtlMs <= 0) return undefined;
+  const cached = topRequestedCacheByDb.get(db);
+  return cached && cached.expiresAt > nowMs ? cached.counts : undefined;
+}
+
+function parseTopRequestedBookingCounts(
+  rows: readonly { _id: unknown; count: unknown }[],
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    if (typeof row._id !== "string" || typeof row.count !== "number") continue;
+    const treatmentId = row._id.trim();
+    if (treatmentId) {
+      counts.set(treatmentId, row.count);
+    }
+  }
+  return counts;
+}
+
 /** Aggregates booking frequencies across the most recent bookings using the `_id` index plus a short TTL cache. */
 export async function fetchTopRequestedTreatmentIds(
   db: Db,
@@ -110,11 +134,9 @@ export async function fetchTopRequestedTreatmentIds(
   const cacheTtlMs = options.cacheTtlMs ?? TOP_REQUESTED_CACHE_TTL_MS;
   const sampleLimit = options.sampleLimit ?? RECENT_BOOKINGS_SAMPLE_LIMIT;
 
-  if (cacheTtlMs > 0) {
-    const cached = topRequestedCacheByDb.get(db);
-    if (cached && cached.expiresAt > nowMs) {
-      return cached.counts;
-    }
+  const cached = readCachedTopRequestedCounts(db, nowMs, cacheTtlMs);
+  if (cached) {
+    return cached;
   }
 
   const rows = await db
@@ -130,12 +152,7 @@ export async function fetchTopRequestedTreatmentIds(
     ])
     .toArray();
 
-  const counts = new Map<string, number>();
-  for (const row of rows) {
-    if (typeof row._id === "string" && row._id.trim() && typeof row.count === "number") {
-      counts.set(row._id.trim(), row.count);
-    }
-  }
+  const counts = parseTopRequestedBookingCounts(rows);
 
   if (cacheTtlMs > 0) {
     topRequestedCacheByDb.set(db, {

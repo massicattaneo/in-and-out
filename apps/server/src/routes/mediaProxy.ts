@@ -37,6 +37,60 @@ function isSafeMediaPath(requestPath: string): boolean {
   return !decoded.includes("..") && !decoded.includes("\\");
 }
 
+async function findStoredMediaResponse(db: Db, requestPath: string): Promise<Response | null> {
+  try {
+    const asset = await db.collection(MEDIA_ASSETS_COLLECTION).findOne({ path: requestPath });
+    if (!asset) {
+      return null;
+    }
+
+    const bytes = extractBinaryBytes((asset as { data?: unknown }).data);
+    if (!bytes) {
+      return null;
+    }
+
+    const rawContentType = (asset as { contentType?: unknown }).contentType;
+    const contentType =
+      typeof rawContentType === "string" ? rawContentType : "application/octet-stream";
+    return new Response(new Uint8Array(bytes), {
+      status: 200,
+      headers: {
+        "content-type": contentType,
+        "cache-control": "public, max-age=31536000, immutable",
+        "cross-origin-resource-policy": "cross-origin",
+      },
+    });
+  } catch {
+    // Fall through to legacy media origin on DB lookup errors.
+    return null;
+  }
+}
+
+async function fetchLegacyMediaResponse(
+  origin: string,
+  requestPath: string,
+  fetchFn: typeof fetch,
+): Promise<Response | null> {
+  try {
+    const upstream = await fetchFn(`${origin}${requestPath}`);
+    if (!upstream.ok || !upstream.body) {
+      return null;
+    }
+
+    const contentType = upstream.headers.get("content-type") ?? "image/jpeg";
+    return new Response(upstream.body, {
+      status: 200,
+      headers: {
+        "content-type": contentType,
+        "cache-control": "public, max-age=604800, stale-while-revalidate=86400",
+        "cross-origin-resource-policy": "cross-origin",
+      },
+    });
+  } catch {
+    return null;
+  }
+}
+
 /** Registers legacy media proxy routes (`/google/drive/*`, `/uploads/*`, `/wp-uploads/*`) for database photo paths. */
 export function registerMediaProxyRoutes(app: Hono, options: MediaProxyOptions = {}): void {
   const origin = stripTrailingSlashes(
@@ -51,48 +105,14 @@ export function registerMediaProxyRoutes(app: Hono, options: MediaProxyOptions =
     }
 
     if (options.db) {
-      try {
-        const asset = await options.db
-          .collection(MEDIA_ASSETS_COLLECTION)
-          .findOne({ path: requestPath });
-        if (asset) {
-          const bytes = extractBinaryBytes((asset as { data?: unknown }).data);
-          if (bytes) {
-            const rawContentType = (asset as { contentType?: unknown }).contentType;
-            const contentType =
-              typeof rawContentType === "string" ? rawContentType : "application/octet-stream";
-            return new Response(new Uint8Array(bytes), {
-              status: 200,
-              headers: {
-                "content-type": contentType,
-                "cache-control": "public, max-age=31536000, immutable",
-                "cross-origin-resource-policy": "cross-origin",
-              },
-            });
-          }
-        }
-      } catch {
-        // Fall through to legacy media origin on DB lookup errors.
+      const storedResponse = await findStoredMediaResponse(options.db, requestPath);
+      if (storedResponse) {
+        return storedResponse;
       }
     }
 
-    try {
-      const upstream = await fetchFn(`${origin}${requestPath}`);
-      if (!upstream.ok || !upstream.body) {
-        return c.notFound();
-      }
-      const contentType = upstream.headers.get("content-type") ?? "image/jpeg";
-      return new Response(upstream.body, {
-        status: 200,
-        headers: {
-          "content-type": contentType,
-          "cache-control": "public, max-age=604800, stale-while-revalidate=86400",
-          "cross-origin-resource-policy": "cross-origin",
-        },
-      });
-    } catch {
-      return c.notFound();
-    }
+    const legacyResponse = await fetchLegacyMediaResponse(origin, requestPath, fetchFn);
+    return legacyResponse ?? c.notFound();
   };
 
   app.get("/google/drive/*", handler);

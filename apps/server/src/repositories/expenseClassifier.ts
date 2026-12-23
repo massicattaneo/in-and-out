@@ -161,11 +161,44 @@ export interface ComputedBbvaExpenseMeta {
   supplierName: string;
 }
 
+function matchUserExpenseCategory(
+  description: string,
+  userRules: readonly AdminVatRule[],
+): BbvaExpenseCategory | null {
+  const orderedUserRules = [...userRules]
+    .filter((rule) => !rule.isBuiltin && rule.expenseCategory)
+    .sort((a, b) => a.priority - b.priority);
+
+  for (const rule of orderedUserRules) {
+    if (rule.expenseCategory && matchesVatRule(description, rule.pattern)) {
+      return rule.expenseCategory;
+    }
+  }
+  return null;
+}
+
+function resolveCanonicalExpenseCategory(type: BbvaEntryType): BbvaExpenseCategory | null {
+  if (type === "salary-payment" || type === "social-security-payment") {
+    return "personal";
+  }
+  if (type === "tax-payment") {
+    return "impuestos";
+  }
+  return null;
+}
+
+function matchBuiltinExpenseCategory(description: string): BbvaExpenseCategory | null {
+  const matched = BUILTIN_EXPENSE_CATEGORY_RULES.find((rule) =>
+    matchesVatRule(description, rule.pattern),
+  );
+  return matched?.category ?? null;
+}
+
 /**
  * Resolves the expense category ("Tipo de gasto") and clean supplier name for a BBVA entry:
  * 1. Explicit manual category saved on the BBVA entry (`manual`)
  * 2. User-defined supplier rule in `vat_rules` that specifies `expenseCategory` (`rule`)
- * 3. Canonical BBVA types (salaries/SS -> `personal`, taxes -> `impuestos`) (`default`)
+ * 3. Canonical BBVA types (salaries/SS -> `personal`, taxes -> `impuestos`) (`rule`)
  * 4. Built-in Spanish supplier category rules (`rule`)
  * 5. Fallback -> `otros` (`default`, shows up under "Sin clasificar")
  */
@@ -174,9 +207,7 @@ export function computeBbvaExpenseMeta(
   persisted: PersistedBbvaExpenseFields,
   userRules: readonly AdminVatRule[] = [],
 ): ComputedBbvaExpenseMeta {
-  const supplierName = persisted.supplierName?.trim()
-    ? persisted.supplierName.trim()
-    : extractSupplierName(entry.description);
+  const supplierName = persisted.supplierName?.trim() || extractSupplierName(entry.description);
 
   if (entry.amount >= 0) {
     return {
@@ -195,45 +226,18 @@ export function computeBbvaExpenseMeta(
     };
   }
 
-  // Priority 2: User-defined rules with an explicit expenseCategory
-  const orderedUserRules = [...userRules]
-    .filter((r) => !r.isBuiltin && r.expenseCategory)
-    .sort((a, b) => a.priority - b.priority);
-  for (const rule of orderedUserRules) {
-    if (rule.expenseCategory && matchesVatRule(entry.description, rule.pattern)) {
-      return {
-        expenseCategory: rule.expenseCategory,
-        expenseCategorySource: "rule",
-        supplierName,
-      };
-    }
-  }
+  // Priorities 2-4: User rules, canonical BBVA types, and built-in supplier rules
+  const matchedCategory =
+    matchUserExpenseCategory(entry.description, userRules) ??
+    resolveCanonicalExpenseCategory(entry.type) ??
+    matchBuiltinExpenseCategory(entry.description);
 
-  // Priority 3: Canonical BBVA types
-  if (entry.type === "salary-payment" || entry.type === "social-security-payment") {
+  if (matchedCategory) {
     return {
-      expenseCategory: "personal",
+      expenseCategory: matchedCategory,
       expenseCategorySource: "rule",
       supplierName,
     };
-  }
-  if (entry.type === "tax-payment") {
-    return {
-      expenseCategory: "impuestos",
-      expenseCategorySource: "rule",
-      supplierName,
-    };
-  }
-
-  // Priority 4: Built-in supplier category rules
-  for (const rule of BUILTIN_EXPENSE_CATEGORY_RULES) {
-    if (matchesVatRule(entry.description, rule.pattern)) {
-      return {
-        expenseCategory: rule.category,
-        expenseCategorySource: "rule",
-        supplierName,
-      };
-    }
   }
 
   // Priority 5: Unclassified fallback

@@ -206,6 +206,98 @@ export async function createMongoBackupZip(params: {
   };
 }
 
+function buildSkippedBackupResult(
+  fileName: string,
+  dryRun: boolean,
+  startedAt: number,
+): RunMongoFtpBackupResult {
+  return {
+    skipped: true,
+    dryRun,
+    fileName,
+    collectionsCount: 0,
+    totalDocuments: 0,
+    zipBytes: 0,
+    deletedFiles: [],
+    durationMs: Date.now() - startedAt,
+  };
+}
+
+async function pruneExpiredRemoteBackups(params: {
+  transport: FtpBackupTransport;
+  ftp: FtpBackupConfig;
+  dateStr: string;
+  fileName: string;
+  logger?: JobLogger;
+}): Promise<string[]> {
+  const { transport, ftp, dateStr, fileName, logger } = params;
+  const deletedFiles: string[] = [];
+
+  try {
+    const remoteFiles = await transport.listFiles(ftp.remoteDir);
+    const expired = selectExpiredBackupFiles({
+      fileNames: remoteFiles,
+      todayDateStr: dateStr,
+      todayFileName: fileName,
+      retentionDays: ftp.retentionDays,
+      monthlyRetentionMonths: ftp.monthlyRetentionMonths,
+    });
+    for (const oldFile of expired) {
+      await transport.removeFile(ftp.remoteDir, oldFile);
+      deletedFiles.push(oldFile);
+    }
+  } catch (cleanupErr) {
+    logger?.warn(
+      { err: cleanupErr, remoteDir: ftp.remoteDir },
+      "MongoDB FTP backup uploaded, but retention cleanup failed",
+    );
+  }
+
+  return deletedFiles;
+}
+
+async function uploadAndPruneRemoteBackup(params: {
+  ftp: FtpBackupConfig;
+  createTransport: (config: FtpBackupConfig) => Promise<FtpBackupTransport>;
+  localZipPath: string;
+  dateStr: string;
+  fileName: string;
+  logger?: JobLogger;
+}): Promise<string[]> {
+  const { ftp, createTransport, localZipPath, dateStr, fileName, logger } = params;
+  const transport = await createTransport(ftp);
+  try {
+    await transport.uploadAtomic(localZipPath, ftp.remoteDir, fileName);
+    // Retention cleanup runs only after today's upload succeeded.
+    return await pruneExpiredRemoteBackups({ transport, ftp, dateStr, fileName, logger });
+  } finally {
+    transport.close();
+  }
+}
+
+async function notifyBackupFailure(params: {
+  err: unknown;
+  fileName: string;
+  mailer?: AuthMailer;
+  webmasterEmail?: string;
+  logger?: JobLogger;
+}): Promise<void> {
+  const { err, fileName, mailer, webmasterEmail, logger } = params;
+  const message = err instanceof Error ? err.message : String(err);
+  logger?.error({ err, fileName }, "MongoDB FTP backup failed");
+
+  if (!mailer || !webmasterEmail) return;
+
+  await mailer
+    .sendEmail({
+      to: webmasterEmail,
+      subject: `[MongoDB Backup FAILED] ${fileName}`,
+      text: `Automatic MongoDB FTP backup (${fileName}) failed:\n\n${message}`,
+      html: `<p>Automatic MongoDB FTP backup (<strong>${escapeHtml(fileName)}</strong>) failed:</p><pre>${escapeHtml(message)}</pre>`,
+    })
+    .catch(() => {});
+}
+
 /**
  * Daily 02:00 Europe/Madrid job: dumps all MongoDB collections to a compressed EJSON `.zip`,
  * uploads it atomically to FTP, applies daily + monthly retention cleanup, and alerts
@@ -214,15 +306,8 @@ export async function createMongoBackupZip(params: {
 export async function runMongoFtpBackup(
   options: RunMongoFtpBackupOptions,
 ): Promise<RunMongoFtpBackupResult> {
-  const {
-    db,
-    ftp,
-    mailer,
-    webmasterEmail,
-    logger,
-    dryRun = false,
-    createTransport = createBasicFtpTransport,
-  } = options;
+  const { db, ftp, mailer, webmasterEmail, logger, dryRun = false } = options;
+  const createTransport = options.createTransport ?? createBasicFtpTransport;
   const startedAt = Date.now();
   const nowMs = options.nowMs ?? startedAt;
   const dateStr = getMadridDateParts(nowMs).dateStr;
@@ -230,99 +315,36 @@ export async function runMongoFtpBackup(
 
   if (!ftp) {
     logger?.info({}, "MongoDB FTP backup skipped: FTP credentials are not configured");
-    return {
-      skipped: true,
-      dryRun,
-      fileName,
-      collectionsCount: 0,
-      totalDocuments: 0,
-      zipBytes: 0,
-      deletedFiles: [],
-      durationMs: Date.now() - startedAt,
-    };
+    return buildSkippedBackupResult(fileName, dryRun, startedAt);
   }
 
   const tmpDir = await mkdtemp(path.join(tmpdir(), "inout-mongo-backup-"));
   const localZipPath = path.join(tmpDir, fileName);
-  let transport: FtpBackupTransport | null = null;
 
   try {
-    const dumpStats = await createMongoBackupZip({
-      db,
-      outputPath: localZipPath,
-      nowMs,
-    });
-
-    const deletedFiles: string[] = [];
-
-    if (!dryRun) {
-      transport = await createTransport(ftp);
-      await transport.uploadAtomic(localZipPath, ftp.remoteDir, fileName);
-
-      // Retention cleanup runs only after today's upload succeeded.
-      try {
-        const remoteFiles = await transport.listFiles(ftp.remoteDir);
-        const expired = selectExpiredBackupFiles({
-          fileNames: remoteFiles,
-          todayDateStr: dateStr,
-          todayFileName: fileName,
-          retentionDays: ftp.retentionDays,
-          monthlyRetentionMonths: ftp.monthlyRetentionMonths,
+    const dumpStats = await createMongoBackupZip({ db, outputPath: localZipPath, nowMs });
+    const deletedFiles = dryRun
+      ? []
+      : await uploadAndPruneRemoteBackup({
+          ftp,
+          createTransport,
+          localZipPath,
+          dateStr,
+          fileName,
+          logger,
         });
-        for (const oldFile of expired) {
-          await transport.removeFile(ftp.remoteDir, oldFile);
-          deletedFiles.push(oldFile);
-        }
-      } catch (cleanupErr) {
-        logger?.warn(
-          { err: cleanupErr, remoteDir: ftp.remoteDir },
-          "MongoDB FTP backup uploaded, but retention cleanup failed",
-        );
-      }
-    }
 
     const durationMs = Date.now() - startedAt;
     logger?.info(
-      {
-        fileName,
-        collectionsCount: dumpStats.collectionsCount,
-        totalDocuments: dumpStats.totalDocuments,
-        zipBytes: dumpStats.zipBytes,
-        deletedFiles: deletedFiles.length,
-        dryRun,
-        durationMs,
-      },
+      { fileName, ...dumpStats, deletedFiles: deletedFiles.length, dryRun, durationMs },
       "MongoDB FTP backup completed",
     );
 
-    return {
-      skipped: false,
-      dryRun,
-      fileName,
-      collectionsCount: dumpStats.collectionsCount,
-      totalDocuments: dumpStats.totalDocuments,
-      zipBytes: dumpStats.zipBytes,
-      deletedFiles,
-      durationMs,
-    };
+    return { skipped: false, dryRun, fileName, ...dumpStats, deletedFiles, durationMs };
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    logger?.error({ err, fileName }, "MongoDB FTP backup failed");
-
-    if (mailer && webmasterEmail) {
-      await mailer
-        .sendEmail({
-          to: webmasterEmail,
-          subject: `[MongoDB Backup FAILED] ${fileName}`,
-          text: `Automatic MongoDB FTP backup (${fileName}) failed:\n\n${message}`,
-          html: `<p>Automatic MongoDB FTP backup (<strong>${escapeHtml(fileName)}</strong>) failed:</p><pre>${escapeHtml(message)}</pre>`,
-        })
-        .catch(() => {});
-    }
-
+    await notifyBackupFailure({ err, fileName, mailer, webmasterEmail, logger });
     throw err;
   } finally {
-    transport?.close();
     await rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
 }

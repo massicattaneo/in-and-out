@@ -41,15 +41,7 @@ export async function getActiveSeasonalAnimation(
   return normalized[scheduled] ? scheduled : null;
 }
 
-export async function getAdminSettings(db: Db): Promise<AdminSettingsOutput> {
-  const [rawSettings, rawCenters] = await Promise.all([
-    db.collection("settings").findOne({}),
-    db.collection("centers").find({}).sort({ index: 1 }).toArray(),
-  ]);
-
-  const parsedSettings = rawSettings ? settingsDocSchema.safeParse(rawSettings) : null;
-  const base = parsedSettings?.success ? parsedSettings.data : DEFAULT_SETTINGS;
-
+function extractOpenPhysicalCenters(rawCenters: readonly unknown[]): AdminSettingsCenterSummary[] {
   const physicalCenters: AdminSettingsCenterSummary[] = [];
   for (const rawCenter of rawCenters) {
     const parsed = centerDocSchema.safeParse(rawCenter);
@@ -63,8 +55,14 @@ export async function getAdminSettings(db: Db): Promise<AdminSettingsOutput> {
     });
   }
   physicalCenters.sort((a, b) => a.index - b.index);
+  return physicalCenters;
+}
 
-  const cashAdjustments: Record<string, number> = { ...base.cashAdjustments };
+function buildCenterCashAdjustments(
+  rawAdjustments: Readonly<Record<string, number>>,
+  physicalCenters: readonly AdminSettingsCenterSummary[],
+): Record<string, number> {
+  const cashAdjustments: Record<string, number> = { ...rawAdjustments };
   for (const center of physicalCenters) {
     if (
       typeof cashAdjustments[center.id] !== "number" ||
@@ -73,6 +71,19 @@ export async function getAdminSettings(db: Db): Promise<AdminSettingsOutput> {
       cashAdjustments[center.id] = 0;
     }
   }
+  return cashAdjustments;
+}
+
+export async function getAdminSettings(db: Db): Promise<AdminSettingsOutput> {
+  const [rawSettings, rawCenters] = await Promise.all([
+    db.collection("settings").findOne({}),
+    db.collection("centers").find({}).sort({ index: 1 }).toArray(),
+  ]);
+
+  const parsedSettings = rawSettings ? settingsDocSchema.safeParse(rawSettings) : null;
+  const base = parsedSettings?.success ? parsedSettings.data : DEFAULT_SETTINGS;
+  const physicalCenters = extractOpenPhysicalCenters(rawCenters);
+  const cashAdjustments = buildCenterCashAdjustments(base.cashAdjustments, physicalCenters);
 
   return {
     bookingOnlineEnabled: Boolean(base.bookingOnlineEnabled),

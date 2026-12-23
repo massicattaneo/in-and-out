@@ -1,11 +1,68 @@
-import { MongoClient, ObjectId } from "mongodb";
+import { type Collection, MongoClient, ObjectId } from "mongodb";
 import { loadServerEnv } from "../config/env.js";
 import {
   ensureGalleryPhotoIndexes,
   GALLERY_PHOTOS_COLLECTION,
   type GalleryPhotoDocument,
 } from "../repositories/galleryPhotos.js";
-import { LEGACY_GALLERY_PHOTO_SEEDS } from "./legacyGalleryPhotosSeed.js";
+import {
+  LEGACY_GALLERY_PHOTO_SEEDS,
+  type LegacyGalleryPhotoSeedItem,
+} from "./legacyGalleryPhotosSeed.js";
+
+function buildLegacyGalleryPhotoDocument(
+  seed: LegacyGalleryPhotoSeedItem,
+  index: number,
+  now: number,
+): GalleryPhotoDocument {
+  return {
+    _id: new ObjectId(),
+    id: seed.id,
+    category: seed.category,
+    title: seed.title,
+    featured: Boolean(seed.featured),
+    order: (index + 1) * 10,
+    urlMobile: `/google/drive/fotos/mobile.${seed.file}`,
+    urlTablet: `/google/drive/fotos/tablet.${seed.file}`,
+    urlDesktop: `/google/drive/fotos/desktop.${seed.file}`,
+    storage: "legacy_ftp",
+    createdAt: now - index,
+    updatedAt: now,
+  };
+}
+
+async function syncLegacyGalleryPhoto(
+  col: Collection<GalleryPhotoDocument>,
+  doc: GalleryPhotoDocument,
+  dryRun: boolean,
+): Promise<"inserted" | "existing"> {
+  if (dryRun) {
+    const found = await col.findOne({ id: doc.id }, { projection: { _id: 1 } });
+    return found ? "existing" : "inserted";
+  }
+
+  const res = await col.updateOne({ id: doc.id }, { $setOnInsert: doc }, { upsert: true });
+  return res.upsertedCount > 0 ? "inserted" : "existing";
+}
+
+async function backfillLegacyGalleryPhotos(
+  col: Collection<GalleryPhotoDocument>,
+  dryRun: boolean,
+): Promise<{ inserted: number; existing: number }> {
+  const now = Date.now();
+  let inserted = 0;
+  let existing = 0;
+
+  for (let i = 0; i < LEGACY_GALLERY_PHOTO_SEEDS.length; i += 1) {
+    const seed = LEGACY_GALLERY_PHOTO_SEEDS[i]!;
+    const doc = buildLegacyGalleryPhotoDocument(seed, i, now);
+    const outcome = await syncLegacyGalleryPhoto(col, doc, dryRun);
+    if (outcome === "inserted") inserted += 1;
+    else existing += 1;
+  }
+
+  return { inserted, existing };
+}
 
 async function main() {
   const args = new Set(process.argv.slice(2));
@@ -22,38 +79,7 @@ async function main() {
       await ensureGalleryPhotoIndexes(db);
     }
 
-    const now = Date.now();
-    let inserted = 0;
-    let existing = 0;
-
-    for (let i = 0; i < LEGACY_GALLERY_PHOTO_SEEDS.length; i += 1) {
-      const seed = LEGACY_GALLERY_PHOTO_SEEDS[i]!;
-      const doc: GalleryPhotoDocument = {
-        _id: new ObjectId(),
-        id: seed.id,
-        category: seed.category,
-        title: seed.title,
-        featured: Boolean(seed.featured),
-        order: (i + 1) * 10,
-        urlMobile: `/google/drive/fotos/mobile.${seed.file}`,
-        urlTablet: `/google/drive/fotos/tablet.${seed.file}`,
-        urlDesktop: `/google/drive/fotos/desktop.${seed.file}`,
-        storage: "legacy_ftp",
-        createdAt: now - i,
-        updatedAt: now,
-      };
-
-      if (dryRun) {
-        const found = await col.findOne({ id: seed.id }, { projection: { _id: 1 } });
-        if (found) existing += 1;
-        else inserted += 1;
-        continue;
-      }
-
-      const res = await col.updateOne({ id: seed.id }, { $setOnInsert: doc }, { upsert: true });
-      if (res.upsertedCount > 0) inserted += 1;
-      else existing += 1;
-    }
+    const { inserted, existing } = await backfillLegacyGalleryPhotos(col, dryRun);
 
     console.log(
       `[backfill-gallery-photos] ${dryRun ? "(dry-run) " : ""}total=${LEGACY_GALLERY_PHOTO_SEEDS.length} inserted=${inserted} alreadyExisting=${existing}`,

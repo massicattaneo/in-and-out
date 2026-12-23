@@ -10,6 +10,7 @@ import {
   getLocaleBasePath,
   getTreatmentTypeTabs,
   getTreatmentsBasePath,
+  type TreatmentTypeTab,
 } from "./treatmentHelpers";
 import { useTreatments } from "./treatmentsStore";
 
@@ -17,6 +18,116 @@ export interface DesktopTreatmentCategoryPageProps {
   categorySlug?: string;
   treatments?: PublicTreatment[];
   onBookTreatment?: (treatmentId: string) => void;
+}
+
+function TreatmentCategoryHero(props: { activeCategory?: TreatmentTypeTab }) {
+  const { locale, t } = useLocale();
+
+  return (
+    <section
+      data-seasonal-host="banner"
+      class="relative overflow-hidden bg-[#111111] py-12 text-white md:py-14"
+    >
+      <div
+        class="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[#56ab29]/20 blur-3xl"
+        aria-hidden="true"
+      />
+      <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
+        <nav
+          aria-label="Breadcrumb"
+          class="flex flex-wrap items-center gap-2 text-xs text-stone-400"
+        >
+          <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
+            {t(COPY.categories.homeBreadcrumb)}
+          </a>
+          <span aria-hidden="true">/</span>
+          <a href={getTreatmentsBasePath(locale())} class="transition-colors hover:text-white">
+            {t(COPY.categories.menuTitle)}
+          </a>
+          <Show when={props.activeCategory}>
+            {(cat) => (
+              <>
+                <span aria-hidden="true">/</span>
+                <span class="text-[#d3ff00]">{cat().displayType}</span>
+              </>
+            )}
+          </Show>
+        </nav>
+
+        <div class="mt-5 flex flex-col justify-between gap-6 md:flex-row md:items-end">
+          <div>
+            <a
+              href={getTreatmentsBasePath(locale())}
+              class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#d3ff00] transition-colors hover:text-white"
+            >
+              <span aria-hidden="true">←</span>
+              <span>{t(COPY.categories.backToMenu)}</span>
+            </a>
+            <h1 class="font-display mt-3 text-3xl font-bold tracking-tight uppercase md:text-5xl">
+              {props.activeCategory?.displayType ?? t(COPY.categories.menuTitle)}
+            </h1>
+          </div>
+
+          <Show when={props.activeCategory}>
+            {(cat) => (
+              <div class="flex flex-wrap items-center gap-2 self-start md:self-auto">
+                <span class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/8 px-4 py-2 text-xs font-semibold text-white">
+                  <span class="h-2 w-2 rounded-full bg-[#56ab29]" aria-hidden="true" />
+                  <span>
+                    {cat().count} {t(COPY.categories.treatmentsCount)}
+                  </span>
+                </span>
+                <Show when={cat().promoCount > 0}>
+                  <span class="rounded-full bg-[#56ab29] px-3 py-2 text-xs font-semibold text-white">
+                    {cat().promoCount} {t(COPY.categories.inPromo)}
+                  </span>
+                </Show>
+              </div>
+            )}
+          </Show>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function TreatmentCategorySwitcher(props: {
+  categories: TreatmentTypeTab[];
+  activeCategory?: TreatmentTypeTab;
+  totalCount: number;
+}) {
+  const { locale, t } = useLocale();
+
+  return (
+    <Show when={props.categories.length > 0}>
+      <div class="mb-8 flex flex-wrap gap-2">
+        <a
+          href={getTreatmentsBasePath(locale())}
+          class="rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#555555] ring-1 ring-black/10 transition-colors hover:text-[#111111]"
+        >
+          {t(COPY.categories.allFilter)} ({props.totalCount})
+        </a>
+        <For each={props.categories}>
+          {(tab) => {
+            const isActive = () => props.activeCategory?.type === tab.type;
+            return (
+              <a
+                href={getCategoryHref(tab, locale())}
+                aria-current={isActive() ? "page" : undefined}
+                class={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  isActive()
+                    ? "bg-[#111111] text-white"
+                    : "bg-white text-[#555555] ring-1 ring-black/10 hover:text-[#111111]"
+                }`}
+              >
+                {tab.displayType} ({tab.count})
+              </a>
+            );
+          }}
+        </For>
+      </div>
+    </Show>
+  );
 }
 
 function DesktopTreatmentCategoryPageContent(props: DesktopTreatmentCategoryPageProps) {
@@ -53,70 +164,8 @@ function DesktopTreatmentCategoryPageContent(props: DesktopTreatmentCategoryPage
           />
         )}
       </Show>
-      <section
-        data-seasonal-host="banner"
-        class="relative overflow-hidden bg-[#111111] py-12 text-white md:py-14"
-      >
-        <div
-          class="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[#56ab29]/20 blur-3xl"
-          aria-hidden="true"
-        />
-        <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
-          <nav
-            aria-label="Breadcrumb"
-            class="flex flex-wrap items-center gap-2 text-xs text-stone-400"
-          >
-            <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
-              {t(COPY.categories.homeBreadcrumb)}
-            </a>
-            <span aria-hidden="true">/</span>
-            <a href={getTreatmentsBasePath(locale())} class="transition-colors hover:text-white">
-              {t(COPY.categories.menuTitle)}
-            </a>
-            <Show when={activeCategory()}>
-              {(cat) => (
-                <>
-                  <span aria-hidden="true">/</span>
-                  <span class="text-[#d3ff00]">{cat().displayType}</span>
-                </>
-              )}
-            </Show>
-          </nav>
 
-          <div class="mt-5 flex flex-col justify-between gap-6 md:flex-row md:items-end">
-            <div>
-              <a
-                href={getTreatmentsBasePath(locale())}
-                class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#d3ff00] transition-colors hover:text-white"
-              >
-                <span aria-hidden="true">←</span>
-                <span>{t(COPY.categories.backToMenu)}</span>
-              </a>
-              <h1 class="font-display mt-3 text-3xl font-bold tracking-tight uppercase md:text-5xl">
-                {activeCategory()?.displayType ?? t(COPY.categories.menuTitle)}
-              </h1>
-            </div>
-
-            <Show when={activeCategory()}>
-              {(cat) => (
-                <div class="flex flex-wrap items-center gap-2 self-start md:self-auto">
-                  <span class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/8 px-4 py-2 text-xs font-semibold text-white">
-                    <span class="h-2 w-2 rounded-full bg-[#56ab29]" aria-hidden="true" />
-                    <span>
-                      {cat().count} {t(COPY.categories.treatmentsCount)}
-                    </span>
-                  </span>
-                  <Show when={cat().promoCount > 0}>
-                    <span class="rounded-full bg-[#56ab29] px-3 py-2 text-xs font-semibold text-white">
-                      {cat().promoCount} {t(COPY.categories.inPromo)}
-                    </span>
-                  </Show>
-                </div>
-              )}
-            </Show>
-          </div>
-        </div>
-      </section>
+      <TreatmentCategoryHero activeCategory={activeCategory()} />
 
       <section class="mx-auto max-w-7xl px-2 py-12 sm:px-6 xl:px-8">
         <Show
@@ -143,34 +192,11 @@ function DesktopTreatmentCategoryPageContent(props: DesktopTreatmentCategoryPage
             }
           >
             {/* Quick category subpage switcher */}
-            <Show when={categories().length > 0}>
-              <div class="mb-8 flex flex-wrap gap-2">
-                <a
-                  href={getTreatmentsBasePath(locale())}
-                  class="rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#555555] ring-1 ring-black/10 transition-colors hover:text-[#111111]"
-                >
-                  {t(COPY.categories.allFilter)} ({treatments().length})
-                </a>
-                <For each={categories()}>
-                  {(tab) => {
-                    const isActive = () => activeCategory()?.type === tab.type;
-                    return (
-                      <a
-                        href={getCategoryHref(tab, locale())}
-                        aria-current={isActive() ? "page" : undefined}
-                        class={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                          isActive()
-                            ? "bg-[#111111] text-white"
-                            : "bg-white text-[#555555] ring-1 ring-black/10 hover:text-[#111111]"
-                        }`}
-                      >
-                        {tab.displayType} ({tab.count})
-                      </a>
-                    );
-                  }}
-                </For>
-              </div>
-            </Show>
+            <TreatmentCategorySwitcher
+              categories={categories()}
+              activeCategory={activeCategory()}
+              totalCount={treatments().length}
+            />
 
             <Show
               when={activeCategory() && categoryTreatments().length > 0}

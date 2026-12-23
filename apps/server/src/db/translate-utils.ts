@@ -24,6 +24,53 @@ export interface TranslateCollectionResult {
 export type TranslationUpdateResult =
   { status: "update"; $set: Record<string, unknown> } | { status: "skip" } | { status: "missing" };
 
+type BooleanTranslateOptionKey = "help" | "dryRun" | "force" | "allowNonLocalTarget";
+
+const BOOLEAN_CLI_FLAGS = new Map<string, BooleanTranslateOptionKey>([
+  ["--help", "help"],
+  ["-h", "help"],
+  ["--dry-run", "dryRun"],
+  ["--force", "force"],
+  ["--allow-non-local-target", "allowNonLocalTarget"],
+]);
+
+function parsePositiveBatchSize(arg: string): number {
+  const parsed = Number(arg.slice("--batch-size=".length));
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    throw new Error(`Invalid --batch-size value: "${arg}". Expected a positive integer.`);
+  }
+  return parsed;
+}
+
+function applyTranslateCliArg(arg: string, options: TranslateCliOptions): void {
+  if (arg === "--") {
+    return;
+  }
+
+  const booleanKey = BOOLEAN_CLI_FLAGS.get(arg);
+  if (booleanKey) {
+    options[booleanKey] = true;
+    return;
+  }
+
+  if (arg.startsWith("--target-uri=")) {
+    options.targetUri = arg.slice("--target-uri=".length);
+    return;
+  }
+
+  if (arg.startsWith("--target-db=")) {
+    options.targetDbName = arg.slice("--target-db=".length);
+    return;
+  }
+
+  if (arg.startsWith("--batch-size=")) {
+    options.batchSize = parsePositiveBatchSize(arg);
+    return;
+  }
+
+  throw new Error(`Unknown CLI argument: "${arg}". Pass --help to see supported options.`);
+}
+
 /** Parses CLI flags shared by the English translations database update scripts. */
 export function parseTranslateArgs(argv: readonly string[]): TranslateCliOptions {
   const options: TranslateCliOptions = {
@@ -35,29 +82,7 @@ export function parseTranslateArgs(argv: readonly string[]): TranslateCliOptions
   };
 
   for (const arg of argv) {
-    if (arg === "--") {
-      continue;
-    } else if (arg === "--help" || arg === "-h") {
-      options.help = true;
-    } else if (arg === "--dry-run") {
-      options.dryRun = true;
-    } else if (arg === "--force") {
-      options.force = true;
-    } else if (arg === "--allow-non-local-target") {
-      options.allowNonLocalTarget = true;
-    } else if (arg.startsWith("--target-uri=")) {
-      options.targetUri = arg.slice("--target-uri=".length);
-    } else if (arg.startsWith("--target-db=")) {
-      options.targetDbName = arg.slice("--target-db=".length);
-    } else if (arg.startsWith("--batch-size=")) {
-      const parsed = Number(arg.slice("--batch-size=".length));
-      if (!Number.isInteger(parsed) || parsed <= 0) {
-        throw new Error(`Invalid --batch-size value: "${arg}". Expected a positive integer.`);
-      }
-      options.batchSize = parsed;
-    } else {
-      throw new Error(`Unknown CLI argument: "${arg}". Pass --help to see supported options.`);
-    }
+    applyTranslateCliArg(arg, options);
   }
 
   return options;

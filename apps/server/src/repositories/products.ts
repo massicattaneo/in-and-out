@@ -49,6 +49,54 @@ export interface BuildPublicProductsOptions {
   visibilityConfig?: ProductPriceVisibilityConfig;
 }
 
+interface ProductPromotionMatch {
+  multiplier: number;
+  title: string;
+  translations?: PromotionTranslations;
+}
+
+function buildBestPromotionByProduct(
+  promotions: readonly PromotionDoc[],
+): Map<string, ProductPromotionMatch> {
+  const bestByProduct = new Map<string, ProductPromotionMatch>();
+
+  for (const promo of promotions) {
+    for (const rule of promo.discounts) {
+      if (!rule.id.startsWith("PRD-") || rule.quantity > 1) continue;
+      if (rule.multiplier <= 0 || rule.multiplier >= 1) continue;
+      const existing = bestByProduct.get(rule.id);
+      if (!existing || rule.multiplier < existing.multiplier) {
+        bestByProduct.set(rule.id, {
+          multiplier: rule.multiplier,
+          title: promo.title,
+          translations: promo.translations,
+        });
+      }
+    }
+  }
+
+  return bestByProduct;
+}
+
+function buildVisiblePriceFields(
+  price: number,
+  showPrice: boolean,
+  promo: ProductPromotionMatch | undefined,
+): Partial<
+  Pick<PublicProduct, "price" | "promoPrice" | "promotionTitle" | "promotionTranslations">
+> {
+  if (!showPrice) return {};
+  if (!promo) return { price };
+
+  const promoPrice = Math.round(price * promo.multiplier * 100) / 100;
+  return {
+    price,
+    promoPrice,
+    promotionTitle: promo.title,
+    ...(promo.translations ? { promotionTranslations: promo.translations } : {}),
+  };
+}
+
 /** Projects product documents and active promotions into public DTOs, respecting price visibility rules. */
 export function buildPublicProducts(
   products: readonly ProductDoc[],
@@ -57,25 +105,7 @@ export function buildPublicProducts(
 ): PublicProduct[] {
   const resolvedOptions = options ?? { authenticated: false };
   const visibilityConfig = resolvedOptions.visibilityConfig ?? PRODUCT_PRICE_VISIBILITY_CONFIG;
-  const bestMultiplierByProduct = new Map<
-    string,
-    { multiplier: number; title: string; translations?: PromotionTranslations }
-  >();
-
-  for (const promo of promotions) {
-    for (const rule of promo.discounts) {
-      if (!rule.id.startsWith("PRD-") || rule.quantity > 1) continue;
-      if (rule.multiplier <= 0 || rule.multiplier >= 1) continue;
-      const existing = bestMultiplierByProduct.get(rule.id);
-      if (!existing || rule.multiplier < existing.multiplier) {
-        bestMultiplierByProduct.set(rule.id, {
-          multiplier: rule.multiplier,
-          title: promo.title,
-          translations: promo.translations,
-        });
-      }
-    }
-  }
+  const bestMultiplierByProduct = buildBestPromotionByProduct(promotions);
 
   return products.map((product) => {
     const brand = product.brand.trim() || product.brand;
@@ -85,10 +115,7 @@ export function buildPublicProducts(
       resolvedOptions.authenticated,
       visibilityConfig,
     );
-
     const promo = bestMultiplierByProduct.get(product.id);
-    const promoPrice =
-      showPrice && promo ? Math.round(product.price * promo.multiplier * 100) / 100 : undefined;
 
     return publicProductSchema.parse({
       id: product.id,
@@ -97,10 +124,7 @@ export function buildPublicProducts(
       position: product.position,
       title: product.title.trim(),
       quantity: product.quantity.trim(),
-      ...(showPrice ? { price: product.price } : {}),
-      ...(showPrice && promoPrice !== undefined ? { promoPrice } : {}),
-      ...(showPrice && promo ? { promotionTitle: promo.title } : {}),
-      ...(showPrice && promo?.translations ? { promotionTranslations: promo.translations } : {}),
+      ...buildVisiblePriceFields(product.price, showPrice, promo),
       priceRequiresAuth,
       description: product.description,
       photo: product.photo.trim(),
@@ -135,6 +159,31 @@ interface TopSoldCacheEntry {
 
 const topSoldCacheByDb = new WeakMap<Db, TopSoldCacheEntry>();
 
+function readCachedTopSoldProductIds(
+  db: Db,
+  nowMs: number,
+  cacheTtlMs: number,
+): Map<string, number> | null {
+  if (cacheTtlMs <= 0) return null;
+  const cached = topSoldCacheByDb.get(db);
+  return cached && cached.expiresAt > nowMs ? cached.counts : null;
+}
+
+function collectTopSoldProductCounts(
+  rows: ReadonlyArray<{ _id: unknown; count: unknown }>,
+  limit: number,
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    if (typeof row._id !== "string" || typeof row.count !== "number") continue;
+    const trimmed = row._id.trim();
+    if (!trimmed.startsWith("PRD-")) continue;
+    counts.set(trimmed, row.count);
+    if (counts.size >= limit) break;
+  }
+  return counts;
+}
+
 /** Aggregates product sales frequencies across recent `cash` receipts using the `_id` index plus a short TTL cache. */
 export async function fetchTopSoldProductIds(
   db: Db,
@@ -145,12 +194,8 @@ export async function fetchTopSoldProductIds(
   const cacheTtlMs = options.cacheTtlMs ?? TOP_SOLD_CACHE_TTL_MS;
   const sampleLimit = options.sampleLimit ?? RECENT_CASH_SAMPLE_LIMIT;
 
-  if (cacheTtlMs > 0) {
-    const cached = topSoldCacheByDb.get(db);
-    if (cached && cached.expiresAt > nowMs) {
-      return cached.counts;
-    }
-  }
+  const cached = readCachedTopSoldProductIds(db, nowMs, cacheTtlMs);
+  if (cached) return cached;
 
   const rows = await db
     .collection("cash")
@@ -164,15 +209,7 @@ export async function fetchTopSoldProductIds(
     ])
     .toArray();
 
-  const counts = new Map<string, number>();
-  for (const row of rows) {
-    if (typeof row._id !== "string" || typeof row.count !== "number") continue;
-    const trimmed = row._id.trim();
-    if (!trimmed.startsWith("PRD-")) continue;
-    counts.set(trimmed, row.count);
-    if (counts.size >= limit) break;
-  }
-
+  const counts = collectTopSoldProductCounts(rows, limit);
   if (cacheTtlMs > 0) {
     topSoldCacheByDb.set(db, {
       expiresAt: nowMs + cacheTtlMs,

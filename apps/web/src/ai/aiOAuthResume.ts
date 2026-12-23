@@ -82,6 +82,24 @@ export function consumeAiOAuthResumeForApp(): { messages: AiChatMessage[] } | nu
   }
 }
 
+function isValidStoredPendingBooking(
+  parsed: Partial<StoredPendingBooking> | null | undefined,
+): parsed is StoredPendingBooking {
+  return Boolean(
+    parsed &&
+    typeof parsed.savedAt === "number" &&
+    Date.now() - parsed.savedAt <= TTL_MS &&
+    typeof parsed.date === "string" &&
+    typeof parsed.centerId === "string" &&
+    typeof parsed.slotStart === "number" &&
+    Array.isArray(parsed.treatmentIds),
+  );
+}
+
+function hasMatchingTreatments(stored: readonly string[], expected: readonly string[]): boolean {
+  return stored.length === expected.length && stored.every((id, index) => id === expected[index]);
+}
+
 /** One-shot consumer called by `AiBookingCard` once `auth.authenticated()` becomes true after OAuth return. */
 export function consumePendingAiBooking(
   date: string,
@@ -92,24 +110,13 @@ export function consumePendingAiBooking(
     const raw = window.sessionStorage.getItem(PENDING_BOOKING_KEY);
     if (!raw) return null;
 
-    const parsed = JSON.parse(raw) as Partial<StoredPendingBooking>;
-    if (
-      !parsed ||
-      typeof parsed.savedAt !== "number" ||
-      Date.now() - parsed.savedAt > TTL_MS ||
-      typeof parsed.date !== "string" ||
-      typeof parsed.centerId !== "string" ||
-      typeof parsed.slotStart !== "number" ||
-      !Array.isArray(parsed.treatmentIds)
-    ) {
+    const parsed = JSON.parse(raw) as Partial<StoredPendingBooking> | null;
+    if (!isValidStoredPendingBooking(parsed)) {
       window.sessionStorage.removeItem(PENDING_BOOKING_KEY);
       return null;
     }
 
-    const sameTreatments =
-      parsed.treatmentIds.length === treatmentIds.length &&
-      parsed.treatmentIds.every((id, i) => id === treatmentIds[i]);
-    if (parsed.date !== date || !sameTreatments) {
+    if (parsed.date !== date || !hasMatchingTreatments(parsed.treatmentIds, treatmentIds)) {
       return null;
     }
 

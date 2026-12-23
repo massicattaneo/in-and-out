@@ -112,6 +112,53 @@ export interface SsrMicroCache {
   readonly staleWindowSec: number;
 }
 
+interface SsrCacheState {
+  store: Map<string, CacheEntry>;
+  inFlight: Map<string, Promise<string>>;
+  freshTtlMs: number;
+  staleTtlMs: number;
+  maxEntries: number;
+  now: () => number;
+}
+
+function writeLruCacheEntry(state: SsrCacheState, key: string, html: string): void {
+  const ts = state.now();
+  if (state.store.has(key)) {
+    state.store.delete(key);
+  } else if (state.store.size >= state.maxEntries) {
+    const oldestKey = state.store.keys().next().value;
+    if (oldestKey !== undefined) {
+      state.store.delete(oldestKey);
+    }
+  }
+  state.store.set(key, {
+    html,
+    freshUntil: ts + state.freshTtlMs,
+    staleUntil: ts + state.staleTtlMs,
+  });
+}
+
+function coalesceSingleFlightRender(
+  state: SsrCacheState,
+  key: string,
+  producer: () => Promise<string>,
+): Promise<string> {
+  const existing = state.inFlight.get(key);
+  if (existing) return existing;
+
+  const promise = producer()
+    .then((html) => {
+      writeLruCacheEntry(state, key, html);
+      return html;
+    })
+    .finally(() => {
+      state.inFlight.delete(key);
+    });
+
+  state.inFlight.set(key, promise);
+  return promise;
+}
+
 /**
  * Bounded in-memory LRU SSR micro-cache with stale-while-revalidate and single-flight coalescing.
  * Prevents CPU/Event Loop saturation during public SSR traffic spikes while bounding RAM usage.
@@ -119,77 +166,51 @@ export interface SsrMicroCache {
 export function createSsrMicroCache(options: SsrMicroCacheOptions = {}): SsrMicroCache {
   const freshTtlMs = Math.max(1_000, options.freshTtlMs ?? 30_000);
   const staleTtlMs = Math.max(freshTtlMs, options.staleTtlMs ?? freshTtlMs + 60_000);
-  const maxEntries = Math.max(1, options.maxEntries ?? 100);
-  const now = options.now ?? (() => Date.now());
-
-  const store = new Map<string, CacheEntry>();
-  const inFlight = new Map<string, Promise<string>>();
-
-  const writeEntry = (key: string, html: string) => {
-    const ts = now();
-    if (store.has(key)) {
-      store.delete(key);
-    } else if (store.size >= maxEntries) {
-      const oldestKey = store.keys().next().value;
-      if (oldestKey !== undefined) {
-        store.delete(oldestKey);
-      }
-    }
-    store.set(key, {
-      html,
-      freshUntil: ts + freshTtlMs,
-      staleUntil: ts + staleTtlMs,
-    });
-  };
-
-  const runSingleFlight = (key: string, producer: () => Promise<string>): Promise<string> => {
-    const existing = inFlight.get(key);
-    if (existing) return existing;
-
-    const promise = producer()
-      .then((html) => {
-        writeEntry(key, html);
-        return html;
-      })
-      .finally(() => {
-        inFlight.delete(key);
-      });
-
-    inFlight.set(key, promise);
-    return promise;
+  const state: SsrCacheState = {
+    store: new Map<string, CacheEntry>(),
+    inFlight: new Map<string, Promise<string>>(),
+    freshTtlMs,
+    staleTtlMs,
+    maxEntries: Math.max(1, options.maxEntries ?? 100),
+    now: options.now ?? (() => Date.now()),
   };
 
   return {
     async getOrRender(key, producer) {
-      const ts = now();
-      const entry = store.get(key);
+      const ts = state.now();
+      const entry = state.store.get(key);
 
       if (entry && ts < entry.freshUntil) {
         // Refresh LRU order on hit.
-        store.delete(key);
-        store.set(key, entry);
+        state.store.delete(key);
+        state.store.set(key, entry);
         return { html: entry.html, status: "HIT" };
       }
 
       if (entry && ts < entry.staleUntil) {
         // Serve stale immediately and trigger at most one background refresh.
-        void runSingleFlight(key, producer).catch(() => {});
+        void coalesceSingleFlightRender(state, key, producer).catch((err: unknown) => {
+          console.warn(
+            `[ssr-cache] Background stale-while-revalidate refresh failed for ${key}`,
+            err,
+          );
+        });
         return { html: entry.html, status: "STALE" };
       }
 
       if (entry) {
-        store.delete(key);
+        state.store.delete(key);
       }
 
-      const html = await runSingleFlight(key, producer);
+      const html = await coalesceSingleFlightRender(state, key, producer);
       return { html, status: "MISS" };
     },
     clear() {
-      store.clear();
-      inFlight.clear();
+      state.store.clear();
+      state.inFlight.clear();
     },
     get size() {
-      return store.size;
+      return state.store.size;
     },
     freshTtlSec: Math.round(freshTtlMs / 1000),
     staleWindowSec: Math.max(0, Math.round((staleTtlMs - freshTtlMs) / 1000)),

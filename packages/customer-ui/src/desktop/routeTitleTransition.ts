@@ -11,6 +11,14 @@ interface OutgoingImageSnapshot {
   capturedAt: number;
 }
 
+interface TransitionControllerState {
+  headingSnapshot: OutgoingHeadingSnapshot | null;
+  imageSnapshot: OutgoingImageSnapshot | null;
+  activeGhost: HTMLElement | null;
+  activeObserver: MutationObserver | null;
+  observerTimer: number | undefined;
+}
+
 const MAX_SNAPSHOT_AGE_MS = 1200;
 const MAX_OBSERVER_WAIT_MS = 450;
 
@@ -88,13 +96,11 @@ function animateIncomingHeroCompanion(heading: HTMLElement): void {
 
   const companions: HTMLElement[] = [];
 
-  // Stagger the immediate hero subtitle paragraph if present
   const next = heading.nextElementSibling;
   if (next instanceof HTMLParagraphElement) {
     companions.push(next);
   }
 
-  // Also gently animate a breadcrumb nav right above the heading if present
   const breadcrumb =
     heading.previousElementSibling instanceof HTMLElement &&
     heading.previousElementSibling.tagName === "NAV"
@@ -158,7 +164,6 @@ function animateIncomingImageFlip(targetImg: HTMLImageElement, oldRect: DOMRect)
   const scaleX = oldRect.width / newRect.width;
   const scaleY = oldRect.height / newRect.height;
 
-  // Skip if the image barely moved and barely changed size
   if (
     Math.abs(dx) < 8 &&
     Math.abs(dy) < 8 &&
@@ -197,19 +202,174 @@ function findMatchingIncomingImage(
     (img): img is HTMLImageElement =>
       img instanceof HTMLImageElement && img !== imgSnapshot.element,
   );
+  if (candidates.length === 0 || !imgSnapshot.srcKey) return null;
 
-  if (candidates.length === 0) return null;
-
-  // Prefer exact normalized src match (card photo -> detail hero photo)
-  if (imgSnapshot.srcKey) {
-    const exactMatch = candidates.find((img) => {
+  return (
+    candidates.find((img) => {
       const candidateKey = normalizeImageSrc(img.currentSrc || img.src);
       return candidateKey === imgSnapshot.srcKey && isRectInViewport(img.getBoundingClientRect());
-    });
-    if (exactMatch) return exactMatch;
+    }) ?? null
+  );
+}
+
+function clearGhost(state: TransitionControllerState): void {
+  if (state.activeGhost?.isConnected) {
+    state.activeGhost.remove();
+  }
+  state.activeGhost = null;
+}
+
+function clearObserver(state: TransitionControllerState): void {
+  if (state.activeObserver) {
+    state.activeObserver.disconnect();
+    state.activeObserver = null;
+  }
+  if (state.observerTimer !== undefined) {
+    window.clearTimeout(state.observerTimer);
+    state.observerTimer = undefined;
+  }
+}
+
+function isPlainPrimaryClick(event: MouseEvent): boolean {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}
+
+function isNavigableInternalAnchor(anchor: HTMLAnchorElement): boolean {
+  try {
+    const url = new URL(anchor.href, window.location.origin);
+    return url.origin === window.location.origin && url.pathname !== window.location.pathname;
+  } catch {
+    return false;
+  }
+}
+
+function findCardImageElement(anchor: HTMLAnchorElement): HTMLImageElement | null {
+  const directImg = anchor.querySelector("img");
+  if (directImg instanceof HTMLImageElement) return directImg;
+  const articleImg = anchor.closest("article")?.querySelector("img");
+  return articleImg instanceof HTMLImageElement ? articleImg : null;
+}
+
+function buildImageSnapshot(cardImg: HTMLImageElement): OutgoingImageSnapshot | null {
+  const rect = cardImg.getBoundingClientRect();
+  if (!isRectInViewport(rect) || rect.width < 60 || rect.height < 60) return null;
+  const srcKey = normalizeImageSrc(cardImg.currentSrc || cardImg.src);
+  if (!srcKey) return null;
+  return { element: cardImg, rect, srcKey, capturedAt: performance.now() };
+}
+
+function captureClickedCardImageSnapshot(event: MouseEvent): OutgoingImageSnapshot | null {
+  if (prefersReducedMotion() || !isPlainPrimaryClick(event)) return null;
+  if (!(event.target instanceof Element)) return null;
+  const anchor = event.target.closest("a[href]");
+  if (!(anchor instanceof HTMLAnchorElement) || !isNavigableInternalAnchor(anchor)) return null;
+  const cardImg = findCardImageElement(anchor);
+  return cardImg ? buildImageSnapshot(cardImg) : null;
+}
+
+function captureOutgoingHeading(
+  state: TransitionControllerState,
+  mainEl: HTMLElement | undefined,
+): void {
+  if (!mainEl || prefersReducedMotion()) return;
+  const heading = mainEl.querySelector("h1");
+  if (!(heading instanceof HTMLElement) || typeof heading.animate !== "function") return;
+  const rect = heading.getBoundingClientRect();
+  if (!isRectInViewport(rect)) return;
+
+  clearObserver(state);
+  clearGhost(state);
+  state.headingSnapshot = { element: heading, rect, capturedAt: performance.now() };
+  state.activeGhost = spawnGhostHeading(heading, rect);
+}
+
+function getFreshSnapshot<T extends { capturedAt: number }>(
+  snapshot: T | null,
+  now: number,
+): T | null {
+  return snapshot && now - snapshot.capturedAt <= MAX_SNAPSHOT_AGE_MS ? snapshot : null;
+}
+
+function animatePendingHeading(
+  mainEl: HTMLElement,
+  pendingHeading: OutgoingHeadingSnapshot,
+  state: TransitionControllerState,
+): boolean {
+  const heading = mainEl.querySelector("h1");
+  if (!(heading instanceof HTMLElement) || heading === pendingHeading.element) return false;
+  state.headingSnapshot = null;
+  animateIncomingHeading(heading, pendingHeading.rect);
+  return true;
+}
+
+function animatePendingImage(
+  mainEl: HTMLElement,
+  pendingImage: OutgoingImageSnapshot,
+  state: TransitionControllerState,
+): boolean {
+  const matchingImg = findMatchingIncomingImage(mainEl, pendingImage);
+  if (!matchingImg) return false;
+  state.imageSnapshot = null;
+  animateIncomingImageFlip(matchingImg, pendingImage.rect);
+  return true;
+}
+
+function playIncomingTransition(
+  state: TransitionControllerState,
+  mainEl: HTMLElement | undefined,
+): void {
+  if (!mainEl || prefersReducedMotion()) {
+    state.headingSnapshot = null;
+    state.imageSnapshot = null;
+    return;
   }
 
-  return null;
+  const now = performance.now();
+  const pendingHeading = getFreshSnapshot(state.headingSnapshot, now);
+  const pendingImage = getFreshSnapshot(state.imageSnapshot, now);
+  if (!pendingHeading && !pendingImage) {
+    state.headingSnapshot = null;
+    state.imageSnapshot = null;
+    return;
+  }
+
+  clearObserver(state);
+  let headingDone = !pendingHeading;
+  let imageDone = !pendingImage;
+
+  const tryAnimate = (): boolean => {
+    if (!headingDone && pendingHeading) {
+      headingDone = animatePendingHeading(mainEl, pendingHeading, state);
+    }
+    if (!imageDone && pendingImage) {
+      imageDone = animatePendingImage(mainEl, pendingImage, state);
+    }
+    if (headingDone && imageDone) {
+      clearObserver(state);
+      return true;
+    }
+    return false;
+  };
+
+  requestAnimationFrame(() => {
+    if (tryAnimate()) return;
+    state.activeObserver = new MutationObserver(() => {
+      tryAnimate();
+    });
+    state.activeObserver.observe(mainEl, { childList: true, subtree: true });
+    state.observerTimer = window.setTimeout(() => {
+      state.headingSnapshot = null;
+      state.imageSnapshot = null;
+      clearObserver(state);
+    }, MAX_OBSERVER_WAIT_MS);
+  });
 }
 
 /**
@@ -218,173 +378,26 @@ function findMatchingIncomingImage(
  * without delaying Solid Router.
  */
 export function createRouteTitleTransitionController() {
-  let headingSnapshot: OutgoingHeadingSnapshot | null = null;
-  let imageSnapshot: OutgoingImageSnapshot | null = null;
-  let activeGhost: HTMLElement | null = null;
-  let activeObserver: MutationObserver | null = null;
-  let observerTimer: number | undefined;
-
-  const clearGhost = () => {
-    if (activeGhost?.isConnected) {
-      activeGhost.remove();
-    }
-    activeGhost = null;
-  };
-
-  const clearObserver = () => {
-    if (activeObserver) {
-      activeObserver.disconnect();
-      activeObserver = null;
-    }
-    if (observerTimer !== undefined) {
-      window.clearTimeout(observerTimer);
-      observerTimer = undefined;
-    }
-  };
-
-  const captureClickedCardImage = (event: MouseEvent) => {
-    if (
-      prefersReducedMotion() ||
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    ) {
-      return;
-    }
-
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-
-    const anchor = target.closest("a[href]");
-    if (!(anchor instanceof HTMLAnchorElement)) return;
-
-    try {
-      const url = new URL(anchor.href, window.location.origin);
-      if (url.origin !== window.location.origin || url.pathname === window.location.pathname) {
-        return;
-      }
-    } catch {
-      return;
-    }
-
-    const cardImg =
-      anchor.querySelector("img") ?? anchor.closest("article")?.querySelector("img") ?? null;
-    if (!(cardImg instanceof HTMLImageElement)) return;
-
-    const rect = cardImg.getBoundingClientRect();
-    if (!isRectInViewport(rect) || rect.width < 60 || rect.height < 60) return;
-
-    const srcKey = normalizeImageSrc(cardImg.currentSrc || cardImg.src);
-    if (!srcKey) return;
-
-    imageSnapshot = {
-      element: cardImg,
-      rect,
-      srcKey,
-      capturedAt: performance.now(),
-    };
-  };
-
-  const captureOutgoing = (mainEl: HTMLElement | undefined) => {
-    if (!mainEl || prefersReducedMotion()) return;
-    const heading = mainEl.querySelector("h1");
-    if (!(heading instanceof HTMLElement) || typeof heading.animate !== "function") return;
-
-    const rect = heading.getBoundingClientRect();
-    if (!isRectInViewport(rect)) return;
-
-    clearObserver();
-    clearGhost();
-
-    headingSnapshot = {
-      element: heading,
-      rect,
-      capturedAt: performance.now(),
-    };
-    activeGhost = spawnGhostHeading(heading, rect);
-  };
-
-  const playIncoming = (mainEl: HTMLElement | undefined) => {
-    if (!mainEl || prefersReducedMotion()) {
-      headingSnapshot = null;
-      imageSnapshot = null;
-      return;
-    }
-
-    const now = performance.now();
-    const pendingHeading =
-      headingSnapshot && now - headingSnapshot.capturedAt <= MAX_SNAPSHOT_AGE_MS
-        ? headingSnapshot
-        : null;
-    const pendingImage =
-      imageSnapshot && now - imageSnapshot.capturedAt <= MAX_SNAPSHOT_AGE_MS ? imageSnapshot : null;
-
-    if (!pendingHeading && !pendingImage) {
-      headingSnapshot = null;
-      imageSnapshot = null;
-      return;
-    }
-
-    clearObserver();
-
-    let headingDone = !pendingHeading;
-    let imageDone = !pendingImage;
-
-    const tryAnimate = (): boolean => {
-      if (!headingDone && pendingHeading) {
-        const heading = mainEl.querySelector("h1");
-        if (heading instanceof HTMLElement && heading !== pendingHeading.element) {
-          headingDone = true;
-          headingSnapshot = null;
-          animateIncomingHeading(heading, pendingHeading.rect);
-        }
-      }
-
-      if (!imageDone && pendingImage) {
-        const matchingImg = findMatchingIncomingImage(mainEl, pendingImage);
-        if (matchingImg) {
-          imageDone = true;
-          imageSnapshot = null;
-          animateIncomingImageFlip(matchingImg, pendingImage.rect);
-        }
-      }
-
-      if (headingDone && imageDone) {
-        clearObserver();
-        return true;
-      }
-      return false;
-    };
-
-    requestAnimationFrame(() => {
-      if (tryAnimate()) return;
-
-      activeObserver = new MutationObserver(() => {
-        tryAnimate();
-      });
-      activeObserver.observe(mainEl, { childList: true, subtree: true });
-      observerTimer = window.setTimeout(() => {
-        headingSnapshot = null;
-        imageSnapshot = null;
-        clearObserver();
-      }, MAX_OBSERVER_WAIT_MS);
-    });
-  };
-
-  const dispose = () => {
-    headingSnapshot = null;
-    imageSnapshot = null;
-    clearObserver();
-    clearGhost();
+  const state: TransitionControllerState = {
+    headingSnapshot: null,
+    imageSnapshot: null,
+    activeGhost: null,
+    activeObserver: null,
+    observerTimer: undefined,
   };
 
   return {
-    captureClickedCardImage,
-    captureOutgoing,
-    playIncoming,
-    dispose,
+    captureClickedCardImage: (event: MouseEvent) => {
+      const snapshot = captureClickedCardImageSnapshot(event);
+      if (snapshot) state.imageSnapshot = snapshot;
+    },
+    captureOutgoing: (mainEl: HTMLElement | undefined) => captureOutgoingHeading(state, mainEl),
+    playIncoming: (mainEl: HTMLElement | undefined) => playIncomingTransition(state, mainEl),
+    dispose: () => {
+      state.headingSnapshot = null;
+      state.imageSnapshot = null;
+      clearObserver(state);
+      clearGhost(state);
+    },
   };
 }

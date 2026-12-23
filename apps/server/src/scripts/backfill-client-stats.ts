@@ -14,6 +14,31 @@ Options:
   --help, -h            Show this help message
 `;
 
+function parsePositiveInteger(raw: string | undefined): number | undefined {
+  const value = Number(raw);
+  return Number.isInteger(value) && value > 0 ? value : undefined;
+}
+
+function readPositiveIntegerFlag(
+  argv: string[],
+  index: number,
+  flag: string,
+): { value: number; nextIndex: number } | undefined {
+  const arg = argv[index]!;
+  if (arg === flag) {
+    const value = parsePositiveInteger(argv[index + 1]);
+    return value !== undefined ? { value, nextIndex: index + 1 } : undefined;
+  }
+
+  const prefix = `${flag}=`;
+  if (arg.startsWith(prefix)) {
+    const value = parsePositiveInteger(arg.slice(prefix.length));
+    return value !== undefined ? { value, nextIndex: index } : undefined;
+  }
+
+  return undefined;
+}
+
 function parseArgs(argv: string[]) {
   let dryRun = false;
   let batchSize = 200;
@@ -24,26 +49,22 @@ function parseArgs(argv: string[]) {
     const arg = argv[i]!;
     if (arg === "--dry-run") {
       dryRun = true;
-    } else if (arg === "--help" || arg === "-h") {
+      continue;
+    }
+    if (arg === "--help" || arg === "-h") {
       help = true;
-    } else if (arg === "--batch-size") {
-      const next = Number(argv[i + 1]);
-      if (Number.isInteger(next) && next > 0) {
-        batchSize = next;
-        i += 1;
-      }
-    } else if (arg.startsWith("--batch-size=")) {
-      const next = Number(arg.slice("--batch-size=".length));
-      if (Number.isInteger(next) && next > 0) batchSize = next;
-    } else if (arg === "--limit") {
-      const next = Number(argv[i + 1]);
-      if (Number.isInteger(next) && next > 0) {
-        limit = next;
-        i += 1;
-      }
-    } else if (arg.startsWith("--limit=")) {
-      const next = Number(arg.slice("--limit=".length));
-      if (Number.isInteger(next) && next > 0) limit = next;
+      continue;
+    }
+    const batchOption = readPositiveIntegerFlag(argv, i, "--batch-size");
+    if (batchOption) {
+      batchSize = batchOption.value;
+      i = batchOption.nextIndex;
+      continue;
+    }
+    const limitOption = readPositiveIntegerFlag(argv, i, "--limit");
+    if (limitOption) {
+      limit = limitOption.value;
+      i = limitOption.nextIndex;
     }
   }
 

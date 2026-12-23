@@ -114,6 +114,39 @@ export async function fetchPublicGiftByOrderAndIndex(
   return parsed.success ? parsed.data : null;
 }
 
+function countMatchingTreatmentIds(
+  treatmentIds: readonly string[],
+  treatmentsById: ReadonlyMap<string, PublicTreatment>,
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const rawId of treatmentIds) {
+    const id = rawId.trim();
+    if (!id || !treatmentsById.has(id)) continue;
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return counts;
+}
+
+function localizeGiftTreatmentFields(
+  treatment: PublicTreatment,
+  locale: "es" | "en",
+): { title: string; type: string; description: string } {
+  const en = treatment.translations?.en;
+  if (locale !== "en" || !en) {
+    return {
+      title: treatment.title,
+      type: treatment.type,
+      description: treatment.description,
+    };
+  }
+
+  return {
+    title: en.title || treatment.title,
+    type: en.type || treatment.type,
+    description: en.description !== undefined ? en.description : treatment.description,
+  };
+}
+
 /** Groups selected treatment IDs by quantity and enriches them for gift PDF rendering. */
 export function groupGiftTreatments(
   treatments: readonly PublicTreatment[],
@@ -126,37 +159,19 @@ export function groupGiftTreatments(
     byId.set(treatment.id, treatment);
   }
 
-  const counts = new Map<string, number>();
-  for (const rawId of treatmentIds) {
-    const id = rawId.trim();
-    if (!id || !byId.has(id)) continue;
-    counts.set(id, (counts.get(id) ?? 0) + 1);
-  }
-
+  const counts = countMatchingTreatmentIds(treatmentIds, byId);
   const result: GiftPdfTreatmentItem[] = [];
   for (const [id, quantity] of counts.entries()) {
     const treatment = byId.get(id);
     if (!treatment) continue;
 
-    const title =
-      locale === "en" && treatment.translations?.en.title
-        ? treatment.translations.en.title
-        : treatment.title;
-    const type =
-      locale === "en" && treatment.translations?.en.type
-        ? treatment.translations.en.type
-        : treatment.type;
-    const rawDesc =
-      locale === "en" && treatment.translations?.en.description !== undefined
-        ? treatment.translations.en.description
-        : treatment.description;
-
+    const localized = localizeGiftTreatmentFields(treatment, locale);
     result.push({
       id,
       quantity,
-      title,
-      type,
-      description: stripHtmlToPlainText(rawDesc),
+      title: localized.title,
+      type: localized.type,
+      description: stripHtmlToPlainText(localized.description),
       averageDuration: treatment.averageDuration,
       bookingUrl: buildTreatmentBookingUrl(treatment, treatments, locale, siteOrigin),
     });

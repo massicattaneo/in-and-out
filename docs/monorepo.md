@@ -1,7 +1,7 @@
 # Monorepo Structure & Tooling
 
 > **Status:** Decided  
-> **Related:** [Architecture Overview](./architecture.md) | [Web SSR Design](./web-ssr.md) | [Tauri Architecture](./tauri.md) | [Database Design](./database.md)
+> **Related:** [Architecture Overview](./architecture.md) | [Development Rules](./development-rules.md) | [Web SSR Design](./web-ssr.md) | [Tauri Architecture](./tauri.md) | [Database Design](./database.md)
 
 ---
 

@@ -47,4 +47,57 @@ describe("calculateDesktopTreatmentsTotal", () => {
     });
     expect(res).toEqual({ total: 100, discount: 15, real: 85 });
   });
+
+  it("handles empty carts, boundary timestamps, and non-terminating bundle ratios without 1-cent drift", () => {
+    expect(
+      calculateDesktopTreatmentsTotal({
+        treatmentIds: [],
+        treatments,
+        promotions: [],
+        bonusCards: [],
+        nowMs: 1_000,
+      }),
+    ).toEqual({ total: 0, discount: 0, real: 0 });
+
+    // 3 * 40 = 120 regular -> 100 fixed bundle price (ratio 100/120 = 0.8333... must stay exact 100.00)
+    const exactBundle = calculateDesktopTreatmentsTotal({
+      treatmentIds: ["TRT-A", "TRT-A", "TRT-A"],
+      treatments: [{ id: "TRT-A", price: 40 }],
+      promotions: [],
+      bonusCards: [
+        {
+          id: "TAR-3",
+          title: "3x TRT-A",
+          price: 100,
+          from: 0,
+          to: 5_000,
+          credit: 0,
+          treatments: [{ id: "TRT-A", quantity: 3 }],
+        },
+      ],
+      nowMs: 5_000, // exact inclusive `to` boundary
+    });
+    expect(exactBundle).toEqual({ total: 120, discount: 20, real: 100 });
+    expect(exactBundle.total - exactBundle.discount).toBe(exactBundle.real);
+
+    // Past `to` boundary: bonus card is expired
+    const expired = calculateDesktopTreatmentsTotal({
+      treatmentIds: ["TRT-A", "TRT-A", "TRT-A"],
+      treatments: [{ id: "TRT-A", price: 40 }],
+      promotions: [],
+      bonusCards: [
+        {
+          id: "TAR-3",
+          title: "3x TRT-A",
+          price: 100,
+          from: 0,
+          to: 5_000,
+          credit: 0,
+          treatments: [{ id: "TRT-A", quantity: 3 }],
+        },
+      ],
+      nowMs: 5_001,
+    });
+    expect(expired).toEqual({ total: 120, discount: 0, real: 120 });
+  });
 });

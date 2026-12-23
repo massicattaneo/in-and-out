@@ -2,7 +2,8 @@
 
 > **Status:** Draft — Living Document  
 > **Scope:** Greenfield rewrite of the legacy `in-and-out-belleza` repository.  
-> **Language Policy:** All documentation, code, schemas, and comments in this repository are written in English.
+> **Language Policy:** All documentation, code, schemas, and comments in this repository are written in English.  
+> **Engineering Standards:** [Development Rules](./development-rules.md)
 
 ---
 

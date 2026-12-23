@@ -1,4 +1,4 @@
-import type { DesktopCatalogFinderItem } from "@in-and-out/domain";
+import { sumCurrency, type DesktopCatalogFinderItem } from "@in-and-out/domain";
 import { createMemo, For, Show } from "solid-js";
 import { formatCurrencyEur } from "./cashDateUtils";
 
@@ -12,9 +12,7 @@ export interface ClientCartPanelProps {
 
 /** Pending purchase cart panel (`COMPRAS PENDIENTE:`) shown when treatments/products are queued from Finder. */
 export function ClientCartPanel(props: ClientCartPanelProps) {
-  const totalEur = createMemo(
-    () => Math.round(props.items.reduce((sum, item) => sum + item.price, 0) * 100) / 100,
-  );
+  const totalEur = createMemo(() => sumCurrency(props.items.map((item) => item.price)));
   const areOnlyTreatments = createMemo(
     () => props.items.length > 0 && props.items.every((item) => item.type === "treatments"),
   );

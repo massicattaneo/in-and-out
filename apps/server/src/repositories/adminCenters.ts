@@ -10,29 +10,75 @@ import {
 import type { Db } from "mongodb";
 import { errAsync, ResultAsync } from "neverthrow";
 
+type EquipmentDoc = ReturnType<typeof equipmentDocSchema.parse>;
+type CenterDoc = ReturnType<typeof centerDocSchema.parse>;
+
+function recordEquipmentRooms(
+  usage: Record<string, string[]>,
+  rooms: readonly string[],
+  equipmentLabel: string,
+): void {
+  for (const room of rooms) {
+    const assigned = usage[room] ?? [];
+    if (!assigned.includes(equipmentLabel)) {
+      assigned.push(equipmentLabel);
+    }
+    usage[room] = assigned;
+  }
+}
+
 function buildRoomEquipmentUsageMap(
   centerId: string,
-  equipments: ReturnType<typeof equipmentDocSchema.parse>[],
+  equipments: readonly EquipmentDoc[],
 ): Record<string, string[]> {
   const usage: Record<string, string[]> = {};
   for (const eq of equipments) {
     if (eq.deleted) continue;
     for (const inst of eq.installations) {
       if (inst.centerId !== centerId) continue;
-      for (const room of inst.rooms) {
-        if (!usage[room]) usage[room] = [];
-        if (!usage[room].includes(eq.label)) {
-          usage[room].push(eq.label);
-        }
-      }
+      recordEquipmentRooms(usage, inst.rooms, eq.label);
     }
   }
   return usage;
 }
 
+function parseActiveEquipments(rawEquipments: readonly unknown[]): EquipmentDoc[] {
+  const equipments: EquipmentDoc[] = [];
+  for (const raw of rawEquipments) {
+    const parsed = equipmentDocSchema.safeParse(raw);
+    if (parsed.success) equipments.push(parsed.data);
+  }
+  return equipments;
+}
+
+function normalizeCenterRooms(rooms: readonly string[]): string[] {
+  const dedupedRooms: string[] = [];
+  const seen = new Set<string>();
+  for (const room of rooms) {
+    const cleaned = room.trim();
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    dedupedRooms.push(cleaned);
+  }
+  return dedupedRooms;
+}
+
+function buildCenterUpdateFields(input: UpdateAdminCenterInput) {
+  return {
+    label: input.label.trim(),
+    address: input.address.trim(),
+    phone: input.phone.trim(),
+    mobile: input.mobile.trim(),
+    color: input.color.trim(),
+    rooms: normalizeCenterRooms(input.rooms),
+  };
+}
+
 function toAdminCenterDetail(
-  raw: ReturnType<typeof centerDocSchema.parse>,
-  equipments: ReturnType<typeof equipmentDocSchema.parse>[],
+  raw: CenterDoc,
+  equipments: readonly EquipmentDoc[],
 ): AdminCenterDetail {
   return {
     id: raw.id,
@@ -60,12 +106,7 @@ export async function listAdminCenters(db: Db): Promise<ListAdminCentersOutput> 
       .toArray(),
   ]);
 
-  const equipments: ReturnType<typeof equipmentDocSchema.parse>[] = [];
-  for (const raw of rawEquipments) {
-    const parsed = equipmentDocSchema.safeParse(raw);
-    if (parsed.success) equipments.push(parsed.data);
-  }
-
+  const equipments = parseActiveEquipments(rawEquipments);
   const centers: AdminCenterDetail[] = [];
   for (const raw of rawCenters) {
     const parsed = centerDocSchema.safeParse(raw);
@@ -108,31 +149,8 @@ export function updateAdminCenter(
       );
     }
 
-    const dedupedRooms: string[] = [];
-    const seen = new Set<string>();
-    for (const room of input.rooms) {
-      const cleaned = room.trim();
-      if (!cleaned) continue;
-      const key = cleaned.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      dedupedRooms.push(cleaned);
-    }
-
-    const updateDoc = {
-      label: input.label.trim(),
-      address: input.address.trim(),
-      phone: input.phone.trim(),
-      mobile: input.mobile.trim(),
-      color: input.color.trim(),
-      rooms: dedupedRooms,
-    };
-
-    const equipments: ReturnType<typeof equipmentDocSchema.parse>[] = [];
-    for (const raw of rawEquipments) {
-      const parsed = equipmentDocSchema.safeParse(raw);
-      if (parsed.success) equipments.push(parsed.data);
-    }
+    const updateDoc = buildCenterUpdateFields(input);
+    const equipments = parseActiveEquipments(rawEquipments);
 
     return ResultAsync.fromPromise(
       db.collection("centers").updateOne({ _id: existingRaw._id }, { $set: updateDoc }),
@@ -143,14 +161,6 @@ export function updateAdminCenter(
           service: "admin-centers",
           originalError: error,
         }),
-    ).map(() =>
-      toAdminCenterDetail(
-        {
-          ...existingParsed.data,
-          ...updateDoc,
-        },
-        equipments,
-      ),
-    );
+    ).map(() => toAdminCenterDetail({ ...existingParsed.data, ...updateDoc }, equipments));
   });
 }

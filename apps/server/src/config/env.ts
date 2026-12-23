@@ -3,6 +3,9 @@ import { z } from "zod";
 import type { FtpBackupConfig } from "../jobs/mongoFtpBackup.js";
 import type { BrevoConfig } from "../repositories/adminNewsletters.js";
 
+const DEFAULT_CORS_ORIGINS =
+  "http://localhost:3000,http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176,http://localhost:5177";
+
 const evenNodeAppConfigSchema = z.object({
   mongo: z
     .object({
@@ -126,6 +129,36 @@ function optionalEnv(value: string | undefined): string | undefined {
   return trimmed ? trimmed : undefined;
 }
 
+function firstOptionalEnv(...values: (string | undefined)[]): string | undefined {
+  for (const value of values) {
+    const trimmed = optionalEnv(value);
+    if (trimmed) return trimmed;
+  }
+  return undefined;
+}
+
+function parseBoundedInt(
+  raw: string | undefined,
+  fallback: number,
+  min: number,
+  max = Number.POSITIVE_INFINITY,
+): number {
+  const parsed = Number(raw ?? String(fallback));
+  return Number.isInteger(parsed) && parsed >= min && parsed <= max ? parsed : fallback;
+}
+
+function parseOptionalPositiveInt(value: string | undefined): number | undefined {
+  const raw = optionalEnv(value);
+  if (!raw) return undefined;
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function parseFtpSecureMode(value: string | undefined): boolean | "implicit" {
+  const normalized = optionalEnv(value)?.toLowerCase();
+  return normalized === "implicit" ? "implicit" : normalized === "true";
+}
+
 function loadImapMailbox(
   env: NodeJS.ProcessEnv,
   prefix: "IMAP_FACTURAS" | "IMAP_INFO",
@@ -140,47 +173,62 @@ function loadImapMailbox(
   return { host, port, secure, user, pass };
 }
 
-export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
-  const port = Number(env.PORT ?? "4000");
-  const smtpPort = Number(env.SMTP_PORT ?? "587");
-  const corsOrigins = (
-    env.CORS_ORIGINS ??
-    "http://localhost:3000,http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176,http://localhost:5177"
-  )
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean);
+function resolveAiProviderEndpoint(
+  env: NodeJS.ProcessEnv,
+  explicitProvider: string | undefined,
+): { provider: InvoiceAiProvider; ollamaBaseUrl?: string } {
+  const ollamaBaseUrl =
+    optionalEnv(env.OLLAMA_BASE_URL) ??
+    (explicitProvider === "ollama" ? "http://127.0.0.1:11434" : undefined);
+  const provider: InvoiceAiProvider =
+    explicitProvider === "ollama" || (!explicitProvider && Boolean(ollamaBaseUrl))
+      ? "ollama"
+      : "gemini";
+  return { provider, ollamaBaseUrl };
+}
+
+function loadHttpAndAuthEnv(env: NodeJS.ProcessEnv) {
+  const rawPort = Number(env.PORT ?? "4000");
+  const corsOrigins = parseCsvList(env.CORS_ORIGINS ?? DEFAULT_CORS_ORIGINS);
 
   return {
-    port: Number.isFinite(port) && port > 0 ? port : 4000,
+    port: Number.isFinite(rawPort) && rawPort > 0 ? rawPort : 4000,
     mongoUri: resolveMongoUri(env),
     mongoDbName: optionalEnv(env.MONGODB_DB_NAME),
     corsOrigins,
     webOrigin: optionalEnv(env.WEB_ORIGIN) ?? corsOrigins[0] ?? "http://localhost:3000",
     authSecret: optionalEnv(env.BETTER_AUTH_SECRET),
     authBaseUrl:
-      optionalEnv(env.BETTER_AUTH_URL) ?? `http://localhost:${Number.isFinite(port) ? port : 4000}`,
+      optionalEnv(env.BETTER_AUTH_URL) ??
+      `http://localhost:${Number.isFinite(rawPort) ? rawPort : 4000}`,
     googleClientId: optionalEnv(env.GOOGLE_CLIENT_ID),
     googleClientSecret: optionalEnv(env.GOOGLE_CLIENT_SECRET),
     appleClientId: optionalEnv(env.APPLE_CLIENT_ID),
     appleClientSecret: optionalEnv(env.APPLE_CLIENT_SECRET),
     facebookClientId: optionalEnv(env.FACEBOOK_CLIENT_ID),
     facebookClientSecret: optionalEnv(env.FACEBOOK_CLIENT_SECRET),
+  };
+}
+
+function loadSmtpAndContactEnv(env: NodeJS.ProcessEnv) {
+  const rawSmtpPort = Number(env.SMTP_PORT ?? "587");
+
+  return {
     smtpHost: optionalEnv(env.SMTP_HOST),
-    smtpPort: Number.isFinite(smtpPort) && smtpPort > 0 ? smtpPort : 587,
-    smtpSecure: env.SMTP_SECURE === "true" || smtpPort === 465,
+    smtpPort: Number.isFinite(rawSmtpPort) && rawSmtpPort > 0 ? rawSmtpPort : 587,
+    smtpSecure: env.SMTP_SECURE === "true" || rawSmtpPort === 465,
     smtpUser: optionalEnv(env.SMTP_USER),
     smtpPass: optionalEnv(env.SMTP_PASS),
     smtpFrom: optionalEnv(env.SMTP_FROM) ?? "In&Out Belleza <no-reply@inandoutbelleza.es>",
     careersEmail: optionalEnv(env.CAREERS_EMAIL) ?? "info@inandoutbelleza.es",
     webmasterEmail: optionalEnv(env.WEBMASTER_EMAIL) ?? "massi.cattaneo.it@gmail.com",
+  };
+}
+
+function loadSabadellAndWafEnv(env: NodeJS.ProcessEnv) {
+  return {
     sabadellApiKey: optionalEnv(env.SABADELL_API_KEY),
-    sabadellTerminal: (() => {
-      const raw = optionalEnv(env.SABADELL_TERMINAL);
-      if (!raw) return undefined;
-      const parsed = Number(raw);
-      return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
-    })(),
+    sabadellTerminal: parseOptionalPositiveInt(env.SABADELL_TERMINAL),
     sabadellJetId: optionalEnv(env.SABADELL_JET_ID),
     sabadellMerchantCode: optionalEnv(env.SABADELL_MERCHANT_CODE),
     sabadellPassword: optionalEnv(env.SABADELL_PASSWORD),
@@ -190,150 +238,114 @@ export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     wafTrustProxy: parseWafTrustProxyMode(env.WAF_TRUST_PROXY),
     wafAllowlistIps: parseCsvList(env.WAF_ALLOWLIST_IPS),
     wafBlocklistIps: parseCsvList(env.WAF_BLOCKLIST_IPS),
+  };
+}
+
+function loadCronScheduleEnv(env: NodeJS.ProcessEnv) {
+  return {
     cronEnabled:
       env.CRON_ENABLED === "true" ||
       (env.CRON_ENABLED !== "false" && env.NODE_ENV === "production"),
-    bookingReminderHour: (() => {
-      const parsed = Number(env.BOOKING_REMINDER_HOUR ?? "18");
-      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 23 ? parsed : 18;
-    })(),
-    bookingReminderMinute: (() => {
-      const parsed = Number(env.BOOKING_REMINDER_MINUTE ?? "0");
-      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 59 ? parsed : 0;
-    })(),
-    bookingReminderDevAllowlist: parseCsvList(env.BOOKING_REMINDER_DEV_ALLOWLIST).map((e) =>
-      e.toLowerCase(),
+    bookingReminderHour: parseBoundedInt(env.BOOKING_REMINDER_HOUR, 18, 0, 23),
+    bookingReminderMinute: parseBoundedInt(env.BOOKING_REMINDER_MINUTE, 0, 0, 59),
+    bookingReminderDevAllowlist: parseCsvList(env.BOOKING_REMINDER_DEV_ALLOWLIST).map((entry) =>
+      entry.toLowerCase(),
     ),
-    workerHoursIntervalMinutes: (() => {
-      const parsed = Number(env.WORKER_HOURS_INTERVAL_MINUTES ?? "30");
-      return Number.isInteger(parsed) && parsed >= 1 && parsed <= 1440 ? parsed : 30;
-    })(),
-    sabadellReconcileIntervalMinutes: (() => {
-      const parsed = Number(env.SABADELL_RECONCILE_INTERVAL_MINUTES ?? "15");
-      return Number.isInteger(parsed) && parsed >= 1 && parsed <= 1440 ? parsed : 15;
-    })(),
-    clientStatsHour: (() => {
-      const parsed = Number(env.CLIENT_STATS_HOUR ?? "22");
-      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 23 ? parsed : 22;
-    })(),
-    clientStatsMinute: (() => {
-      const parsed = Number(env.CLIENT_STATS_MINUTE ?? "0");
-      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 59 ? parsed : 0;
-    })(),
-    mongoBackupHour: (() => {
-      const parsed = Number(env.MONGO_BACKUP_HOUR ?? "2");
-      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 23 ? parsed : 2;
-    })(),
-    mongoBackupMinute: (() => {
-      const parsed = Number(env.MONGO_BACKUP_MINUTE ?? "0");
-      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 59 ? parsed : 0;
-    })(),
-    sessionCleanupHour: (() => {
-      const parsed = Number(env.SESSION_CLEANUP_HOUR ?? "3");
-      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 23 ? parsed : 3;
-    })(),
-    sessionCleanupMinute: (() => {
-      const parsed = Number(env.SESSION_CLEANUP_MINUTE ?? "0");
-      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 59 ? parsed : 0;
-    })(),
-    sessionCleanupRetentionDays: (() => {
-      const parsed = Number(env.SESSION_CLEANUP_RETENTION_DAYS ?? "365");
-      return Number.isInteger(parsed) && parsed >= 1 ? parsed : 365;
-    })(),
-    newsletterCronHour: (() => {
-      const parsed = Number(env.NEWSLETTER_CRON_HOUR ?? "8");
-      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 23 ? parsed : 8;
-    })(),
-    newsletterCronMinute: (() => {
-      const parsed = Number(env.NEWSLETTER_CRON_MINUTE ?? "0");
-      return Number.isInteger(parsed) && parsed >= 0 && parsed <= 59 ? parsed : 0;
-    })(),
-    newsletterDailyLimit: (() => {
-      const parsed = Number(env.NEWSLETTER_DAILY_LIMIT ?? "285");
-      return Number.isInteger(parsed) && parsed >= 1 && parsed <= 10_000 ? parsed : 285;
-    })(),
-    brevo: (() => {
-      const apiKey = optionalEnv(env.BREVO_API_KEY);
-      if (!apiKey) return undefined;
-      return {
-        apiKey,
-        senderEmail: optionalEnv(env.BREVO_SENDER_EMAIL) ?? "no-reply@inandoutbelleza.es",
-        senderName: optionalEnv(env.BREVO_SENDER_NAME) ?? "In&Out Belleza",
-      };
-    })(),
-    ftpBackup: (() => {
-      const host = optionalEnv(env.FTP_HOST);
-      const user = optionalEnv(env.FTP_USER);
-      const password = optionalEnv(env.FTP_PASS);
-      if (!host || !user || !password) return undefined;
-      const rawPort = Number(env.FTP_PORT ?? "21");
-      const port = Number.isInteger(rawPort) && rawPort > 0 ? rawPort : 21;
-      const rawSecure = optionalEnv(env.FTP_SECURE)?.toLowerCase();
-      const secure: boolean | "implicit" =
-        rawSecure === "implicit" ? "implicit" : rawSecure === "true";
-      const rawRetention = Number(env.FTP_BACKUP_RETENTION_DAYS ?? "14");
-      const retentionDays = Number.isInteger(rawRetention) && rawRetention >= 1 ? rawRetention : 14;
-      const rawMonthly = Number(env.FTP_BACKUP_MONTHLY_RETENTION ?? "6");
-      const monthlyRetentionMonths =
-        Number.isInteger(rawMonthly) && rawMonthly >= 0 ? rawMonthly : 6;
-      return {
-        host,
-        port,
-        user,
-        password,
-        secure,
-        remoteDir: optionalEnv(env.FTP_BACKUP_DIR) ?? "mongo-backup",
-        retentionDays,
-        monthlyRetentionMonths,
-      };
-    })(),
-    emailInvoices: (() => {
-      const explicitProvider = optionalEnv(env.INVOICE_AI_PROVIDER)?.toLowerCase();
-      const ollamaBaseUrl =
-        optionalEnv(env.OLLAMA_BASE_URL) ??
-        (explicitProvider === "ollama" ? "http://127.0.0.1:11434" : undefined);
-      const aiProvider: InvoiceAiProvider =
-        explicitProvider === "ollama" || (!explicitProvider && Boolean(ollamaBaseUrl))
-          ? "ollama"
-          : "gemini";
-      return {
-        facturas: loadImapMailbox(env, "IMAP_FACTURAS"),
-        info: loadImapMailbox(env, "IMAP_INFO"),
-        aiFallbackEnabled: env.INVOICE_AI_FALLBACK_ENABLED === "true",
-        aiProvider,
-        geminiApiKey: optionalEnv(env.GEMINI_API_KEY),
-        geminiModel: optionalEnv(env.GEMINI_MODEL) ?? "gemini-3.5-flash-lite",
-        ollamaBaseUrl,
-        ollamaModel: optionalEnv(env.OLLAMA_MODEL) ?? "qwen2.5:7b",
-        ollamaStructuringModel: optionalEnv(env.OLLAMA_STRUCTURING_MODEL),
-      };
-    })(),
-    aiChat: (() => {
-      const explicitProvider = (
-        optionalEnv(env.AI_CHAT_PROVIDER) ?? optionalEnv(env.INVOICE_AI_PROVIDER)
-      )?.toLowerCase();
-      const ollamaBaseUrl =
-        optionalEnv(env.OLLAMA_BASE_URL) ??
-        (explicitProvider === "ollama" ? "http://127.0.0.1:11434" : undefined);
-      const provider: InvoiceAiProvider =
-        explicitProvider === "ollama" || (!explicitProvider && Boolean(ollamaBaseUrl))
-          ? "ollama"
-          : "gemini";
-      const geminiApiKey = optionalEnv(env.GEMINI_API_KEY);
-      const hasCredentials = provider === "ollama" ? Boolean(ollamaBaseUrl) : Boolean(geminiApiKey);
-      const enabled = env.AI_CHAT_ENABLED === "false" ? false : hasCredentials;
-      return {
-        enabled,
-        provider,
-        geminiApiKey,
-        geminiModel:
-          optionalEnv(env.AI_CHAT_GEMINI_MODEL) ??
-          optionalEnv(env.GEMINI_MODEL) ??
-          "gemini-3.5-flash-lite",
-        ollamaBaseUrl,
-        ollamaModel:
-          optionalEnv(env.AI_CHAT_OLLAMA_MODEL) ?? optionalEnv(env.OLLAMA_MODEL) ?? "qwen2.5:7b",
-      };
-    })(),
+    workerHoursIntervalMinutes: parseBoundedInt(env.WORKER_HOURS_INTERVAL_MINUTES, 30, 1, 1440),
+    sabadellReconcileIntervalMinutes: parseBoundedInt(
+      env.SABADELL_RECONCILE_INTERVAL_MINUTES,
+      15,
+      1,
+      1440,
+    ),
+    clientStatsHour: parseBoundedInt(env.CLIENT_STATS_HOUR, 22, 0, 23),
+    clientStatsMinute: parseBoundedInt(env.CLIENT_STATS_MINUTE, 0, 0, 59),
+    mongoBackupHour: parseBoundedInt(env.MONGO_BACKUP_HOUR, 2, 0, 23),
+    mongoBackupMinute: parseBoundedInt(env.MONGO_BACKUP_MINUTE, 0, 0, 59),
+    sessionCleanupHour: parseBoundedInt(env.SESSION_CLEANUP_HOUR, 3, 0, 23),
+    sessionCleanupMinute: parseBoundedInt(env.SESSION_CLEANUP_MINUTE, 0, 0, 59),
+    sessionCleanupRetentionDays: parseBoundedInt(env.SESSION_CLEANUP_RETENTION_DAYS, 365, 1),
+    newsletterCronHour: parseBoundedInt(env.NEWSLETTER_CRON_HOUR, 8, 0, 23),
+    newsletterCronMinute: parseBoundedInt(env.NEWSLETTER_CRON_MINUTE, 0, 0, 59),
+    newsletterDailyLimit: parseBoundedInt(env.NEWSLETTER_DAILY_LIMIT, 285, 1, 10_000),
+  };
+}
+
+function loadBrevoConfig(env: NodeJS.ProcessEnv): BrevoConfig | undefined {
+  const apiKey = optionalEnv(env.BREVO_API_KEY);
+  if (!apiKey) return undefined;
+  return {
+    apiKey,
+    senderEmail: optionalEnv(env.BREVO_SENDER_EMAIL) ?? "no-reply@inandoutbelleza.es",
+    senderName: optionalEnv(env.BREVO_SENDER_NAME) ?? "In&Out Belleza",
+  };
+}
+
+function loadFtpBackupConfig(env: NodeJS.ProcessEnv): FtpBackupConfig | undefined {
+  const host = optionalEnv(env.FTP_HOST);
+  const user = optionalEnv(env.FTP_USER);
+  const password = optionalEnv(env.FTP_PASS);
+  if (!host || !user || !password) return undefined;
+
+  return {
+    host,
+    port: parseBoundedInt(env.FTP_PORT, 21, 1),
+    user,
+    password,
+    secure: parseFtpSecureMode(env.FTP_SECURE),
+    remoteDir: optionalEnv(env.FTP_BACKUP_DIR) ?? "mongo-backup",
+    retentionDays: parseBoundedInt(env.FTP_BACKUP_RETENTION_DAYS, 14, 1),
+    monthlyRetentionMonths: parseBoundedInt(env.FTP_BACKUP_MONTHLY_RETENTION, 6, 0),
+  };
+}
+
+function loadEmailInvoicesConfig(env: NodeJS.ProcessEnv): EmailInvoicesEnvConfig {
+  const explicitProvider = optionalEnv(env.INVOICE_AI_PROVIDER)?.toLowerCase();
+  const { provider: aiProvider, ollamaBaseUrl } = resolveAiProviderEndpoint(env, explicitProvider);
+
+  return {
+    facturas: loadImapMailbox(env, "IMAP_FACTURAS"),
+    info: loadImapMailbox(env, "IMAP_INFO"),
+    aiFallbackEnabled: env.INVOICE_AI_FALLBACK_ENABLED === "true",
+    aiProvider,
+    geminiApiKey: optionalEnv(env.GEMINI_API_KEY),
+    geminiModel: optionalEnv(env.GEMINI_MODEL) ?? "gemini-3.5-flash-lite",
+    ollamaBaseUrl,
+    ollamaModel: optionalEnv(env.OLLAMA_MODEL) ?? "qwen2.5:7b",
+    ollamaStructuringModel: optionalEnv(env.OLLAMA_STRUCTURING_MODEL),
+  };
+}
+
+function loadAiChatConfig(env: NodeJS.ProcessEnv): AiChatEnvConfig {
+  const explicitProvider = firstOptionalEnv(
+    env.AI_CHAT_PROVIDER,
+    env.INVOICE_AI_PROVIDER,
+  )?.toLowerCase();
+  const { provider, ollamaBaseUrl } = resolveAiProviderEndpoint(env, explicitProvider);
+  const geminiApiKey = optionalEnv(env.GEMINI_API_KEY);
+  const hasCredentials = provider === "ollama" ? Boolean(ollamaBaseUrl) : Boolean(geminiApiKey);
+  const enabled = env.AI_CHAT_ENABLED === "false" ? false : hasCredentials;
+
+  return {
+    enabled,
+    provider,
+    geminiApiKey,
+    geminiModel:
+      firstOptionalEnv(env.AI_CHAT_GEMINI_MODEL, env.GEMINI_MODEL) ?? "gemini-3.5-flash-lite",
+    ollamaBaseUrl,
+    ollamaModel: firstOptionalEnv(env.AI_CHAT_OLLAMA_MODEL, env.OLLAMA_MODEL) ?? "qwen2.5:7b",
+  };
+}
+
+export function loadServerEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
+  return {
+    ...loadHttpAndAuthEnv(env),
+    ...loadSmtpAndContactEnv(env),
+    ...loadSabadellAndWafEnv(env),
+    ...loadCronScheduleEnv(env),
+    brevo: loadBrevoConfig(env),
+    ftpBackup: loadFtpBackupConfig(env),
+    emailInvoices: loadEmailInvoicesConfig(env),
+    aiChat: loadAiChatConfig(env),
   };
 }

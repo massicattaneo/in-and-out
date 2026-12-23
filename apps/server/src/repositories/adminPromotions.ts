@@ -47,6 +47,65 @@ function sanitizeTranslations(
   };
 }
 
+function parseActivePromotions(rawPromos: unknown[]): AdminPromotionDetail[] {
+  const promotions: AdminPromotionDetail[] = [];
+  for (const raw of rawPromos) {
+    const parsed = promotionDocSchema.safeParse(raw);
+    if (!parsed.success || parsed.data.deleted) continue;
+    promotions.push(toPromotionDetail(parsed.data));
+  }
+  promotions.sort((a, b) => b.from - a.from);
+  return promotions;
+}
+
+function parseTreatmentTargets(rawTreatments: unknown[]): AdminPromotionTargetOption[] {
+  const targets: AdminPromotionTargetOption[] = [];
+  for (const raw of rawTreatments) {
+    const parsed = treatmentDocSchema.safeParse(raw);
+    if (!parsed.success || parsed.data.deleted) continue;
+    targets.push({
+      id: parsed.data.id,
+      kind: "treatment",
+      groupLabel: "Tratamientos",
+      label: `${parsed.data.type}: ${parsed.data.title}`,
+      price: parsed.data.price,
+    });
+  }
+  return targets;
+}
+
+function parseProductTargets(rawProducts: unknown[]): AdminPromotionTargetOption[] {
+  const targets: AdminPromotionTargetOption[] = [];
+  for (const raw of rawProducts) {
+    const parsed = productDocSchema.safeParse(raw);
+    if (!parsed.success || parsed.data.deleted) continue;
+    targets.push({
+      id: parsed.data.id,
+      kind: "product",
+      groupLabel: "Productos",
+      label: `${parsed.data.brand}: ${parsed.data.title}`,
+      price: parsed.data.price,
+    });
+  }
+  return targets;
+}
+
+function parseBonusTargets(rawBonuses: unknown[]): AdminPromotionTargetOption[] {
+  const targets: AdminPromotionTargetOption[] = [];
+  for (const raw of rawBonuses) {
+    const parsed = bonusCardDocSchema.safeParse(raw);
+    if (!parsed.success || parsed.data.deleted) continue;
+    targets.push({
+      id: parsed.data.id,
+      kind: "bonus",
+      groupLabel: "Bonos",
+      label: parsed.data.title,
+      price: parsed.data.price,
+    });
+  }
+  return targets;
+}
+
 export async function listAdminPromotions(db: Db): Promise<ListAdminPromotionsOutput> {
   const [rawPromos, rawTreatments, rawProducts, rawBonuses] = await Promise.all([
     db
@@ -67,48 +126,12 @@ export async function listAdminPromotions(db: Db): Promise<ListAdminPromotionsOu
       .toArray(),
   ]);
 
-  const promotions: AdminPromotionDetail[] = [];
-  for (const raw of rawPromos) {
-    const parsed = promotionDocSchema.safeParse(raw);
-    if (!parsed.success || parsed.data.deleted) continue;
-    promotions.push(toPromotionDetail(parsed.data));
-  }
-  promotions.sort((a, b) => b.from - a.from);
-
-  const targets: AdminPromotionTargetOption[] = [];
-  for (const raw of rawTreatments) {
-    const parsed = treatmentDocSchema.safeParse(raw);
-    if (!parsed.success || parsed.data.deleted) continue;
-    targets.push({
-      id: parsed.data.id,
-      kind: "treatment",
-      groupLabel: "Tratamientos",
-      label: `${parsed.data.type}: ${parsed.data.title}`,
-      price: parsed.data.price,
-    });
-  }
-  for (const raw of rawProducts) {
-    const parsed = productDocSchema.safeParse(raw);
-    if (!parsed.success || parsed.data.deleted) continue;
-    targets.push({
-      id: parsed.data.id,
-      kind: "product",
-      groupLabel: "Productos",
-      label: `${parsed.data.brand}: ${parsed.data.title}`,
-      price: parsed.data.price,
-    });
-  }
-  for (const raw of rawBonuses) {
-    const parsed = bonusCardDocSchema.safeParse(raw);
-    if (!parsed.success || parsed.data.deleted) continue;
-    targets.push({
-      id: parsed.data.id,
-      kind: "bonus",
-      groupLabel: "Bonos",
-      label: parsed.data.title,
-      price: parsed.data.price,
-    });
-  }
+  const promotions = parseActivePromotions(rawPromos);
+  const targets: AdminPromotionTargetOption[] = [
+    ...parseTreatmentTargets(rawTreatments),
+    ...parseProductTargets(rawProducts),
+    ...parseBonusTargets(rawBonuses),
+  ];
 
   targets.sort((a, b) =>
     `${a.groupLabel} ${a.label}`.localeCompare(`${b.groupLabel} ${b.label}`, "es"),

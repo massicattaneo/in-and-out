@@ -86,6 +86,37 @@ export interface AuthProviderProps extends ParentProps {
   fetchNextBooking?: () => Promise<CustomerBookingSummary | null>;
 }
 
+function resolveAuthClient(
+  injected: AuthApiClient | undefined,
+  apiBaseUrl: string | undefined,
+): AuthApiClient | null {
+  if (injected) return injected;
+  if (isServer || !apiBaseUrl) return null;
+  return createAuthApiClient({ baseUrl: apiBaseUrl });
+}
+
+async function fetchUpcomingReminderBooking(params: {
+  fetchNextBooking?: () => Promise<CustomerBookingSummary | null>;
+  overviewQuery?: () => Promise<CustomerAccountOverview>;
+}): Promise<{
+  booking: CustomerBookingSummary | null;
+  overview?: CustomerAccountOverview;
+  skipped?: boolean;
+}> {
+  if (params.fetchNextBooking) {
+    const next = await params.fetchNextBooking();
+    return { booking: next ? pickUpcomingBookingWithinReminderWindow([next]) : null };
+  }
+  if (!params.overviewQuery) {
+    return { booking: null, skipped: true };
+  }
+  const overview = await params.overviewQuery();
+  return {
+    booking: pickUpcomingBookingWithinReminderWindow(overview.bookings),
+    overview,
+  };
+}
+
 /** Provides SSR-compatible customer session state, OAuth availability, and Better Auth actions. */
 export function AuthProvider(props: AuthProviderProps) {
   const platform = useCustomerPlatform();
@@ -120,14 +151,9 @@ export function AuthProvider(props: AuthProviderProps) {
     return resource.error ? DEFAULT_AUTH_RESPONSE : (resource() ?? DEFAULT_AUTH_RESPONSE);
   };
 
-  const authClient = createMemo<AuthApiClient | null>(() => {
-    const injected = platform().authClient;
-    if (injected) return injected;
-    if (isServer) return null;
-    const baseUrl = platform().apiBaseUrl;
-    if (!baseUrl) return null;
-    return createAuthApiClient({ baseUrl });
-  });
+  const authClient = createMemo<AuthApiClient | null>(() =>
+    resolveAuthClient(platform().authClient, platform().apiBaseUrl),
+  );
 
   const loadNextBooking = async () => {
     const reqId = ++nextBookingRequestId;
@@ -138,23 +164,16 @@ export function AuthProvider(props: AuthProviderProps) {
     }
 
     try {
-      let next: CustomerBookingSummary | null = null;
-      if (props.fetchNextBooking) {
-        next = await props.fetchNextBooking();
-        next = next ? pickUpcomingBookingWithinReminderWindow([next]) : null;
-      } else {
-        const overviewQuery = platform().apiClient?.account?.overview?.query;
-        if (!overviewQuery) return;
-        const overview = await overviewQuery();
-        if (reqId === nextBookingRequestId) {
-          setCachedAccountOverview(overview);
-        }
-        next = pickUpcomingBookingWithinReminderWindow(overview.bookings);
+      const result = await fetchUpcomingReminderBooking({
+        fetchNextBooking: props.fetchNextBooking,
+        overviewQuery: platform().apiClient?.account?.overview?.query,
+      });
+      if (result.skipped || reqId !== nextBookingRequestId) return;
+      if (result.overview !== undefined) {
+        setCachedAccountOverview(result.overview);
       }
-      if (reqId === nextBookingRequestId) {
-        setHasExplicitRefresh(true);
-        setFetchedNextBooking(next);
-      }
+      setHasExplicitRefresh(true);
+      setFetchedNextBooking(result.booking);
     } catch {
       if (reqId === nextBookingRequestId) {
         setFetchedNextBooking(null);

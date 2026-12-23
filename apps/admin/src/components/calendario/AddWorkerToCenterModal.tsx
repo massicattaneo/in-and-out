@@ -11,16 +11,126 @@ export interface AddWorkerToCenterModalProps {
   onClose: () => void;
 }
 
-export function AddWorkerToCenterModal(props: AddWorkerToCenterModalProps) {
-  const sortedWorkers = createMemo(() => {
-    const existing = props.existingWorkerIndexes;
-    return [...props.workers].sort((a, b) => {
-      const aExists = existing.has(a.index) ? 1 : 0;
-      const bExists = existing.has(b.index) ? 1 : 0;
-      if (aExists !== bExists) return aExists - bExists;
-      return a.label.localeCompare(b.label, "es");
-    });
+function sortWorkersForCenter(
+  workers: AdminCalendarWorkerOption[],
+  existing: Set<number>,
+): AdminCalendarWorkerOption[] {
+  return [...workers].sort((a, b) => {
+    const aExists = existing.has(a.index) ? 1 : 0;
+    const bExists = existing.has(b.index) ? 1 : 0;
+    if (aExists !== bExists) return aExists - bExists;
+    return a.label.localeCompare(b.label, "es");
   });
+}
+
+function WeekdayToggleGroup(props: { selectedDays: number[]; onToggleDay: (day: number) => void }) {
+  return (
+    <div>
+      <div class="mb-1.5 text-xs font-semibold tracking-wide text-stone-600 uppercase">Días</div>
+      <div class="flex gap-1.5">
+        <For each={WEEKDAYS}>
+          {({ day, short }) => {
+            const active = () => props.selectedDays.includes(day);
+            return (
+              <button
+                type="button"
+                onClick={() => props.onToggleDay(day)}
+                class={`flex-1 cursor-pointer rounded-lg border py-1.5 text-xs font-semibold transition ${
+                  active()
+                    ? "border-[#56ab29] bg-[#56ab29] text-white"
+                    : "border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100"
+                }`}
+              >
+                {short}
+              </button>
+            );
+          }}
+        </For>
+      </div>
+    </div>
+  );
+}
+
+function FrequentShiftPresets(props: {
+  presets: ShiftPreset[];
+  from: number;
+  to: number;
+  onSelect: (preset: ShiftPreset) => void;
+}) {
+  return (
+    <div>
+      <div class="mb-1.5 text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
+        Horarios frecuentes
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        <For each={props.presets}>
+          {(preset) => (
+            <button
+              type="button"
+              onClick={() => props.onSelect(preset)}
+              class={`cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-xs font-medium transition ${
+                props.from === preset.from && props.to === preset.to
+                  ? "border-[#56ab29] bg-[#f2f9ee] text-[#36671b]"
+                  : "border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100"
+              }`}
+            >
+              {preset.label}
+            </button>
+          )}
+        </For>
+      </div>
+    </div>
+  );
+}
+
+function ShiftHourRangeSelects(props: {
+  from: number;
+  to: number;
+  onFromChange: (value: number) => void;
+  onToChange: (value: number) => void;
+}) {
+  return (
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label
+          for="add-worker-from"
+          class="block text-xs font-semibold tracking-wide text-stone-600 uppercase"
+        >
+          Desde
+        </label>
+        <select
+          id="add-worker-from"
+          value={props.from}
+          onChange={(e) => props.onFromChange(Number(e.currentTarget.value))}
+          class="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50 px-3 py-2 text-sm"
+        >
+          <For each={WORKING_HOURS}>{(h) => <option value={h}>{formatDecimalHour(h)}</option>}</For>
+        </select>
+      </div>
+      <div>
+        <label
+          for="add-worker-to"
+          class="block text-xs font-semibold tracking-wide text-stone-600 uppercase"
+        >
+          Hasta
+        </label>
+        <select
+          id="add-worker-to"
+          value={props.to}
+          onChange={(e) => props.onToChange(Number(e.currentTarget.value))}
+          class="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50 px-3 py-2 text-sm"
+        >
+          <For each={WORKING_HOURS}>{(h) => <option value={h}>{formatDecimalHour(h)}</option>}</For>
+        </select>
+      </div>
+    </div>
+  );
+}
+
+export function AddWorkerToCenterModal(props: AddWorkerToCenterModalProps) {
+  const sortedWorkers = createMemo(() =>
+    sortWorkersForCenter(props.workers, props.existingWorkerIndexes),
+  );
 
   const [workerIndex, setWorkerIndex] = createSignal<number | null>(
     untrack(() => sortedWorkers()[0]?.index ?? null),
@@ -34,6 +144,12 @@ export function AddWorkerToCenterModal(props: AddWorkerToCenterModalProps) {
     setSelectedDays((prev) =>
       prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day].sort((a, b) => a - b),
     );
+  };
+
+  const handleSelectPreset = (preset: ShiftPreset) => {
+    setFrom(preset.from);
+    setTo(preset.to);
+    setError(null);
   };
 
   const handleSubmit = (event: SubmitEvent) => {
@@ -109,97 +225,16 @@ export function AddWorkerToCenterModal(props: AddWorkerToCenterModalProps) {
           </select>
         </div>
 
-        <div>
-          <div class="mb-1.5 text-xs font-semibold tracking-wide text-stone-600 uppercase">
-            Días
-          </div>
-          <div class="flex gap-1.5">
-            <For each={WEEKDAYS}>
-              {({ day, short }) => {
-                const active = () => selectedDays().includes(day);
-                return (
-                  <button
-                    type="button"
-                    onClick={() => toggleDay(day)}
-                    class={`flex-1 cursor-pointer rounded-lg border py-1.5 text-xs font-semibold transition ${
-                      active()
-                        ? "border-[#56ab29] bg-[#56ab29] text-white"
-                        : "border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100"
-                    }`}
-                  >
-                    {short}
-                  </button>
-                );
-              }}
-            </For>
-          </div>
-        </div>
+        <WeekdayToggleGroup selectedDays={selectedDays()} onToggleDay={toggleDay} />
 
-        <div>
-          <div class="mb-1.5 text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
-            Horarios frecuentes
-          </div>
-          <div class="flex flex-wrap gap-1.5">
-            <For each={props.presets}>
-              {(preset) => (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFrom(preset.from);
-                    setTo(preset.to);
-                    setError(null);
-                  }}
-                  class={`cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-xs font-medium transition ${
-                    from() === preset.from && to() === preset.to
-                      ? "border-[#56ab29] bg-[#f2f9ee] text-[#36671b]"
-                      : "border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100"
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              )}
-            </For>
-          </div>
-        </div>
+        <FrequentShiftPresets
+          presets={props.presets}
+          from={from()}
+          to={to()}
+          onSelect={handleSelectPreset}
+        />
 
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label
-              for="add-worker-from"
-              class="block text-xs font-semibold tracking-wide text-stone-600 uppercase"
-            >
-              Desde
-            </label>
-            <select
-              id="add-worker-from"
-              value={from()}
-              onChange={(e) => setFrom(Number(e.currentTarget.value))}
-              class="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50 px-3 py-2 text-sm"
-            >
-              <For each={WORKING_HOURS}>
-                {(h) => <option value={h}>{formatDecimalHour(h)}</option>}
-              </For>
-            </select>
-          </div>
-          <div>
-            <label
-              for="add-worker-to"
-              class="block text-xs font-semibold tracking-wide text-stone-600 uppercase"
-            >
-              Hasta
-            </label>
-            <select
-              id="add-worker-to"
-              value={to()}
-              onChange={(e) => setTo(Number(e.currentTarget.value))}
-              class="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50 px-3 py-2 text-sm"
-            >
-              <For each={WORKING_HOURS}>
-                {(h) => <option value={h}>{formatDecimalHour(h)}</option>}
-              </For>
-            </select>
-          </div>
-        </div>
+        <ShiftHourRangeSelects from={from()} to={to()} onFromChange={setFrom} onToChange={setTo} />
 
         <Show when={error()}>
           {(msg) => (

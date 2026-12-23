@@ -1,4 +1,4 @@
-import type { FrameContext, SeasonalThemeRenderer, ViewportState } from "../types";
+import type { FrameContext, PointerState, SeasonalThemeRenderer, ViewportState } from "../types";
 
 interface RosePetal {
   x: number;
@@ -76,176 +76,219 @@ function createRoseSprites(): HTMLCanvasElement[] {
   });
 }
 
-export function createMothersDayTheme(initialViewport: ViewportState): SeasonalThemeRenderer {
-  const sprites = createRoseSprites();
-  let viewport = { ...initialViewport };
+interface MothersDayScene {
+  viewport: ViewportState;
+  sprites: HTMLCanvasElement[];
+  petals: RosePetal[];
+  bokeh: BokehMote[];
+  settled: SettledRosePetal[];
+}
 
-  const getTargetCount = (vp: ViewportState) => {
-    const base = vp.isCompact
-      ? Math.min(24, Math.round(vp.width / 18))
-      : Math.min(44, Math.round(vp.width / 32));
-    return Math.max(8, Math.round(base * vp.densityScale));
+function getTargetPetalCount(viewport: ViewportState): number {
+  const base = viewport.isCompact
+    ? Math.min(24, Math.round(viewport.width / 18))
+    : Math.min(44, Math.round(viewport.width / 32));
+  return Math.max(8, Math.round(base * viewport.densityScale));
+}
+
+function getMaxSettledPetals(viewport: ViewportState): number {
+  return Math.max(16, Math.round((viewport.isCompact ? 38 : 78) * viewport.densityScale));
+}
+
+function createRosePetal(
+  viewport: ViewportState,
+  spriteCount: number,
+  placement: "viewport" | "above",
+): RosePetal {
+  const roll = Math.random();
+  const layer: 0 | 1 | 2 = roll < 0.4 ? 0 : roll < 0.8 ? 1 : 2;
+  const size = 12 + layer * 4.5 + Math.random() * 4;
+  return {
+    x: Math.random() * viewport.width,
+    y: placement === "viewport" ? Math.random() * viewport.height : -size - Math.random() * 90,
+    vx: 0,
+    vy: 15 + layer * 8 + Math.random() * 9,
+    size,
+    layer,
+    spriteIndex: Math.floor(Math.random() * spriteCount),
+    phase: Math.random() * Math.PI * 2,
+    swaySpeed: 0.6 + Math.random() * 0.6,
+    swayAmp: 18 + layer * 8,
+    rotation: Math.random() * Math.PI * 2,
+    spin: (Math.random() - 0.5) * 0.85,
+    flipPhase: Math.random() * Math.PI * 2,
+    flipSpeed: 1.1 + Math.random() * 1.1,
+    opacity: layer === 0 ? 0.52 : 0.78 + Math.random() * 0.16,
   };
-  const getMaxSettled = (vp: ViewportState) =>
-    Math.max(16, Math.round((vp.isCompact ? 38 : 78) * vp.densityScale));
+}
 
-  const settled: SettledRosePetal[] = [];
-
-  const spawnPetal = (randomY: boolean): RosePetal => {
-    const roll = Math.random();
-    const layer: 0 | 1 | 2 = roll < 0.4 ? 0 : roll < 0.8 ? 1 : 2;
-    const size = 12 + layer * 4.5 + Math.random() * 4;
-    return {
-      x: Math.random() * viewport.width,
-      y: randomY ? Math.random() * viewport.height : -size - Math.random() * 90,
-      vx: 0,
-      vy: 15 + layer * 8 + Math.random() * 9,
-      size,
-      layer,
-      spriteIndex: Math.floor(Math.random() * sprites.length),
-      phase: Math.random() * Math.PI * 2,
-      swaySpeed: 0.6 + Math.random() * 0.6,
-      swayAmp: 18 + layer * 8,
-      rotation: Math.random() * Math.PI * 2,
-      spin: (Math.random() - 0.5) * 0.85,
-      flipPhase: Math.random() * Math.PI * 2,
-      flipSpeed: 1.1 + Math.random() * 1.1,
-      opacity: layer === 0 ? 0.52 : 0.78 + Math.random() * 0.16,
-    };
-  };
-
-  const petals: RosePetal[] = Array.from({ length: getTargetCount(viewport) }, () =>
-    spawnPetal(true),
-  );
-
-  const bokeh: BokehMote[] = Array.from({ length: viewport.isCompact ? 8 : 16 }, () => ({
+function createBokehMote(viewport: ViewportState): BokehMote {
+  return {
     x: Math.random() * viewport.width,
     y: Math.random() * viewport.height,
     radius: 10 + Math.random() * 18,
     phase: Math.random() * Math.PI * 2,
     speed: 0.6 + Math.random() * 0.6,
     vy: -(5 + Math.random() * 8),
-  }));
+  };
+}
+
+function resizeMothersDayScene(scene: MothersDayScene, nextViewport: ViewportState): void {
+  const prevW = Math.max(1, scene.viewport.width);
+  const dy = nextViewport.height - scene.viewport.height;
+  scene.viewport = { ...nextViewport };
+  const sx = scene.viewport.width / prevW;
+  for (let i = 0; i < scene.settled.length; i++) {
+    scene.settled[i]!.x *= sx;
+    scene.settled[i]!.y += dy;
+  }
+  const target = getTargetPetalCount(scene.viewport);
+  while (scene.petals.length < target) {
+    scene.petals.push(createRosePetal(scene.viewport, scene.sprites.length, "viewport"));
+  }
+  if (scene.petals.length > target) {
+    scene.petals.length = target;
+  }
+}
+
+function updateBokehMotes(scene: MothersDayScene, dt: number): void {
+  for (let i = 0; i < scene.bokeh.length; i++) {
+    const m = scene.bokeh[i]!;
+    m.y += m.vy * dt;
+    if (m.y < -m.radius * 2) {
+      m.y = scene.viewport.height + m.radius * 2;
+      m.x = Math.random() * scene.viewport.width;
+    }
+  }
+}
+
+function applyPointerDriftToPetal(
+  petal: RosePetal,
+  pointer: PointerState,
+  pointerSpeed: number,
+  dt: number,
+): void {
+  if (!pointer.active || pointerSpeed <= 35) return;
+  const dx = petal.x - pointer.x;
+  const dy = petal.y - pointer.y;
+  const distSq = dx * dx + dy * dy;
+  if (distSq >= 110 * 110 || distSq <= 1) return;
+  const falloff = 1 - Math.sqrt(distSq) / 110;
+  petal.vx += pointer.vx * falloff * 0.06 * dt * 10;
+}
+
+function settleRosePetal(scene: MothersDayScene, petal: RosePetal, maxSettled: number): void {
+  if (petal.layer < 1) return;
+  scene.settled.push({
+    x: Math.max(12, Math.min(scene.viewport.width - 12, petal.x)),
+    y: scene.viewport.height - 6 - Math.random() * 14,
+    size: petal.size,
+    spriteIndex: petal.spriteIndex,
+    rotation: petal.rotation,
+    opacity: Math.min(0.9, petal.opacity),
+  });
+  if (scene.settled.length > maxSettled) scene.settled.shift();
+}
+
+function updateRosePetals(scene: MothersDayScene, frame: FrameContext): void {
+  const { dt, elapsed, pointer, scrollDeltaY } = frame;
+  const breeze = Math.sin(elapsed * 0.22) * 11;
+  const pointerSpeed = Math.hypot(pointer.vx, pointer.vy);
+  const maxSettled = getMaxSettledPetals(scene.viewport);
+
+  for (let i = 0; i < scene.petals.length; i++) {
+    const p = scene.petals[i]!;
+    const sway = Math.cos(elapsed * p.swaySpeed + p.phase) * p.swayAmp;
+
+    applyPointerDriftToPetal(p, pointer, pointerSpeed, dt);
+
+    p.vx *= Math.pow(0.28, dt);
+    p.x += (breeze * (0.4 + p.layer * 0.25) + sway + p.vx) * dt;
+    p.y += p.vy * dt - scrollDeltaY * (0.06 + p.layer * 0.05);
+    p.rotation += p.spin * dt;
+
+    if (p.x < -30) p.x = scene.viewport.width + 30;
+    if (p.x > scene.viewport.width + 30) p.x = -30;
+
+    if (p.y >= scene.viewport.height - 6) {
+      settleRosePetal(scene, p, maxSettled);
+      scene.petals[i] = createRosePetal(scene.viewport, scene.sprites.length, "above");
+    } else if (p.y < -95) {
+      p.y = scene.viewport.height - 14;
+    }
+  }
+}
+
+function drawMothersDayScene(scene: MothersDayScene, frame: FrameContext): void {
+  const { ctx, elapsed } = frame;
+
+  // Soft warm bokeh motes
+  for (let i = 0; i < scene.bokeh.length; i++) {
+    const m = scene.bokeh[i]!;
+    const pulse = 0.08 + (Math.sin(elapsed * m.speed + m.phase) * 0.5 + 0.5) * 0.12;
+    const grad = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.radius);
+    grad.addColorStop(0, `rgba(254, 174, 255, ${pulse})`);
+    grad.addColorStop(0.6, `rgba(251, 113, 133, ${pulse * 0.5})`);
+    grad.addColorStop(1, "rgba(251, 113, 133, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Falling rose/peony petals
+  for (let i = 0; i < scene.petals.length; i++) {
+    const p = scene.petals[i]!;
+    const sprite = scene.sprites[p.spriteIndex]!;
+    const flip = 0.42 + Math.abs(Math.cos(elapsed * p.flipSpeed + p.flipPhase)) * 0.58;
+    ctx.save();
+    ctx.globalAlpha = p.opacity;
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rotation);
+    ctx.scale(1, flip);
+    const half = p.size * 0.5;
+    ctx.drawImage(sprite, -half, -half, p.size, p.size);
+    ctx.restore();
+  }
+
+  // Settled bottom scatter
+  for (let i = 0; i < scene.settled.length; i++) {
+    const s = scene.settled[i]!;
+    const sprite = scene.sprites[s.spriteIndex]!;
+    ctx.save();
+    ctx.globalAlpha = s.opacity;
+    ctx.translate(s.x, s.y);
+    ctx.rotate(s.rotation);
+    ctx.scale(1, 0.56);
+    const half = s.size * 0.5;
+    ctx.drawImage(sprite, -half, -half, s.size, s.size);
+    ctx.restore();
+  }
+}
+
+export function createMothersDayTheme(initialViewport: ViewportState): SeasonalThemeRenderer {
+  const sprites = createRoseSprites();
+  const viewport = { ...initialViewport };
+  const scene: MothersDayScene = {
+    viewport,
+    sprites,
+    petals: Array.from({ length: getTargetPetalCount(viewport) }, () =>
+      createRosePetal(viewport, sprites.length, "viewport"),
+    ),
+    bokeh: Array.from({ length: viewport.isCompact ? 8 : 16 }, () => createBokehMote(viewport)),
+    settled: [],
+  };
 
   return {
     resize(nextViewport) {
-      const prevW = Math.max(1, viewport.width);
-      const dy = nextViewport.height - viewport.height;
-      viewport = { ...nextViewport };
-      const sx = viewport.width / prevW;
-      for (let i = 0; i < settled.length; i++) {
-        settled[i]!.x *= sx;
-        settled[i]!.y += dy;
-      }
-      const target = getTargetCount(viewport);
-      if (petals.length < target) {
-        while (petals.length < target) petals.push(spawnPetal(true));
-      } else if (petals.length > target) {
-        petals.length = target;
-      }
+      resizeMothersDayScene(scene, nextViewport);
     },
-
-    update(frame: FrameContext) {
-      const { dt, elapsed, pointer, scrollDeltaY } = frame;
-      const breeze = Math.sin(elapsed * 0.22) * 11;
-      const pointerSpeed = Math.hypot(pointer.vx, pointer.vy);
-      const maxSettled = getMaxSettled(viewport);
-
-      for (let i = 0; i < bokeh.length; i++) {
-        const m = bokeh[i]!;
-        m.y += m.vy * dt;
-        if (m.y < -m.radius * 2) {
-          m.y = viewport.height + m.radius * 2;
-          m.x = Math.random() * viewport.width;
-        }
-      }
-
-      for (let i = 0; i < petals.length; i++) {
-        const p = petals[i]!;
-        const sway = Math.cos(elapsed * p.swaySpeed + p.phase) * p.swayAmp;
-
-        if (pointer.active && pointerSpeed > 35) {
-          const dx = p.x - pointer.x;
-          const dy = p.y - pointer.y;
-          const distSq = dx * dx + dy * dy;
-          if (distSq < 110 * 110 && distSq > 1) {
-            const falloff = 1 - Math.sqrt(distSq) / 110;
-            p.vx += pointer.vx * falloff * 0.06 * dt * 10;
-          }
-        }
-
-        p.vx *= Math.pow(0.28, dt);
-        p.x += (breeze * (0.4 + p.layer * 0.25) + sway + p.vx) * dt;
-        p.y += p.vy * dt - scrollDeltaY * (0.06 + p.layer * 0.05);
-        p.rotation += p.spin * dt;
-
-        if (p.x < -30) p.x = viewport.width + 30;
-        if (p.x > viewport.width + 30) p.x = -30;
-
-        if (p.y >= viewport.height - 6) {
-          if (p.layer >= 1) {
-            settled.push({
-              x: Math.max(12, Math.min(viewport.width - 12, p.x)),
-              y: viewport.height - 6 - Math.random() * 14,
-              size: p.size,
-              spriteIndex: p.spriteIndex,
-              rotation: p.rotation,
-              opacity: Math.min(0.9, p.opacity),
-            });
-            if (settled.length > maxSettled) settled.shift();
-          }
-          petals[i] = spawnPetal(false);
-        } else if (p.y < -95) {
-          p.y = viewport.height - 14;
-        }
-      }
+    update(frame) {
+      updateBokehMotes(scene, frame.dt);
+      updateRosePetals(scene, frame);
     },
-
-    draw(frame: FrameContext) {
-      const { ctx, elapsed } = frame;
-
-      // Soft warm bokeh motes
-      for (let i = 0; i < bokeh.length; i++) {
-        const m = bokeh[i]!;
-        const pulse = 0.08 + (Math.sin(elapsed * m.speed + m.phase) * 0.5 + 0.5) * 0.12;
-        const grad = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.radius);
-        grad.addColorStop(0, `rgba(254, 174, 255, ${pulse})`);
-        grad.addColorStop(0.6, `rgba(251, 113, 133, ${pulse * 0.5})`);
-        grad.addColorStop(1, "rgba(251, 113, 133, 0)");
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Falling rose/peony petals
-      for (let i = 0; i < petals.length; i++) {
-        const p = petals[i]!;
-        const sprite = sprites[p.spriteIndex]!;
-        const flip = 0.42 + Math.abs(Math.cos(elapsed * p.flipSpeed + p.flipPhase)) * 0.58;
-        ctx.save();
-        ctx.globalAlpha = p.opacity;
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rotation);
-        ctx.scale(1, flip);
-        const half = p.size * 0.5;
-        ctx.drawImage(sprite, -half, -half, p.size, p.size);
-        ctx.restore();
-      }
-
-      // Settled bottom scatter
-      for (let i = 0; i < settled.length; i++) {
-        const s = settled[i]!;
-        const sprite = sprites[s.spriteIndex]!;
-        ctx.save();
-        ctx.globalAlpha = s.opacity;
-        ctx.translate(s.x, s.y);
-        ctx.rotate(s.rotation);
-        ctx.scale(1, 0.56);
-        const half = s.size * 0.5;
-        ctx.drawImage(sprite, -half, -half, s.size, s.size);
-        ctx.restore();
-      }
+    draw(frame) {
+      drawMothersDayScene(scene, frame);
     },
   };
 }

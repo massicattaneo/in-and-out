@@ -188,7 +188,7 @@ export function SeoHead(props: SeoMetadata) {
 
   createEffect(() => {
     const current = meta();
-    if (isServer || typeof document === "undefined") return;
+    if (isServer || typeof document === "undefined" || typeof window === "undefined") return;
     const origin = ctx.siteOrigin || window.location.origin;
     const canonicalUrl = resolveCanonicalUrl(origin, current.canonicalPath);
     const imageUrl = resolveAbsoluteImageUrl(origin, current.image);

@@ -45,17 +45,20 @@ export async function ensureSessionIndexes(db: Db): Promise<void> {
   ]);
 }
 
-async function deleteOrCount(
+async function countExpiredDocuments(
   db: Db,
   collectionName: string,
   filter: Record<string, unknown>,
-  dryRun: boolean,
 ): Promise<number> {
-  const col = db.collection(collectionName);
-  if (dryRun) {
-    return col.countDocuments(filter);
-  }
-  const res = await col.deleteMany(filter);
+  return db.collection(collectionName).countDocuments(filter);
+}
+
+async function deleteExpiredDocuments(
+  db: Db,
+  collectionName: string,
+  filter: Record<string, unknown>,
+): Promise<number> {
+  const res = await db.collection(collectionName).deleteMany(filter);
   return res.deletedCount;
 }
 
@@ -75,6 +78,8 @@ export async function cleanExpiredSessions(
   const otpCutoffMs = nowMs - OTP_RETENTION_MS;
   const otpCutoffDate = new Date(otpCutoffMs);
 
+  const applyFilter = dryRun ? countExpiredDocuments : deleteExpiredDocuments;
+
   const [
     desktopSessionsDeleted,
     desktopOtpDeleted,
@@ -82,26 +87,18 @@ export async function cleanExpiredSessions(
     authVerificationsDeleted,
     legacySessionsDeleted,
   ] = await Promise.all([
-    deleteOrCount(
-      db,
-      DESKTOP_SESSIONS_COLLECTION,
-      {
-        $or: [{ expiresAtMs: { $lt: cutoffMs } }, { revokedAtMs: { $ne: null, $lt: cutoffMs } }],
-      },
-      dryRun,
-    ),
-    deleteOrCount(
-      db,
-      DESKTOP_OTP_CHALLENGES_COLLECTION,
-      { expiresAtMs: { $lt: otpCutoffMs } },
-      dryRun,
-    ),
+    applyFilter(db, DESKTOP_SESSIONS_COLLECTION, {
+      $or: [{ expiresAtMs: { $lt: cutoffMs } }, { revokedAtMs: { $ne: null, $lt: cutoffMs } }],
+    }),
+    applyFilter(db, DESKTOP_OTP_CHALLENGES_COLLECTION, {
+      expiresAtMs: { $lt: otpCutoffMs },
+    }),
     // Better Auth `session` collection (Date expiresAt)
-    deleteOrCount(db, "session", { expiresAt: { $lt: cutoffDate } }, dryRun),
+    applyFilter(db, "session", { expiresAt: { $lt: cutoffDate } }),
     // Better Auth `verification` collection (expired OTP/magic links > 24h)
-    deleteOrCount(db, "verification", { expiresAt: { $lt: otpCutoffDate } }, dryRun),
+    applyFilter(db, "verification", { expiresAt: { $lt: otpCutoffDate } }),
     // Legacy Express connect-mongo `sessions` collection (Date expires)
-    deleteOrCount(db, "sessions", { expires: { $lt: cutoffDate } }, dryRun),
+    applyFilter(db, "sessions", { expires: { $lt: cutoffDate } }),
   ]);
 
   const totalDeleted =

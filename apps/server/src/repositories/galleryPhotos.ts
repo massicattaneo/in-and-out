@@ -197,6 +197,23 @@ export function buildGalleryFtpDeleteConfig(
   };
 }
 
+async function removeSingleFileFromFtp(
+  client: BasicFtpClient,
+  remotePath: string,
+): Promise<{ deleted?: string; error?: string }> {
+  try {
+    await client.remove(remotePath);
+    return { deleted: remotePath };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    // Ignore 550 "No such file" since media may only exist in MongoDB media_assets.
+    if (/550|not found|no such file/i.test(message)) {
+      return {};
+    }
+    return { error: `${remotePath}: ${message}` };
+  }
+}
+
 async function removeFilesFromFtp(
   config: GalleryFtpDeleteConfig,
   mediaPaths: readonly string[],
@@ -218,16 +235,9 @@ async function removeFilesFromFtp(
       const remotePath = config.photosRemoteRoot
         ? `${config.photosRemoteRoot}/${cleaned}`
         : cleaned;
-      try {
-        await client.remove(remotePath);
-        deleted.push(remotePath);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        // Ignore 550 "No such file" since media may only exist in MongoDB media_assets.
-        if (!/550|not found|no such file/i.test(message)) {
-          errors.push(`${remotePath}: ${message}`);
-        }
-      }
+      const result = await removeSingleFileFromFtp(client, remotePath);
+      if (result.deleted) deleted.push(result.deleted);
+      if (result.error) errors.push(result.error);
     }
   } catch (err) {
     errors.push(err instanceof Error ? err.message : String(err));

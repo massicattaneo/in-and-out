@@ -67,10 +67,137 @@ export function persistWelcomePrivacyAcceptance(locale: Locale): void {
   }
 }
 
+function WelcomeLanguageSelector() {
+  const { locale, t } = useLocale();
+  const switchLocale = useLocaleSwitch();
+
+  return (
+    <section aria-label={t(COPY.welcomeModal.languageStepTitle)}>
+      <div class="text-xs font-bold tracking-wider text-[#111111] uppercase">
+        {t(COPY.welcomeModal.languageStepTitle)}
+      </div>
+      <div class="mt-2.5 grid grid-cols-2 gap-3">
+        <For each={LANGUAGE_OPTIONS}>
+          {(option) => {
+            const active = () => locale() === option.code;
+            return (
+              <button
+                type="button"
+                aria-pressed={active()}
+                onClick={() => switchLocale(option.code)}
+                class={`flex cursor-pointer items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-left transition-all ${
+                  active()
+                    ? "border-[#56ab29] bg-[#e6f4dd]/60 text-[#111111] shadow-xs"
+                    : "border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50"
+                }`}
+              >
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span
+                      class={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold ${
+                        active() ? "bg-[#56ab29] text-white" : "bg-stone-100 text-stone-600"
+                      }`}
+                    >
+                      {option.badge}
+                    </span>
+                    <span class="truncate text-sm font-semibold">{t(option.label)}</span>
+                  </div>
+                  <div class="mt-1 pl-8 text-[11px] text-stone-500">{t(option.hint)}</div>
+                </div>
+                <span
+                  class={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                    active()
+                      ? "bg-[#56ab29] text-white"
+                      : "border border-stone-300 bg-white text-transparent"
+                  }`}
+                  aria-hidden="true"
+                >
+                  ✓
+                </span>
+              </button>
+            );
+          }}
+        </For>
+      </div>
+    </section>
+  );
+}
+
+function WelcomePrivacyNotice() {
+  const { locale, t } = useLocale();
+
+  return (
+    <section aria-label={t(COPY.welcomeModal.privacyStepTitle)}>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="text-xs font-bold tracking-wider text-[#111111] uppercase">
+          {t(COPY.welcomeModal.privacyStepTitle)}
+        </div>
+        <span class="rounded-full bg-[#e6f4dd] px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#36671b] uppercase">
+          {t(COPY.privacy.eyebrow)}
+        </span>
+      </div>
+
+      <div class="mt-2.5 max-h-48 space-y-3 overflow-y-auto rounded-2xl border border-stone-200 bg-[#fafafa] p-4 text-xs leading-relaxed text-[#444444] sm:max-h-56">
+        <div>
+          <h3 class="font-bold text-[#111111]">{t(COPY.privacy.dataNotice.title)}</h3>
+          <p class="mt-1.5">
+            {t(COPY.privacy.dataNotice.p1BeforeCompany)}
+            <strong class="font-semibold text-[#111111]">HIDIME BELLEZA S.L</strong>
+            {t(COPY.privacy.dataNotice.p1AfterCompany)}
+          </p>
+          <p class="mt-1.5">
+            {t(COPY.privacy.dataNotice.p2Intro)}
+            <em class="italic">{t(COPY.privacy.dataNotice.p2Retention)}</em>.
+          </p>
+          <p class="mt-1.5">
+            {t(COPY.privacy.dataNotice.p3BeforeEmail)}
+            <a
+              href="mailto:info@inandoutbelleza.com"
+              class="font-semibold text-[#36671b] underline hover:text-[#56ab29]"
+            >
+              info@inandoutbelleza.com
+            </a>
+            {t(COPY.privacy.dataNotice.p3AfterEmail)}
+          </p>
+        </div>
+
+        <div class="border-t border-stone-200 pt-3">
+          <h3 class="font-bold text-[#111111]">{t(COPY.privacy.cookiesIntro.title)}</h3>
+          <p class="mt-1.5">
+            {t(COPY.privacy.cookiesIntro.bodyBeforeLink)}
+            <a
+              href={getLocaleBasePath(locale())}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="font-semibold text-[#36671b] underline hover:text-[#56ab29]"
+            >
+              www.inandoutbelleza.es
+            </a>
+            {t(COPY.privacy.cookiesIntro.bodyAfterLink)}
+          </p>
+        </div>
+
+        <div class="border-t border-stone-200 pt-3">
+          <h3 class="font-bold text-[#111111]">{t(COPY.privacy.cookiesUsed.title)}</h3>
+          <ul class="mt-1.5 space-y-1.5">
+            <li>
+              <strong class="text-[#111111]">GOOGLE ANALYTICS:</strong>{" "}
+              {t(COPY.privacy.cookiesUsed.gaPurpose)}
+            </li>
+            <li>
+              <strong class="text-[#111111]">SABADELL:</strong>{" "}
+              {t(COPY.privacy.cookiesUsed.sabadellPurpose)}
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /** First-access modal guiding users through welcome, language selection (ES/EN), and privacy acceptance. */
 export function WelcomePrivacyModal(props: WelcomePrivacyModalProps) {
   const { locale, t } = useLocale();
-  const switchLocale = useLocaleSwitch();
   const [open, setOpen] = createSignal(false);
 
   onMount(() => {
@@ -133,122 +260,8 @@ export function WelcomePrivacyModal(props: WelcomePrivacyModalProps) {
 
           {/* Body: Step 2 (Language) -> Step 3 (Privacy & Accept) */}
           <div class="flex-1 space-y-5 overflow-y-auto p-6 sm:p-8">
-            {/* Language selection: Spanish first, English second */}
-            <section aria-label={t(COPY.welcomeModal.languageStepTitle)}>
-              <div class="text-xs font-bold tracking-wider text-[#111111] uppercase">
-                {t(COPY.welcomeModal.languageStepTitle)}
-              </div>
-              <div class="mt-2.5 grid grid-cols-2 gap-3">
-                <For each={LANGUAGE_OPTIONS}>
-                  {(option) => {
-                    const active = () => locale() === option.code;
-                    return (
-                      <button
-                        type="button"
-                        aria-pressed={active()}
-                        onClick={() => switchLocale(option.code)}
-                        class={`flex cursor-pointer items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-left transition-all ${
-                          active()
-                            ? "border-[#56ab29] bg-[#e6f4dd]/60 text-[#111111] shadow-xs"
-                            : "border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50"
-                        }`}
-                      >
-                        <div class="min-w-0">
-                          <div class="flex items-center gap-2">
-                            <span
-                              class={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold ${
-                                active() ? "bg-[#56ab29] text-white" : "bg-stone-100 text-stone-600"
-                              }`}
-                            >
-                              {option.badge}
-                            </span>
-                            <span class="truncate text-sm font-semibold">{t(option.label)}</span>
-                          </div>
-                          <div class="mt-1 pl-8 text-[11px] text-stone-500">{t(option.hint)}</div>
-                        </div>
-                        <span
-                          class={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                            active()
-                              ? "bg-[#56ab29] text-white"
-                              : "border border-stone-300 bg-white text-transparent"
-                          }`}
-                          aria-hidden="true"
-                        >
-                          ✓
-                        </span>
-                      </button>
-                    );
-                  }}
-                </For>
-              </div>
-            </section>
-
-            {/* Privacy & cookie notice */}
-            <section aria-label={t(COPY.welcomeModal.privacyStepTitle)}>
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="text-xs font-bold tracking-wider text-[#111111] uppercase">
-                  {t(COPY.welcomeModal.privacyStepTitle)}
-                </div>
-                <span class="rounded-full bg-[#e6f4dd] px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#36671b] uppercase">
-                  {t(COPY.privacy.eyebrow)}
-                </span>
-              </div>
-
-              <div class="mt-2.5 max-h-48 space-y-3 overflow-y-auto rounded-2xl border border-stone-200 bg-[#fafafa] p-4 text-xs leading-relaxed text-[#444444] sm:max-h-56">
-                <div>
-                  <h3 class="font-bold text-[#111111]">{t(COPY.privacy.dataNotice.title)}</h3>
-                  <p class="mt-1.5">
-                    {t(COPY.privacy.dataNotice.p1BeforeCompany)}
-                    <strong class="font-semibold text-[#111111]">HIDIME BELLEZA S.L</strong>
-                    {t(COPY.privacy.dataNotice.p1AfterCompany)}
-                  </p>
-                  <p class="mt-1.5">
-                    {t(COPY.privacy.dataNotice.p2Intro)}
-                    <em class="italic">{t(COPY.privacy.dataNotice.p2Retention)}</em>.
-                  </p>
-                  <p class="mt-1.5">
-                    {t(COPY.privacy.dataNotice.p3BeforeEmail)}
-                    <a
-                      href="mailto:info@inandoutbelleza.com"
-                      class="font-semibold text-[#36671b] underline hover:text-[#56ab29]"
-                    >
-                      info@inandoutbelleza.com
-                    </a>
-                    {t(COPY.privacy.dataNotice.p3AfterEmail)}
-                  </p>
-                </div>
-
-                <div class="border-t border-stone-200 pt-3">
-                  <h3 class="font-bold text-[#111111]">{t(COPY.privacy.cookiesIntro.title)}</h3>
-                  <p class="mt-1.5">
-                    {t(COPY.privacy.cookiesIntro.bodyBeforeLink)}
-                    <a
-                      href={getLocaleBasePath(locale())}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="font-semibold text-[#36671b] underline hover:text-[#56ab29]"
-                    >
-                      www.inandoutbelleza.es
-                    </a>
-                    {t(COPY.privacy.cookiesIntro.bodyAfterLink)}
-                  </p>
-                </div>
-
-                <div class="border-t border-stone-200 pt-3">
-                  <h3 class="font-bold text-[#111111]">{t(COPY.privacy.cookiesUsed.title)}</h3>
-                  <ul class="mt-1.5 space-y-1.5">
-                    <li>
-                      <strong class="text-[#111111]">GOOGLE ANALYTICS:</strong>{" "}
-                      {t(COPY.privacy.cookiesUsed.gaPurpose)}
-                    </li>
-                    <li>
-                      <strong class="text-[#111111]">SABADELL:</strong>{" "}
-                      {t(COPY.privacy.cookiesUsed.sabadellPurpose)}
-                    </li>
-                  </ul>
-                </div>
-              </div>
-            </section>
+            <WelcomeLanguageSelector />
+            <WelcomePrivacyNotice />
           </div>
 
           {/* Footer: Acceptance confirmation & CTA */}

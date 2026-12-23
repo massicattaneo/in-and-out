@@ -187,6 +187,62 @@ export function updateAdminCalendar(
   });
 }
 
+type ParsedCalendarDoc = ReturnType<typeof calendarDocSchema.parse>;
+
+function rotateCalendarWeeks(
+  weeks: ParsedCalendarDoc["weeks"],
+  sourceFromDate: string,
+  changeDate: string,
+): ParsedCalendarDoc["weeks"] {
+  if (weeks.length <= 1) return weeks;
+  const daysElapsed = Math.max(0, diffCalendarDays(sourceFromDate, changeDate));
+  const weeksElapsed = Math.floor(daysElapsed / 7);
+  const offset = weeksElapsed % weeks.length;
+  return offset > 0 ? [...weeks.slice(offset), ...weeks.slice(0, offset)] : weeks;
+}
+
+function persistClonedCalendar(params: {
+  db: Db;
+  sourceRawId: ObjectId;
+  source: ParsedCalendarDoc;
+  sourceFromDate: string;
+  changeDate: string;
+}): ResultAsync<{ closed: AdminCalendarDetail; created: AdminCalendarDetail }, ApiError> {
+  const { db, sourceRawId, source, sourceFromDate, changeDate } = params;
+  const newFrom = getMadridDateStartEndMs(changeDate).startMs;
+  const closedTo = newFrom - 1;
+  const rotatedWeeks = rotateCalendarWeeks(source.weeks, sourceFromDate, changeDate);
+  const closedExceptions = source.exceptions.filter((e) => e.timestamp <= closedTo);
+  const nextExceptions = source.exceptions.filter((e) => e.timestamp >= newFrom);
+  const newId = new ObjectId();
+  const newDoc = {
+    _id: newId,
+    from: newFrom,
+    to: source.to,
+    weeks: rotatedWeeks,
+    exceptions: nextExceptions,
+  };
+
+  return ResultAsync.fromPromise(
+    Promise.all([
+      db
+        .collection("calendars")
+        .updateOne({ _id: sourceRawId }, { $set: { to: closedTo, exceptions: closedExceptions } }),
+      db.collection("calendars").insertOne(newDoc),
+    ]),
+    (error) =>
+      apiError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Failed to clone calendar",
+        service: "admin-calendars",
+        originalError: error,
+      }),
+  ).map(() => ({
+    closed: toCalendarDetail({ ...source, to: closedTo, exceptions: closedExceptions }),
+    created: toCalendarDetail(calendarDocSchema.parse({ ...newDoc, _id: newId.toHexString() })),
+  }));
+}
+
 /**
  * Clones an existing calendar starting on `changeDate`:
  * - Closes the source calendar at the end of the day before `changeDate` (keeping exceptions `<= prevTo`).
@@ -230,51 +286,13 @@ export function cloneAdminCalendar(
       );
     }
 
-    const newFrom = getMadridDateStartEndMs(input.changeDate).startMs;
-    const closedTo = newFrom - 1;
-
-    let rotatedWeeks = source.weeks;
-    if (source.weeks.length > 1) {
-      const daysElapsed = Math.max(0, diffCalendarDays(sourceSpan.fromDate, input.changeDate));
-      const weeksElapsed = Math.floor(daysElapsed / 7);
-      const offset = weeksElapsed % source.weeks.length;
-      if (offset > 0) {
-        rotatedWeeks = [...source.weeks.slice(offset), ...source.weeks.slice(0, offset)];
-      }
-    }
-
-    const closedExceptions = source.exceptions.filter((e) => e.timestamp <= closedTo);
-    const nextExceptions = source.exceptions.filter((e) => e.timestamp >= newFrom);
-    const newId = new ObjectId();
-    const newDoc = {
-      _id: newId,
-      from: newFrom,
-      to: source.to,
-      weeks: rotatedWeeks,
-      exceptions: nextExceptions,
-    };
-
-    return ResultAsync.fromPromise(
-      Promise.all([
-        db
-          .collection("calendars")
-          .updateOne(
-            { _id: existingRaw._id },
-            { $set: { to: closedTo, exceptions: closedExceptions } },
-          ),
-        db.collection("calendars").insertOne(newDoc),
-      ]),
-      (error) =>
-        apiError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to clone calendar",
-          service: "admin-calendars",
-          originalError: error,
-        }),
-    ).map(() => ({
-      closed: toCalendarDetail({ ...source, to: closedTo, exceptions: closedExceptions }),
-      created: toCalendarDetail(calendarDocSchema.parse({ ...newDoc, _id: newId.toHexString() })),
-    }));
+    return persistClonedCalendar({
+      db,
+      sourceRawId: existingRaw._id,
+      source,
+      sourceFromDate: sourceSpan.fromDate,
+      changeDate: input.changeDate,
+    });
   });
 }
 

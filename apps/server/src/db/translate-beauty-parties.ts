@@ -21,6 +21,28 @@ function isSameTranslation(existing: unknown, next: BeautyPartyTranslation): boo
   return parsed.data.title === next.title && parsed.data.description === next.description;
 }
 
+function readExistingEnglishTranslation(doc: Document): unknown {
+  if (!doc.translations || typeof doc.translations !== "object") {
+    return undefined;
+  }
+  return (doc.translations as Record<string, unknown>).en;
+}
+
+function shouldSkipExistingTranslation(
+  existingEn: unknown,
+  nextEn: BeautyPartyTranslation,
+  force: boolean,
+): boolean {
+  if (
+    !force &&
+    existingEn !== undefined &&
+    beautyPartyTranslationSchema.safeParse(existingEn).success
+  ) {
+    return true;
+  }
+  return isSameTranslation(existingEn, nextEn);
+}
+
 /** Computes the `$set` update for `translations.en` on a beauty party document, or `skip`/`missing`. */
 export function computeBeautyPartyTranslationUpdate(
   doc: Document,
@@ -28,28 +50,14 @@ export function computeBeautyPartyTranslationUpdate(
   dictionary: Readonly<Record<string, BeautyPartyTranslation>> = BEAUTY_PARTY_TRANSLATIONS_EN,
 ): TranslationUpdateResult {
   const code = typeof doc.id === "string" ? doc.id.trim() : "";
-  if (!code || !dictionary[code]) {
-    if (doc.deleted === true) {
-      return { status: "skip" };
-    }
-    return { status: "missing" };
+  const rawTranslation = code ? dictionary[code] : undefined;
+  if (!rawTranslation) {
+    return doc.deleted === true ? { status: "skip" } : { status: "missing" };
   }
 
-  const nextEn = beautyPartyTranslationSchema.parse(dictionary[code]);
-  const existingTranslations =
-    doc.translations && typeof doc.translations === "object"
-      ? (doc.translations as Record<string, unknown>)
-      : undefined;
-  const existingEn = existingTranslations?.en;
-
-  if (!options.force && existingEn !== undefined) {
-    const parsedExisting = beautyPartyTranslationSchema.safeParse(existingEn);
-    if (parsedExisting.success) {
-      return { status: "skip" };
-    }
-  }
-
-  if (isSameTranslation(existingEn, nextEn)) {
+  const nextEn = beautyPartyTranslationSchema.parse(rawTranslation);
+  const existingEn = readExistingEnglishTranslation(doc);
+  if (shouldSkipExistingTranslation(existingEn, nextEn, options.force)) {
     return { status: "skip" };
   }
 

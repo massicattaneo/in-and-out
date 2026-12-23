@@ -132,6 +132,25 @@ export interface SeasonalAnimationScheduleEntry {
   isActiveNow: boolean;
 }
 
+interface MovableHolidayRange {
+  start: Date;
+  end: Date;
+}
+
+interface YearMovableRanges {
+  easter: MovableHolidayRange;
+  mothersday: MovableHolidayRange;
+  blackfriday: MovableHolidayRange;
+}
+
+interface SeasonalAnimationDefinition {
+  id: SeasonalAnimationId;
+  label: string;
+  emoji: string;
+  formatWindowLabel: (year: number, ranges: YearMovableRanges) => string;
+  matchesDate: (now: Date, ranges: YearMovableRanges) => boolean;
+}
+
 function toDayNumber(date: Date): number {
   return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
 }
@@ -141,6 +160,154 @@ function isWithinRange(date: Date, start: Date, end: Date): boolean {
   return d >= toDayNumber(start) && d <= toDayNumber(end);
 }
 
+function buildMovableRange(
+  anchor: Date,
+  startOffsetDays: number,
+  endOffsetDays: number,
+): MovableHolidayRange {
+  return {
+    start: addDays(anchor, startOffsetDays),
+    end: addDays(anchor, endOffsetDays),
+  };
+}
+
+function getYearMovableRanges(year: number): YearMovableRanges {
+  return {
+    easter: buildMovableRange(getEasterSunday(year), -3, 1),
+    mothersday: buildMovableRange(getFirstSundayOfMay(year), -2, 0),
+    blackfriday: buildMovableRange(getBlackFriday(year), -4, 3),
+  };
+}
+
+function isMonthDayBetween(now: Date, month: number, startDay: number, endDay: number): boolean {
+  return now.getMonth() === month && now.getDate() >= startDay && now.getDate() <= endDay;
+}
+
+function isNewYearDate(now: Date): boolean {
+  const month = now.getMonth();
+  const day = now.getDate();
+  return (month === 11 && day === 31) || (month === 0 && day === 1);
+}
+
+function isChristmasSnowDate(now: Date): boolean {
+  if (isNewYearDate(now)) return false;
+  return now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
+}
+
+function isHalloweenDate(now: Date): boolean {
+  const month = now.getMonth();
+  const day = now.getDate();
+  return (month === 9 && day >= 28) || (month === 10 && day === 1);
+}
+
+function isWithinMovableRange(now: Date, range: MovableHolidayRange): boolean {
+  return isWithinRange(now, range.start, range.end);
+}
+
+function formatMovableWindowLabel(range: MovableHolidayRange, year: number): string {
+  return `${formatShortRangeEs(range.start, range.end)} (${year})`;
+}
+
+const SEASONAL_ANIMATION_DEFINITIONS: readonly SeasonalAnimationDefinition[] = [
+  {
+    id: "newyear",
+    label: "Año Nuevo",
+    emoji: "🥂",
+    formatWindowLabel: () => "31 dic – 1 ene",
+    matchesDate: (now) => isNewYearDate(now),
+  },
+  {
+    id: "hearts",
+    label: "San Valentín",
+    emoji: "❤️",
+    formatWindowLabel: () => "8 – 15 feb",
+    matchesDate: (now) => isMonthDayBetween(now, 1, 8, 15),
+  },
+  {
+    id: "womensday",
+    label: "Día de la Mujer",
+    emoji: "🌼",
+    formatWindowLabel: () => "7 – 9 mar",
+    matchesDate: (now) => isMonthDayBetween(now, 2, 7, 9),
+  },
+  {
+    id: "spring",
+    label: "Primavera",
+    emoji: "🌸",
+    formatWindowLabel: () => "20 – 27 mar",
+    matchesDate: (now, ranges) =>
+      !isWithinMovableRange(now, ranges.easter) && isMonthDayBetween(now, 2, 20, 27),
+  },
+  {
+    id: "easter",
+    label: "Semana Santa",
+    emoji: "🥚",
+    formatWindowLabel: (year, ranges) => formatMovableWindowLabel(ranges.easter, year),
+    matchesDate: (now, ranges) => isWithinMovableRange(now, ranges.easter),
+  },
+  {
+    id: "mothersday",
+    label: "Día de la Madre",
+    emoji: "🌹",
+    formatWindowLabel: (year, ranges) => formatMovableWindowLabel(ranges.mothersday, year),
+    matchesDate: (now, ranges) => isWithinMovableRange(now, ranges.mothersday),
+  },
+  {
+    id: "sanjuan",
+    label: "San Juan",
+    emoji: "✨",
+    formatWindowLabel: () => "21 – 24 jun",
+    matchesDate: (now) => isMonthDayBetween(now, 5, 21, 24),
+  },
+  {
+    id: "ferragosto",
+    label: "Verano / 15 Ago",
+    emoji: "🎆",
+    formatWindowLabel: () => "14 – 16 ago",
+    matchesDate: (now) => isMonthDayBetween(now, 7, 14, 16),
+  },
+  {
+    id: "halloween",
+    label: "Halloween",
+    emoji: "🎃",
+    formatWindowLabel: () => "28 oct – 1 nov",
+    matchesDate: (now) => isHalloweenDate(now),
+  },
+  {
+    id: "blackfriday",
+    label: "Black Friday",
+    emoji: "✦",
+    formatWindowLabel: (year, ranges) => formatMovableWindowLabel(ranges.blackfriday, year),
+    matchesDate: (now, ranges) => isWithinMovableRange(now, ranges.blackfriday),
+  },
+  {
+    id: "snow",
+    label: "Navidad",
+    emoji: "❄️",
+    formatWindowLabel: () => "1 – 30 dic · 2 – 6 ene",
+    matchesDate: (now) => isChristmasSnowDate(now),
+  },
+];
+
+const SEASONAL_DEFINITIONS_BY_ID = new Map<SeasonalAnimationId, SeasonalAnimationDefinition>(
+  SEASONAL_ANIMATION_DEFINITIONS.map((definition) => [definition.id, definition]),
+);
+
+/** Priority order when calendar windows overlap (New Year > Christmas snow, Easter > Spring, Snow > Black Friday). */
+const SEASONAL_RESOLUTION_PRIORITY: readonly SeasonalAnimationId[] = [
+  "newyear",
+  "snow",
+  "hearts",
+  "womensday",
+  "easter",
+  "spring",
+  "mothersday",
+  "sanjuan",
+  "ferragosto",
+  "halloween",
+  "blackfriday",
+];
+
 /**
  * Resolves which seasonal animation is scheduled by calendar date alone (ignoring admin toggles).
  * Priority: New Year > Christmas snow, Easter > Spring.
@@ -148,50 +315,13 @@ function isWithinRange(date: Date, start: Date, end: Date): boolean {
 export function resolveScheduledSeasonalAnimation(
   now: Date = new Date(),
 ): SeasonalAnimationId | null {
-  const year = now.getFullYear();
-  const month = now.getMonth(); // 0 = Jan .. 11 = Dec
-  const day = now.getDate();
-
-  if ((month === 11 && day === 31) || (month === 0 && day === 1)) {
-    return "newyear";
+  const ranges = getYearMovableRanges(now.getFullYear());
+  for (const id of SEASONAL_RESOLUTION_PRIORITY) {
+    const definition = SEASONAL_DEFINITIONS_BY_ID.get(id);
+    if (definition?.matchesDate(now, ranges)) {
+      return id;
+    }
   }
-  if (month === 11 || (month === 0 && day <= 6)) {
-    return "snow";
-  }
-  if (month === 1 && day >= 8 && day <= 15) {
-    return "hearts";
-  }
-  if (month === 2 && day >= 7 && day <= 9) {
-    return "womensday";
-  }
-
-  const easterSunday = getEasterSunday(year);
-  if (isWithinRange(now, addDays(easterSunday, -3), addDays(easterSunday, 1))) {
-    return "easter";
-  }
-  if (month === 2 && day >= 20 && day <= 27) {
-    return "spring";
-  }
-
-  const mothersDay = getFirstSundayOfMay(year);
-  if (isWithinRange(now, addDays(mothersDay, -2), mothersDay)) {
-    return "mothersday";
-  }
-  if (month === 5 && day >= 21 && day <= 24) {
-    return "sanjuan";
-  }
-  if (month === 7 && day >= 14 && day <= 16) {
-    return "ferragosto";
-  }
-  if ((month === 9 && day >= 28) || (month === 10 && day === 1)) {
-    return "halloween";
-  }
-
-  const blackFriday = getBlackFriday(year);
-  if (isWithinRange(now, addDays(blackFriday, -4), addDays(blackFriday, 3))) {
-    return "blackfriday";
-  }
-
   return null;
 }
 
@@ -203,104 +333,12 @@ export function getSeasonalAnimationSchedule(
   now: Date = new Date(),
 ): SeasonalAnimationScheduleEntry[] {
   const year = now.getFullYear();
-
-  const easterSunday = getEasterSunday(year);
-  const easterStart = addDays(easterSunday, -3);
-  const easterEnd = addDays(easterSunday, 1);
-
-  const mothersDay = getFirstSundayOfMay(year);
-  const mothersStart = addDays(mothersDay, -2);
-  const mothersEnd = mothersDay;
-
-  const blackFriday = getBlackFriday(year);
-  const bfStart = addDays(blackFriday, -4);
-  const bfEnd = addDays(blackFriday, 3);
-
-  const month = now.getMonth();
-  const day = now.getDate();
-
-  const isNewYearNow = (month === 11 && day === 31) || (month === 0 && day === 1);
-  const isSnowNow = !isNewYearNow && (month === 11 || (month === 0 && day <= 6));
-  const isEasterNow = isWithinRange(now, easterStart, easterEnd);
-  const isSpringNow = !isEasterNow && month === 2 && day >= 20 && day <= 27;
-
-  return [
-    {
-      id: "newyear",
-      label: "Año Nuevo",
-      emoji: "🥂",
-      windowLabel: "31 dic – 1 ene",
-      isActiveNow: isNewYearNow,
-    },
-    {
-      id: "hearts",
-      label: "San Valentín",
-      emoji: "❤️",
-      windowLabel: "8 – 15 feb",
-      isActiveNow: month === 1 && day >= 8 && day <= 15,
-    },
-    {
-      id: "womensday",
-      label: "Día de la Mujer",
-      emoji: "🌼",
-      windowLabel: "7 – 9 mar",
-      isActiveNow: month === 2 && day >= 7 && day <= 9,
-    },
-    {
-      id: "spring",
-      label: "Primavera",
-      emoji: "🌸",
-      windowLabel: "20 – 27 mar",
-      isActiveNow: isSpringNow,
-    },
-    {
-      id: "easter",
-      label: "Semana Santa",
-      emoji: "🥚",
-      windowLabel: `${formatShortRangeEs(easterStart, easterEnd)} (${year})`,
-      isActiveNow: isEasterNow,
-    },
-    {
-      id: "mothersday",
-      label: "Día de la Madre",
-      emoji: "🌹",
-      windowLabel: `${formatShortRangeEs(mothersStart, mothersEnd)} (${year})`,
-      isActiveNow: isWithinRange(now, mothersStart, mothersEnd),
-    },
-    {
-      id: "sanjuan",
-      label: "San Juan",
-      emoji: "✨",
-      windowLabel: "21 – 24 jun",
-      isActiveNow: month === 5 && day >= 21 && day <= 24,
-    },
-    {
-      id: "ferragosto",
-      label: "Verano / 15 Ago",
-      emoji: "🎆",
-      windowLabel: "14 – 16 ago",
-      isActiveNow: month === 7 && day >= 14 && day <= 16,
-    },
-    {
-      id: "halloween",
-      label: "Halloween",
-      emoji: "🎃",
-      windowLabel: "28 oct – 1 nov",
-      isActiveNow: (month === 9 && day >= 28) || (month === 10 && day === 1),
-    },
-    {
-      id: "blackfriday",
-      label: "Black Friday",
-      emoji: "✦",
-      windowLabel: `${formatShortRangeEs(bfStart, bfEnd)} (${year})`,
-      isActiveNow: isWithinRange(now, bfStart, bfEnd),
-    },
-    {
-      id: "snow",
-      label: "Navidad",
-      emoji: "❄️",
-      windowLabel: "1 – 30 dic · 2 – 6 ene",
-      isActiveNow: isSnowNow,
-    },
-  ];
+  const ranges = getYearMovableRanges(year);
+  return SEASONAL_ANIMATION_DEFINITIONS.map((definition) => ({
+    id: definition.id,
+    label: definition.label,
+    emoji: definition.emoji,
+    windowLabel: definition.formatWindowLabel(year, ranges),
+    isActiveNow: definition.matchesDate(now, ranges),
+  }));
 }

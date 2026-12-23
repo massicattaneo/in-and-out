@@ -123,13 +123,55 @@ export function createAdminWorker(
   });
 }
 
+function buildWorkerMutableFields(input: UpdateAdminWorkerInput) {
+  return {
+    fullName: input.fullName.trim(),
+    label: input.label.trim(),
+    email: input.email.trim(),
+    photo: input.photo.trim(),
+    breakTimeDuration: input.breakTimeDuration,
+    autoAcceptHours: input.autoAcceptHours,
+    accessBlocked: input.accessBlocked,
+    isWaitingList: input.isWaitingList,
+    treatments: input.treatments.map((t) => ({ id: t.id, duration: t.duration })),
+  };
+}
+
+function persistAdminWorkerUpdate(
+  db: Db,
+  existing: ReturnType<typeof workerDocSchema.parse>,
+  input: UpdateAdminWorkerInput,
+): ResultAsync<AdminWorkerDetail, ApiError> {
+  const updatedFields = buildWorkerMutableFields(input);
+
+  return ResultAsync.fromPromise(
+    (async () => {
+      await db.collection("workers").updateOne({ id: input.id }, { $set: updatedFields });
+      if (input.accessBlocked) {
+        // Propagate revocation failure so a blocked worker is never silently left with active sessions.
+        await revokeDesktopSessionsBulk(db, { userId: existing._id });
+      }
+    })(),
+    (error) =>
+      apiError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Failed to update worker",
+        service: "admin-workers",
+        originalError: error,
+      }),
+  ).map(() =>
+    toAdminWorkerDetail({
+      ...existing,
+      ...updatedFields,
+    }),
+  );
+}
+
 export function updateAdminWorker(
   db: Db,
   input: UpdateAdminWorkerInput,
 ): ResultAsync<AdminWorkerDetail, ApiError> {
-  const workersCol = db.collection("workers");
-
-  return ResultAsync.fromPromise(workersCol.findOne({ id: input.id }), (error) =>
+  return ResultAsync.fromPromise(db.collection("workers").findOne({ id: input.id }), (error) =>
     apiError({
       code: "INTERNAL_SERVER_ERROR",
       message: "Failed to find worker",
@@ -158,38 +200,7 @@ export function updateAdminWorker(
       );
     }
 
-    const updatedFields = {
-      fullName: input.fullName.trim(),
-      label: input.label.trim(),
-      email: input.email.trim(),
-      photo: input.photo.trim(),
-      breakTimeDuration: input.breakTimeDuration,
-      autoAcceptHours: input.autoAcceptHours,
-      accessBlocked: input.accessBlocked,
-      isWaitingList: input.isWaitingList,
-      treatments: input.treatments.map((t) => ({ id: t.id, duration: t.duration })),
-    };
-
-    return ResultAsync.fromPromise(
-      (async () => {
-        await workersCol.updateOne({ id: input.id }, { $set: updatedFields });
-        if (input.accessBlocked) {
-          await revokeDesktopSessionsBulk(db, { userId: parsedExisting.data._id }).catch(() => {});
-        }
-      })(),
-      (error) =>
-        apiError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to update worker",
-          service: "admin-workers",
-          originalError: error,
-        }),
-    ).map(() =>
-      toAdminWorkerDetail({
-        ...parsedExisting.data,
-        ...updatedFields,
-      }),
-    );
+    return persistAdminWorkerUpdate(db, parsedExisting.data, input);
   });
 }
 

@@ -22,6 +22,72 @@ export interface DesktopHighlightsSectionProps {
   onBookClick?: (context?: string) => void;
 }
 
+interface HighlightCardFooterProps {
+  card: HomeHighlightCardItem;
+  isInCart: boolean;
+  onOpenDetail: (card: HomeHighlightCardItem) => void;
+  onAddPromoToCart: () => void;
+}
+
+function HighlightCardFooter(props: HighlightCardFooterProps) {
+  const { locale, t } = useLocale();
+  const pricedPromotion = () =>
+    props.card.kind === "promotion" && props.card.promotion.price !== undefined
+      ? {
+          price: props.card.promotion.price,
+          originalPrice: props.card.promotion.originalPrice,
+        }
+      : null;
+
+  return (
+    <div class="mt-5 flex items-center justify-between gap-3 border-t border-white/15 pt-4">
+      <Show
+        when={pricedPromotion()}
+        fallback={
+          <>
+            <span class="text-xs font-medium text-stone-300 tabular-nums">
+              {props.card.kind === "promotion"
+                ? `${t(COPY.promos.validUntil)} ${formatHighlightDate(props.card.promotion.to, locale())}`
+                : formatHighlightDate(props.card.news.date, locale())}
+            </span>
+            <button
+              type="button"
+              onClick={() => props.onOpenDetail(props.card)}
+              class="cursor-pointer rounded-xl bg-[#56ab29] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#36671b]"
+            >
+              {props.card.kind === "promotion" ? t(COPY.promos.viewPromo) : t(COPY.promos.readMore)}
+            </button>
+          </>
+        }
+      >
+        {(promo) => (
+          <>
+            <div class="flex items-baseline gap-2">
+              <span class="font-display text-2xl font-bold text-white tabular-nums">
+                {formatEuroPrice(promo().price)}
+              </span>
+              <Show when={promo().originalPrice}>
+                {(orig) => (
+                  <span class="text-sm text-stone-400 tabular-nums line-through">
+                    {formatEuroPrice(orig())}
+                  </span>
+                )}
+              </Show>
+            </div>
+            <button
+              type="button"
+              onClick={() => props.onAddPromoToCart()}
+              class="cursor-pointer rounded-xl bg-[#56ab29] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#36671b]"
+            >
+              {props.isInCart ? t(COPY.shop.added) : t(COPY.promos.bookOrAdd)}
+            </button>
+          </>
+        )}
+      </Show>
+    </div>
+  );
+}
+
 function HighlightCard(props: {
   card: HomeHighlightCardItem;
   index: number;
@@ -139,57 +205,12 @@ function HighlightCard(props: {
           </Show>
         </button>
 
-        <div class="mt-5 flex items-center justify-between gap-3 border-t border-white/15 pt-4">
-          <Show
-            when={props.card.kind === "promotion" && props.card.promotion.price !== undefined}
-            fallback={
-              <>
-                <span class="text-xs font-medium text-stone-300 tabular-nums">
-                  {props.card.kind === "promotion"
-                    ? `${t(COPY.promos.validUntil)} ${formatHighlightDate(props.card.promotion.to, locale())}`
-                    : formatHighlightDate(props.card.news.date, locale())}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => props.onOpenDetail(props.card)}
-                  class="cursor-pointer rounded-xl bg-[#56ab29] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#36671b]"
-                >
-                  {props.card.kind === "promotion"
-                    ? t(COPY.promos.viewPromo)
-                    : t(COPY.promos.readMore)}
-                </button>
-              </>
-            }
-          >
-            {(() => {
-              const promo = (props.card as Extract<HomeHighlightCardItem, { kind: "promotion" }>)
-                .promotion;
-              return (
-                <>
-                  <div class="flex items-baseline gap-2">
-                    <span class="font-display text-2xl font-bold text-white tabular-nums">
-                      {formatEuroPrice(promo.price!)}
-                    </span>
-                    <Show when={promo.originalPrice}>
-                      {(orig) => (
-                        <span class="text-sm text-stone-400 tabular-nums line-through">
-                          {formatEuroPrice(orig())}
-                        </span>
-                      )}
-                    </Show>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleAddPromoToCart}
-                    class="cursor-pointer rounded-xl bg-[#56ab29] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#36671b]"
-                  >
-                    {isInCart() ? t(COPY.shop.added) : t(COPY.promos.bookOrAdd)}
-                  </button>
-                </>
-              );
-            })()}
-          </Show>
-        </div>
+        <HighlightCardFooter
+          card={props.card}
+          isInCart={isInCart()}
+          onOpenDetail={(card) => props.onOpenDetail(card)}
+          onAddPromoToCart={handleAddPromoToCart}
+        />
       </div>
     </article>
   );

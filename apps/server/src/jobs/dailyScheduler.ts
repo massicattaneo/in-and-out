@@ -71,6 +71,95 @@ export interface DailyMadridScheduler {
   runNow: (name: string) => Promise<void>;
 }
 
+interface SchedulerRuntimeState {
+  now: () => number;
+  logger?: JobLogger;
+  timers: Map<string, ReturnType<typeof setTimeout>>;
+  running: Set<string>;
+  stopped: boolean;
+}
+
+function resolveNextJobRunMs(job: ScheduledMadridJob, currentMs: number): number {
+  if (job.kind === "interval") {
+    return computeNextIntervalRunMs(currentMs, job.intervalMinutes);
+  }
+  return computeNextMadridRunMs(currentMs, job.hour, job.minute ?? 0);
+}
+
+function buildScheduleLogFields(
+  job: ScheduledMadridJob,
+  nextRunMs: number,
+): Record<string, unknown> {
+  if (job.kind === "interval") {
+    return {
+      job: job.name,
+      nextRunAt: new Date(nextRunMs).toISOString(),
+      intervalMinutes: job.intervalMinutes,
+    };
+  }
+
+  return {
+    job: job.name,
+    nextRunAt: new Date(nextRunMs).toISOString(),
+    madridSchedule: `${String(job.hour).padStart(2, "0")}:${String(job.minute ?? 0).padStart(2, "0")}`,
+  };
+}
+
+async function executeScheduledJob(
+  job: ScheduledMadridJob,
+  state: SchedulerRuntimeState,
+): Promise<void> {
+  if (state.running.has(job.name)) {
+    state.logger?.warn(
+      { job: job.name },
+      "Skipping scheduled job because previous run is still active",
+    );
+    return;
+  }
+
+  state.running.add(job.name);
+  const startedAt = state.now();
+  state.logger?.info({ job: job.name }, "Starting scheduled job");
+
+  try {
+    const result = await job.run();
+    state.logger?.info(
+      { job: job.name, durationMs: state.now() - startedAt, result },
+      "Completed scheduled job",
+    );
+  } catch (error) {
+    state.logger?.error(
+      { job: job.name, durationMs: state.now() - startedAt, err: error },
+      "Scheduled job failed",
+    );
+  } finally {
+    state.running.delete(job.name);
+  }
+}
+
+function scheduleNextJobRun(job: ScheduledMadridJob, state: SchedulerRuntimeState): void {
+  if (state.stopped) return;
+
+  const currentMs = state.now();
+  const nextRunMs = resolveNextJobRunMs(job, currentMs);
+  const delayMs = Math.max(1, nextRunMs - currentMs);
+
+  state.logger?.info(buildScheduleLogFields(job, nextRunMs), "Scheduled job");
+
+  const timer = setTimeout(() => {
+    state.timers.delete(job.name);
+    if (state.stopped) return;
+    void executeScheduledJob(job, state).finally(() => {
+      if (!state.stopped) {
+        scheduleNextJobRun(job, state);
+      }
+    });
+  }, delayMs);
+
+  timer.unref?.();
+  state.timers.set(job.name, timer);
+}
+
 /**
  * Lightweight, zero-dependency scheduler supporting daily `Europe/Madrid` wall-clock jobs
  * and clock-aligned repeating interval jobs. Guards against overlapping runs and cleans up on `stop()`.
@@ -79,98 +168,35 @@ export function createDailyMadridScheduler(
   jobs: readonly ScheduledMadridJob[],
   options: DailyMadridSchedulerOptions = {},
 ): DailyMadridScheduler {
-  const now = options.now ?? (() => Date.now());
-  const logger = options.logger;
-  const timers = new Map<string, ReturnType<typeof setTimeout>>();
-  const running = new Set<string>();
-  let stopped = true;
-
-  const executeJob = async (job: ScheduledMadridJob): Promise<void> => {
-    if (running.has(job.name)) {
-      logger?.warn(
-        { job: job.name },
-        "Skipping scheduled job because previous run is still active",
-      );
-      return;
-    }
-    running.add(job.name);
-    const startedAt = now();
-    logger?.info({ job: job.name }, "Starting scheduled job");
-    try {
-      const result = await job.run();
-      logger?.info(
-        { job: job.name, durationMs: now() - startedAt, result },
-        "Completed scheduled job",
-      );
-    } catch (error) {
-      logger?.error(
-        { job: job.name, durationMs: now() - startedAt, err: error },
-        "Scheduled job failed",
-      );
-    } finally {
-      running.delete(job.name);
-    }
-  };
-
-  const scheduleNext = (job: ScheduledMadridJob) => {
-    if (stopped) return;
-    const currentMs = now();
-    const nextRunMs =
-      job.kind === "interval"
-        ? computeNextIntervalRunMs(currentMs, job.intervalMinutes)
-        : computeNextMadridRunMs(currentMs, job.hour, job.minute ?? 0);
-    const delayMs = Math.max(1, nextRunMs - currentMs);
-
-    logger?.info(
-      job.kind === "interval"
-        ? {
-            job: job.name,
-            nextRunAt: new Date(nextRunMs).toISOString(),
-            intervalMinutes: job.intervalMinutes,
-          }
-        : {
-            job: job.name,
-            nextRunAt: new Date(nextRunMs).toISOString(),
-            madridSchedule: `${String(job.hour).padStart(2, "0")}:${String(job.minute ?? 0).padStart(2, "0")}`,
-          },
-      "Scheduled job",
-    );
-
-    const timer = setTimeout(() => {
-      timers.delete(job.name);
-      if (stopped) return;
-      void executeJob(job).finally(() => {
-        if (!stopped) {
-          scheduleNext(job);
-        }
-      });
-    }, delayMs);
-
-    timer.unref?.();
-    timers.set(job.name, timer);
+  const state: SchedulerRuntimeState = {
+    now: options.now ?? (() => Date.now()),
+    logger: options.logger,
+    timers: new Map<string, ReturnType<typeof setTimeout>>(),
+    running: new Set<string>(),
+    stopped: true,
   };
 
   return {
     start() {
-      if (!stopped) return;
-      stopped = false;
+      if (!state.stopped) return;
+      state.stopped = false;
       for (const job of jobs) {
-        scheduleNext(job);
+        scheduleNextJobRun(job, state);
       }
     },
     stop() {
-      stopped = true;
-      for (const timer of timers.values()) {
+      state.stopped = true;
+      for (const timer of state.timers.values()) {
         clearTimeout(timer);
       }
-      timers.clear();
+      state.timers.clear();
     },
     async runNow(name: string) {
       const job = jobs.find((j) => j.name === name);
       if (!job) {
         throw new Error(`Unknown scheduled job: ${name}`);
       }
-      await executeJob(job);
+      await executeScheduledJob(job, state);
     },
   };
 }

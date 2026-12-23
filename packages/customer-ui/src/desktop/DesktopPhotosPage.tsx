@@ -6,6 +6,7 @@ import {
   getGalleryCategoryLabel,
   resolveGalleryUrl,
   type GalleryCategoryId,
+  type PublicGalleryPhoto,
 } from "./galleryCatalog";
 import { GalleryLightbox } from "./GalleryLightbox";
 import { useGalleryPhotos } from "./galleryPhotosStore";
@@ -16,6 +17,187 @@ import { getBookingBasePath, getLocaleBasePath, getPhotosBasePath } from "./trea
 const PAGE_STEP = 24;
 
 type FilterSelection = "all" | GalleryCategoryId;
+
+interface PhotosHeroSectionProps {
+  selectedCategory: FilterSelection;
+  totalCount: number;
+  categoryCounts: Record<GalleryCategoryId, number>;
+  onSelectCategory: (category: FilterSelection) => void;
+}
+
+function PhotosHeroSection(props: PhotosHeroSectionProps) {
+  const { locale, t } = useLocale();
+
+  return (
+    <section class="relative overflow-hidden bg-[#111111] py-16 text-white sm:py-20">
+      <div
+        class="pointer-events-none absolute -top-24 -right-24 h-96 w-96 rounded-full bg-[#56ab29]/20 blur-3xl"
+        aria-hidden="true"
+      />
+      <div
+        class="pointer-events-none absolute -bottom-24 left-1/4 h-72 w-72 rounded-full bg-[#d3ff00]/10 blur-3xl"
+        aria-hidden="true"
+      />
+
+      <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-stone-400">
+          <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
+            {t(COPY.gallery.breadcrumbHome)}
+          </a>
+          <span aria-hidden="true">/</span>
+          <span class="text-stone-200">{t(COPY.gallery.pageTitle)}</span>
+        </nav>
+
+        <div class="mt-6 max-w-3xl">
+          <span class="inline-block rounded-full border border-[#d3ff00]/30 bg-[#d3ff00]/10 px-3.5 py-1 text-xs font-semibold tracking-wider text-[#d3ff00] uppercase">
+            {t(COPY.gallery.eyebrow)}
+          </span>
+          <h1 class="font-display mt-4 text-4xl leading-none font-bold tracking-tight uppercase sm:text-5xl md:text-6xl">
+            {t(COPY.gallery.pageTitle)}
+          </h1>
+          <p class="mt-4 text-sm leading-relaxed text-stone-300 md:text-base">
+            {t(COPY.gallery.pageSubtitle)}
+          </p>
+        </div>
+
+        {/* Category filter pills */}
+        <Suspense>
+          <div
+            class="mt-8 flex flex-wrap gap-2"
+            role="tablist"
+            aria-label={t(COPY.gallery.pageTitle)}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={props.selectedCategory === "all"}
+              onClick={() => props.onSelectCategory("all")}
+              class={`cursor-pointer rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+                props.selectedCategory === "all"
+                  ? "bg-[#d3ff00] text-[#111111]"
+                  : "border border-white/15 bg-white/8 text-stone-200 hover:border-white/35 hover:bg-white/15"
+              }`}
+            >
+              {t(COPY.gallery.allFilter)} ({props.totalCount})
+            </button>
+
+            <For each={GALLERY_CATEGORIES}>
+              {(cat) => (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={props.selectedCategory === cat.id}
+                  onClick={() => props.onSelectCategory(cat.id)}
+                  class={`cursor-pointer rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+                    props.selectedCategory === cat.id
+                      ? "bg-[#d3ff00] text-[#111111]"
+                      : "border border-white/15 bg-white/8 text-stone-200 hover:border-white/35 hover:bg-white/15"
+                  }`}
+                >
+                  {t(cat.label)} ({props.categoryCounts[cat.id]})
+                </button>
+              )}
+            </For>
+          </div>
+        </Suspense>
+      </div>
+    </section>
+  );
+}
+
+interface PhotosMasonrySectionProps {
+  filteredPhotos: PublicGalleryPhoto[];
+  visiblePhotos: PublicGalleryPhoto[];
+  hasMore: boolean;
+  apiBaseUrl?: string;
+  onOpenPhoto: (index: number) => void;
+  onLoadMore: () => void;
+}
+
+function PhotosMasonrySection(props: PhotosMasonrySectionProps) {
+  const { locale, t } = useLocale();
+
+  return (
+    <section class="mx-auto max-w-7xl px-2 py-12 sm:px-6 xl:px-8">
+      <Suspense
+        fallback={
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <For each={[1, 2, 3, 4, 5, 6, 7, 8]}>
+              {() => <div class="h-64 animate-pulse rounded-3xl bg-black/8" />}
+            </For>
+          </div>
+        }
+      >
+        <Show
+          when={props.filteredPhotos.length > 0}
+          fallback={
+            <div class="rounded-3xl border border-black/8 bg-white p-12 text-center text-sm text-[#666666]">
+              {locale() === "en"
+                ? "No photos available in this category yet."
+                : "Todavía no hay fotos disponibles en esta categoría."}
+            </div>
+          }
+        >
+          <div class="mb-6 flex items-center justify-between text-xs text-[#666666]">
+            <span>
+              {t(COPY.gallery.showingLabel)}{" "}
+              <strong class="text-[#111111]">{props.visiblePhotos.length}</strong>{" "}
+              {t(COPY.gallery.ofLabel)}{" "}
+              <strong class="text-[#111111]">{props.filteredPhotos.length}</strong>{" "}
+              {t(COPY.gallery.photosCountSuffix)}
+            </span>
+          </div>
+
+          <div class="columns-1 gap-4 space-y-4 sm:columns-2 lg:columns-3 xl:columns-4">
+            <For each={props.visiblePhotos}>
+              {(photo, index) => (
+                <button
+                  type="button"
+                  onClick={() => props.onOpenPhoto(index())}
+                  aria-label={`${t(COPY.gallery.openPhotoAria)}: ${t(photo.title)}`}
+                  class="group relative block w-full cursor-pointer break-inside-avoid overflow-hidden rounded-3xl border border-black/8 bg-white text-left shadow-2xs transition-shadow hover:shadow-lg"
+                >
+                  <img
+                    src={resolveGalleryUrl(photo.urlTablet, props.apiBaseUrl)}
+                    srcset={buildGalleryPhotoSrcSet(photo, props.apiBaseUrl)}
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
+                    alt={t(photo.title)}
+                    loading="lazy"
+                    decoding="async"
+                    class="card-photo-zoom block w-full object-cover"
+                  />
+                  <div
+                    class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
+                    aria-hidden="true"
+                  />
+                  <div class="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-1 p-4 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
+                    <span class="w-fit rounded-full bg-black/60 px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#d3ff00] uppercase backdrop-blur-sm">
+                      {getGalleryCategoryLabel(photo.category, locale())}
+                    </span>
+                    <span class="text-xs font-semibold text-white">{t(photo.title)}</span>
+                  </div>
+                </button>
+              )}
+            </For>
+          </div>
+
+          <Show when={props.hasMore}>
+            <div class="mt-10 flex justify-center">
+              <button
+                type="button"
+                onClick={() => props.onLoadMore()}
+                class="inline-flex cursor-pointer items-center justify-center rounded-xl bg-[#111111] px-7 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#56ab29]"
+              >
+                {t(COPY.gallery.loadMore)} (
+                {props.filteredPhotos.length - props.visiblePhotos.length})
+              </button>
+            </div>
+          </Show>
+        </Show>
+      </Suspense>
+    </section>
+  );
+}
 
 /** Dedicated localized photo gallery page (`/es/fotos` and `/en/photos`) backed by MongoDB. */
 export function DesktopPhotosPage() {
@@ -93,158 +275,22 @@ export function DesktopPhotosPage() {
       />
 
       {/* Editorial dark hero */}
-      <section class="relative overflow-hidden bg-[#111111] py-16 text-white sm:py-20">
-        <div
-          class="pointer-events-none absolute -top-24 -right-24 h-96 w-96 rounded-full bg-[#56ab29]/20 blur-3xl"
-          aria-hidden="true"
-        />
-        <div
-          class="pointer-events-none absolute -bottom-24 left-1/4 h-72 w-72 rounded-full bg-[#d3ff00]/10 blur-3xl"
-          aria-hidden="true"
-        />
-
-        <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
-          <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-stone-400">
-            <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
-              {t(COPY.gallery.breadcrumbHome)}
-            </a>
-            <span aria-hidden="true">/</span>
-            <span class="text-stone-200">{t(COPY.gallery.pageTitle)}</span>
-          </nav>
-
-          <div class="mt-6 max-w-3xl">
-            <span class="inline-block rounded-full border border-[#d3ff00]/30 bg-[#d3ff00]/10 px-3.5 py-1 text-xs font-semibold tracking-wider text-[#d3ff00] uppercase">
-              {t(COPY.gallery.eyebrow)}
-            </span>
-            <h1 class="font-display mt-4 text-4xl leading-none font-bold tracking-tight uppercase sm:text-5xl md:text-6xl">
-              {t(COPY.gallery.pageTitle)}
-            </h1>
-            <p class="mt-4 text-sm leading-relaxed text-stone-300 md:text-base">
-              {t(COPY.gallery.pageSubtitle)}
-            </p>
-          </div>
-
-          {/* Category filter pills */}
-          <Suspense>
-            <div
-              class="mt-8 flex flex-wrap gap-2"
-              role="tablist"
-              aria-label={t(COPY.gallery.pageTitle)}
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={selectedCategory() === "all"}
-                onClick={() => selectCategory("all")}
-                class={`cursor-pointer rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-                  selectedCategory() === "all"
-                    ? "bg-[#d3ff00] text-[#111111]"
-                    : "border border-white/15 bg-white/8 text-stone-200 hover:border-white/35 hover:bg-white/15"
-                }`}
-              >
-                {t(COPY.gallery.allFilter)} ({allPhotos().length})
-              </button>
-
-              <For each={GALLERY_CATEGORIES}>
-                {(cat) => (
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={selectedCategory() === cat.id}
-                    onClick={() => selectCategory(cat.id)}
-                    class={`cursor-pointer rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-                      selectedCategory() === cat.id
-                        ? "bg-[#d3ff00] text-[#111111]"
-                        : "border border-white/15 bg-white/8 text-stone-200 hover:border-white/35 hover:bg-white/15"
-                    }`}
-                  >
-                    {t(cat.label)} ({categoryCounts()[cat.id]})
-                  </button>
-                )}
-              </For>
-            </div>
-          </Suspense>
-        </div>
-      </section>
+      <PhotosHeroSection
+        selectedCategory={selectedCategory()}
+        totalCount={allPhotos().length}
+        categoryCounts={categoryCounts()}
+        onSelectCategory={selectCategory}
+      />
 
       {/* Responsive Masonry gallery */}
-      <section class="mx-auto max-w-7xl px-2 py-12 sm:px-6 xl:px-8">
-        <Suspense
-          fallback={
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              <For each={[1, 2, 3, 4, 5, 6, 7, 8]}>
-                {() => <div class="h-64 animate-pulse rounded-3xl bg-black/8" />}
-              </For>
-            </div>
-          }
-        >
-          <Show
-            when={filteredPhotos().length > 0}
-            fallback={
-              <div class="rounded-3xl border border-black/8 bg-white p-12 text-center text-sm text-[#666666]">
-                {locale() === "en"
-                  ? "No photos available in this category yet."
-                  : "Todavía no hay fotos disponibles en esta categoría."}
-              </div>
-            }
-          >
-            <div class="mb-6 flex items-center justify-between text-xs text-[#666666]">
-              <span>
-                {t(COPY.gallery.showingLabel)}{" "}
-                <strong class="text-[#111111]">{visiblePhotos().length}</strong>{" "}
-                {t(COPY.gallery.ofLabel)}{" "}
-                <strong class="text-[#111111]">{filteredPhotos().length}</strong>{" "}
-                {t(COPY.gallery.photosCountSuffix)}
-              </span>
-            </div>
-
-            <div class="columns-1 gap-4 space-y-4 sm:columns-2 lg:columns-3 xl:columns-4">
-              <For each={visiblePhotos()}>
-                {(photo, index) => (
-                  <button
-                    type="button"
-                    onClick={() => setLightboxIndex(index())}
-                    aria-label={`${t(COPY.gallery.openPhotoAria)}: ${t(photo.title)}`}
-                    class="group relative block w-full cursor-pointer break-inside-avoid overflow-hidden rounded-3xl border border-black/8 bg-white text-left shadow-2xs transition-shadow hover:shadow-lg"
-                  >
-                    <img
-                      src={resolveGalleryUrl(photo.urlTablet, apiBaseUrl())}
-                      srcset={buildGalleryPhotoSrcSet(photo, apiBaseUrl())}
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
-                      alt={t(photo.title)}
-                      loading="lazy"
-                      decoding="async"
-                      class="card-photo-zoom block w-full object-cover"
-                    />
-                    <div
-                      class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
-                      aria-hidden="true"
-                    />
-                    <div class="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-1 p-4 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
-                      <span class="w-fit rounded-full bg-black/60 px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#d3ff00] uppercase backdrop-blur-sm">
-                        {getGalleryCategoryLabel(photo.category, locale())}
-                      </span>
-                      <span class="text-xs font-semibold text-white">{t(photo.title)}</span>
-                    </div>
-                  </button>
-                )}
-              </For>
-            </div>
-
-            <Show when={hasMore()}>
-              <div class="mt-10 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => setVisibleCount((prev) => prev + PAGE_STEP)}
-                  class="inline-flex cursor-pointer items-center justify-center rounded-xl bg-[#111111] px-7 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#56ab29]"
-                >
-                  {t(COPY.gallery.loadMore)} ({filteredPhotos().length - visiblePhotos().length})
-                </button>
-              </div>
-            </Show>
-          </Show>
-        </Suspense>
-      </section>
+      <PhotosMasonrySection
+        filteredPhotos={filteredPhotos()}
+        visiblePhotos={visiblePhotos()}
+        hasMore={hasMore()}
+        apiBaseUrl={apiBaseUrl()}
+        onOpenPhoto={(index) => setLightboxIndex(index)}
+        onLoadMore={() => setVisibleCount((prev) => prev + PAGE_STEP)}
+      />
 
       {/* Bottom booking CTA */}
       <section class="border-t border-black/8 bg-white py-14">

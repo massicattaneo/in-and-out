@@ -67,32 +67,54 @@ export interface CreateAppOptions {
   ftpBackup?: FtpBackupConfig;
 }
 
-export function createApp(options: CreateAppOptions = {}) {
-  const app = new Hono();
-  const corsOrigins = options.corsOrigins ?? [
-    "http://localhost:3000",
-    "http://localhost:5173",
-    "http://localhost:5174",
-    "http://localhost:5175",
-    "http://localhost:5176",
-    "http://localhost:5177",
-  ];
-  const webOrigin = options.webOrigin ?? corsOrigins[0] ?? "http://localhost:3000";
-  const authProviders = options.authProviders ?? { google: false, apple: false, facebook: false };
-  const newsletterTokens =
-    options.newsletterTokens ?? createNewsletterTokenService(options.authSecret);
-  const orderReceiptTokens =
-    options.orderReceiptTokens ?? createOrderReceiptTokenService(options.authSecret);
-  const billTokens = options.billTokens ?? createBillTokenService(options.authSecret);
-  const desktopSessionTokens =
-    options.desktopSessionTokens ?? createDesktopSessionTokenService(options.authSecret);
-  const isProduction = options.isProduction ?? process.env.NODE_ENV === "production";
-  const logger = getPinoLogger({ prettier: true });
+type TrpcAppMode = "customer" | "desktop" | "admin" | "worker";
 
+const DEFAULT_CORS_ORIGINS = [
+  "http://localhost:3000",
+  "http://localhost:5173",
+  "http://localhost:5174",
+  "http://localhost:5175",
+  "http://localhost:5176",
+  "http://localhost:5177",
+];
+
+const ROBOTS_TXT_BODY = [
+  "User-agent: *",
+  "Allow: /google/drive/",
+  "Allow: /uploads/",
+  "Allow: /wp-uploads/",
+  "Disallow: /",
+  "",
+].join("\n");
+
+function resolveAppRuntime(options: CreateAppOptions) {
+  const corsOrigins = options.corsOrigins ?? DEFAULT_CORS_ORIGINS;
+  return {
+    corsOrigins,
+    webOrigin: options.webOrigin ?? corsOrigins[0] ?? "http://localhost:3000",
+    authProviders: options.authProviders ?? { google: false, apple: false, facebook: false },
+    newsletterTokens: options.newsletterTokens ?? createNewsletterTokenService(options.authSecret),
+    orderReceiptTokens:
+      options.orderReceiptTokens ?? createOrderReceiptTokenService(options.authSecret),
+    billTokens: options.billTokens ?? createBillTokenService(options.authSecret),
+    desktopSessionTokens:
+      options.desktopSessionTokens ?? createDesktopSessionTokenService(options.authSecret),
+    isProduction: options.isProduction ?? process.env.NODE_ENV === "production",
+    logger: getPinoLogger({ prettier: true }),
+  };
+}
+
+type ResolvedAppRuntime = ReturnType<typeof resolveAppRuntime>;
+
+function registerCoreMiddlewareAndSystemRoutes(
+  app: Hono,
+  runtime: ResolvedAppRuntime,
+  options: CreateAppOptions,
+): void {
   app.use(
     "*",
     cors({
-      origin: corsOrigins,
+      origin: runtime.corsOrigins,
       allowHeaders: ["Content-Type", "Authorization", "X-Inout-App"],
       allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       exposeHeaders: ["set-auth-token"],
@@ -101,29 +123,32 @@ export function createApp(options: CreateAppOptions = {}) {
   );
 
   registerWafMiddleware(app, {
-    logger,
-    corsOrigins,
+    logger: runtime.logger,
+    corsOrigins: runtime.corsOrigins,
     wafConfig: options.waf,
   });
 
-  app.get("/health", (c) => {
-    return c.json({ ok: true, service: "in-and-out-server" });
-  });
+  app.get("/health", (c) => c.json({ ok: true, service: "in-and-out-server" }));
 
-  app.get("/robots.txt", (c) => {
-    const body = [
-      "User-agent: *",
-      "Allow: /google/drive/",
-      "Allow: /uploads/",
-      "Allow: /wp-uploads/",
-      "Disallow: /",
-      "",
-    ].join("\n");
-    return c.text(body, 200, {
+  app.get("/robots.txt", (c) =>
+    c.text(ROBOTS_TXT_BODY, 200, {
       "Content-Type": "text/plain; charset=utf-8",
       "Cache-Control": "public, max-age=3600",
-    });
-  });
+    }),
+  );
+
+  if (options.auth) {
+    const auth = options.auth;
+    app.on(["POST", "GET"], "/api/auth/*", (c) => auth.handler(c.req.raw));
+  }
+}
+
+function registerPublicHttpRoutes(
+  app: Hono,
+  runtime: ResolvedAppRuntime,
+  options: CreateAppOptions,
+): void {
+  const { logger, webOrigin, billTokens, desktopSessionTokens, orderReceiptTokens } = runtime;
 
   registerCareersApplyRoute(app, {
     db: options.db,
@@ -147,48 +172,10 @@ export function createApp(options: CreateAppOptions = {}) {
     webOrigin,
     logger,
   });
-  registerAdminMediaUploadRoute(app, {
-    db: options.db,
-    desktopSessionTokens,
-    webmasterEmail: options.webmasterEmail,
-    logger,
-  });
-  registerAdminGalleryUploadRoute(app, {
-    db: options.db,
-    desktopSessionTokens,
-    webmasterEmail: options.webmasterEmail,
-    logger,
-  });
-  registerAdminFinanceRoutes(app, {
-    db: options.db,
-    desktopSessionTokens,
-    webmasterEmail: options.webmasterEmail,
-    emailInvoices: options.emailInvoices,
-    logger,
-  });
-  registerAdminWorkerPhotoRoute(app, {
-    db: options.db,
-    desktopSessionTokens,
-    webmasterEmail: options.webmasterEmail,
-    logger,
-  });
-  registerAdminWorkerHourBookRoute(app, {
-    db: options.db,
-    desktopSessionTokens,
-    webmasterEmail: options.webmasterEmail,
-    logger,
-  });
-  registerAdminWorkerDocumentsRoutes(app, {
-    db: options.db,
-    mailer: options.mailer,
-    desktopSessionTokens,
-    webmasterEmail: options.webmasterEmail,
-    logger,
-  });
   registerMediaProxyRoutes(app, { db: options.db });
   registerNewsletterRoutes(app, {
     db: options.db,
-    newsletterTokens,
+    newsletterTokens: runtime.newsletterTokens,
     webOrigin,
     logger,
   });
@@ -200,7 +187,7 @@ export function createApp(options: CreateAppOptions = {}) {
     orderReceiptTokens,
     webOrigin,
     apiOrigin: options.apiOrigin,
-    corsOrigins,
+    corsOrigins: runtime.corsOrigins,
     logger,
   });
   registerAiChatRoutes(app, {
@@ -209,97 +196,133 @@ export function createApp(options: CreateAppOptions = {}) {
     aiChat: options.aiChat,
     logger,
   });
+}
 
-  if (options.auth) {
-    const auth = options.auth;
-    app.on(["POST", "GET"], "/api/auth/*", (c) => {
-      return auth.handler(c.req.raw);
-    });
-  }
-
-  const createContext = async (
-    req: Request,
-    resHeaders: Headers | undefined,
-    mode: "customer" | "desktop" | "admin" | "worker",
-  ): Promise<TrpcContext> => {
-    const session =
-      mode === "customer" && options.auth
-        ? await options.auth.api.getSession({ headers: req.headers })
-        : null;
-    const effectiveDesktopMode =
-      mode === "desktop" && req.headers.get("x-inout-app")?.trim().toLowerCase() === "worker"
-        ? "worker"
-        : mode;
-    const desktopSession =
-      effectiveDesktopMode === "desktop" ||
-      effectiveDesktopMode === "admin" ||
-      effectiveDesktopMode === "worker"
-        ? resolveDesktopSessionFromRequest(req.headers, desktopSessionTokens, effectiveDesktopMode)
-        : null;
-
-    return {
-      headers: req.headers,
-      resHeaders,
-      requestUrl: req.url,
-      session,
-      desktopSession,
-      authProviders,
-      db: options.db ?? null,
-      mailer: options.mailer,
-      sabadell: options.sabadell,
-      newsletterTokens,
-      orderReceiptTokens,
-      billTokens,
-      desktopSessionTokens,
-      authSecret: options.authSecret,
-      webmasterEmail: options.webmasterEmail,
-      isProduction,
-      webOrigin,
-      apiOrigin: options.apiOrigin,
-      emailInvoices: options.emailInvoices,
-      brevo: options.brevo,
-      newsletterDailyLimit: options.newsletterDailyLimit,
-      ftpBackup: options.ftpBackup,
-      logger,
-      requestId: randomUUID(),
-    };
+function registerAdminHttpRoutes(
+  app: Hono,
+  runtime: ResolvedAppRuntime,
+  options: CreateAppOptions,
+): void {
+  const adminDeps = {
+    db: options.db,
+    desktopSessionTokens: runtime.desktopSessionTokens,
+    webmasterEmail: options.webmasterEmail,
+    logger: runtime.logger,
   };
 
-  app.all("/trpc/*", (c) => {
-    return fetchRequestHandler({
+  registerAdminMediaUploadRoute(app, adminDeps);
+  registerAdminGalleryUploadRoute(app, adminDeps);
+  registerAdminFinanceRoutes(app, { ...adminDeps, emailInvoices: options.emailInvoices });
+  registerAdminWorkerPhotoRoute(app, adminDeps);
+  registerAdminWorkerHourBookRoute(app, adminDeps);
+  registerAdminWorkerDocumentsRoutes(app, { ...adminDeps, mailer: options.mailer });
+}
+
+async function buildTrpcContext(params: {
+  req: Request;
+  resHeaders: Headers | undefined;
+  mode: TrpcAppMode;
+  runtime: ResolvedAppRuntime;
+  options: CreateAppOptions;
+}): Promise<TrpcContext> {
+  const { req, resHeaders, mode, runtime, options } = params;
+  const session =
+    mode === "customer" && options.auth
+      ? await options.auth.api.getSession({ headers: req.headers })
+      : null;
+  const effectiveDesktopMode =
+    mode === "desktop" && req.headers.get("x-inout-app")?.trim().toLowerCase() === "worker"
+      ? "worker"
+      : mode;
+  const desktopSession =
+    effectiveDesktopMode === "customer"
+      ? null
+      : resolveDesktopSessionFromRequest(
+          req.headers,
+          runtime.desktopSessionTokens,
+          effectiveDesktopMode,
+        );
+
+  return {
+    headers: req.headers,
+    resHeaders,
+    requestUrl: req.url,
+    session,
+    desktopSession,
+    authProviders: runtime.authProviders,
+    db: options.db ?? null,
+    mailer: options.mailer,
+    sabadell: options.sabadell,
+    newsletterTokens: runtime.newsletterTokens,
+    orderReceiptTokens: runtime.orderReceiptTokens,
+    billTokens: runtime.billTokens,
+    desktopSessionTokens: runtime.desktopSessionTokens,
+    authSecret: options.authSecret,
+    webmasterEmail: options.webmasterEmail,
+    isProduction: runtime.isProduction,
+    webOrigin: runtime.webOrigin,
+    apiOrigin: options.apiOrigin,
+    emailInvoices: options.emailInvoices,
+    brevo: options.brevo,
+    newsletterDailyLimit: options.newsletterDailyLimit,
+    ftpBackup: options.ftpBackup,
+    logger: runtime.logger,
+    requestId: randomUUID(),
+  };
+}
+
+function registerTrpcRoutes(
+  app: Hono,
+  runtime: ResolvedAppRuntime,
+  options: CreateAppOptions,
+): void {
+  const createModeContext =
+    (mode: TrpcAppMode) =>
+    ({ req, resHeaders }: { req: Request; resHeaders?: Headers }) =>
+      buildTrpcContext({ req, resHeaders, mode, runtime, options });
+
+  app.all("/trpc/*", (c) =>
+    fetchRequestHandler({
       endpoint: "/trpc",
       req: c.req.raw,
       router: appRouter,
-      createContext: ({ req, resHeaders }) => createContext(req, resHeaders, "customer"),
-    });
-  });
-
-  app.all("/trpc-desktop/*", (c) => {
-    return fetchRequestHandler({
+      createContext: createModeContext("customer"),
+    }),
+  );
+  app.all("/trpc-desktop/*", (c) =>
+    fetchRequestHandler({
       endpoint: "/trpc-desktop",
       req: c.req.raw,
       router: desktopRouter,
-      createContext: ({ req, resHeaders }) => createContext(req, resHeaders, "desktop"),
-    });
-  });
-
-  app.all("/trpc-admin/*", (c) => {
-    return fetchRequestHandler({
+      createContext: createModeContext("desktop"),
+    }),
+  );
+  app.all("/trpc-admin/*", (c) =>
+    fetchRequestHandler({
       endpoint: "/trpc-admin",
       req: c.req.raw,
       router: adminRouter,
-      createContext: ({ req, resHeaders }) => createContext(req, resHeaders, "admin"),
-    });
-  });
-
-  app.all("/trpc-worker/*", (c) => {
-    return fetchRequestHandler({
+      createContext: createModeContext("admin"),
+    }),
+  );
+  app.all("/trpc-worker/*", (c) =>
+    fetchRequestHandler({
       endpoint: "/trpc-worker",
       req: c.req.raw,
       router: workerRouter,
-      createContext: ({ req, resHeaders }) => createContext(req, resHeaders, "worker"),
-    });
-  });
+      createContext: createModeContext("worker"),
+    }),
+  );
+}
+
+export function createApp(options: CreateAppOptions = {}) {
+  const app = new Hono();
+  const runtime = resolveAppRuntime(options);
+
+  registerCoreMiddlewareAndSystemRoutes(app, runtime, options);
+  registerPublicHttpRoutes(app, runtime, options);
+  registerAdminHttpRoutes(app, runtime, options);
+  registerTrpcRoutes(app, runtime, options);
 
   return app;
 }

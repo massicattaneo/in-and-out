@@ -104,21 +104,15 @@ function formatSitemapLastMod(timestampMs: number): string | undefined {
   return date.toISOString().slice(0, 10);
 }
 
-/** Builds localized ES/EN sitemap pairs for dynamic catalog categories, products, treatments, parties, and news. */
-export function buildDynamicSitemapRoutes(catalog: SitemapCatalogInput): SitemapRoutePair[] {
+function buildTreatmentSitemapRoutes(treatments: readonly PublicTreatment[]): SitemapRoutePair[] {
   const routes: SitemapRoutePair[] = [];
-  const treatments = catalog.treatments ?? [];
-  const products = catalog.products ?? [];
-  const bonuses = catalog.bonuses ?? [];
-  const beautyParties = catalog.beautyParties ?? [];
-  const news = catalog.news ?? [];
+  const seenCategories = new Set<string>();
 
-  const seenTreatmentCategories = new Set<string>();
   for (const treatment of treatments) {
     const esSlug = getTreatmentCategorySlug(treatment, "es");
     const enSlug = getTreatmentCategorySlug(treatment, "en");
-    if (!esSlug || !enSlug || seenTreatmentCategories.has(esSlug)) continue;
-    seenTreatmentCategories.add(esSlug);
+    if (!esSlug || !enSlug || seenCategories.has(esSlug)) continue;
+    seenCategories.add(esSlug);
     routes.push({
       es: `${getCatalogTreatmentsBasePath("es")}/${esSlug}`,
       en: `${getCatalogTreatmentsBasePath("en")}/${enSlug}`,
@@ -136,12 +130,18 @@ export function buildDynamicSitemapRoutes(catalog: SitemapCatalogInput): Sitemap
     });
   }
 
-  const seenProductBrands = new Set<string>();
+  return routes;
+}
+
+function buildProductSitemapRoutes(products: readonly PublicProduct[]): SitemapRoutePair[] {
+  const routes: SitemapRoutePair[] = [];
+  const seenBrands = new Set<string>();
+
   for (const product of products) {
     const esSlug = getCatalogProductBrandSlug(product, "es");
     const enSlug = getCatalogProductBrandSlug(product, "en");
-    if (!esSlug || !enSlug || seenProductBrands.has(esSlug)) continue;
-    seenProductBrands.add(esSlug);
+    if (!esSlug || !enSlug || seenBrands.has(esSlug)) continue;
+    seenBrands.add(esSlug);
     routes.push({
       es: `${getCatalogProductsBasePath("es")}/${esSlug}`,
       en: `${getCatalogProductsBasePath("en")}/${enSlug}`,
@@ -159,35 +159,48 @@ export function buildDynamicSitemapRoutes(catalog: SitemapCatalogInput): Sitemap
     });
   }
 
-  for (const bonus of bonuses) {
-    routes.push({
-      es: getCatalogBonusHref(bonus, bonuses, "es"),
-      en: getCatalogBonusHref(bonus, bonuses, "en"),
-      changefreq: "weekly",
-      priority: "0.7",
-    });
-  }
-
-  for (const party of beautyParties) {
-    routes.push({
-      es: getCatalogBeautyPartyHref(party, beautyParties, "es"),
-      en: getCatalogBeautyPartyHref(party, beautyParties, "en"),
-      changefreq: "monthly",
-      priority: "0.7",
-    });
-  }
-
-  for (const item of news) {
-    routes.push({
-      es: getCatalogNewsHref(item, news, "es"),
-      en: getCatalogNewsHref(item, news, "en"),
-      changefreq: "monthly",
-      priority: "0.6",
-      lastmod: formatSitemapLastMod(item.date),
-    });
-  }
-
   return routes;
+}
+
+function buildBonusSitemapRoutes(bonuses: readonly PublicBonus[]): SitemapRoutePair[] {
+  return bonuses.map((bonus) => ({
+    es: getCatalogBonusHref(bonus, bonuses, "es"),
+    en: getCatalogBonusHref(bonus, bonuses, "en"),
+    changefreq: "weekly",
+    priority: "0.7",
+  }));
+}
+
+function buildBeautyPartySitemapRoutes(
+  beautyParties: readonly PublicBeautyParty[],
+): SitemapRoutePair[] {
+  return beautyParties.map((party) => ({
+    es: getCatalogBeautyPartyHref(party, beautyParties, "es"),
+    en: getCatalogBeautyPartyHref(party, beautyParties, "en"),
+    changefreq: "monthly",
+    priority: "0.7",
+  }));
+}
+
+function buildNewsSitemapRoutes(news: readonly PublicNews[]): SitemapRoutePair[] {
+  return news.map((item) => ({
+    es: getCatalogNewsHref(item, news, "es"),
+    en: getCatalogNewsHref(item, news, "en"),
+    changefreq: "monthly",
+    priority: "0.6",
+    lastmod: formatSitemapLastMod(item.date),
+  }));
+}
+
+/** Builds localized ES/EN sitemap pairs for dynamic catalog categories, products, treatments, parties, and news. */
+export function buildDynamicSitemapRoutes(catalog: SitemapCatalogInput): SitemapRoutePair[] {
+  return [
+    ...buildTreatmentSitemapRoutes(catalog.treatments ?? []),
+    ...buildProductSitemapRoutes(catalog.products ?? []),
+    ...buildBonusSitemapRoutes(catalog.bonuses ?? []),
+    ...buildBeautyPartySitemapRoutes(catalog.beautyParties ?? []),
+    ...buildNewsSitemapRoutes(catalog.news ?? []),
+  ];
 }
 
 /** Renders an XML sitemap with `xhtml:link` hreflang alternates for every localized route pair. */

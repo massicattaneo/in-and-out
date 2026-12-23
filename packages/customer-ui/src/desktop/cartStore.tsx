@@ -1,3 +1,4 @@
+import { roundCurrency, sumCurrency } from "@in-and-out/domain";
 import { calculateBonusBundlePricing, type AppliedBonusDiscount } from "@in-and-out/domain/pricing";
 import {
   createContext,
@@ -112,6 +113,67 @@ function persistGiftDraft(draft: GiftDraft) {
   }
 }
 
+function isStoredCartItem(entry: unknown): entry is CartItem {
+  if (!entry || typeof entry !== "object") return false;
+  const candidate = entry as Record<string, unknown>;
+  return (
+    typeof candidate.id === "string" &&
+    typeof candidate.kind === "string" &&
+    typeof candidate.price === "number" &&
+    typeof candidate.quantity === "number" &&
+    candidate.quantity > 0 &&
+    Boolean(candidate.title)
+  );
+}
+
+function readStoredCartItems(): CartItem[] | null {
+  if (isServer || typeof window === "undefined") return null;
+  try {
+    const rawCart = window.localStorage.getItem(CART_ITEMS_STORAGE_KEY);
+    if (!rawCart) return null;
+    const parsedCart: unknown = JSON.parse(rawCart);
+    if (!Array.isArray(parsedCart)) return null;
+    const validItems = parsedCart.filter(isStoredCartItem);
+    return validItems.length > 0 ? validItems : null;
+  } catch {
+    // Ignore malformed stored cart items.
+    return null;
+  }
+}
+
+function parseStoredGiftTreatmentIds(parsed: Partial<GiftDraft> & { cart?: unknown }): string[] {
+  if (Array.isArray(parsed.treatmentIds)) {
+    return parsed.treatmentIds.filter((id): id is string => typeof id === "string");
+  }
+  if (Array.isArray(parsed.cart)) {
+    return parsed.cart.filter((id): id is string => typeof id === "string");
+  }
+  return [];
+}
+
+function readStoredGiftDraft(): GiftDraft | null {
+  if (isServer || typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(GIFT_DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<GiftDraft> & { cart?: unknown };
+    const activeStep =
+      typeof parsed.activeStep === "number" && parsed.activeStep >= 0 && parsed.activeStep <= 2
+        ? parsed.activeStep
+        : 0;
+    return {
+      activeStep,
+      treatmentIds: parseStoredGiftTreatmentIds(parsed),
+      credit: typeof parsed.credit === "number" && parsed.credit >= 0 ? parsed.credit : 0,
+      name: typeof parsed.name === "string" ? parsed.name : "",
+      message: typeof parsed.message === "string" ? parsed.message : "",
+    };
+  } catch {
+    // Ignore malformed stored drafts.
+    return null;
+  }
+}
+
 /** Manages shopping bag items, slide-over drawer state, and gift card builder draft. */
 export function CartProvider(
   props: ParentProps<{ initialItems?: CartItem[]; initialGiftDraft?: GiftDraft }>,
@@ -127,53 +189,16 @@ export function CartProvider(
   onMount(() => {
     if (isServer || typeof window === "undefined") return;
     if (!props.initialItems) {
-      try {
-        const rawCart = window.localStorage.getItem(CART_ITEMS_STORAGE_KEY);
-        if (rawCart) {
-          const parsedCart = JSON.parse(rawCart);
-          if (Array.isArray(parsedCart)) {
-            const validItems = parsedCart.filter(
-              (entry): entry is CartItem =>
-                Boolean(entry) &&
-                typeof entry === "object" &&
-                typeof entry.id === "string" &&
-                typeof entry.kind === "string" &&
-                typeof entry.price === "number" &&
-                typeof entry.quantity === "number" &&
-                entry.quantity > 0 &&
-                Boolean(entry.title),
-            );
-            if (validItems.length > 0) {
-              setItems(validItems);
-            }
-          }
-        }
-      } catch {
-        // Ignore malformed stored cart items.
+      const storedItems = readStoredCartItems();
+      if (storedItems) {
+        setItems(storedItems);
       }
     }
-    if (props.initialGiftDraft) return;
-    try {
-      const raw = window.localStorage.getItem(GIFT_DRAFT_STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as Partial<GiftDraft> & { cart?: unknown };
-      const treatmentIds = Array.isArray(parsed.treatmentIds)
-        ? parsed.treatmentIds.filter((id): id is string => typeof id === "string")
-        : Array.isArray(parsed.cart)
-          ? parsed.cart.filter((id): id is string => typeof id === "string")
-          : [];
-      setGiftDraftSignal({
-        activeStep:
-          typeof parsed.activeStep === "number" && parsed.activeStep >= 0 && parsed.activeStep <= 2
-            ? parsed.activeStep
-            : 0,
-        treatmentIds,
-        credit: typeof parsed.credit === "number" && parsed.credit >= 0 ? parsed.credit : 0,
-        name: typeof parsed.name === "string" ? parsed.name : "",
-        message: typeof parsed.message === "string" ? parsed.message : "",
-      });
-    } catch {
-      // Ignore malformed stored drafts.
+    if (!props.initialGiftDraft) {
+      const storedDraft = readStoredGiftDraft();
+      if (storedDraft) {
+        setGiftDraftSignal(storedDraft);
+      }
     }
   });
 
@@ -194,9 +219,8 @@ export function CartProvider(
   };
 
   const totalCount = createMemo(() => items().reduce((sum, item) => sum + item.quantity, 0));
-  const subtotal = createMemo(
-    () =>
-      Math.round(items().reduce((sum, item) => sum + item.price * item.quantity, 0) * 100) / 100,
+  const subtotal = createMemo(() =>
+    sumCurrency(items().map((item) => roundCurrency(item.price * item.quantity))),
   );
   const treatmentBundlePricing = createMemo(() =>
     calculateBonusBundlePricing(
@@ -208,9 +232,7 @@ export function CartProvider(
   );
   const bundleDiscount = createMemo(() => treatmentBundlePricing().discount);
   const appliedBonuses = createMemo(() => treatmentBundlePricing().appliedBonuses);
-  const total = createMemo(
-    () => Math.round(Math.max(0, subtotal() - bundleDiscount()) * 100) / 100,
-  );
+  const total = createMemo(() => roundCurrency(Math.max(0, subtotal() - bundleDiscount())));
 
   const addItem = (incoming: Omit<CartItem, "quantity">, openOnAdd = true) => {
     setItems((prev) => {

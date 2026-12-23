@@ -1,5 +1,96 @@
 import { formatThousands, stripTrailingChar } from "./strings.js";
 
+/**
+ * Deterministic half-up rounding to 2 decimal places (Euro cents).
+ *
+ * Uses `Math.abs(safe) + Number.EPSILON` before scaling so binary floating-point
+ * representations of decimal midpoints (e.g. `1.005 * 100 === 100.49999999999999`)
+ * round symmetrically for positive and negative values, and normalizes `-0` to `0`.
+ */
+export function roundCurrency(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  const absRounded = Math.round((Math.abs(value) + Number.EPSILON) * 100) / 100;
+  if (absRounded === 0) return 0;
+  return value < 0 ? -absRounded : absRounded;
+}
+
+/**
+ * Converts a Euro decimal amount into exact integer minor units (cents).
+ * Normalizes non-finite inputs and `-0` to `0`.
+ */
+export function eurToCents(eur: number): number {
+  if (!Number.isFinite(eur)) return 0;
+  const absCents = Math.round((Math.abs(eur) + Number.EPSILON) * 100);
+  if (absCents === 0) return 0;
+  return eur < 0 ? -absCents : absCents;
+}
+
+/**
+ * Converts exact integer minor units (cents) into a normalized Euro decimal.
+ * Normalizes non-finite inputs and `-0` to `0`.
+ */
+export function centsToEur(cents: number): number {
+  if (!Number.isFinite(cents)) return 0;
+  const intCents = Math.round(cents);
+  if (intCents === 0) return 0;
+  return intCents / 100;
+}
+
+/**
+ * Sums Euro amounts in integer cents to prevent intermediate floating-point drift.
+ */
+export function sumCurrency(values: readonly number[]): number {
+  let totalCents = 0;
+  for (const value of values) {
+    totalCents += eurToCents(value);
+  }
+  return centsToEur(totalCents);
+}
+
+/**
+ * Allocates `totalCents` across `weights` using the largest-remainder (Hamilton) method.
+ *
+ * Algebraic invariant: when `weights` has at least one positive weight,
+ * `sum(result) === Math.round(totalCents)` with zero 1-cent conservation drift.
+ */
+export function allocateProRataCents(totalCents: number, weights: readonly number[]): number[] {
+  const count = weights.length;
+  if (count === 0) return [];
+
+  const targetCents = Number.isFinite(totalCents) ? Math.round(totalCents) : 0;
+  if (targetCents === 0) return new Array<number>(count).fill(0);
+
+  const sanitizedWeights = weights.map((w) => (Number.isFinite(w) && w > 0 ? w : 0));
+  const totalWeight = sanitizedWeights.reduce((acc, w) => acc + w, 0);
+  if (totalWeight <= 0) {
+    return new Array<number>(count).fill(0);
+  }
+
+  const sign = targetCents < 0 ? -1 : 1;
+  const absTotal = Math.abs(targetCents);
+
+  const shares = sanitizedWeights.map((weight, index) => {
+    const exact = (absTotal * weight) / totalWeight;
+    const floored = Math.floor(exact);
+    return { index, floored, remainder: exact - floored, weight };
+  });
+
+  let remainderCents = absTotal - shares.reduce((acc, entry) => acc + entry.floored, 0);
+  const byRemainder = [...shares].sort(
+    (a, b) => b.remainder - a.remainder || b.weight - a.weight || a.index - b.index,
+  );
+
+  const allocated = shares.map((entry) => entry.floored);
+  for (let i = 0; i < byRemainder.length && remainderCents > 0; i += 1) {
+    const entry = byRemainder[i]!;
+    if (entry.weight <= 0) continue;
+    allocated[entry.index] = allocated[entry.index]! + 1;
+    remainderCents -= 1;
+  }
+
+  return allocated.map((cents) => (cents === 0 ? 0 : sign * cents));
+}
+
 export interface FormatSpanishNumberOptions {
   minimumFractionDigits?: number;
   maximumFractionDigits?: number;

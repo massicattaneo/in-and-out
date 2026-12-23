@@ -5,7 +5,7 @@ import type {
   LegacyCenterId,
 } from "@in-and-out/domain";
 import { useSearchParams } from "@solidjs/router";
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import { DemandHeatmapTab } from "../components/estadisticas/DemandHeatmapTab";
 import { OverviewTrendTab } from "../components/estadisticas/OverviewTrendTab";
 import { ServicesCatalogTab } from "../components/estadisticas/ServicesCatalogTab";
@@ -14,44 +14,98 @@ import {
   getPresetDateRange,
   type StatsPeriodPreset,
 } from "../components/estadisticas/statsFormatters";
+import {
+  EstadisticasFilterHeader,
+  readStringParam,
+  resolveStatisticsPeriod,
+  VALID_TABS,
+  type EstadisticasTab,
+} from "./estadisticas/EstadisticasFilterHeader";
 
 interface EstadisticasPageProps {
   adminClient: AdminApiClient;
 }
 
-type EstadisticasTab = "overview" | "team" | "heatmap" | "services";
+interface EstadisticasContentAreaProps {
+  activeTab: EstadisticasTab;
+  overview: AdminStatisticsOverviewResponse | null;
+  loadingOverview: boolean;
+  overviewError: string | null;
+  heatmap: AdminDemandHeatmapResponse | null;
+  loadingHeatmap: boolean;
+  heatmapError: string | null;
+  heatmapWorkerIds: string[];
+  heatmapTreatmentIds: string[];
+  onChangeWorkerIds: (ids: string[]) => void;
+  onChangeTreatmentIds: (ids: string[]) => void;
+}
 
-const PRESETS: Array<{ id: StatsPeriodPreset; label: string }> = [
-  { id: "thisMonth", label: "Este mes" },
-  { id: "prevMonth", label: "Mes anterior" },
-  { id: "thisQuarter", label: "Este trimestre" },
-  { id: "prevQuarter", label: "Trimestre anterior" },
-  { id: "thisYear", label: "Este año" },
-  { id: "lastYear", label: "Año pasado" },
-];
+function EstadisticasContentArea(props: EstadisticasContentAreaProps) {
+  return (
+    <div class="min-h-0 flex-1 overflow-y-auto p-5">
+      <div class="mx-auto max-w-7xl space-y-5">
+        <Show when={props.overviewError}>
+          {(err) => (
+            <div
+              role="alert"
+              class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800"
+            >
+              {err()}
+            </div>
+          )}
+        </Show>
 
-const TABS: Array<{ id: EstadisticasTab; label: string }> = [
-  { id: "overview", label: "Resumen y Tendencias" },
-  { id: "team", label: "Ranking de Equipo" },
-  { id: "heatmap", label: "Mapa de Demanda" },
-  { id: "services", label: "Servicios y Catálogo" },
-];
+        <Show when={props.heatmapError && props.activeTab === "heatmap"}>
+          <div
+            role="alert"
+            class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800"
+          >
+            {props.heatmapError}
+          </div>
+        </Show>
 
-const VALID_PRESETS = new Set<StatsPeriodPreset>([
-  "thisMonth",
-  "prevMonth",
-  "thisQuarter",
-  "prevQuarter",
-  "thisYear",
-  "lastYear",
-]);
-const VALID_TABS = new Set<EstadisticasTab>(["overview", "team", "heatmap", "services"]);
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+        <Show
+          when={!props.loadingOverview || props.overview !== null}
+          fallback={
+            <div class="flex h-64 items-center justify-center rounded-2xl border border-stone-200 bg-white text-xs text-stone-500">
+              Analizando datos del negocio...
+            </div>
+          }
+        >
+          <Show when={props.overview}>
+            {(data) => (
+              <div class={props.loadingOverview ? "opacity-60 transition-opacity" : ""}>
+                <Show when={props.activeTab === "overview"}>
+                  <OverviewTrendTab data={data()} hasWorkerFilter={false} />
+                </Show>
 
-function readStringParam(value: string | string[] | undefined): string {
-  if (typeof value === "string") return value;
-  if (Array.isArray(value)) return value[0] ?? "";
-  return "";
+                <Show when={props.activeTab === "team"}>
+                  <TeamRankingTab data={data()} />
+                </Show>
+
+                <Show when={props.activeTab === "heatmap"}>
+                  <DemandHeatmapTab
+                    data={props.heatmap}
+                    loading={props.loadingHeatmap}
+                    workers={data().filters.workers}
+                    treatments={data().filters.treatments}
+                    selectedWorkerIds={props.heatmapWorkerIds}
+                    selectedTreatmentIds={props.heatmapTreatmentIds}
+                    onChangeWorkerIds={props.onChangeWorkerIds}
+                    onChangeTreatmentIds={props.onChangeTreatmentIds}
+                  />
+                </Show>
+
+                <Show when={props.activeTab === "services"}>
+                  <ServicesCatalogTab data={data()} />
+                </Show>
+              </div>
+            )}
+          </Show>
+        </Show>
+      </div>
+    </div>
+  );
 }
 
 export function EstadisticasPage(props: EstadisticasPageProps) {
@@ -65,43 +119,12 @@ export function EstadisticasPage(props: EstadisticasPageProps) {
 
   const defaultRange = getPresetDateRange("thisMonth");
 
-  const resolvedPeriod = createMemo(() => {
-    const rawPreset = readStringParam(searchParams.preset) as StatsPeriodPreset;
-    const rawFrom = readStringParam(searchParams.from);
-    const rawTo = readStringParam(searchParams.to);
-    const hasValidPreset = VALID_PRESETS.has(rawPreset);
-    const hasValidFrom = ISO_DATE_RE.test(rawFrom);
-    const hasValidTo = ISO_DATE_RE.test(rawTo);
-
-    if (hasValidFrom && hasValidTo) {
-      if (hasValidPreset) {
-        const expected = getPresetDateRange(rawPreset);
-        if (expected.fromDate === rawFrom && expected.toDate === rawTo) {
-          return {
-            preset: rawPreset as StatsPeriodPreset | "custom",
-            fromDate: rawFrom,
-            toDate: rawTo,
-          };
-        }
-      }
-      return { preset: "custom" as StatsPeriodPreset | "custom", fromDate: rawFrom, toDate: rawTo };
-    }
-
-    if (hasValidPreset) {
-      const range = getPresetDateRange(rawPreset);
-      return {
-        preset: rawPreset as StatsPeriodPreset | "custom",
-        fromDate: range.fromDate,
-        toDate: range.toDate,
-      };
-    }
-
-    return {
-      preset: "thisMonth" as StatsPeriodPreset | "custom",
-      fromDate: hasValidFrom ? rawFrom : defaultRange.fromDate,
-      toDate: hasValidTo ? rawTo : defaultRange.toDate,
-    };
-  });
+  const resolvedPeriod = createMemo(() =>
+    resolveStatisticsPeriod(
+      { preset: searchParams.preset, from: searchParams.from, to: searchParams.to },
+      defaultRange,
+    ),
+  );
 
   const activePreset = () => resolvedPeriod().preset;
   const fromDate = () => resolvedPeriod().fromDate;
@@ -198,187 +221,47 @@ export function EstadisticasPage(props: EstadisticasPageProps) {
 
   return (
     <div class="flex h-full flex-col overflow-hidden bg-[#eeeeee]">
-      {/* Sticky Header & Global Filter Bar */}
-      <div class="shrink-0 border-b border-stone-200/90 bg-white px-5 py-4 shadow-2xs">
-        <div class="mx-auto max-w-7xl space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 class="text-lg font-bold tracking-tight text-stone-950">Estadísticas</h1>
-              <p class="text-xs text-stone-500">
-                Inteligencia de negocio · comparativa automática frente al periodo anterior
-              </p>
-            </div>
+      <EstadisticasFilterHeader
+        activePreset={activePreset()}
+        activeTab={activeTab()}
+        fromDate={fromDate()}
+        toDate={toDate()}
+        centerId={centerId()}
+        centers={overview()?.filters.centers ?? []}
+        onSelectPreset={applyPreset}
+        onFromDateInput={(nextFrom) =>
+          setSearchParams(
+            { preset: undefined, from: nextFrom || undefined, to: toDate() },
+            { replace: true },
+          )
+        }
+        onToDateInput={(nextTo) =>
+          setSearchParams(
+            { preset: undefined, from: fromDate(), to: nextTo || undefined },
+            { replace: true },
+          )
+        }
+        onCenterChange={(center) =>
+          setSearchParams({ center: center || undefined }, { replace: true })
+        }
+        onSelectTab={(tab) =>
+          setSearchParams({ tab: tab === "overview" ? undefined : tab }, { replace: true })
+        }
+      />
 
-            {/* Period Presets */}
-            <div class="flex flex-wrap items-center gap-1.5">
-              <For each={PRESETS}>
-                {(preset) => (
-                  <button
-                    type="button"
-                    onClick={() => applyPreset(preset.id)}
-                    class={`cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-                      activePreset() === preset.id
-                        ? "bg-[#111111] text-white shadow-2xs"
-                        : "bg-stone-100 text-stone-700 hover:bg-stone-200"
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                )}
-              </For>
-            </div>
-          </div>
-
-          {/* Date Range + Center + Worker Filters + Tabs */}
-          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <label class="flex items-center gap-1.5 text-xs text-stone-600">
-                <span class="font-medium">Desde</span>
-                <input
-                  type="date"
-                  aria-label="Fecha desde"
-                  value={fromDate()}
-                  onInput={(e) => {
-                    const nextFrom = e.currentTarget.value;
-                    setSearchParams(
-                      { preset: undefined, from: nextFrom || undefined, to: toDate() },
-                      { replace: true },
-                    );
-                  }}
-                  class="rounded-lg border border-stone-300 bg-stone-50/70 px-2.5 py-1 text-xs text-stone-900 focus:border-[#56ab29] focus:bg-white focus:outline-none"
-                />
-              </label>
-
-              <label class="flex items-center gap-1.5 text-xs text-stone-600">
-                <span class="font-medium">Hasta</span>
-                <input
-                  type="date"
-                  aria-label="Fecha hasta"
-                  value={toDate()}
-                  onInput={(e) => {
-                    const nextTo = e.currentTarget.value;
-                    setSearchParams(
-                      { preset: undefined, from: fromDate(), to: nextTo || undefined },
-                      { replace: true },
-                    );
-                  }}
-                  class="rounded-lg border border-stone-300 bg-stone-50/70 px-2.5 py-1 text-xs text-stone-900 focus:border-[#56ab29] focus:bg-white focus:outline-none"
-                />
-              </label>
-
-              <select
-                aria-label="Filtrar por centro"
-                value={centerId()}
-                onChange={(e) =>
-                  setSearchParams({ center: e.currentTarget.value || undefined }, { replace: true })
-                }
-                class="rounded-lg border border-stone-300 bg-stone-50/70 px-2.5 py-1 text-xs text-stone-900 focus:border-[#56ab29] focus:bg-white focus:outline-none"
-              >
-                <option value="" selected={centerId() === ""}>
-                  Todos los centros
-                </option>
-                <For each={overview()?.filters.centers ?? []}>
-                  {(c) => (
-                    <option value={c.id} selected={centerId() === c.id}>
-                      {c.label}
-                    </option>
-                  )}
-                </For>
-              </select>
-            </div>
-
-            <div class="flex flex-wrap gap-1" role="tablist" aria-label="Secciones de estadísticas">
-              <For each={TABS}>
-                {(tab) => (
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab() === tab.id}
-                    onClick={() =>
-                      setSearchParams(
-                        { tab: tab.id === "overview" ? undefined : tab.id },
-                        { replace: true },
-                      )
-                    }
-                    class={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      activeTab() === tab.id
-                        ? "bg-[#56ab29] text-white shadow-2xs"
-                        : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                )}
-              </For>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Scrollable Content */}
-      <div class="min-h-0 flex-1 overflow-y-auto p-5">
-        <div class="mx-auto max-w-7xl space-y-5">
-          <Show when={overviewError()}>
-            {(err) => (
-              <div
-                role="alert"
-                class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800"
-              >
-                {err()}
-              </div>
-            )}
-          </Show>
-
-          <Show when={heatmapError() && activeTab() === "heatmap"}>
-            <div
-              role="alert"
-              class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800"
-            >
-              {heatmapError()}
-            </div>
-          </Show>
-
-          <Show
-            when={!loadingOverview() || overview() !== null}
-            fallback={
-              <div class="flex h-64 items-center justify-center rounded-2xl border border-stone-200 bg-white text-xs text-stone-500">
-                Analizando datos del negocio...
-              </div>
-            }
-          >
-            <Show when={overview()}>
-              {(data) => (
-                <div class={loadingOverview() ? "opacity-60 transition-opacity" : ""}>
-                  <Show when={activeTab() === "overview"}>
-                    <OverviewTrendTab data={data()} hasWorkerFilter={false} />
-                  </Show>
-
-                  <Show when={activeTab() === "team"}>
-                    <TeamRankingTab data={data()} />
-                  </Show>
-
-                  <Show when={activeTab() === "heatmap"}>
-                    <DemandHeatmapTab
-                      data={heatmap()}
-                      loading={loadingHeatmap()}
-                      workers={data().filters.workers}
-                      treatments={data().filters.treatments}
-                      selectedWorkerIds={heatmapWorkerIds()}
-                      selectedTreatmentIds={heatmapTreatmentIds()}
-                      onChangeWorkerIds={setHeatmapWorkerIds}
-                      onChangeTreatmentIds={setHeatmapTreatmentIds}
-                    />
-                  </Show>
-
-                  <Show when={activeTab() === "services"}>
-                    <ServicesCatalogTab data={data()} />
-                  </Show>
-                </div>
-              )}
-            </Show>
-          </Show>
-        </div>
-      </div>
+      <EstadisticasContentArea
+        activeTab={activeTab()}
+        overview={overview()}
+        loadingOverview={loadingOverview()}
+        overviewError={overviewError()}
+        heatmap={heatmap()}
+        loadingHeatmap={loadingHeatmap()}
+        heatmapError={heatmapError()}
+        heatmapWorkerIds={heatmapWorkerIds()}
+        heatmapTreatmentIds={heatmapTreatmentIds()}
+        onChangeWorkerIds={setHeatmapWorkerIds}
+        onChangeTreatmentIds={setHeatmapTreatmentIds}
+      />
     </div>
   );
 }

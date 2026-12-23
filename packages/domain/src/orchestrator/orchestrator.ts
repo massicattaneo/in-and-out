@@ -42,6 +42,20 @@ type FullStep<Err, Ctx extends Record<string, unknown>> = SingleStep<Err, Ctx> |
 
 type StepResult<Err> = { ok: true; name: string; value: unknown } | { ok: false; error: Err };
 
+type RollbackEntry<Err, Ctx extends Record<string, unknown>> = {
+  name: string;
+  rollback: Rollback<Err, Ctx>;
+  options: Options<Err>;
+};
+
+type RunStepParams<Err, Ctx extends Record<string, unknown>> = {
+  execute: (ctx: Ctx) => ResultAsync<unknown, Err>;
+  step: FullStep<Err, Ctx>;
+  accResolved: Ctx;
+  rollbacks: Array<RollbackEntry<Err, Ctx>>;
+  options: Options<Err>;
+};
+
 function isEachStep<Err, Ctx extends Record<string, unknown>>(
   step: FullStep<Err, Ctx>,
 ): step is EachStep<Err, Ctx> {
@@ -56,19 +70,19 @@ function groupSteps<Err, Ctx extends Record<string, unknown>>(
   while (i < steps.length) {
     const current = steps[i];
     if (!current) break;
-    if (current.parallel) {
-      const group: Array<FullStep<Err, Ctx>> = [];
-      while (i < steps.length) {
-        const next = steps[i];
-        if (!next || !next.parallel) break;
-        group.push(next);
-        i++;
-      }
-      groups.push(group);
-    } else {
+    if (!current.parallel) {
       groups.push([current]);
       i++;
+      continue;
     }
+    const group: Array<FullStep<Err, Ctx>> = [];
+    while (i < steps.length) {
+      const next = steps[i];
+      if (!next || !next.parallel) break;
+      group.push(next);
+      i++;
+    }
+    groups.push(group);
   }
   return groups;
 }
@@ -165,43 +179,40 @@ class Orchestrator<Err, Ctx extends Record<string, unknown> = Record<string, unk
   private async runOneStep(
     step: FullStep<Err, Ctx>,
     accResolved: Ctx,
-    rollbacks: Array<{ name: string; rollback: Rollback<Err, Ctx>; options: Options<Err> }>,
+    rollbacks: Array<RollbackEntry<Err, Ctx>>,
   ): Promise<StepResult<Err>> {
     if (isEachStep(step)) {
       const stepOptions = this.resolveOptions(step.options);
       const all = await Promise.all(
-        step
-          .forEach(accResolved)
-          .map((item, index) =>
-            this.runStep(
-              (ctx: Ctx) => step.execute(ctx, item),
-              { ...step, name: `${step.name}[${index}]` },
-              accResolved,
-              rollbacks,
-              stepOptions,
-            ),
-          ),
+        step.forEach(accResolved).map((item, index) =>
+          this.runStep({
+            execute: (ctx: Ctx) => step.execute(ctx, item),
+            step: { ...step, name: `${step.name}[${index}]` },
+            accResolved,
+            rollbacks,
+            options: stepOptions,
+          }),
+        ),
       );
       const error = all.find((r) => r.isErr());
       if (error) return { ok: false, error: error.error.error };
       const values = all.map((r) => (r.isErr() ? undefined : r.value.value));
       return { ok: true, name: step.name, value: values };
     } else {
-      const executed = await this.runStep(
-        (ctx: Ctx) => step.execute(ctx),
+      const executed = await this.runStep({
+        execute: (ctx: Ctx) => step.execute(ctx),
         step,
         accResolved,
         rollbacks,
-        this.resolveOptions(step.options),
-      );
+        options: this.resolveOptions(step.options),
+      });
       if (executed.isErr()) return { ok: false, error: executed.error.error };
       return { ok: true, name: step.name, value: executed.value.value };
     }
   }
 
   run(): ResultAsync<Ctx, Err> {
-    const rollbacks: Array<{ name: string; rollback: Rollback<Err, Ctx>; options: Options<Err> }> =
-      [];
+    const rollbacks: Array<RollbackEntry<Err, Ctx>> = [];
     const groups = groupSteps(this.steps);
 
     const ctx = groups.reduce(
@@ -244,7 +255,7 @@ class Orchestrator<Err, Ctx extends Record<string, unknown> = Record<string, unk
   }
 
   private async executeRollbacks(
-    rollbacks: Array<{ name: string; rollback: Rollback<Err, Ctx>; options: Options<Err> }>,
+    rollbacks: Array<RollbackEntry<Err, Ctx>>,
     accResolved: Ctx,
     err: Err,
   ) {
@@ -270,13 +281,8 @@ class Orchestrator<Err, Ctx extends Record<string, unknown> = Record<string, unk
     }
   }
 
-  private async runStep(
-    execute: (ctx: Ctx) => ResultAsync<unknown, Err>,
-    step: FullStep<Err, Ctx>,
-    accResolved: Ctx,
-    rollbacks: Array<{ name: string; rollback: Rollback<Err, Ctx>; options: Options<Err> }>,
-    options: Options<Err>,
-  ) {
+  private async runStep(params: RunStepParams<Err, Ctx>) {
+    const { execute, step, accResolved, rollbacks, options } = params;
     options.onAction?.({
       action: "start",
       phase: "execute",

@@ -1,7 +1,7 @@
 # Testing Strategy: Vitest & Playwright
 
 > **Status:** Decided  
-> **Related:** [Architecture Overview](./architecture.md) | [Monorepo Structure & Tooling](./monorepo.md) | [Web SSR Design](./web-ssr.md) | [Tauri Architecture](./tauri.md)
+> **Related:** [Architecture Overview](./architecture.md) | [Development Rules](./development-rules.md) | [Monorepo Structure & Tooling](./monorepo.md) | [Web SSR Design](./web-ssr.md) | [Tauri Architecture](./tauri.md)
 
 ---
 

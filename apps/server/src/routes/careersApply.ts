@@ -6,7 +6,7 @@ import {
   type getPinoLogger,
 } from "@in-and-out/domain";
 import { randomUUID } from "crypto";
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import type { Db } from "mongodb";
 import { z } from "zod";
 import { buildCareersApplicationEmails, type AuthMailer } from "../auth/mailer.js";
@@ -39,21 +39,19 @@ function getFileExtension(fileName: string): string {
   return idx >= 0 ? fileName.slice(idx).toLowerCase() : "";
 }
 
-function matchesDocumentSignature(ext: string, bytes: Uint8Array): boolean {
-  if (bytes.length < 4) return false;
+const DOCUMENT_SIGNATURES: Readonly<Record<string, readonly number[]>> = {
   // PDF: %PDF
-  if (ext === ".pdf") {
-    return bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
-  }
+  ".pdf": [0x25, 0x50, 0x44, 0x46],
   // DOCX (OOXML ZIP container): PK\x03\x04
-  if (ext === ".docx") {
-    return bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
-  }
+  ".docx": [0x50, 0x4b, 0x03, 0x04],
   // DOC (OLE2 compound document): D0 CF 11 E0
-  if (ext === ".doc") {
-    return bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0;
-  }
-  return false;
+  ".doc": [0xd0, 0xcf, 0x11, 0xe0],
+};
+
+function matchesDocumentSignature(ext: string, bytes: Uint8Array): boolean {
+  const signature = DOCUMENT_SIGNATURES[ext];
+  if (!signature || bytes.length < signature.length) return false;
+  return signature.every((byte, index) => bytes[index] === byte);
 }
 
 function resolveContentType(ext: string, rawMime: string): string {
@@ -75,122 +73,199 @@ function readFormText(formData: FormData, key: string): string | undefined {
   return typeof val === "string" ? val : undefined;
 }
 
+type ApplicationFields = z.infer<typeof applicationFieldsSchema>;
+
+interface ValidatedCvFile {
+  fileName: string;
+  buffer: Buffer;
+  contentType: string;
+}
+
+type CvValidationResult = { ok: true; file: ValidatedCvFile } | { ok: false; error: string };
+
+function parseApplicationFields(formData: FormData) {
+  return applicationFieldsSchema.safeParse({
+    name: readFormText(formData, "name") ?? "",
+    email: readFormText(formData, "email") ?? "",
+    phone: readFormText(formData, "phone") ?? "",
+    role: readFormText(formData, "role") || undefined,
+    centerLabel: readFormText(formData, "centerLabel") || undefined,
+    message: readFormText(formData, "message") || undefined,
+    locale: readFormText(formData, "locale") === "en" ? "en" : "es",
+  });
+}
+
+function isUploadedFile(value: unknown): value is File {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "arrayBuffer" in value &&
+    "name" in value &&
+    "size" in value
+  );
+}
+
+async function validateCvAttachment(formData: FormData): Promise<CvValidationResult> {
+  const rawFile = formData.get("cv");
+  if (!isUploadedFile(rawFile)) {
+    return { ok: false, error: "CV file is required." };
+  }
+
+  if (rawFile.size <= 0 || rawFile.size > MAX_CAREERS_CV_BYTES) {
+    return { ok: false, error: "CV file must be between 1 byte and 5 MB." };
+  }
+
+  const safeFileName = sanitizeFileName(rawFile.name);
+  const ext = getFileExtension(safeFileName);
+  if (!CAREERS_ALLOWED_EXTENSIONS.includes(ext as (typeof CAREERS_ALLOWED_EXTENSIONS)[number])) {
+    return { ok: false, error: "Only PDF, DOC, or DOCX files are accepted." };
+  }
+
+  const buffer = Buffer.from(await rawFile.arrayBuffer());
+  if (!matchesDocumentSignature(ext, buffer)) {
+    return {
+      ok: false,
+      error: "Uploaded file contents do not match a valid PDF, DOC, or DOCX.",
+    };
+  }
+
+  return {
+    ok: true,
+    file: {
+      fileName: safeFileName,
+      buffer,
+      contentType: resolveContentType(ext, rawFile.type || ""),
+    },
+  };
+}
+
+async function persistCareerApplication(params: {
+  db: Db;
+  logger: ReturnType<typeof getPinoLogger>;
+  applicationId: string;
+  fields: ApplicationFields;
+  cv: ValidatedCvFile;
+}): Promise<void> {
+  const { db, logger, applicationId, fields, cv } = params;
+  try {
+    await db.collection("careerApplications").insertOne({
+      id: applicationId,
+      name: fields.name,
+      email: fields.email,
+      phone: fields.phone,
+      role: fields.role ?? null,
+      centerLabel: fields.centerLabel ?? null,
+      message: fields.message ?? null,
+      fileName: cv.fileName,
+      fileSize: cv.buffer.byteLength,
+      contentType: cv.contentType,
+      locale: fields.locale,
+      createdAt: Date.now(),
+    });
+  } catch (err) {
+    logger.warn({ err, applicationId }, "Failed to persist career application record");
+  }
+}
+
+async function sendCareerApplicationEmails(params: {
+  mailer: AuthMailer;
+  logger: ReturnType<typeof getPinoLogger>;
+  careersEmail: string;
+  applicationId: string;
+  fields: ApplicationFields;
+  cv: ValidatedCvFile;
+}): Promise<boolean> {
+  const { mailer, logger, careersEmail, applicationId, fields, cv } = params;
+  const { studioEmail, candidateEmail } = buildCareersApplicationEmails({
+    applicationId,
+    careersEmail,
+    name: fields.name,
+    email: fields.email,
+    phone: fields.phone,
+    role: fields.role,
+    centerLabel: fields.centerLabel,
+    message: fields.message,
+    fileName: cv.fileName,
+    fileSize: cv.buffer.byteLength,
+    fileBuffer: cv.buffer,
+    contentType: cv.contentType,
+    locale: fields.locale,
+  });
+
+  try {
+    await mailer.sendEmail(studioEmail);
+    await mailer.sendEmail(candidateEmail);
+    return true;
+  } catch (err) {
+    logger.error({ err, applicationId }, "Failed to send career application email");
+    return false;
+  }
+}
+
+async function handleCareersApplyRequest(
+  c: Context,
+  options: RegisterCareersApplyRouteOptions,
+  careersEmail: string,
+) {
+  let formData: FormData;
+  try {
+    formData = await c.req.formData();
+  } catch {
+    return c.json({ error: "Invalid multipart form data" }, 400);
+  }
+
+  const parsedFields = parseApplicationFields(formData);
+  if (!parsedFields.success) {
+    return c.json({ error: "Please complete all required fields with valid information." }, 400);
+  }
+
+  const cvResult = await validateCvAttachment(formData);
+  if (!cvResult.ok) {
+    return c.json({ error: cvResult.error }, 400);
+  }
+
+  const applicationId = `APP-${randomUUID().slice(0, 8).toUpperCase()}`;
+  const fields = parsedFields.data;
+  const cv = cvResult.file;
+
+  if (options.db) {
+    await persistCareerApplication({
+      db: options.db,
+      logger: options.logger,
+      applicationId,
+      fields,
+      cv,
+    });
+  }
+
+  if (options.mailer) {
+    const delivered = await sendCareerApplicationEmails({
+      mailer: options.mailer,
+      logger: options.logger,
+      careersEmail,
+      applicationId,
+      fields,
+      cv,
+    });
+    if (!delivered) {
+      return c.json({ error: "Could not deliver your application right now." }, 502);
+    }
+  }
+
+  return c.json(
+    careerApplicationResponseSchema.parse({
+      id: applicationId,
+      submitted: true,
+      name: fields.name,
+      fileName: cv.fileName,
+      fileSize: cv.buffer.byteLength,
+    }),
+    201,
+  );
+}
+
 /** Registers the multipart job application + CV upload endpoint (`POST /api/careers/apply`). */
 export function registerCareersApplyRoute(app: Hono, options: RegisterCareersApplyRouteOptions) {
   const careersEmail = options.careersEmail?.trim() || "info@inandoutbelleza.es";
-
-  app.post("/api/careers/apply", async (c) => {
-    let formData: FormData;
-    try {
-      formData = await c.req.formData();
-    } catch {
-      return c.json({ error: "Invalid multipart form data" }, 400);
-    }
-
-    const parsedFields = applicationFieldsSchema.safeParse({
-      name: readFormText(formData, "name") ?? "",
-      email: readFormText(formData, "email") ?? "",
-      phone: readFormText(formData, "phone") ?? "",
-      role: readFormText(formData, "role") || undefined,
-      centerLabel: readFormText(formData, "centerLabel") || undefined,
-      message: readFormText(formData, "message") || undefined,
-      locale: readFormText(formData, "locale") === "en" ? "en" : "es",
-    });
-
-    if (!parsedFields.success) {
-      return c.json({ error: "Please complete all required fields with valid information." }, 400);
-    }
-
-    const rawFile = formData.get("cv");
-    if (
-      !rawFile ||
-      typeof rawFile !== "object" ||
-      !("arrayBuffer" in rawFile) ||
-      !("name" in rawFile) ||
-      !("size" in rawFile)
-    ) {
-      return c.json({ error: "CV file is required." }, 400);
-    }
-
-    const file = rawFile as File;
-    if (file.size <= 0 || file.size > MAX_CAREERS_CV_BYTES) {
-      return c.json({ error: "CV file must be between 1 byte and 5 MB." }, 400);
-    }
-
-    const safeFileName = sanitizeFileName(file.name);
-    const ext = getFileExtension(safeFileName);
-    if (!CAREERS_ALLOWED_EXTENSIONS.includes(ext as (typeof CAREERS_ALLOWED_EXTENSIONS)[number])) {
-      return c.json({ error: "Only PDF, DOC, or DOCX files are accepted." }, 400);
-    }
-
-    const buffer = Buffer.from(await file.arrayBuffer());
-    if (!matchesDocumentSignature(ext, buffer)) {
-      return c.json(
-        { error: "Uploaded file contents do not match a valid PDF, DOC, or DOCX." },
-        400,
-      );
-    }
-
-    const contentType = resolveContentType(ext, file.type || "");
-    const applicationId = `APP-${randomUUID().slice(0, 8).toUpperCase()}`;
-    const fields = parsedFields.data;
-
-    if (options.db) {
-      try {
-        await options.db.collection("careerApplications").insertOne({
-          id: applicationId,
-          name: fields.name,
-          email: fields.email,
-          phone: fields.phone,
-          role: fields.role ?? null,
-          centerLabel: fields.centerLabel ?? null,
-          message: fields.message ?? null,
-          fileName: safeFileName,
-          fileSize: buffer.byteLength,
-          contentType,
-          locale: fields.locale,
-          createdAt: Date.now(),
-        });
-      } catch (err) {
-        options.logger.warn({ err, applicationId }, "Failed to persist career application record");
-      }
-    }
-
-    if (options.mailer) {
-      const { studioEmail, candidateEmail } = buildCareersApplicationEmails({
-        applicationId,
-        careersEmail,
-        name: fields.name,
-        email: fields.email,
-        phone: fields.phone,
-        role: fields.role,
-        centerLabel: fields.centerLabel,
-        message: fields.message,
-        fileName: safeFileName,
-        fileSize: buffer.byteLength,
-        fileBuffer: buffer,
-        contentType,
-        locale: fields.locale,
-      });
-
-      try {
-        await options.mailer.sendEmail(studioEmail);
-        await options.mailer.sendEmail(candidateEmail);
-      } catch (err) {
-        options.logger.error({ err, applicationId }, "Failed to send career application email");
-        return c.json({ error: "Could not deliver your application right now." }, 502);
-      }
-    }
-
-    return c.json(
-      careerApplicationResponseSchema.parse({
-        id: applicationId,
-        submitted: true,
-        name: fields.name,
-        fileName: safeFileName,
-        fileSize: buffer.byteLength,
-      }),
-      201,
-    );
-  });
+  app.post("/api/careers/apply", (c) => handleCareersApplyRequest(c, options, careersEmail));
 }

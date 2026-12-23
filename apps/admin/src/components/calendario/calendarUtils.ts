@@ -1,4 +1,20 @@
-import type { AdminCalendarDetail } from "@in-and-out/domain";
+import {
+  computeWeeklyHoursByWorker,
+  computeWorkerDayConflicts,
+  diffIsoDays,
+  resolveNormalShiftForDate,
+  timestampToMadridIsoDate,
+  type AdminCalendarDetail,
+} from "@in-and-out/domain";
+
+export {
+  computeWeeklyHoursByWorker,
+  computeWorkerDayConflicts,
+  diffIsoDays,
+  resolveNormalShiftForDate,
+};
+
+export const timestampToMadridIso = timestampToMadridIsoDate;
 
 export type CalendarWeek = AdminCalendarDetail["weeks"][number];
 export type CalendarSlot = CalendarWeek["days"][number][number];
@@ -104,21 +120,34 @@ export function cloneWeeksDeep(weeks: CalendarWeek[]): CalendarWeek[] {
   }));
 }
 
+interface ShiftFrequencyBucket {
+  from: number;
+  to: number;
+  count: number;
+}
+
+function accumulateSlotFrequencies(
+  counts: Map<string, ShiftFrequencyBucket>,
+  daySlots: CalendarSlot[],
+): void {
+  for (const slot of daySlots) {
+    if (slot.to <= slot.from) continue;
+    const key = `${slot.from}-${slot.to}`;
+    const existing = counts.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      counts.set(key, { from: slot.from, to: slot.to, count: 1 });
+    }
+  }
+}
+
 /** Extracts the top 6 most-used shift ranges in the current calendar, falling back to defaults. */
 export function computeFrequentShiftPresets(weeks: CalendarWeek[]): ShiftPreset[] {
-  const counts = new Map<string, { from: number; to: number; count: number }>();
+  const counts = new Map<string, ShiftFrequencyBucket>();
   for (const week of weeks) {
     for (const daySlots of week.days) {
-      for (const slot of daySlots) {
-        if (slot.to <= slot.from) continue;
-        const key = `${slot.from}-${slot.to}`;
-        const existing = counts.get(key);
-        if (existing) {
-          existing.count += 1;
-        } else {
-          counts.set(key, { from: slot.from, to: slot.to, count: 1 });
-        }
-      }
+      accumulateSlotFrequencies(counts, daySlots);
     }
   }
 
@@ -134,70 +163,56 @@ export function computeFrequentShiftPresets(weeks: CalendarWeek[]): ShiftPreset[
   return sorted.length >= 3 ? sorted : DEFAULT_PRESETS;
 }
 
-/** Returns total weekly hours per workerIndex across all centers in a week. */
-export function computeWeeklyHoursByWorker(week: CalendarWeek): Map<number, number> {
-  const totals = new Map<number, number>();
-  for (let d = 0; d < 7; d += 1) {
-    for (const slot of week.days[d] ?? []) {
-      const dur = Math.max(0, slot.to - slot.from);
-      totals.set(slot.workerIndex, (totals.get(slot.workerIndex) ?? 0) + dur);
-    }
-  }
-  return totals;
+export interface CalendarCellDiffParams {
+  currentWeek: CalendarWeek;
+  baseWeek: CalendarWeek | undefined;
+  centerIndex: number;
+  workerIndex: number;
+  day: number;
 }
 
-/**
- * Detects overlapping shifts for the same worker on the same day (across any centers).
- * Returns a Set of keys `"${workerIndex}:${day}"`.
- */
-export function computeWorkerDayConflicts(week: CalendarWeek): Set<string> {
-  const conflicts = new Set<string>();
-  for (let day = 0; day < 7; day += 1) {
-    const byWorker = new Map<number, CalendarSlot[]>();
-    for (const slot of week.days[day] ?? []) {
-      const arr = byWorker.get(slot.workerIndex) ?? [];
-      arr.push(slot);
-      byWorker.set(slot.workerIndex, arr);
-    }
-    for (const [workerIndex, slots] of byWorker.entries()) {
-      if (slots.length < 2) continue;
-      const sorted = [...slots].sort((a, b) => a.from - b.from);
-      for (let i = 1; i < sorted.length; i += 1) {
-        if (sorted[i]!.from < sorted[i - 1]!.to) {
-          conflicts.add(`${workerIndex}:${day}`);
-          break;
-        }
-      }
-    }
-  }
-  return conflicts;
-}
-
-/** Checks whether a worker's slots for a specific (center, day) differ between two weeks. */
-export function isCellDifferentFromBase(
+type LegacyCellDiffArgs = [
   currentWeek: CalendarWeek,
   baseWeek: CalendarWeek | undefined,
   centerIndex: number,
   workerIndex: number,
   day: number,
-): boolean {
-  if (!baseWeek) return false;
-  const serialize = (w: CalendarWeek) =>
-    (w.days[day] ?? [])
-      .filter((s) => s.centerIndex === centerIndex && s.workerIndex === workerIndex)
-      .map((s) => `${s.from}-${s.to}`)
-      .sort((a, b) => a.localeCompare(b))
-      .join(",");
-  return serialize(currentWeek) !== serialize(baseWeek);
+];
+
+function serializeWorkerDaySlots(
+  week: CalendarWeek,
+  target: Pick<CalendarCellDiffParams, "centerIndex" | "workerIndex" | "day">,
+): string {
+  return (week.days[target.day] ?? [])
+    .filter((s) => s.centerIndex === target.centerIndex && s.workerIndex === target.workerIndex)
+    .map((s) => `${s.from}-${s.to}`)
+    .sort((a, b) => a.localeCompare(b))
+    .join(",");
 }
 
-export function timestampToMadridIso(ts: number): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Madrid",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(ts));
+function normalizeCellDiffParams(
+  args: [CalendarCellDiffParams] | LegacyCellDiffArgs,
+): CalendarCellDiffParams {
+  if (args.length === 1) return args[0];
+  return {
+    currentWeek: args[0],
+    baseWeek: args[1],
+    centerIndex: args[2],
+    workerIndex: args[3],
+    day: args[4],
+  };
+}
+
+/** Checks whether a worker's slots for a specific (center, day) differ between two weeks. */
+export function isCellDifferentFromBase(
+  ...args: [CalendarCellDiffParams] | LegacyCellDiffArgs
+): boolean {
+  const params = normalizeCellDiffParams(args);
+  if (!params.baseWeek) return false;
+  return (
+    serializeWorkerDaySlots(params.currentWeek, params) !==
+    serializeWorkerDaySlots(params.baseWeek, params)
+  );
 }
 
 export function formatLongDateEs(iso: string): string {
@@ -212,37 +227,4 @@ export function formatLongDateEs(iso: string): string {
     year: "numeric",
   }).format(date);
   return formatted.charAt(0).toUpperCase() + formatted.slice(1);
-}
-
-export function diffIsoDays(fromIso: string, toIso: string): number {
-  const [fy, fm, fd] = fromIso.split("-").map(Number);
-  const [ty, tm, td] = toIso.split("-").map(Number);
-  if (!fy || !fm || !fd || !ty || !tm || !td) return 0;
-  const a = Date.UTC(fy, fm - 1, fd);
-  const b = Date.UTC(ty, tm - 1, td);
-  return Math.round((b - a) / 86_400_000);
-}
-
-/**
- * Resolves a worker's normal scheduled shifts for a given exception timestamp
- * based on the calendar's `fromDate` and rotating `weeks`.
- */
-export function resolveNormalShiftForDate(
-  calendarFromDate: string,
-  weeks: CalendarWeek[],
-  exceptionTimestamp: number,
-  workerIndex: number,
-): { weekNumber: number | null; slots: CalendarSlot[] } {
-  if (weeks.length === 0) return { weekNumber: null, slots: [] };
-  const exIso = timestampToMadridIso(exceptionTimestamp);
-  const daysElapsed = diffIsoDays(calendarFromDate, exIso);
-  const weeksElapsed = Math.floor(Math.max(0, daysElapsed) / 7);
-  const weekIdx = weeksElapsed % weeks.length;
-  const [y, m, d] = exIso.split("-").map(Number);
-  if (!y || !m || !d) return { weekNumber: weekIdx + 1, slots: [] };
-  const dayOfWeek = new Date(Date.UTC(y, m - 1, d, 12, 0, 0)).getUTCDay();
-  const slots = (weeks[weekIdx]?.days[dayOfWeek] ?? []).filter(
-    (s) => s.workerIndex === workerIndex,
-  );
-  return { weekNumber: weekIdx + 1, slots };
 }

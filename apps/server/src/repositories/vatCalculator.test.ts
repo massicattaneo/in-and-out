@@ -282,4 +282,76 @@ describe("vatCalculator — Spanish Modelo 303 math", () => {
       diffEur: 10,
     });
   });
+
+  it("preserves exact cent conservation across 1-cent remainders for VAT-inclusive and IRPF profiles", () => {
+    for (let cents = 1; cents <= 10500; cents += 37) {
+      const gross = cents / 100;
+      const split21 = splitVatInclusive(gross, 0.21);
+      expect(Math.round((split21.baseEur + split21.vatEur) * 100)).toBe(cents);
+
+      const rent = computeAmountsForVatProfile(gross, "rent_21_irpf_19");
+      expect(Math.round((rent.baseEur + rent.vatEur - rent.irpfEur) * 100)).toBe(cents);
+
+      const prof = computeAmountsForVatProfile(gross, "professional_21_irpf_15");
+      expect(Math.round((prof.baseEur + prof.vatEur - prof.irpfEur) * 100)).toBe(cents);
+    }
+
+    // Specific 1-cent remainder case (`100.02` on professional 21%/15%)
+    const prof10002 = computeAmountsForVatProfile(100.02, "professional_21_irpf_15");
+    expect(Math.round((prof10002.baseEur + prof10002.vatEur - prof10002.irpfEur) * 100)).toBe(
+      10002,
+    );
+  });
+
+  it("scales single-line vatLines and conserves exact cents across 3-way N:1 pro-rata BBVA splits", () => {
+    const invoice = {
+      id: "inv-n1",
+      vatProfile: "standard_21" as const,
+      baseEur: 82.64,
+      vatEur: 17.36,
+      irpfEur: 0,
+      totalEur: 100,
+      vatLines: [{ rate: 21, baseEur: 82.64, vatEur: 17.36 }],
+      linkedBbvaIds: ["b1", "b2", "b3"],
+    };
+    const amountsById = new Map<string, number>([
+      ["b1", -33.34],
+      ["b2", -33.33],
+      ["b3", -33.33],
+    ]);
+
+    const t1 = computeBbvaEntryTax(
+      { id: "b1", amount: -33.34, type: "wire-payment", description: "PARTIAL 1" },
+      { linkedInvoiceIds: ["inv-n1"] },
+      [],
+      [invoice],
+      amountsById,
+    );
+    const t2 = computeBbvaEntryTax(
+      { id: "b2", amount: -33.33, type: "wire-payment", description: "PARTIAL 2" },
+      { linkedInvoiceIds: ["inv-n1"] },
+      [],
+      [invoice],
+      amountsById,
+    );
+    const t3 = computeBbvaEntryTax(
+      { id: "b3", amount: -33.33, type: "wire-payment", description: "PARTIAL 3" },
+      { linkedInvoiceIds: ["inv-n1"] },
+      [],
+      [invoice],
+      amountsById,
+    );
+
+    // Each peer must carry scaled vatLines (never unscaled 100% 82.64 / 17.36)
+    expect(t1.vatLines).toHaveLength(1);
+    expect(t1.vatLines[0]!.baseEur).toBeLessThan(30);
+    // Sum across all 3 peers must conserve exact invoice base, VAT, and total to the single cent
+    expect(Math.round((t1.vatBaseEur + t2.vatBaseEur + t3.vatBaseEur) * 100)).toBe(8264);
+    expect(Math.round((t1.vatAmountEur + t2.vatAmountEur + t3.vatAmountEur) * 100)).toBe(1736);
+    expect(
+      Math.round(
+        (t1.linkedInvoicesTotalEur + t2.linkedInvoicesTotalEur + t3.linkedInvoicesTotalEur) * 100,
+      ),
+    ).toBe(10000);
+  });
 });

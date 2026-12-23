@@ -27,6 +27,28 @@ function isSameTranslation(existing: unknown, next: ProductTranslation): boolean
   );
 }
 
+function readExistingEnglishTranslation(doc: Document): unknown {
+  if (!doc.translations || typeof doc.translations !== "object") {
+    return undefined;
+  }
+  return (doc.translations as Record<string, unknown>).en;
+}
+
+function shouldSkipExistingTranslation(
+  existingEn: unknown,
+  nextEn: ProductTranslation,
+  force: boolean,
+): boolean {
+  if (
+    !force &&
+    existingEn !== undefined &&
+    productTranslationSchema.safeParse(existingEn).success
+  ) {
+    return true;
+  }
+  return isSameTranslation(existingEn, nextEn);
+}
+
 /** Computes the `$set` update for `translations.en` on a product document, or `skip`/`missing`. */
 export function computeProductTranslationUpdate(
   doc: Document,
@@ -34,28 +56,14 @@ export function computeProductTranslationUpdate(
   dictionary: Readonly<Record<string, ProductTranslation>> = PRODUCT_TRANSLATIONS_EN,
 ): TranslationUpdateResult {
   const code = typeof doc.id === "string" ? doc.id.trim() : "";
-  if (!code || !dictionary[code]) {
-    if (doc.deleted === true) {
-      return { status: "skip" };
-    }
-    return { status: "missing" };
+  const rawTranslation = code ? dictionary[code] : undefined;
+  if (!rawTranslation) {
+    return doc.deleted === true ? { status: "skip" } : { status: "missing" };
   }
 
-  const nextEn = productTranslationSchema.parse(dictionary[code]);
-  const existingTranslations =
-    doc.translations && typeof doc.translations === "object"
-      ? (doc.translations as Record<string, unknown>)
-      : undefined;
-  const existingEn = existingTranslations?.en;
-
-  if (!options.force && existingEn !== undefined) {
-    const parsedExisting = productTranslationSchema.safeParse(existingEn);
-    if (parsedExisting.success) {
-      return { status: "skip" };
-    }
-  }
-
-  if (isSameTranslation(existingEn, nextEn)) {
+  const nextEn = productTranslationSchema.parse(rawTranslation);
+  const existingEn = readExistingEnglishTranslation(doc);
+  if (shouldSkipExistingTranslation(existingEn, nextEn, options.force)) {
     return { status: "skip" };
   }
 

@@ -1,15 +1,9 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
+import { constantTimeEqualUtf8 } from "../security/constantTime.js";
 
 export interface OrderReceiptTokenService {
   signToken: (subjectId: string) => string;
   verifyToken: (subjectId: string, token: string) => boolean;
-}
-
-function constantTimeEquals(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, "utf8");
-  const bufB = Buffer.from(b, "utf8");
-  if (bufA.length !== bufB.length) return false;
-  return timingSafeEqual(bufA, bufB);
 }
 
 /**
@@ -33,7 +27,7 @@ export function createOrderReceiptTokenService(secret?: string): OrderReceiptTok
       const cleanId = subjectId.trim();
       const cleanToken = token.trim();
       if (!cleanId || cleanToken.length !== 32) return false;
-      return constantTimeEquals(signToken(cleanId), cleanToken);
+      return constantTimeEqualUtf8(signToken(cleanId), cleanToken);
     },
   };
 }

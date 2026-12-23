@@ -1,4 +1,5 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
+import { constantTimeEqualUtf8 } from "../security/constantTime.js";
 
 export const PAYCOMET_REST_BASE_URL = "https://rest.paycomet.com";
 export const PAYCOMET_JET_IFRAME_BASE_URL =
@@ -96,13 +97,6 @@ export interface CreateSabadellClientOptions {
   fetchImpl?: typeof fetch;
 }
 
-function constantTimeEquals(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, "utf8");
-  const bufB = Buffer.from(b, "utf8");
-  if (bufA.length !== bufB.length) return false;
-  return timingSafeEqual(bufA, bufB);
-}
-
 /** Validates that a 3DS challenge URL is a well-formed HTTPS URL before redirecting the user. */
 export function validateChallengeUrl(rawUrl: string | undefined): string | null {
   if (!rawUrl || typeof rawUrl !== "string") return null;
@@ -140,11 +134,26 @@ export function verifyPaycometNotificationSignature(params: {
     params.currency +
     md5Password;
   const expected = createHash("sha512").update(payload, "utf8").digest("hex").toLowerCase();
-  return constantTimeEquals(expected, params.signature.trim().toLowerCase());
+  return constantTimeEqualUtf8(expected, params.signature.trim().toLowerCase());
 }
 
-/** Creates a PAYCOMET / Banco Sabadell REST client with strict timeouts and HMAC return tokens. */
-export function createSabadellClient(options: CreateSabadellClientOptions = {}): SabadellClient {
+interface ResolvedSabadellConfig {
+  apiKey: string;
+  terminal: number;
+  jetId: string | null;
+  testMode: boolean;
+  forceNonSecure: boolean;
+  fetchFn: typeof fetch;
+  isConfigured: boolean;
+  hmacSecret: string;
+}
+
+function resolveHmacSecret(tokenSecret: string | undefined, apiKey: string): string {
+  // Ephemeral random fallback ensures tests/unconfigured dev still have unique non-static HMAC keys.
+  return tokenSecret?.trim() || apiKey || randomBytes(32).toString("hex");
+}
+
+function resolveSabadellConfig(options: CreateSabadellClientOptions): ResolvedSabadellConfig {
   const apiKey = options.apiKey?.trim() || "";
   const terminal = options.terminal ?? 0;
   const jetId = options.jetId?.trim() || null;
@@ -152,114 +161,158 @@ export function createSabadellClient(options: CreateSabadellClientOptions = {}):
   const forceNonSecure = options.forceNonSecure ?? false;
   const fetchFn = options.fetchImpl ?? fetch;
   const isConfigured = Boolean(apiKey && terminal > 0 && jetId);
-
-  // Ephemeral random fallback ensures tests/unconfigured dev still have unique non-static HMAC keys.
-  const hmacSecret = options.tokenSecret?.trim() || apiKey || randomBytes(32).toString("hex");
-
-  const signReturnToken = (orderId: string, issuedAtMs = Date.now()): string => {
-    const ts = Math.trunc(issuedAtMs).toString(36);
-    const mac = createHmac("sha256", hmacSecret)
-      .update(`sabadell-return:${orderId}:${ts}`)
-      .digest("hex")
-      .slice(0, 32);
-    return `${ts}.${mac}`;
-  };
-
-  const verifyReturnToken = (orderId: string, token: string, nowMs = Date.now()): boolean => {
-    const trimmed = token.trim();
-    const dotIndex = trimmed.indexOf(".");
-    if (dotIndex <= 0) return false;
-    const tsPart = trimmed.slice(0, dotIndex);
-    const sigPart = trimmed.slice(dotIndex + 1);
-    if (!sigPart || sigPart.length !== 32) return false;
-
-    const issuedAtMs = Number.parseInt(tsPart, 36);
-    if (!Number.isFinite(issuedAtMs) || issuedAtMs <= 0) return false;
-    if (nowMs - issuedAtMs > RETURN_TOKEN_MAX_AGE_MS || issuedAtMs - nowMs > 60_000) {
-      return false;
-    }
-
-    const expected = createHmac("sha256", hmacSecret)
-      .update(`sabadell-return:${orderId}:${tsPart}`)
-      .digest("hex")
-      .slice(0, 32);
-    return constantTimeEquals(expected, sigPart);
-  };
-
-  const postJson = async <T>(path: string, body: unknown): Promise<T> => {
-    if (!isConfigured) {
-      throw new Error("Sabadell PAYCOMET gateway is not configured");
-    }
-    const res = await fetchFn(`${PAYCOMET_REST_BASE_URL}${path}`, {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        "PAYCOMET-API-TOKEN": apiKey,
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-
-    const data = (await res.json()) as T;
-    return data;
-  };
-
+  const hmacSecret = resolveHmacSecret(options.tokenSecret, apiKey);
   return {
-    isConfigured,
+    apiKey,
     terminal,
     jetId,
     testMode,
+    forceNonSecure,
+    fetchFn,
+    isConfigured,
+    hmacSecret,
+  };
+}
+
+function computeReturnTokenMac(hmacSecret: string, orderId: string, tsPart: string): string {
+  return createHmac("sha256", hmacSecret)
+    .update(`sabadell-return:${orderId}:${tsPart}`)
+    .digest("hex")
+    .slice(0, 32);
+}
+
+function signSabadellReturnToken(hmacSecret: string, orderId: string, issuedAtMs: number): string {
+  const tsPart = Math.trunc(issuedAtMs).toString(36);
+  return `${tsPart}.${computeReturnTokenMac(hmacSecret, orderId, tsPart)}`;
+}
+
+function verifySabadellReturnToken(params: {
+  hmacSecret: string;
+  orderId: string;
+  token: string;
+  nowMs: number;
+}): boolean {
+  const trimmed = params.token.trim();
+  const dotIndex = trimmed.indexOf(".");
+  if (dotIndex <= 0) return false;
+  const tsPart = trimmed.slice(0, dotIndex);
+  const sigPart = trimmed.slice(dotIndex + 1);
+  if (!sigPart || sigPart.length !== 32) return false;
+
+  const issuedAtMs = Number.parseInt(tsPart, 36);
+  if (!Number.isFinite(issuedAtMs) || issuedAtMs <= 0) return false;
+  if (params.nowMs - issuedAtMs > RETURN_TOKEN_MAX_AGE_MS || issuedAtMs - params.nowMs > 60_000) {
+    return false;
+  }
+
+  const expected = computeReturnTokenMac(params.hmacSecret, params.orderId, tsPart);
+  return constantTimeEqualUtf8(expected, sigPart);
+}
+
+async function postPaycometRequest<T>(
+  config: Pick<ResolvedSabadellConfig, "apiKey" | "isConfigured" | "fetchFn">,
+  path: string,
+  body: unknown,
+): Promise<T> {
+  if (!config.isConfigured) {
+    throw new Error("Sabadell PAYCOMET gateway is not configured");
+  }
+  const res = await config.fetchFn(`${PAYCOMET_REST_BASE_URL}${path}`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      "PAYCOMET-API-TOKEN": config.apiKey,
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  return (await res.json()) as T;
+}
+
+function buildMerchantCustomerBlock(
+  input: Pick<SabadellExecutePurchaseInput, "customerEmail" | "customerId">,
+): Record<string, unknown> {
+  if (!input.customerEmail && !input.customerId) return {};
+  return {
+    merchantData: {
+      customer: {
+        ...(input.customerId ? { id: input.customerId } : {}),
+        ...(input.customerEmail ? { email: input.customerEmail } : {}),
+      },
+    },
+  };
+}
+
+function buildExecutePurchasePayload(
+  config: Pick<ResolvedSabadellConfig, "terminal" | "forceNonSecure">,
+  input: SabadellExecutePurchaseInput,
+): Record<string, unknown> {
+  const cleanIp =
+    input.originalIp && input.originalIp !== "unknown" ? input.originalIp : "127.0.0.1";
+  return {
+    payment: {
+      terminal: config.terminal,
+      amount: String(input.amountCents),
+      idUser: input.idUser,
+      tokenUser: input.tokenUser,
+      order: input.orderId,
+      methodId: "1",
+      originalIp: cleanIp,
+      currency: "EUR",
+      secure: config.forceNonSecure ? 0 : 1,
+      userInteraction: 1,
+      urlOk: input.urlOk.slice(0, 255),
+      urlKo: input.urlKo.slice(0, 255),
+      ...(input.productDescription
+        ? { productDescription: input.productDescription.slice(0, 128) }
+        : {}),
+      ...buildMerchantCustomerBlock(input),
+    },
+  };
+}
+
+/** Creates a PAYCOMET / Banco Sabadell REST client with strict timeouts and HMAC return tokens. */
+export function createSabadellClient(options: CreateSabadellClientOptions = {}): SabadellClient {
+  const config = resolveSabadellConfig(options);
+
+  return {
+    isConfigured: config.isConfigured,
+    terminal: config.terminal,
+    jetId: config.jetId,
+    testMode: config.testMode,
     merchantCode: options.merchantCode,
     password: options.password,
-    signReturnToken,
-    verifyReturnToken,
+    signReturnToken: (orderId: string, issuedAtMs = Date.now()) =>
+      signSabadellReturnToken(config.hmacSecret, orderId, issuedAtMs),
+    verifyReturnToken: (orderId: string, token: string, nowMs = Date.now()) =>
+      verifySabadellReturnToken({
+        hmacSecret: config.hmacSecret,
+        orderId,
+        token,
+        nowMs,
+      }),
     addUser(jetToken: string) {
-      return postJson<SabadellAddUserResponse>("/v1/cards", {
-        terminal,
+      return postPaycometRequest<SabadellAddUserResponse>(config, "/v1/cards", {
+        terminal: config.terminal,
         jetToken,
       });
     },
     executePurchase(input: SabadellExecutePurchaseInput) {
-      const cleanIp =
-        input.originalIp && input.originalIp !== "unknown" ? input.originalIp : "127.0.0.1";
-      return postJson<SabadellExecutePurchaseResponse>("/v1/payments", {
-        payment: {
-          terminal,
-          amount: String(input.amountCents),
-          idUser: input.idUser,
-          tokenUser: input.tokenUser,
-          order: input.orderId,
-          methodId: "1",
-          originalIp: cleanIp,
-          currency: "EUR",
-          secure: forceNonSecure ? 0 : 1,
-          userInteraction: 1,
-          urlOk: input.urlOk.slice(0, 255),
-          urlKo: input.urlKo.slice(0, 255),
-          ...(input.productDescription
-            ? { productDescription: input.productDescription.slice(0, 128) }
-            : {}),
-          ...(input.customerEmail || input.customerId
-            ? {
-                merchantData: {
-                  customer: {
-                    ...(input.customerId ? { id: input.customerId } : {}),
-                    ...(input.customerEmail ? { email: input.customerEmail } : {}),
-                  },
-                },
-              }
-            : {}),
-        },
-      });
+      return postPaycometRequest<SabadellExecutePurchaseResponse>(
+        config,
+        "/v1/payments",
+        buildExecutePurchasePayload(config, input),
+      );
     },
     orderInfo(orderId: string) {
-      return postJson<SabadellOrderInfoResponse>(
+      return postPaycometRequest<SabadellOrderInfoResponse>(
+        config,
         `/v1/payments/${encodeURIComponent(orderId)}/info`,
         {
           payment: {
             order: orderId,
-            terminal,
+            terminal: config.terminal,
           },
         },
       );

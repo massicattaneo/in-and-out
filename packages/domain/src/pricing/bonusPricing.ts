@@ -1,3 +1,4 @@
+import { centsToEur, eurToCents, roundCurrency } from "../formatting/numbers.js";
 import type { BonusTranslations, PublicBonus } from "../schemas/catalog.js";
 
 export interface PricedTreatmentInput {
@@ -23,108 +24,143 @@ export interface BonusBundlePricingResult {
   appliedBonuses: AppliedBonusDiscount[];
 }
 
+export interface BonusDisplayMetrics {
+  regularPrice: number;
+  bundlePrice: number;
+  savings: number;
+  discountPercent: number;
+  pricePerSession: number | null;
+}
+
+/**
+ * Computes consistent customer-facing savings, discount percentage, and per-session
+ * price for a bonus bundle using integer minor-unit arithmetic.
+ */
+export function computeBonusDisplayMetrics(params: {
+  regularPrice: number;
+  bundlePrice: number;
+  totalSessions: number;
+}): BonusDisplayMetrics {
+  const regularCents = Math.max(0, eurToCents(params.regularPrice));
+  const bundleCents = Math.max(0, eurToCents(params.bundlePrice));
+  const savingsCents = Math.max(0, regularCents - bundleCents);
+  const discountPercent =
+    regularCents > 0 && savingsCents > 0 ? Math.round((savingsCents / regularCents) * 100) : 0;
+  const pricePerSession =
+    Number.isFinite(params.totalSessions) && params.totalSessions > 0 && bundleCents > 0
+      ? roundCurrency(centsToEur(bundleCents) / params.totalSessions)
+      : null;
+
+  return {
+    regularPrice: centsToEur(regularCents),
+    bundlePrice: centsToEur(bundleCents),
+    savings: centsToEur(savingsCents),
+    discountPercent,
+    pricePerSession,
+  };
+}
+
 interface CandidateBundle {
   bonus: PublicBonus;
   requirements: Array<{ index: number; quantity: number }>;
-  regularPrice: number;
-  savings: number;
+  regularPriceCents: number;
+  bundlePriceCents: number;
+  savingsCents: number;
   totalSessions: number;
 }
 
 interface SearchOutcome {
-  savings: number;
+  savingsCents: number;
   picks: number[];
 }
 
 const MAX_MEMO_STATES = 5000;
 
-function roundCents(value: number): number {
-  return Math.round(value * 100) / 100;
+interface TreatmentPricingSummary {
+  countsById: Map<string, number>;
+  unitPriceCentsById: Map<string, number>;
+  originalTotalCents: number;
 }
 
-/**
- * Computes optimal non-overlapping bonus pack discounts when individual treatments
- * in a cart or gift match active `bonusCards` bundles.
- */
-export function calculateBonusBundlePricing(
+interface EligibleBonus {
+  bonus: PublicBonus;
+  regularPriceCents: number;
+  bundlePriceCents: number;
+  savingsCents: number;
+}
+
+function buildNoDiscountResult(originalTotal: number): BonusBundlePricingResult {
+  return {
+    originalTotal,
+    discount: 0,
+    finalTotal: originalTotal,
+    appliedBonuses: [],
+  };
+}
+
+function summarizePricedTreatments(
   entries: readonly PricedTreatmentInput[],
-  bonuses: readonly PublicBonus[],
-): BonusBundlePricingResult {
+): TreatmentPricingSummary {
   const countsById = new Map<string, number>();
-  const unitPriceById = new Map<string, number>();
-  let originalTotal = 0;
+  const unitPriceCentsById = new Map<string, number>();
+  let originalTotalCents = 0;
 
   for (const entry of entries) {
     const qty = entry.quantity ?? 1;
     if (!entry.id || !Number.isFinite(qty) || qty <= 0) continue;
     if (!Number.isFinite(entry.unitPrice) || entry.unitPrice < 0) continue;
 
+    const unitCents = eurToCents(entry.unitPrice);
     countsById.set(entry.id, (countsById.get(entry.id) ?? 0) + qty);
-    if (!unitPriceById.has(entry.id)) {
-      unitPriceById.set(entry.id, entry.unitPrice);
+    if (!unitPriceCentsById.has(entry.id)) {
+      unitPriceCentsById.set(entry.id, unitCents);
     }
-    originalTotal += entry.unitPrice * qty;
+    originalTotalCents += Math.round(unitCents * qty);
   }
 
-  originalTotal = roundCents(originalTotal);
+  return { countsById, unitPriceCentsById, originalTotalCents };
+}
 
-  if (countsById.size === 0 || bonuses.length === 0) {
-    return {
-      originalTotal,
-      discount: 0,
-      finalTotal: originalTotal,
-      appliedBonuses: [],
-    };
+function evaluateEligibleBonus(
+  bonus: PublicBonus,
+  summary: TreatmentPricingSummary,
+): EligibleBonus | null {
+  if (bonus.credit > 0 || bonus.treatments.length === 0) return null;
+
+  let regularPriceCents = 0;
+  for (const req of bonus.treatments) {
+    if (req.quantity <= 0) return null;
+    const available = summary.countsById.get(req.id) ?? 0;
+    const unitCents = summary.unitPriceCentsById.get(req.id);
+    if (available < req.quantity || unitCents === undefined) return null;
+    regularPriceCents += Math.round(unitCents * req.quantity);
   }
 
-  // Collect only bonuses whose required treatments are completely present with positive savings.
-  const eligibleBonuses: Array<{
-    bonus: PublicBonus;
-    regularPrice: number;
-    savings: number;
-  }> = [];
+  const bundlePriceCents = eurToCents(bonus.price);
+  const savingsCents = regularPriceCents - bundlePriceCents;
+  if (savingsCents <= 0) return null;
 
+  return { bonus, regularPriceCents, bundlePriceCents, savingsCents };
+}
+
+function buildCandidateBundles(
+  bonuses: readonly PublicBonus[],
+  summary: TreatmentPricingSummary,
+): { initialCounts: number[]; candidates: CandidateBundle[] } {
+  const eligibleBonuses: EligibleBonus[] = [];
   for (const bonus of bonuses) {
-    if (bonus.credit > 0 || bonus.treatments.length === 0) continue;
-
-    let fits = true;
-    let regularPrice = 0;
-    for (const req of bonus.treatments) {
-      if (req.quantity <= 0) {
-        fits = false;
-        break;
-      }
-      const available = countsById.get(req.id) ?? 0;
-      const unitPrice = unitPriceById.get(req.id);
-      if (available < req.quantity || unitPrice === undefined) {
-        fits = false;
-        break;
-      }
-      regularPrice += unitPrice * req.quantity;
-    }
-
-    if (!fits) continue;
-
-    const roundedRegular = roundCents(regularPrice);
-    const savings = roundCents(roundedRegular - bonus.price);
-    if (savings > 0) {
-      eligibleBonuses.push({ bonus, regularPrice: roundedRegular, savings });
-    }
+    const eligible = evaluateEligibleBonus(bonus, summary);
+    if (eligible) eligibleBonuses.push(eligible);
   }
 
   if (eligibleBonuses.length === 0) {
-    return {
-      originalTotal,
-      discount: 0,
-      finalTotal: originalTotal,
-      appliedBonuses: [],
-    };
+    return { initialCounts: [], candidates: [] };
   }
 
   // Sort by highest savings, then higher session count (prefer single 10-pack over two 5-packs).
   eligibleBonuses.sort(
     (a, b) =>
-      b.savings - a.savings ||
+      b.savingsCents - a.savingsCents ||
       b.bonus.totalSessions - a.bonus.totalSessions ||
       a.bonus.id.localeCompare(b.bonus.id),
   );
@@ -135,11 +171,12 @@ export function calculateBonusBundlePricing(
   ).sort((a, b) => a.localeCompare(b));
   const idToIndex = new Map<string, number>(relevantIds.map((id, index) => [id, index]));
 
-  const initialCounts = relevantIds.map((id) => countsById.get(id) ?? 0);
+  const initialCounts = relevantIds.map((id) => summary.countsById.get(id) ?? 0);
   const candidates: CandidateBundle[] = eligibleBonuses.map((entry) => ({
     bonus: entry.bonus,
-    regularPrice: entry.regularPrice,
-    savings: entry.savings,
+    regularPriceCents: entry.regularPriceCents,
+    bundlePriceCents: entry.bundlePriceCents,
+    savingsCents: entry.savingsCents,
     totalSessions: entry.bonus.totalSessions,
     requirements: entry.bonus.treatments.map((req) => ({
       index: idToIndex.get(req.id)!,
@@ -147,18 +184,36 @@ export function calculateBonusBundlePricing(
     })),
   }));
 
-  const memo = new Map<string, SearchOutcome>();
+  return { initialCounts, candidates };
+}
 
-  const isBetter = (a: SearchOutcome, b: SearchOutcome): boolean => {
-    if (Math.abs(a.savings - b.savings) > 1e-6) {
-      return a.savings > b.savings;
-    }
-    return a.picks.length < b.picks.length;
-  };
+function isBetterSearchOutcome(candidate: SearchOutcome, incumbent: SearchOutcome): boolean {
+  if (candidate.savingsCents !== incumbent.savingsCents) {
+    return candidate.savingsCents > incumbent.savingsCents;
+  }
+  return candidate.picks.length < incumbent.picks.length;
+}
+
+function subtractBundleRequirements(
+  counts: readonly number[],
+  requirements: CandidateBundle["requirements"],
+): number[] {
+  const nextCounts = counts.slice();
+  for (const req of requirements) {
+    nextCounts[req.index] = nextCounts[req.index]! - req.quantity;
+  }
+  return nextCounts;
+}
+
+function findOptimalBundleSelection(
+  candidates: readonly CandidateBundle[],
+  initialCounts: number[],
+): SearchOutcome {
+  const memo = new Map<string, SearchOutcome>();
 
   const solve = (counts: number[], startIdx: number): SearchOutcome => {
     if (startIdx >= candidates.length) {
-      return { savings: 0, picks: [] };
+      return { savingsCents: 0, picks: [] };
     }
 
     const key = `${startIdx}:${counts.join(",")}`;
@@ -169,33 +224,24 @@ export function calculateBonusBundlePricing(
     const canApply = candidate.requirements.every((req) => counts[req.index]! >= req.quantity);
 
     if (memo.size >= MAX_MEMO_STATES) {
-      if (canApply) {
-        const nextCounts = counts.slice();
-        for (const req of candidate.requirements) {
-          nextCounts[req.index] = nextCounts[req.index]! - req.quantity;
-        }
-        const tail = solve(nextCounts, startIdx);
-        return {
-          savings: roundCents(candidate.savings + tail.savings),
-          picks: [startIdx, ...tail.picks],
-        };
-      }
-      return solve(counts, startIdx + 1);
+      if (!canApply) return solve(counts, startIdx + 1);
+      const nextCounts = subtractBundleRequirements(counts, candidate.requirements);
+      const tail = solve(nextCounts, startIdx);
+      return {
+        savingsCents: candidate.savingsCents + tail.savingsCents,
+        picks: [startIdx, ...tail.picks],
+      };
     }
 
     let best = solve(counts, startIdx + 1);
-
     if (canApply) {
-      const nextCounts = counts.slice();
-      for (const req of candidate.requirements) {
-        nextCounts[req.index] = nextCounts[req.index]! - req.quantity;
-      }
+      const nextCounts = subtractBundleRequirements(counts, candidate.requirements);
       const takenTail = solve(nextCounts, startIdx);
       const taken: SearchOutcome = {
-        savings: roundCents(candidate.savings + takenTail.savings),
+        savingsCents: candidate.savingsCents + takenTail.savingsCents,
         picks: [startIdx, ...takenTail.picks],
       };
-      if (isBetter(taken, best)) {
+      if (isBetterSearchOutcome(taken, best)) {
         best = taken;
       }
     }
@@ -204,45 +250,93 @@ export function calculateBonusBundlePricing(
     return best;
   };
 
-  const optimal = solve(initialCounts, 0);
-  if (optimal.savings <= 0 || optimal.picks.length === 0) {
-    return {
-      originalTotal,
-      discount: 0,
-      finalTotal: originalTotal,
-      appliedBonuses: [],
-    };
-  }
+  return solve(initialCounts, 0);
+}
 
-  const groupedPicks = new Map<string, AppliedBonusDiscount>();
-  for (const candidateIdx of optimal.picks) {
+function aggregateAppliedBonuses(
+  picks: readonly number[],
+  candidates: readonly CandidateBundle[],
+): AppliedBonusDiscount[] {
+  const groupedPicks = new Map<
+    string,
+    {
+      bonusId: string;
+      title: string;
+      translations?: BonusTranslations;
+      quantity: number;
+      regularPriceCents: number;
+      bundlePriceCents: number;
+      savingsCents: number;
+    }
+  >();
+
+  for (const candidateIdx of picks) {
     const candidate = candidates[candidateIdx]!;
     const existing = groupedPicks.get(candidate.bonus.id);
     if (existing) {
       existing.quantity += 1;
-      existing.regularPrice = roundCents(existing.regularPrice + candidate.regularPrice);
-      existing.bundlePrice = roundCents(existing.bundlePrice + candidate.bonus.price);
-      existing.savings = roundCents(existing.savings + candidate.savings);
+      existing.regularPriceCents += candidate.regularPriceCents;
+      existing.bundlePriceCents += candidate.bundlePriceCents;
+      existing.savingsCents += candidate.savingsCents;
     } else {
       groupedPicks.set(candidate.bonus.id, {
         bonusId: candidate.bonus.id,
         title: candidate.bonus.title,
         ...(candidate.bonus.translations ? { translations: candidate.bonus.translations } : {}),
         quantity: 1,
-        regularPrice: candidate.regularPrice,
-        bundlePrice: candidate.bonus.price,
-        savings: candidate.savings,
+        regularPriceCents: candidate.regularPriceCents,
+        bundlePriceCents: candidate.bundlePriceCents,
+        savingsCents: candidate.savingsCents,
       });
     }
   }
 
-  const discount = roundCents(Math.min(originalTotal, optimal.savings));
-  const finalTotal = roundCents(Math.max(0, originalTotal - discount));
+  return Array.from(groupedPicks.values()).map((pick) => ({
+    bonusId: pick.bonusId,
+    title: pick.title,
+    ...(pick.translations ? { translations: pick.translations } : {}),
+    quantity: pick.quantity,
+    regularPrice: centsToEur(pick.regularPriceCents),
+    bundlePrice: centsToEur(pick.bundlePriceCents),
+    savings: centsToEur(pick.savingsCents),
+  }));
+}
+
+/**
+ * Computes optimal non-overlapping bonus pack discounts when individual treatments
+ * in a cart or gift match active `bonusCards` bundles.
+ *
+ * All monetary accumulations operate in integer Euro cents so that
+ * `originalTotal - discount === finalTotal` holds without floating-point drift.
+ */
+export function calculateBonusBundlePricing(
+  entries: readonly PricedTreatmentInput[],
+  bonuses: readonly PublicBonus[],
+): BonusBundlePricingResult {
+  const summary = summarizePricedTreatments(entries);
+  const originalTotal = centsToEur(summary.originalTotalCents);
+
+  if (summary.countsById.size === 0 || bonuses.length === 0) {
+    return buildNoDiscountResult(originalTotal);
+  }
+
+  const { initialCounts, candidates } = buildCandidateBundles(bonuses, summary);
+  if (candidates.length === 0) {
+    return buildNoDiscountResult(originalTotal);
+  }
+
+  const optimal = findOptimalBundleSelection(candidates, initialCounts);
+  if (optimal.savingsCents <= 0 || optimal.picks.length === 0) {
+    return buildNoDiscountResult(originalTotal);
+  }
+
+  const discountCents = Math.min(summary.originalTotalCents, optimal.savingsCents);
+  const finalTotalCents = Math.max(0, summary.originalTotalCents - discountCents);
 
   return {
     originalTotal,
-    discount,
-    finalTotal,
-    appliedBonuses: Array.from(groupedPicks.values()),
+    discount: centsToEur(discountCents),
+    finalTotal: centsToEur(finalTotalCents),
+    appliedBonuses: aggregateAppliedBonuses(optimal.picks, candidates),
   };
 }

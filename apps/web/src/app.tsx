@@ -1,5 +1,4 @@
 import { createApiClient, type ApiClient } from "@in-and-out/api-client";
-import { stripTrailingSlashes } from "@in-and-out/domain";
 import { CustomerPlatformProvider } from "@in-and-out/customer-ui/CustomerHomePage";
 import { DesktopHomePage } from "@in-and-out/customer-ui/desktop/DesktopHomePage";
 import { DesktopShell } from "@in-and-out/customer-ui/desktop/DesktopShell";
@@ -10,10 +9,9 @@ import {
   getLocaleBasePath,
 } from "@in-and-out/customer-ui/desktop/treatmentHelpers";
 import { Navigate, Route, Router, useLocation } from "@solidjs/router";
-import { createEffect, createSignal, lazy, onCleanup, onMount, Show, Suspense } from "solid-js";
+import { createEffect, lazy, onCleanup, Show, Suspense } from "solid-js";
 import { isServer } from "solid-js/web";
-import type { AiChatMessage } from "./ai/AiModeOverlay";
-import { consumeAiOAuthResumeForApp } from "./ai/aiOAuthResume";
+import { useAiModeState } from "./ai/useAiModeState";
 import { syncSeasonalOverlay, teardownSeasonalOverlay } from "./seasonal/scheduleSeasonalOverlay";
 
 const AiModeOverlay = lazy(() =>
@@ -202,49 +200,16 @@ export function App(props: AppProps = {}) {
   const fallbackLocalePath = () =>
     getLocaleBasePath(props.preferredLocale ?? readPreferredLocale() ?? "es");
 
-  const [aiAvailable, setAiAvailable] = createSignal(false);
-  const [aiOpen, setAiOpen] = createSignal(false);
-  const [aiMounted, setAiMounted] = createSignal(false);
-  const [aiMessages, setAiMessages] = createSignal<AiChatMessage[]>([]);
-
-  const toggleAiMode = () => {
-    if (aiOpen()) {
-      setAiOpen(false);
-    } else {
-      setAiMounted(true);
-      setAiOpen(true);
-    }
-  };
-
-  if (!isServer) {
-    onMount(() => {
-      const resumed = consumeAiOAuthResumeForApp();
-      if (resumed && resumed.messages.length > 0) {
-        setAiMessages(resumed.messages);
-      }
-
-      const apiBase = stripTrailingSlashes(resolvedApiBaseUrl.trim());
-      const statusUrl = apiBase ? `${apiBase}/api/ai/status` : "/api/ai/status";
-      let cancelled = false;
-      void fetch(statusUrl, { credentials: "include" })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data: { enabled?: boolean } | null) => {
-          if (!cancelled && data?.enabled) {
-            setAiAvailable(true);
-            if (resumed) {
-              setAiMounted(true);
-              setAiOpen(true);
-            }
-          }
-        })
-        .catch(() => {
-          // Silently keep AI Mode hidden when status endpoint is unavailable.
-        });
-      onCleanup(() => {
-        cancelled = true;
-      });
-    });
-  }
+  const {
+    aiAvailable,
+    aiOpen,
+    setAiOpen,
+    aiMounted,
+    setAiMounted,
+    aiMessages,
+    setAiMessages,
+    toggleAiMode,
+  } = useAiModeState(resolvedApiBaseUrl);
 
   return (
     <CustomerPlatformProvider

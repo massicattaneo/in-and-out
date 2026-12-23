@@ -172,57 +172,78 @@ export function getProductHref(
   return getCatalogProductHref(product, allProducts, locale);
 }
 
+interface ProductBrandBucket {
+  count: number;
+  promoCount: number;
+  requiresAuthCount: number;
+  enBrand?: string;
+}
+
+function hasActiveProductPromo(product: Pick<PublicProduct, "price" | "promoPrice">): boolean {
+  return (
+    product.price !== undefined &&
+    product.promoPrice !== undefined &&
+    product.promoPrice < product.price
+  );
+}
+
+function collectProductBrandBuckets(
+  products: readonly PublicProduct[],
+): Map<string, ProductBrandBucket> {
+  const buckets = new Map<string, ProductBrandBucket>();
+
+  for (const product of products) {
+    const brand = product.brand.trim() || product.brand;
+    const enBrand = product.translations?.en.brand;
+    const bucket = buckets.get(brand) ?? {
+      count: 0,
+      promoCount: 0,
+      requiresAuthCount: 0,
+      enBrand,
+    };
+    bucket.count += 1;
+    if (!bucket.enBrand && enBrand) {
+      bucket.enBrand = enBrand;
+    }
+    if (hasActiveProductPromo(product)) {
+      bucket.promoCount += 1;
+    }
+    if (product.priceRequiresAuth) {
+      bucket.requiresAuthCount += 1;
+    }
+    buckets.set(brand, bucket);
+  }
+
+  return buckets;
+}
+
+function buildProductBrandTab(
+  brand: string,
+  bucket: ProductBrandBucket,
+  locale: Locale,
+): ProductBrandTab {
+  const esSlug = slugifyText(brand);
+  const enSlug = slugifyText(bucket.enBrand ?? brand);
+  return {
+    brand,
+    displayBrand: locale === "en" && bucket.enBrand ? bucket.enBrand : brand,
+    slug: locale === "en" ? enSlug : esSlug,
+    esSlug,
+    enSlug,
+    count: bucket.count,
+    promoCount: bucket.promoCount,
+    requiresAuthCount: bucket.requiresAuthCount,
+    image: resolveBrandImage(brand),
+  };
+}
+
 /** Returns distinct product brand categories sorted by count descending. */
 export function getProductBrandTabs(
   products: readonly PublicProduct[],
   locale: Locale = "es",
 ): ProductBrandTab[] {
-  const buckets = new Map<
-    string,
-    { count: number; promoCount: number; requiresAuthCount: number; enBrand?: string }
-  >();
-
-  for (const product of products) {
-    const brand = product.brand.trim() || product.brand;
-    const entry = buckets.get(brand) ?? {
-      count: 0,
-      promoCount: 0,
-      requiresAuthCount: 0,
-      enBrand: product.translations?.en.brand,
-    };
-    entry.count += 1;
-    if (!entry.enBrand && product.translations?.en.brand) {
-      entry.enBrand = product.translations.en.brand;
-    }
-    if (
-      product.price !== undefined &&
-      product.promoPrice !== undefined &&
-      product.promoPrice < product.price
-    ) {
-      entry.promoCount += 1;
-    }
-    if (product.priceRequiresAuth) {
-      entry.requiresAuthCount += 1;
-    }
-    buckets.set(brand, entry);
-  }
-
-  return Array.from(buckets.entries())
-    .map(([brand, info]) => {
-      const esSlug = slugifyText(brand);
-      const enSlug = slugifyText(info.enBrand ?? brand);
-      return {
-        brand,
-        displayBrand: locale === "en" && info.enBrand ? info.enBrand : brand,
-        slug: locale === "en" ? enSlug : esSlug,
-        esSlug,
-        enSlug,
-        count: info.count,
-        promoCount: info.promoCount,
-        requiresAuthCount: info.requiresAuthCount,
-        image: resolveBrandImage(brand),
-      };
-    })
+  return Array.from(collectProductBrandBuckets(products).entries())
+    .map(([brand, bucket]) => buildProductBrandTab(brand, bucket, locale))
     .sort((a, b) => b.count - a.count || a.displayBrand.localeCompare(b.displayBrand));
 }
 

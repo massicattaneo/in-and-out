@@ -100,6 +100,31 @@ export function formatDurationSpanish(durationHours: number): string {
   return `${minutes}m`;
 }
 
+function compareCenterIndices(firstCenter: number, secondCenter: number): number {
+  const firstRank = LEGACY_CENTER_ORDER.indexOf(
+    firstCenter as (typeof LEGACY_CENTER_ORDER)[number],
+  );
+  const secondRank = LEGACY_CENTER_ORDER.indexOf(
+    secondCenter as (typeof LEGACY_CENTER_ORDER)[number],
+  );
+  if (firstRank !== -1 && secondRank !== -1) return firstRank - secondRank;
+  return firstCenter - secondCenter;
+}
+
+function compareWorkerIdsByOrder(
+  firstId: string,
+  secondId: string,
+  order: readonly string[] | undefined,
+): number | null {
+  if (!order || order.length === 0) return null;
+  const firstRank = order.indexOf(firstId);
+  const secondRank = order.indexOf(secondId);
+  if (firstRank !== -1 && secondRank !== -1) return firstRank - secondRank;
+  if (firstRank !== -1) return -1;
+  if (secondRank !== -1) return 1;
+  return null;
+}
+
 export function sortBookingWorkers(
   workers: readonly DesktopBookingWorker[],
   dayShifts: readonly DesktopBookingDayShift[],
@@ -123,27 +148,19 @@ export function sortBookingWorkers(
     const firstCenter = centerByWorkerIdx.get(first.index) ?? 99;
     const secondCenter = centerByWorkerIdx.get(second.index) ?? 99;
     if (firstCenter !== secondCenter) {
-      const fi = LEGACY_CENTER_ORDER.indexOf(firstCenter as (typeof LEGACY_CENTER_ORDER)[number]);
-      const si = LEGACY_CENTER_ORDER.indexOf(secondCenter as (typeof LEGACY_CENTER_ORDER)[number]);
-      if (fi !== -1 && si !== -1) return fi - si;
-      return firstCenter - secondCenter;
+      return compareCenterIndices(firstCenter, secondCenter);
     }
     if (first.isWaitingList !== second.isWaitingList) {
       return first.isWaitingList ? 1 : -1;
     }
-    const customOrder = workerOrderByCenterIdx.get(firstCenter);
-    if (customOrder && customOrder.length > 0) {
-      const fc = customOrder.indexOf(first.id);
-      const sc = customOrder.indexOf(second.id);
-      if (fc !== -1 && sc !== -1) return fc - sc;
-      if (fc !== -1) return -1;
-      if (sc !== -1) return 1;
-    }
-    const fo = LEGACY_WORKER_ORDER.indexOf(first.id as (typeof LEGACY_WORKER_ORDER)[number]);
-    const so = LEGACY_WORKER_ORDER.indexOf(second.id as (typeof LEGACY_WORKER_ORDER)[number]);
-    if (fo !== -1 && so !== -1) return fo - so;
-    if (fo !== -1) return -1;
-    if (so !== -1) return 1;
+    const customComparison = compareWorkerIdsByOrder(
+      first.id,
+      second.id,
+      workerOrderByCenterIdx.get(firstCenter),
+    );
+    if (customComparison !== null) return customComparison;
+    const legacyComparison = compareWorkerIdsByOrder(first.id, second.id, LEGACY_WORKER_ORDER);
+    if (legacyComparison !== null) return legacyComparison;
     return first.index - second.index;
   });
 }

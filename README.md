@@ -2,7 +2,7 @@
 
 Greenfield `pnpm` monorepo rewrite of the `in-and-out-belleza` platform using Node.js, TypeScript, Hono.js, tRPC, Better Auth, MongoDB (`3.6.23`), SolidJS (with SSR for web), Tailwind CSS, Vite, Vitest, Playwright, and Tauri v2.
 
-See [docs/architecture.md](./docs/architecture.md) for the full architecture and design documents.
+See [docs/architecture.md](./docs/architecture.md) for the full architecture and design documents, and [docs/development-rules.md](./docs/development-rules.md) for engineering standards and quality gates.
 
 ---
 

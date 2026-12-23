@@ -67,6 +67,83 @@ function splitCsvArg(value: string): string[] {
     .filter(Boolean);
 }
 
+type BooleanImportFlagKey = "help" | "dryRun" | "all" | "sanitize" | "allowNonLocalTarget";
+
+const BOOLEAN_IMPORT_FLAGS = new Map<string, BooleanImportFlagKey>([
+  ["--help", "help"],
+  ["-h", "help"],
+  ["--dry-run", "dryRun"],
+  ["--all", "all"],
+  ["--sanitize", "sanitize"],
+  ["--allow-non-local-target", "allowNonLocalTarget"],
+]);
+
+type ValueImportFlagHandler = (options: ImportCliOptions, value: string, rawArg: string) => void;
+
+const VALUE_IMPORT_FLAG_HANDLERS = new Map<string, ValueImportFlagHandler>([
+  [
+    "--collections",
+    (options, value) => {
+      options.collections = splitCsvArg(value);
+    },
+  ],
+  [
+    "--exclude",
+    (options, value) => {
+      options.exclude.push(...splitCsvArg(value));
+    },
+  ],
+  [
+    "--prod-uri",
+    (options, value) => {
+      options.prodUri = value;
+    },
+  ],
+  [
+    "--target-uri",
+    (options, value) => {
+      options.targetUri = value;
+    },
+  ],
+  [
+    "--target-db",
+    (options, value) => {
+      options.targetDbName = value;
+    },
+  ],
+  [
+    "--batch-size",
+    (options, value, rawArg) => {
+      const parsed = Number(value);
+      if (!Number.isInteger(parsed) || parsed <= 0) {
+        throw new Error(`Invalid --batch-size value: "${rawArg}". Expected a positive integer.`);
+      }
+      options.batchSize = parsed;
+    },
+  ],
+]);
+
+function applyImportArg(options: ImportCliOptions, arg: string): void {
+  if (arg === "--") return;
+
+  const booleanKey = BOOLEAN_IMPORT_FLAGS.get(arg);
+  if (booleanKey) {
+    options[booleanKey] = true;
+    return;
+  }
+
+  const eqIndex = arg.indexOf("=");
+  if (eqIndex > 0) {
+    const handler = VALUE_IMPORT_FLAG_HANDLERS.get(arg.slice(0, eqIndex));
+    if (handler) {
+      handler(options, arg.slice(eqIndex + 1), arg);
+      return;
+    }
+  }
+
+  throw new Error(`Unknown CLI argument: "${arg}". Pass --help to see supported options.`);
+}
+
 /** Parses CLI flags for the production-to-local database import script. */
 export function parseImportArgs(argv: readonly string[]): ImportCliOptions {
   const options: ImportCliOptions = {
@@ -80,37 +157,7 @@ export function parseImportArgs(argv: readonly string[]): ImportCliOptions {
   };
 
   for (const arg of argv) {
-    if (arg === "--") {
-      continue;
-    } else if (arg === "--help" || arg === "-h") {
-      options.help = true;
-    } else if (arg === "--dry-run") {
-      options.dryRun = true;
-    } else if (arg === "--all") {
-      options.all = true;
-    } else if (arg === "--sanitize") {
-      options.sanitize = true;
-    } else if (arg === "--allow-non-local-target") {
-      options.allowNonLocalTarget = true;
-    } else if (arg.startsWith("--collections=")) {
-      options.collections = splitCsvArg(arg.slice("--collections=".length));
-    } else if (arg.startsWith("--exclude=")) {
-      options.exclude.push(...splitCsvArg(arg.slice("--exclude=".length)));
-    } else if (arg.startsWith("--prod-uri=")) {
-      options.prodUri = arg.slice("--prod-uri=".length);
-    } else if (arg.startsWith("--target-uri=")) {
-      options.targetUri = arg.slice("--target-uri=".length);
-    } else if (arg.startsWith("--target-db=")) {
-      options.targetDbName = arg.slice("--target-db=".length);
-    } else if (arg.startsWith("--batch-size=")) {
-      const parsed = Number(arg.slice("--batch-size=".length));
-      if (!Number.isInteger(parsed) || parsed <= 0) {
-        throw new Error(`Invalid --batch-size value: "${arg}". Expected a positive integer.`);
-      }
-      options.batchSize = parsed;
-    } else {
-      throw new Error(`Unknown CLI argument: "${arg}". Pass --help to see supported options.`);
-    }
+    applyImportArg(options, arg);
   }
 
   return options;

@@ -1,11 +1,55 @@
 import { describe, expect, it } from "vitest";
 import {
+  allocateProRataCents,
+  centsToEur,
+  eurToCents,
   formatEur,
   formatSpanishInt,
   formatSpanishNumber,
   formatSpanishPercent,
   formatSpanishSignedPercent,
+  roundCurrency,
+  sumCurrency,
 } from "./numbers.js";
+
+describe("Exact currency rounding, minor units & pro-rata conservation", () => {
+  it("rounds binary floating-point midpoints symmetrically and normalizes -0 / non-finite", () => {
+    expect(roundCurrency(1.005)).toBe(1.01);
+    expect(roundCurrency(-1.005)).toBe(-1.01);
+    expect(Object.is(roundCurrency(-0.001), 0)).toBe(true);
+    expect(Object.is(roundCurrency(-0), 0)).toBe(true);
+    expect(roundCurrency(Number.NaN)).toBe(0);
+    expect(roundCurrency(Number.POSITIVE_INFINITY)).toBe(0);
+  });
+
+  it("converts between EUR decimals and integer cents without floating-point drift", () => {
+    expect(eurToCents(19.99)).toBe(1999);
+    expect(eurToCents(1.005)).toBe(101);
+    expect(eurToCents(-1.005)).toBe(-101);
+    expect(Object.is(eurToCents(-0.0001), 0)).toBe(true);
+    expect(centsToEur(1999)).toBe(19.99);
+    expect(Object.is(centsToEur(-0), 0)).toBe(true);
+    // 0.1 + 0.2 === 0.30000000000000004 in IEEE 754, exact 0.3 via sumCurrency
+    expect(sumCurrency([0.1, 0.2])).toBe(0.3);
+    expect(sumCurrency([33.33, 33.33, 33.34])).toBe(100);
+  });
+
+  it("conserves exact cents across largest-remainder (Hamilton) pro-rata allocations", () => {
+    // 100.00 € (10000 cents) split 3 equal ways -> [3334, 3333, 3333], sum === 10000
+    const threeWay = allocateProRataCents(10000, [1, 1, 1]);
+    expect(threeWay).toEqual([3334, 3333, 3333]);
+    expect(threeWay.reduce((a, b) => a + b, 0)).toBe(10000);
+
+    // Negative expenses conservation
+    const negThreeWay = allocateProRataCents(-10000, [1, 1, 1]);
+    expect(negThreeWay).toEqual([-3334, -3333, -3333]);
+    expect(negThreeWay.reduce((a, b) => a + b, 0)).toBe(-10000);
+
+    // Zero weights and empty arrays
+    expect(allocateProRataCents(1000, [0, 0])).toEqual([0, 0]);
+    expect(allocateProRataCents(1000, [])).toEqual([]);
+  });
+});
 
 describe("Spanish number & currency formatters", () => {
   it("groups 4-digit numbers with a thousands dot", () => {

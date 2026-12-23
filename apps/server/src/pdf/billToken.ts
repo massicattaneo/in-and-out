@@ -1,15 +1,9 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
+import { constantTimeEqualUtf8 } from "../security/constantTime.js";
 
 export interface BillTokenService {
   signToken: (clientId: string, dateStr: string) => string;
   verifyToken: (clientId: string, dateStr: string, token: string) => boolean;
-}
-
-function constantTimeEquals(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, "utf8");
-  const bufB = Buffer.from(b, "utf8");
-  if (bufA.length !== bufB.length) return false;
-  return timingSafeEqual(bufA, bufB);
 }
 
 /**
@@ -35,7 +29,7 @@ export function createBillTokenService(secret?: string): BillTokenService {
       const cleanDate = dateStr.trim();
       const cleanToken = token.trim();
       if (!cleanClientId || !cleanDate || cleanToken.length !== 32) return false;
-      return constantTimeEquals(signToken(cleanClientId, cleanDate), cleanToken);
+      return constantTimeEqualUtf8(signToken(cleanClientId, cleanDate), cleanToken);
     },
   };
 }

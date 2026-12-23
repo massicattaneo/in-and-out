@@ -1,21 +1,18 @@
-import {
-  calendarDocSchema,
-  isBasicEmail,
-  type CalendarDoc,
-  type CenterDoc,
-} from "@in-and-out/domain";
-import { ObjectId, type Db } from "mongodb";
+import { isBasicEmail } from "@in-and-out/domain";
+import type { Db } from "mongodb";
 import { buildBookingReminderEmailMessage, type AuthMailer } from "../auth/mailer.js";
+import { getMadridDateParts, getMadridDayRange } from "../repositories/booking.js";
+import { resolveBookingCenter, type ReminderWorker } from "./bookingReminders/centerResolution.js";
 import {
-  getMadridDateParts,
-  getMadridDayRange,
-  madridLocalToUtcMs,
-} from "../repositories/booking.js";
-import { fetchActivePhysicalCenters } from "../repositories/centers.js";
+  asCleanString,
+  asIdString,
+  loadBookingReminderContext,
+  type BookingReminderContext,
+  type RawBookingDocument,
+  type ReminderClient,
+} from "./bookingReminders/reminderContext.js";
 import { addCalendarDays, type JobLogger } from "./dailyScheduler.js";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const WEEK_MS = 7 * DAY_MS;
 const DAY_NOTE_PROCESS_ID = 96;
 const DEFAULT_DELAY_MS = 150;
 const DEFAULT_STALE_LOCK_MS = 15 * 60 * 1000;
@@ -55,112 +52,242 @@ export interface RunBookingRemindersOptions {
   staleLockMs?: number;
 }
 
-function asIdString(value: unknown): string {
-  if (typeof value === "string") return value.trim();
+interface EligibleBookingCandidate {
+  raw: RawBookingDocument;
+  bookingId: string;
+  startMs: number;
+  endMs: number;
+  worker: ReminderWorker | undefined;
+  clientName: string;
+  email: string;
+}
+
+interface EvaluateCandidateParams {
+  raw: RawBookingDocument;
+  context: BookingReminderContext;
+  allowlist: ReadonlySet<string>;
+  nowMs: number;
+  staleBeforeMs: number;
+}
+
+interface DeliverReminderParams {
+  db: Db;
+  mailer: AuthMailer;
+  candidate: EligibleBookingCandidate;
+  context: BookingReminderContext;
+  targetDate: string;
+  webOrigin?: string;
+  logger?: JobLogger;
+  result: BookingRemindersResult;
+}
+
+function asFiniteNumber(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : Number.NaN;
+}
+
+function extractValidTiming(
+  raw: Record<string, unknown>,
+  nowMs: number,
+): { bookingId: string; startMs: number; endMs: number } | null {
+  const bookingId = asIdString(raw._id);
+  const startMs = asFiniteNumber(raw.start);
+  const endMs = asFiniteNumber(raw.end);
+  const processId = typeof raw.processId === "number" ? raw.processId : 98;
+
   if (
-    value !== null &&
-    typeof value === "object" &&
-    "_bsontype" in value &&
-    typeof (value as { toString: () => string }).toString === "function"
+    !bookingId ||
+    processId === DAY_NOTE_PROCESS_ID ||
+    !Number.isFinite(startMs) ||
+    !Number.isFinite(endMs) ||
+    endMs <= startMs ||
+    startMs <= nowMs
   ) {
-    return (value as { toString: () => string }).toString().trim();
-  }
-  return "";
-}
-
-function asCleanString(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function parseDocs<T>(rawDocs: readonly unknown[], parse: (doc: unknown) => T): T[] {
-  const out: T[] = [];
-  for (const raw of rawDocs) {
-    try {
-      out.push(parse(raw));
-    } catch {
-      // Skip malformed legacy docs
-    }
-  }
-  return out;
-}
-
-function getStartOfMadridWeekMs(timestampMs: number): number {
-  const parts = getMadridDateParts(timestampMs);
-  const dayMidnightMs = madridLocalToUtcMs(parts.dateStr, 0);
-  return dayMidnightMs - parts.dayOfWeek * DAY_MS;
-}
-
-/** Resolves the centerIndex where `workerIndex` is scheduled on `dateStr` (accounting for calendar exceptions). */
-function resolveWorkerCenterIndexForDay(
-  calendars: readonly CalendarDoc[],
-  workerIndex: number,
-  dateStr: string,
-): number | null {
-  if (calendars.length === 0) return null;
-
-  const dayMidMs = madridLocalToUtcMs(dateStr, 12);
-  const { dayStartMs, dayEndMs } = getMadridDayRange(dateStr);
-
-  const matching = calendars
-    .filter((cal) => cal.from <= dayMidMs && cal.to >= dayMidMs)
-    .sort((a, b) => b.from - a.from);
-  const cal = matching[0] ?? [...calendars].sort((a, b) => b.from - a.from)[0];
-  if (!cal || cal.weeks.length === 0) return null;
-
-  const exception = cal.exceptions.find(
-    (ex) =>
-      ex.workerIndex === workerIndex && ex.timestamp >= dayStartMs && ex.timestamp <= dayEndMs,
-  );
-  if (exception) {
-    return exception.centerIndex;
+    return null;
   }
 
-  const targetParts = getMadridDateParts(dayMidMs);
-  const calStartWeekMs = getStartOfMadridWeekMs(cal.from);
-  const targetWeekMs = getStartOfMadridWeekMs(dayMidMs);
-  const weeksDiff = Math.max(0, Math.round((targetWeekMs - calStartWeekMs) / WEEK_MS));
-  const week = cal.weeks[weeksDiff % cal.weeks.length];
-  const daySlots = week?.days[targetParts.dayOfWeek] ?? [];
-  const slot = daySlots.find((s) => s.workerIndex === workerIndex);
-  return slot ? slot.centerIndex : null;
+  return { bookingId, startMs, endMs };
 }
 
-interface ReminderWorker {
-  id: string;
-  index: number;
-  isWaitingList: boolean;
+function isReminderClaimable(raw: Record<string, unknown>, staleBeforeMs: number): boolean {
+  const reminderSent = typeof raw.reminderSent === "string" ? raw.reminderSent : "none";
+  const reminderClaimedAt = typeof raw.reminderClaimedAt === "number" ? raw.reminderClaimedAt : 0;
+  const isUnclaimed = reminderSent === "none" || reminderSent === "";
+  const isStaleLock = reminderSent === "sending" && reminderClaimedAt < staleBeforeMs;
+  return isUnclaimed || isStaleLock;
 }
 
-function resolveBookingCenter(
-  centers: readonly CenterDoc[],
-  calendars: readonly CalendarDoc[],
+function isWaitingListBooking(
+  raw: Record<string, unknown>,
   worker: ReminderWorker | undefined,
-  bookingLabel: string,
-  dateStr: string,
-): CenterDoc | undefined {
-  if (worker) {
-    const centerIndex = resolveWorkerCenterIndexForDay(calendars, worker.index, dateStr);
-    if (centerIndex !== null) {
-      const byIndex = centers.find((c) => c.index === centerIndex);
-      if (byIndex) return byIndex;
-    }
-  }
-
-  const normalizedLabel = bookingLabel.trim().toLowerCase();
-  if (normalizedLabel) {
-    const byLabel = centers.find(
-      (c) =>
-        c.label.trim().toLowerCase() === normalizedLabel ||
-        c.id.trim().toLowerCase() === normalizedLabel,
-    );
-    if (byLabel) return byLabel;
-  }
-
-  return centers[0];
+): boolean {
+  const embeddedWorker =
+    raw.worker && typeof raw.worker === "object"
+      ? (raw.worker as Record<string, unknown>)
+      : undefined;
+  return worker?.isWaitingList === true || embeddedWorker?.isWaitingList === true;
 }
 
-function isValidEmail(email: string): boolean {
-  return isBasicEmail(email);
+function resolveEligibleRecipient(
+  raw: Record<string, unknown>,
+  clientsById: ReadonlyMap<string, ReminderClient>,
+  allowlist: ReadonlySet<string>,
+): { email: string; clientName: string } | null {
+  const clientId = asIdString(raw.clientId);
+  const client = clientId ? clientsById.get(clientId) : undefined;
+  const fallbackEmail = asCleanString(raw.email).toLowerCase();
+  const email = (client?.email || fallbackEmail).trim().toLowerCase();
+
+  if (!clientId && !email) return null;
+  if (!isBasicEmail(email)) return null;
+  if (allowlist.size > 0 && !allowlist.has(email)) return null;
+
+  return { email, clientName: client?.name || "Cliente" };
+}
+
+function evaluateReminderCandidate(
+  params: EvaluateCandidateParams,
+): EligibleBookingCandidate | null {
+  const { raw, context, allowlist, nowMs, staleBeforeMs } = params;
+  const timing = extractValidTiming(raw, nowMs);
+  if (!timing) return null;
+  if (!isReminderClaimable(raw, staleBeforeMs)) return null;
+
+  const worker = context.workersById.get(asCleanString(raw.workerId));
+  if (isWaitingListBooking(raw, worker)) return null;
+
+  const recipient = resolveEligibleRecipient(raw, context.clientsById, allowlist);
+  if (!recipient) return null;
+
+  return {
+    raw,
+    bookingId: timing.bookingId,
+    startMs: timing.startMs,
+    endMs: timing.endMs,
+    worker,
+    clientName: recipient.clientName,
+    email: recipient.email,
+  };
+}
+
+/** Atomically claims a booking so concurrent instances cannot send duplicate reminders. */
+async function claimBookingReminder(
+  db: Db,
+  bookingRawId: RawBookingDocument["_id"],
+  nowMs: number,
+  staleBeforeMs: number,
+): Promise<boolean> {
+  const claimResult = await db.collection<Record<string, unknown>>("bookings").findOneAndUpdate(
+    {
+      _id: bookingRawId,
+      $or: [
+        { reminderSent: "none" },
+        { reminderSent: "" },
+        { reminderSent: { $exists: false } },
+        { reminderSent: "sending", reminderClaimedAt: { $lt: staleBeforeMs } },
+      ],
+    },
+    {
+      $set: {
+        reminderSent: "sending",
+        reminderClaimedAt: nowMs,
+      },
+    },
+  );
+  return Boolean(claimResult);
+}
+
+function resolveBookingSummary(
+  raw: Record<string, unknown>,
+  treatmentTitleById: ReadonlyMap<string, string>,
+): string {
+  const treatmentIds = Array.isArray(raw.treatments)
+    ? raw.treatments.filter((t): t is string => typeof t === "string")
+    : [];
+  const resolvedTitles = treatmentIds
+    .map((id) => treatmentTitleById.get(id))
+    .filter((title): title is string => Boolean(title));
+  if (resolvedTitles.length > 0) return resolvedTitles.join(", ");
+  return asCleanString(raw.summary) || "Cita en In&Out Belleza";
+}
+
+async function rollbackReminderClaim(
+  db: Db,
+  bookingRawId: RawBookingDocument["_id"],
+  bookingId: string,
+  logger?: JobLogger,
+): Promise<void> {
+  await db
+    .collection<Record<string, unknown>>("bookings")
+    .updateOne(
+      { _id: bookingRawId, reminderSent: "sending" },
+      {
+        $set: { reminderSent: "none" },
+        $unset: { reminderClaimedAt: "" },
+      },
+    )
+    .catch((rollbackErr: unknown) => {
+      logger?.warn(
+        { bookingId, err: rollbackErr },
+        "Failed to roll back reminderSent sending lock",
+      );
+    });
+}
+
+function composeReminderEmailMessage(
+  candidate: EligibleBookingCandidate,
+  context: BookingReminderContext,
+  targetDate: string,
+  webOrigin?: string,
+) {
+  const { raw, bookingId, startMs, endMs, worker, clientName, email } = candidate;
+  const summary = resolveBookingSummary(raw, context.treatmentTitleById);
+  const center = resolveBookingCenter({
+    centers: context.centers,
+    calendars: context.calendars,
+    worker,
+    bookingLabel: asCleanString(raw.label),
+    dateStr: targetDate,
+  });
+
+  return buildBookingReminderEmailMessage({
+    bookingId,
+    email,
+    clientName,
+    summary,
+    centerLabel: center?.label || asCleanString(raw.label) || "In&Out Belleza",
+    centerAddress: center?.address || "Málaga",
+    centerPhone: center?.phone || center?.mobile,
+    startMs,
+    endMs,
+    timeLabel: getMadridDateParts(startMs).timeLabel,
+    endTimeLabel: getMadridDateParts(endMs).timeLabel,
+    webOrigin,
+  });
+}
+
+async function deliverBookingReminder(params: DeliverReminderParams): Promise<void> {
+  const { db, mailer, candidate, context, targetDate, webOrigin, logger, result } = params;
+  const { raw, bookingId, email } = candidate;
+  const message = composeReminderEmailMessage(candidate, context, targetDate, webOrigin);
+
+  try {
+    await mailer.sendEmail(message);
+    await db.collection<Record<string, unknown>>("bookings").updateOne(
+      { _id: raw._id },
+      {
+        $set: { reminderSent: "email", reminderSentAt: Date.now() },
+        $unset: { reminderClaimedAt: "" },
+      },
+    );
+    result.sent += 1;
+    logger?.info({ bookingId, email, targetDate }, "Sent appointment reminder email");
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    result.failed += 1;
+    result.errors.push({ bookingId, email, reason });
+    logger?.error({ bookingId, email, err: error }, "Failed to send appointment reminder email");
+    await rollbackReminderClaim(db, raw._id, bookingId, logger);
+  }
 }
 
 /**
@@ -174,93 +301,19 @@ export async function runBookingReminders(
   const nowMs = options.nowMs ?? Date.now();
   const delayMs = options.delayMs ?? DEFAULT_DELAY_MS;
   const dryRun = options.dryRun ?? false;
-  const staleLockMs = options.staleLockMs ?? DEFAULT_STALE_LOCK_MS;
+  const staleBeforeMs = nowMs - (options.staleLockMs ?? DEFAULT_STALE_LOCK_MS);
 
   const todayMadrid = getMadridDateParts(nowMs).dateStr;
   const targetDate = options.targetDateStr ?? addCalendarDays(todayMadrid, 1);
   const { dayStartMs, dayEndMs } = getMadridDayRange(targetDate);
-
   const allowlist = new Set(
     (options.devAllowlistEmails ?? []).map((e) => e.trim().toLowerCase()).filter(Boolean),
   );
 
-  const [rawBookings, rawWorkers, rawCalendars, rawTreatments, centersResult] = await Promise.all([
-    db
-      .collection<Record<string, unknown>>("bookings")
-      .find({ start: { $gte: dayStartMs, $lte: dayEndMs } })
-      .sort({ start: 1 })
-      .toArray(),
-    db.collection<Record<string, unknown>>("workers").find({}).toArray(),
-    db.collection<Record<string, unknown>>("calendars").find({}).toArray(),
-    db
-      .collection<Record<string, unknown>>("treatments")
-      .find({}, { projection: { id: 1, title: 1 } })
-      .toArray(),
-    fetchActivePhysicalCenters(db),
-  ]);
-
-  const centers: CenterDoc[] = centersResult;
-  const calendars = parseDocs(rawCalendars, (doc) => calendarDocSchema.parse(doc));
-
-  const workersById = new Map<string, ReminderWorker>();
-  for (const raw of rawWorkers) {
-    const id = asCleanString(raw.id);
-    if (!id) continue;
-    const index = typeof raw.index === "number" && Number.isFinite(raw.index) ? raw.index : -1;
-    workersById.set(id, {
-      id,
-      index,
-      isWaitingList: raw.isWaitingList === true,
-    });
-  }
-
-  const treatmentTitleById = new Map<string, string>();
-  for (const t of rawTreatments) {
-    const id = asCleanString(t.id);
-    const title = asCleanString(t.title);
-    if (id && title) {
-      treatmentTitleById.set(id, title);
-    }
-  }
-
-  // Batch-load referenced clients from `users` to avoid N+1 queries.
-  const clientObjectIds: ObjectId[] = [];
-  const clientStringIds: string[] = [];
-  const seenClientIds = new Set<string>();
-  for (const raw of rawBookings) {
-    const cid = asIdString(raw.clientId);
-    if (!cid || seenClientIds.has(cid)) continue;
-    seenClientIds.add(cid);
-    clientStringIds.push(cid);
-    if (ObjectId.isValid(cid)) {
-      clientObjectIds.push(new ObjectId(cid));
-    }
-  }
-
-  const clientsById = new Map<string, { name: string; email: string }>();
-  if (clientStringIds.length > 0) {
-    const orClauses: Record<string, unknown>[] = [{ _id: { $in: clientStringIds } }];
-    if (clientObjectIds.length > 0) {
-      orClauses.push({ _id: { $in: clientObjectIds } });
-    }
-    const rawClients = await db
-      .collection<Record<string, unknown>>("users")
-      .find({ $or: orClauses }, { projection: { _id: 1, name: 1, email: 1 } })
-      .toArray();
-
-    for (const c of rawClients) {
-      const cid = asIdString(c._id);
-      if (!cid) continue;
-      clientsById.set(cid, {
-        name: asCleanString(c.name),
-        email: asCleanString(c.email).toLowerCase(),
-      });
-    }
-  }
-
+  const context = await loadBookingReminderContext(db, dayStartMs, dayEndMs);
   const result: BookingRemindersResult = {
     targetDate,
-    scanned: rawBookings.length,
+    scanned: context.rawBookings.length,
     eligible: 0,
     sent: 0,
     skipped: 0,
@@ -269,173 +322,33 @@ export async function runBookingReminders(
     errors: [],
   };
 
-  const staleBeforeMs = nowMs - staleLockMs;
-
-  for (const raw of rawBookings) {
-    const bookingId = asIdString(raw._id);
-    const startMs =
-      typeof raw.start === "number" && Number.isFinite(raw.start) ? raw.start : Number.NaN;
-    const endMs = typeof raw.end === "number" && Number.isFinite(raw.end) ? raw.end : Number.NaN;
-    const processId = typeof raw.processId === "number" ? raw.processId : 98;
-    const reminderSent = typeof raw.reminderSent === "string" ? raw.reminderSent : "none";
-    const reminderClaimedAt = typeof raw.reminderClaimedAt === "number" ? raw.reminderClaimedAt : 0;
-
-    // Exclude day notes, invalid timestamps, or past appointments.
-    if (
-      !bookingId ||
-      processId === DAY_NOTE_PROCESS_ID ||
-      !Number.isFinite(startMs) ||
-      !Number.isFinite(endMs) ||
-      endMs <= startMs ||
-      startMs <= nowMs
-    ) {
+  for (const raw of context.rawBookings) {
+    const candidate = evaluateReminderCandidate({ raw, context, allowlist, nowMs, staleBeforeMs });
+    if (!candidate) {
       result.skipped += 1;
       continue;
     }
-
-    // Check reminder state (allow reclaiming stale "sending" locks).
-    const isUnclaimed = reminderSent === "none" || reminderSent === "";
-    const isStaleLock = reminderSent === "sending" && reminderClaimedAt < staleBeforeMs;
-    if (!isUnclaimed && !isStaleLock) {
-      result.skipped += 1;
+    if (dryRun) {
+      result.eligible += 1;
       continue;
     }
-
-    // Exclude waiting-list workers.
-    const workerId = asCleanString(raw.workerId);
-    const worker = workersById.get(workerId);
-    const embeddedWorker =
-      raw.worker && typeof raw.worker === "object"
-        ? (raw.worker as Record<string, unknown>)
-        : undefined;
-    const isWaitingList = worker?.isWaitingList === true || embeddedWorker?.isWaitingList === true;
-    if (isWaitingList) {
-      result.skipped += 1;
-      continue;
-    }
-
-    // Resolve client email & name (must be tied to a client or have a valid email).
-    const clientId = asIdString(raw.clientId);
-    const client = clientId ? clientsById.get(clientId) : undefined;
-    const fallbackEmail = asCleanString(raw.email).toLowerCase();
-    const email = (client?.email || fallbackEmail).trim().toLowerCase();
-
-    if (!clientId && !email) {
-      result.skipped += 1;
-      continue;
-    }
-    if (!isValidEmail(email)) {
-      result.skipped += 1;
-      continue;
-    }
-    if (allowlist.size > 0 && !allowlist.has(email)) {
+    const claimed = await claimBookingReminder(db, raw._id, nowMs, staleBeforeMs);
+    if (!claimed) {
       result.skipped += 1;
       continue;
     }
 
     result.eligible += 1;
-
-    if (dryRun) {
-      continue;
-    }
-
-    // Atomically claim the booking so concurrent instances cannot send duplicates.
-    const claimResult = await db.collection<Record<string, unknown>>("bookings").findOneAndUpdate(
-      {
-        _id: raw._id,
-        $or: [
-          { reminderSent: "none" },
-          { reminderSent: "" },
-          { reminderSent: { $exists: false } },
-          { reminderSent: "sending", reminderClaimedAt: { $lt: staleBeforeMs } },
-        ],
-      },
-      {
-        $set: {
-          reminderSent: "sending",
-          reminderClaimedAt: nowMs,
-        },
-      },
-    );
-
-    if (!claimResult) {
-      result.skipped += 1;
-      result.eligible -= 1;
-      continue;
-    }
-
-    const treatmentIds = Array.isArray(raw.treatments)
-      ? raw.treatments.filter((t): t is string => typeof t === "string")
-      : [];
-    const resolvedTitles = treatmentIds
-      .map((id) => treatmentTitleById.get(id))
-      .filter((title): title is string => Boolean(title));
-    const summary =
-      resolvedTitles.length > 0
-        ? resolvedTitles.join(", ")
-        : asCleanString(raw.summary) || "Cita en In&Out Belleza";
-
-    const center = resolveBookingCenter(
-      centers,
-      calendars,
-      worker,
-      asCleanString(raw.label),
+    await deliverBookingReminder({
+      db,
+      mailer,
+      candidate,
+      context,
       targetDate,
-    );
-
-    const startParts = getMadridDateParts(startMs);
-    const endParts = getMadridDateParts(endMs);
-
-    const message = buildBookingReminderEmailMessage({
-      bookingId,
-      email,
-      clientName: client?.name || "Cliente",
-      summary,
-      centerLabel: center?.label || asCleanString(raw.label) || "In&Out Belleza",
-      centerAddress: center?.address || "Málaga",
-      centerPhone: center?.phone || center?.mobile,
-      startMs,
-      endMs,
-      timeLabel: startParts.timeLabel,
-      endTimeLabel: endParts.timeLabel,
       webOrigin,
+      logger,
+      result,
     });
-
-    try {
-      await mailer.sendEmail(message);
-      await db.collection<Record<string, unknown>>("bookings").updateOne(
-        { _id: raw._id },
-        {
-          $set: {
-            reminderSent: "email",
-            reminderSentAt: Date.now(),
-          },
-          $unset: {
-            reminderClaimedAt: "",
-          },
-        },
-      );
-      result.sent += 1;
-      logger?.info({ bookingId, email, targetDate }, "Sent appointment reminder email");
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      result.failed += 1;
-      result.errors.push({ bookingId, email, reason });
-      logger?.error({ bookingId, email, err: error }, "Failed to send appointment reminder email");
-
-      // Roll back claim so a subsequent retry can send the reminder.
-      await db
-        .collection<Record<string, unknown>>("bookings")
-        .updateOne(
-          { _id: raw._id, reminderSent: "sending" },
-          {
-            $set: { reminderSent: "none" },
-            $unset: { reminderClaimedAt: "" },
-          },
-        )
-        .catch(() => {});
-    }
-
     if (delayMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, delayMs));
     }

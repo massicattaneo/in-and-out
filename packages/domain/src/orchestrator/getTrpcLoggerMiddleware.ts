@@ -61,6 +61,87 @@ function formatLogError(props: LogError) {
   };
 }
 
+type StepTiming = {
+  label: string;
+  durationMs: number;
+  status: string;
+  attempts: number;
+};
+
+type ProcedureOutcomeParams = {
+  ctx: CommonContext;
+  path: string;
+  getRawInput: () => Promise<unknown>;
+  startMs: number;
+  steps: string[];
+  res: { ok: true } | { ok: false; error: TRPCError } | { ok: false };
+};
+
+function createRequestOrchestrator<Error extends ApiError>(stats: StepTiming[]) {
+  return new Orchestrator<Error>({
+    retries: 0,
+    backoffMs: (index) => (index + 1) * 250,
+    shouldRetry: (error) => {
+      const doRetry = shouldRetryError(error.code);
+      return doRetry;
+    },
+    onAction: (event) => {
+      const label = `${event.phase}::${event.name}`;
+      const memo = stats.find((stat) => stat.label === label);
+      if (memo && event.action === "end") {
+        Object.assign(memo, {
+          durationMs: Date.now() - memo.durationMs,
+          status: event.status,
+          attempts: event.attempts,
+        });
+      } else {
+        stats.push({
+          label,
+          durationMs: event.timestamp,
+          status: "in-progress",
+          attempts: 0,
+        });
+      }
+    },
+  });
+}
+
+function formatStepTimings(stats: StepTiming[]) {
+  return stats.map(
+    (stat) => `${stat.label}=${stat.durationMs}ms(${stat.status}, attempts=${stat.attempts})`,
+  );
+}
+
+async function logProcedureOutcome(params: ProcedureOutcomeParams) {
+  if (params.res.ok) {
+    params.ctx.logger.info({
+      requestId: params.ctx.requestId,
+      path: params.path,
+      input: await params.getRawInput(),
+      start: new Date(params.startMs).toISOString(),
+      totalDurationMs: Date.now() - params.startMs,
+      steps: params.steps,
+    });
+    return;
+  }
+
+  if ("error" in params.res) {
+    params.ctx.logger.error({
+      ...formatLogError({
+        requestId: params.ctx.requestId,
+        path: params.path,
+        code: params.res.error.code,
+        message: params.res.error.message,
+        cause: params.res.error.cause,
+      }),
+      input: await params.getRawInput(),
+      start: new Date(params.startMs).toISOString(),
+      totalDurationMs: Date.now() - params.startMs,
+      steps: params.steps,
+    });
+  }
+}
+
 function getTrpcLoggerMiddleware<
   Error extends ApiError,
   Ctx extends CommonContext,
@@ -68,65 +149,20 @@ function getTrpcLoggerMiddleware<
   TOptions extends TRPCRuntimeConfigOptions<Ctx, TMeta>,
 >(trpcServer: TRPCRootObject<Ctx, TMeta, TOptions>) {
   return trpcServer.middleware(async ({ next, ...opts }) => {
-    const start = Date.now();
-    const stats: Array<{ label: string; durationMs: number; status: string; attempts: number }> =
-      [];
-    const orchestrator = new Orchestrator<Error>({
-      retries: 0,
-      backoffMs: (index) => (index + 1) * 250,
-      shouldRetry: (error) => {
-        const doRetry = shouldRetryError(error.code);
-        return doRetry;
-      },
-      onAction: (event) => {
-        const memo = stats.find((stat) => stat.label === `${event.phase}::${event.name}`);
-        if (memo && event.action === "end") {
-          Object.assign(memo, {
-            durationMs: Date.now() - memo.durationMs,
-            status: event.status,
-            attempts: event.attempts,
-          });
-        } else {
-          stats.push({
-            label: `${event.phase}::${event.name}`,
-            durationMs: event.timestamp,
-            status: "in-progress",
-            attempts: 0,
-          });
-        }
-      },
-    });
+    const startMs = Date.now();
+    const stats: StepTiming[] = [];
+    const orchestrator = createRequestOrchestrator<Error>(stats);
     const res = await next({ ...opts, ctx: { ...opts.ctx, orchestrator } });
-    const steps = stats.map(
-      (stat) => `${stat.label}=${stat.durationMs}ms(${stat.status}, attempts=${stat.attempts})`,
-    );
+    const steps = formatStepTimings(stats);
 
-    if (res.ok) {
-      opts.ctx.logger.info({
-        requestId: opts.ctx.requestId,
-        path: opts.path,
-        input: await opts.getRawInput(),
-        start: new Date(start).toISOString(),
-        totalDurationMs: Date.now() - start,
-        steps,
-      });
-    } else {
-      if ("error" in res) {
-        opts.ctx.logger.error({
-          ...formatLogError({
-            requestId: opts.ctx.requestId,
-            path: opts.path,
-            code: res.error.code,
-            message: res.error.message,
-            cause: res.error.cause,
-          }),
-          input: await opts.getRawInput(),
-          start: new Date(start).toISOString(),
-          totalDurationMs: Date.now() - start,
-          steps,
-        });
-      }
-    }
+    await logProcedureOutcome({
+      ctx: opts.ctx,
+      path: opts.path,
+      getRawInput: opts.getRawInput,
+      startMs,
+      steps,
+      res,
+    });
 
     return res;
   });

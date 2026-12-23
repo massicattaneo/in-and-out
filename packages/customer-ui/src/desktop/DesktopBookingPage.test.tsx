@@ -323,7 +323,10 @@ describe("DesktopBookingPage", () => {
     await expect.element(screen.getByText("25 €").first()).toBeVisible();
 
     // Click continue -> opens branded login modal instead of navigating away
-    await screen.getByRole("button", { name: /Continuar para reservar/i }).first().click();
+    await screen
+      .getByRole("button", { name: /Continuar para reservar/i })
+      .first()
+      .click();
     const dialog = screen.getByRole("dialog", { name: /Accede para guardar tu cita/i });
     await expect.element(dialog).toBeVisible();
     await expect
@@ -540,7 +543,10 @@ describe("DesktopBookingPage", () => {
       await expect.element(screen.getByRole("button", { name: "10:30" })).toBeVisible();
       await screen.getByRole("button", { name: "10:30" }).click();
 
-      await screen.getByRole("button", { name: /Confirmar cita/i }).first().click();
+      await screen
+        .getByRole("button", { name: /Confirmar cita/i })
+        .first()
+        .click();
       await expect.element(screen.getByText(/¡Tu cita ha sido confirmada!/i)).toBeVisible();
 
       await vi.waitFor(() => {

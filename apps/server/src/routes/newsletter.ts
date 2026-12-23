@@ -1,8 +1,17 @@
 import { stripTrailingSlashes, type getPinoLogger } from "@in-and-out/domain";
 import type { Hono } from "hono";
 import type { Db } from "mongodb";
+import { z } from "zod";
 import type { NewsletterTokenService } from "../newsletter/tokens.js";
 import { unsubscribeNewsletterWithToken } from "../repositories/newsletter.js";
+
+const newsletterTokenBodySchema = z.object({
+  token: z.string().trim().min(1).max(2048).optional(),
+});
+
+const newsletterTokenQuerySchema = z.object({
+  token: z.string().trim().max(2048).optional(),
+});
 
 export interface RegisterNewsletterRoutesOptions {
   db?: Db;
@@ -11,29 +20,37 @@ export interface RegisterNewsletterRoutesOptions {
   logger: ReturnType<typeof getPinoLogger>;
 }
 
-async function extractTokenFromRequest(
-  queryToken: string | undefined,
-  req: Request,
-): Promise<string> {
-  if (queryToken && queryToken.trim()) {
-    return queryToken.trim();
-  }
+function parseTokenBodyPayload(payload: unknown): string {
+  const parsed = newsletterTokenBodySchema.safeParse(payload);
+  if (!parsed.success) return "";
+  return parsed.data.token ?? "";
+}
 
+async function extractTokenFromRequestBody(req: Request): Promise<string> {
   const contentType = req.headers.get("content-type")?.toLowerCase() ?? "";
   try {
     if (contentType.includes("application/json")) {
-      const parsed = (await req.json()) as { token?: unknown };
-      if (typeof parsed?.token === "string") return parsed.token.trim();
-    } else if (contentType.includes("application/x-www-form-urlencoded")) {
-      const rawBody = await req.text();
-      const params = new URLSearchParams(rawBody);
-      const token = params.get("token");
-      if (token) return token.trim();
+      return parseTokenBodyPayload(await req.json());
+    }
+    if (contentType.includes("application/x-www-form-urlencoded")) {
+      const params = new URLSearchParams(await req.text());
+      return parseTokenBodyPayload({ token: params.get("token") ?? undefined });
     }
   } catch {
     return "";
   }
   return "";
+}
+
+async function extractTokenFromRequest(
+  queryToken: string | undefined,
+  req: Request,
+): Promise<string> {
+  const parsedQuery = newsletterTokenQuerySchema.safeParse({ token: queryToken });
+  if (parsedQuery.success && parsedQuery.data.token) {
+    return parsedQuery.data.token;
+  }
+  return extractTokenFromRequestBody(req);
 }
 
 /** Registers RFC 8058 one-click HTTP unsubscribe and browser fallback routes. */

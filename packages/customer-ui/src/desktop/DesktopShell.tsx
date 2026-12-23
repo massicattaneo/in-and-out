@@ -10,18 +10,10 @@ import type {
   PublicTreatment,
 } from "@in-and-out/domain";
 import { RouterContext } from "@solidjs/router";
-import {
-  createEffect,
-  createSignal,
-  onCleanup,
-  onMount,
-  Show,
-  useContext,
-  type ParentProps,
-} from "solid-js";
+import { createEffect, createSignal, onMount, useContext, type ParentProps } from "solid-js";
 import { isServer } from "solid-js/web";
 import { AppointmentFeedbackModal } from "./AppointmentFeedbackModal";
-import { AuthProvider, useAuth } from "./authStore";
+import { AuthProvider } from "./authStore";
 import { BeautyPartiesProvider } from "./beautyPartiesStore";
 import { BonusesProvider } from "./bonusesStore";
 import { CartDrawer } from "./CartDrawer";
@@ -31,12 +23,12 @@ import { DesktopFooter } from "./DesktopFooter";
 import { DesktopHeader } from "./DesktopHeader";
 import { GalleryPhotosProvider } from "./galleryPhotosStore";
 import { HomeHighlightsProvider, useHomeHighlights } from "./homeHighlightsStore";
-import { COPY, LocaleProvider, useLocale, type Locale } from "./i18n";
+import { LocaleProvider, useLocale, type Locale } from "./i18n";
 import { MobileBottomBar } from "./MobileBottomBar";
 import { ProductsProvider } from "./productsStore";
-import { createRouteTitleTransitionController } from "./routeTitleTransition";
 import { SeoProvider, type SeoCollector } from "./seo";
-import { getAccountBasePath } from "./treatmentHelpers";
+import { RouteTitleTransitionMain } from "./shell/RouteTitleTransitionMain";
+import { UpcomingBookingBanner } from "./shell/UpcomingBookingBanner";
 import { TreatmentsProvider } from "./treatmentsStore";
 import { hasAcceptedWelcomePrivacy, WelcomePrivacyModal } from "./WelcomePrivacyModal";
 
@@ -93,70 +85,6 @@ function RouterLocaleSync() {
   return null;
 }
 
-function RouteTitleTransitionMain(props: ParentProps) {
-  const router = useContext(RouterContext);
-  let mainRef: HTMLElement | undefined;
-
-  if (router && !isServer) {
-    const controller = createRouteTitleTransitionController();
-    let prevPathname: string | undefined;
-
-    const unsubscribe = router.beforeLeave.subscribe({
-      location: router.location,
-      navigate: router.navigatorFactory(),
-      listener: (e) => {
-        if (e.defaultPrevented) return;
-        if (typeof e.to === "string") {
-          try {
-            const targetUrl = new URL(e.to, window.location.origin);
-            if (targetUrl.pathname === e.from.pathname) return;
-          } catch {
-            return;
-          }
-        }
-        controller.captureOutgoing(mainRef);
-      },
-    });
-
-    createEffect(() => {
-      const pathname = router.location.pathname;
-      const routing = router.isRouting();
-      if (prevPathname === undefined) {
-        prevPathname = pathname;
-        return;
-      }
-      if (pathname !== prevPathname && !routing) {
-        prevPathname = pathname;
-        controller.playIncoming(mainRef);
-      }
-    });
-
-    onMount(() => {
-      if (!mainRef) return;
-      mainRef.addEventListener("click", controller.captureClickedCardImage, true);
-      onCleanup(() => {
-        mainRef?.removeEventListener("click", controller.captureClickedCardImage, true);
-      });
-    });
-
-    onCleanup(() => {
-      unsubscribe();
-      controller.dispose();
-    });
-  }
-
-  return (
-    <main
-      ref={(el) => {
-        mainRef = el;
-      }}
-      class="flex-1"
-    >
-      {props.children}
-    </main>
-  );
-}
-
 function NewsScrollRouteGuard() {
   const router = useContext(RouterContext);
   const highlightsStore = useHomeHighlights();
@@ -174,100 +102,6 @@ function NewsScrollRouteGuard() {
   });
 
   return null;
-}
-
-function formatReminderTime(
-  startMs: number,
-  locale: Locale,
-  todayLabel: string,
-  tomorrowLabel: string,
-): string {
-  try {
-    const timeZone = "Europe/Madrid";
-    const intlLocale = locale === "en" ? "en-GB" : "es-ES";
-    const dayFmt = new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    });
-    const nowMs = Date.now();
-    const bookingDay = dayFmt.format(new Date(startMs));
-    const todayDay = dayFmt.format(new Date(nowMs));
-    const tomorrowDay = dayFmt.format(new Date(nowMs + 24 * 60 * 60 * 1000));
-    const timeLabel = new Intl.DateTimeFormat(intlLocale, {
-      timeZone,
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(new Date(startMs));
-
-    let dayLabel: string;
-    if (bookingDay === todayDay) {
-      dayLabel = todayLabel;
-    } else if (bookingDay === tomorrowDay) {
-      dayLabel = tomorrowLabel;
-    } else {
-      dayLabel = new Intl.DateTimeFormat(intlLocale, {
-        timeZone,
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-      }).format(new Date(startMs));
-    }
-
-    return `${dayLabel} · ${timeLabel}`;
-  } catch {
-    return "";
-  }
-}
-
-function UpcomingBookingBanner() {
-  const { locale, t } = useLocale();
-  const auth = useAuth();
-
-  return (
-    <Show when={auth.nextBooking()}>
-      {(booking) => (
-        <div
-          role="status"
-          aria-live="polite"
-          class="border-b border-[#56ab29]/20 bg-[#e6f4dd] text-[#234510]"
-        >
-          <div class="mx-auto flex max-w-[1440px] items-center justify-center gap-2 px-2 py-1 text-xs leading-tight sm:px-6">
-            <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-[#56ab29]" aria-hidden="true" />
-            <p class="truncate">
-              <span class="font-semibold">{t(COPY.account.upcomingReminderPrefix)}</span>{" "}
-              <span>
-                {formatReminderTime(
-                  booking().start,
-                  locale(),
-                  t(COPY.account.upcomingReminderToday),
-                  t(COPY.account.upcomingReminderTomorrow),
-                )}
-              </span>
-              <Show when={booking().summary}>
-                {(summary) => (
-                  <>
-                    {" "}
-                    · <span class="font-medium">{summary()}</span>
-                  </>
-                )}
-              </Show>
-              <Show when={booking().centerLabel}>
-                {(center) => <span class="hidden sm:inline"> ({center()})</span>}
-              </Show>
-            </p>
-            <a
-              href={getAccountBasePath(locale())}
-              class="shrink-0 font-semibold text-[#2d5816] underline decoration-[#56ab29]/50 underline-offset-2 transition-colors hover:text-[#111111]"
-            >
-              {t(COPY.account.upcomingReminderAction)} →
-            </a>
-          </div>
-        </div>
-      )}
-    </Show>
-  );
 }
 
 /** Root desktop web layout combining locale context, SEO metadata context, cart state, centers store, treatments store, sticky header, main viewport, footer, mobile bottom bar, and slide-over bag. */

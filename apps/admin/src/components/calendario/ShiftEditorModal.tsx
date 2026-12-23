@@ -22,6 +22,86 @@ export interface ShiftEditorModalProps {
   onClose: () => void;
 }
 
+function ShiftPresetPicker(props: {
+  presets: ShiftPreset[];
+  from: number;
+  to: number;
+  onSelect: (preset: ShiftPreset) => void;
+}) {
+  return (
+    <div>
+      <div class="mb-1.5 text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
+        Horarios frecuentes
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        <For each={props.presets}>
+          {(preset) => {
+            const isSelected = () => props.from === preset.from && props.to === preset.to;
+            return (
+              <button
+                type="button"
+                onClick={() => props.onSelect(preset)}
+                class={`cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-xs font-medium transition ${
+                  isSelected()
+                    ? "border-[#56ab29] bg-[#f2f9ee] text-[#36671b]"
+                    : "border-stone-200 bg-stone-50 text-stone-700 hover:border-stone-300 hover:bg-stone-100"
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          }}
+        </For>
+      </div>
+    </div>
+  );
+}
+
+function ShiftRangeSelects(props: {
+  from: number;
+  to: number;
+  onFromChange: (value: number) => void;
+  onToChange: (value: number) => void;
+}) {
+  return (
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label
+          for="shift-editor-from"
+          class="block text-xs font-semibold tracking-wide text-stone-600 uppercase"
+        >
+          Desde
+        </label>
+        <select
+          id="shift-editor-from"
+          value={props.from}
+          onChange={(e) => props.onFromChange(Number(e.currentTarget.value))}
+          class="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50 px-3 py-2 text-sm font-medium text-stone-900"
+        >
+          <For each={WORKING_HOURS}>{(h) => <option value={h}>{formatDecimalHour(h)}</option>}</For>
+        </select>
+      </div>
+
+      <div>
+        <label
+          for="shift-editor-to"
+          class="block text-xs font-semibold tracking-wide text-stone-600 uppercase"
+        >
+          Hasta
+        </label>
+        <select
+          id="shift-editor-to"
+          value={props.to}
+          onChange={(e) => props.onToChange(Number(e.currentTarget.value))}
+          class="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50 px-3 py-2 text-sm font-medium text-stone-900"
+        >
+          <For each={WORKING_HOURS}>{(h) => <option value={h}>{formatDecimalHour(h)}</option>}</For>
+        </select>
+      </div>
+    </div>
+  );
+}
+
 export function ShiftEditorModal(props: ShiftEditorModalProps) {
   const [from, setFrom] = createSignal(untrack(() => props.target.initialFrom));
   const [to, setTo] = createSignal(untrack(() => props.target.initialTo));
@@ -37,6 +117,22 @@ export function ShiftEditorModal(props: ShiftEditorModalProps) {
     }
     setError(null);
     return true;
+  };
+
+  const handleSelectPreset = (preset: ShiftPreset) => {
+    setFrom(preset.from);
+    setTo(preset.to);
+    setError(null);
+  };
+
+  const handleFromChange = (value: number) => {
+    setFrom(value);
+    setError(null);
+  };
+
+  const handleToChange = (value: number) => {
+    setTo(value);
+    setError(null);
   };
 
   const handleSaveSingle = () => {
@@ -77,83 +173,19 @@ export function ShiftEditorModal(props: ShiftEditorModalProps) {
           </button>
         </div>
 
-        {/* Frequent presets */}
-        <div>
-          <div class="mb-1.5 text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
-            Horarios frecuentes
-          </div>
-          <div class="flex flex-wrap gap-1.5">
-            <For each={props.presets}>
-              {(preset) => {
-                const isSelected = () => from() === preset.from && to() === preset.to;
-                return (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFrom(preset.from);
-                      setTo(preset.to);
-                      setError(null);
-                    }}
-                    class={`cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-xs font-medium transition ${
-                      isSelected()
-                        ? "border-[#56ab29] bg-[#f2f9ee] text-[#36671b]"
-                        : "border-stone-200 bg-stone-50 text-stone-700 hover:border-stone-300 hover:bg-stone-100"
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                );
-              }}
-            </For>
-          </div>
-        </div>
+        <ShiftPresetPicker
+          presets={props.presets}
+          from={from()}
+          to={to()}
+          onSelect={handleSelectPreset}
+        />
 
-        {/* Custom from / to */}
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label
-              for="shift-editor-from"
-              class="block text-xs font-semibold tracking-wide text-stone-600 uppercase"
-            >
-              Desde
-            </label>
-            <select
-              id="shift-editor-from"
-              value={from()}
-              onChange={(e) => {
-                setFrom(Number(e.currentTarget.value));
-                setError(null);
-              }}
-              class="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50 px-3 py-2 text-sm font-medium text-stone-900"
-            >
-              <For each={WORKING_HOURS}>
-                {(h) => <option value={h}>{formatDecimalHour(h)}</option>}
-              </For>
-            </select>
-          </div>
-
-          <div>
-            <label
-              for="shift-editor-to"
-              class="block text-xs font-semibold tracking-wide text-stone-600 uppercase"
-            >
-              Hasta
-            </label>
-            <select
-              id="shift-editor-to"
-              value={to()}
-              onChange={(e) => {
-                setTo(Number(e.currentTarget.value));
-                setError(null);
-              }}
-              class="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50 px-3 py-2 text-sm font-medium text-stone-900"
-            >
-              <For each={WORKING_HOURS}>
-                {(h) => <option value={h}>{formatDecimalHour(h)}</option>}
-              </For>
-            </select>
-          </div>
-        </div>
+        <ShiftRangeSelects
+          from={from()}
+          to={to()}
+          onFromChange={handleFromChange}
+          onToChange={handleToChange}
+        />
 
         <Show when={error()}>
           {(msg) => (
@@ -166,7 +198,6 @@ export function ShiftEditorModal(props: ShiftEditorModalProps) {
           )}
         </Show>
 
-        {/* Primary save actions */}
         <div class="flex flex-wrap items-center gap-2 pt-1">
           <button
             type="button"
@@ -184,7 +215,6 @@ export function ShiftEditorModal(props: ShiftEditorModalProps) {
           </button>
         </div>
 
-        {/* Destructive actions */}
         <Show when={props.target.hasExistingSlot}>
           <div class="flex items-center justify-between gap-2 border-t border-stone-100 pt-3">
             <button

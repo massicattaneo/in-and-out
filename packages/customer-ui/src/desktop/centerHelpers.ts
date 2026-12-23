@@ -108,6 +108,25 @@ export function getCenterTodayHours(
   return `${entry.open} – ${entry.close}`;
 }
 
+function isDateWithinClosures(closures: readonly PublicCenterClosure[], dateStr: string): boolean {
+  return closures.some((closure) => closure.from <= dateStr && dateStr <= closure.to);
+}
+
+function formatNextOpeningLabel(candidateUtc: Date, offset: number, locale: Locale): string {
+  const prefix = locale === "es" ? "Abre" : "Opens";
+  if (offset <= 6) {
+    const weekday = WEEKDAY_NAMES[candidateUtc.getUTCDay()]!;
+    return `${prefix} ${locale === "es" ? weekday.es.toLowerCase() : weekday.en}`;
+  }
+
+  const shortDate = new Intl.DateTimeFormat(locale === "es" ? "es-ES" : "en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(candidateUtc);
+  return `${prefix} ${shortDate}`;
+}
+
 /**
  * Finds the first future opening day (skipping closed weekdays and active closures)
  * and returns a compact localized label such as "Abre lunes" / "Opens Monday"
@@ -129,26 +148,15 @@ export function getCenterNextOpeningLabel(
   for (let offset = 1; offset <= 60; offset += 1) {
     const candidateUtc = new Date(Date.UTC(year, month - 1, day + offset));
     const candidateStr = candidateUtc.toISOString().slice(0, 10);
-    if (closures.some((c) => c.from <= candidateStr && candidateStr <= c.to)) {
+    if (isDateWithinClosures(closures, candidateStr)) {
       continue;
     }
 
-    const candidateDow = candidateUtc.getUTCDay();
-    if (!openDays.has(candidateDow)) {
+    if (!openDays.has(candidateUtc.getUTCDay())) {
       continue;
     }
 
-    if (offset <= 6) {
-      const weekday = WEEKDAY_NAMES[candidateDow]!;
-      return locale === "es" ? `Abre ${weekday.es.toLowerCase()}` : `Opens ${weekday.en}`;
-    }
-
-    const shortDate = new Intl.DateTimeFormat(locale === "es" ? "es-ES" : "en-GB", {
-      day: "numeric",
-      month: "short",
-      timeZone: "UTC",
-    }).format(candidateUtc);
-    return locale === "es" ? `Abre ${shortDate}` : `Opens ${shortDate}`;
+    return formatNextOpeningLabel(candidateUtc, offset, locale);
   }
 
   return null;

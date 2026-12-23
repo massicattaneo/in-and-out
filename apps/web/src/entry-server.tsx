@@ -11,50 +11,77 @@ export interface RenderOptions {
   fetchImpl?: typeof fetch;
 }
 
-export async function render(
-  url?: string,
-  options?: RenderOptions,
-): Promise<{ head: string; html: string }> {
-  const apiBaseUrl =
-    options?.apiBaseUrl ??
+function resolveServerApiBaseUrl(explicitBaseUrl?: string): string {
+  return (
+    explicitBaseUrl ??
     process.env.API_URL ??
     process.env.VITE_API_URL ??
     import.meta.env.VITE_API_URL ??
-    "http://localhost:4000";
+    "http://localhost:4000"
+  );
+}
+
+function buildForwardedHeaders(headers?: Headers): Record<string, string> {
   const forwardedHeaders: Record<string, string> = {};
-  const cookie = options?.headers?.get("cookie");
+  if (!headers) return forwardedHeaders;
+
+  const cookie = headers.get("cookie");
   if (cookie) {
     forwardedHeaders.cookie = cookie;
   }
+
   const clientIp =
-    options?.headers?.get("cf-connecting-ip") ??
-    options?.headers?.get("x-real-ip") ??
-    options?.headers?.get("x-forwarded-for");
+    headers.get("cf-connecting-ip") ?? headers.get("x-real-ip") ?? headers.get("x-forwarded-for");
   if (clientIp) {
     forwardedHeaders["x-forwarded-for"] = clientIp;
   }
 
+  return forwardedHeaders;
+}
+
+function parseServerRequestUrl(url?: string): { routeUrl: string; siteOrigin: string } {
+  if (!url) {
+    return { routeUrl: "/es", siteOrigin: "" };
+  }
+
+  const parsed = new URL(url, "http://localhost");
+  const routeUrl = `${parsed.pathname}${parsed.search}`;
+  const isAbsoluteUrl = url.startsWith("http://") || url.startsWith("https://");
+  return {
+    routeUrl,
+    siteOrigin: isAbsoluteUrl ? parsed.origin : "",
+  };
+}
+
+function buildRenderHead(seoCollector: SeoCollector, clientApiBaseUrl?: string): string {
+  const seoHead = seoCollector.current
+    ? renderSeoHeadTags(seoCollector.current, seoCollector.siteOrigin)
+    : "";
+  const apiBaseScript =
+    clientApiBaseUrl !== undefined
+      ? `<script>window.__INOUT_API_BASE__=${JSON.stringify(clientApiBaseUrl).replace(/</g, "\\u003c")};</script>`
+      : "";
+  const hydration = generateHydrationScript();
+  return [seoHead, apiBaseScript, hydration].filter(Boolean).join("\n    ");
+}
+
+export async function render(
+  url?: string,
+  options?: RenderOptions,
+): Promise<{ head: string; html: string }> {
+  const apiBaseUrl = resolveServerApiBaseUrl(options?.apiBaseUrl);
+  const forwardedHeaders = buildForwardedHeaders(options?.headers);
   const apiClient = createApiClient({
     baseUrl: apiBaseUrl,
     fetchImpl: options?.fetchImpl,
     getHeaders: Object.keys(forwardedHeaders).length > 0 ? () => forwardedHeaders : undefined,
   });
 
-  let routeUrl = "/es";
-  let siteOrigin = "";
-  if (url) {
-    const parsed = new URL(url, "http://localhost");
-    routeUrl = `${parsed.pathname}${parsed.search}`;
-    if (url.startsWith("http://") || url.startsWith("https://")) {
-      siteOrigin = parsed.origin;
-    }
-  }
-
+  const { routeUrl, siteOrigin } = parseServerRequestUrl(url);
   const seoCollector: SeoCollector = {
     current: null,
     siteOrigin,
   };
-
   const preferredLocale = parsePreferredLocaleCookie(options?.headers?.get("cookie")) ?? undefined;
 
   const html = await renderToStringAsync(() => (
@@ -66,14 +93,6 @@ export async function render(
       seoCollector={seoCollector}
     />
   ));
-  const seoHead = seoCollector.current
-    ? renderSeoHeadTags(seoCollector.current, seoCollector.siteOrigin)
-    : "";
-  const apiBaseScript =
-    options?.clientApiBaseUrl !== undefined
-      ? `<script>window.__INOUT_API_BASE__=${JSON.stringify(options.clientApiBaseUrl).replace(/</g, "\\u003c")};</script>`
-      : "";
-  const hydration = generateHydrationScript();
-  const head = [seoHead, apiBaseScript, hydration].filter(Boolean).join("\n    ");
+  const head = buildRenderHead(seoCollector, options?.clientApiBaseUrl);
   return { head, html };
 }

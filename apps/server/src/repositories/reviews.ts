@@ -155,6 +155,156 @@ function buildBookingIdAndClientFilter(
   };
 }
 
+type SubmitReviewOutcome =
+  { kind: "ok"; review: PublicReview } | { kind: "not_found" } | { kind: "not_completed" };
+
+type BookingReviewResolution =
+  | { kind: "found"; bookingId: string }
+  | { kind: "existing"; review: PublicReview }
+  | { kind: "not_found" }
+  | { kind: "not_completed" };
+
+async function resolveCompletedBookingForReview(params: {
+  db: Db;
+  bookingId: string;
+  clientFilter: Record<string, unknown>;
+  nowMs: number;
+}): Promise<BookingReviewResolution> {
+  const { db, bookingId, clientFilter, nowMs } = params;
+  const bookingDocs = await db
+    .collection("bookings")
+    .find(buildBookingIdAndClientFilter(bookingId, clientFilter))
+    .limit(1)
+    .toArray();
+
+  const bookingDoc = bookingDocs[0];
+  if (!bookingDoc) {
+    return { kind: "not_found" };
+  }
+
+  const end = typeof bookingDoc.end === "number" ? bookingDoc.end : 0;
+  if (end <= 0 || end > nowMs) {
+    return { kind: "not_completed" };
+  }
+
+  const resolvedBookingId = String(bookingDoc._id);
+  const existing = await db
+    .collection("reviews")
+    .find({ bookingId: resolvedBookingId })
+    .limit(1)
+    .toArray();
+  const mappedExisting = existing[0] ? mapReviewDoc(existing[0]) : null;
+  if (mappedExisting) {
+    return { kind: "existing", review: mappedExisting };
+  }
+
+  return { kind: "found", bookingId: resolvedBookingId };
+}
+
+async function insertCustomerReviewRecord(params: {
+  db: Db;
+  customer: AuthSessionUser;
+  input: SubmitReviewInput;
+  resolvedBookingId?: string;
+  nowMs: number;
+}): Promise<PublicReview> {
+  const { db, customer, input, resolvedBookingId, nowMs } = params;
+  const lang = input.lang ?? customer.preferredLocale ?? "es";
+  const displayName = customer.name.trim() || "Cliente";
+  const description = input.description.trim();
+  const userId = customer.legacyUserId ?? customer.id;
+
+  const insertResult = await db.collection("reviews").insertOne({
+    name: displayName,
+    rate: input.rate,
+    description,
+    created: nowMs,
+    userId,
+    lang,
+    ...(resolvedBookingId ? { bookingId: resolvedBookingId } : {}),
+  });
+
+  if (resolvedBookingId) {
+    await db.collection("user").updateOne(buildMongoIdFilter(customer.id), {
+      $set: {
+        lastReviewedBookingId: resolvedBookingId,
+        updatedAt: new Date(nowMs),
+      },
+      $unset: {
+        dismissedFeedbackBookingId: "",
+      },
+    });
+  }
+
+  return publicReviewSchema.parse({
+    id: String(insertResult.insertedId),
+    name: displayName,
+    rate: input.rate,
+    description,
+    created: nowMs,
+    lang,
+  });
+}
+
+async function persistCustomerReview(params: {
+  db: Db;
+  customer: AuthSessionUser;
+  input: SubmitReviewInput;
+  bookingIdInput?: string;
+  clientFilter: Record<string, unknown> | null;
+  nowMs: number;
+}): Promise<SubmitReviewOutcome> {
+  const { db, customer, input, bookingIdInput, clientFilter, nowMs } = params;
+  let resolvedBookingId: string | undefined;
+
+  if (bookingIdInput && clientFilter) {
+    const resolution = await resolveCompletedBookingForReview({
+      db,
+      bookingId: bookingIdInput,
+      clientFilter,
+      nowMs,
+    });
+    if (resolution.kind === "not_found" || resolution.kind === "not_completed") {
+      return resolution;
+    }
+    if (resolution.kind === "existing") {
+      return { kind: "ok", review: resolution.review };
+    }
+    resolvedBookingId = resolution.bookingId;
+  }
+
+  const review = await insertCustomerReviewRecord({
+    db,
+    customer,
+    input,
+    resolvedBookingId,
+    nowMs,
+  });
+  return { kind: "ok", review };
+}
+
+function mapSubmitReviewOutcome(outcome: SubmitReviewOutcome) {
+  if (outcome.kind === "not_found") {
+    return errAsync(
+      apiError({
+        code: "NOT_FOUND",
+        message: "Completed appointment not found",
+        service: "reviews",
+      }),
+    );
+  }
+  if (outcome.kind === "not_completed") {
+    return errAsync(
+      apiError({
+        code: "BAD_REQUEST",
+        message: "You can submit feedback after your appointment finishes",
+        service: "reviews",
+      }),
+    );
+  }
+  return okAsync(outcome.review);
+}
+
 /** Persists a customer review in `reviews` (linked to a completed appointment when `bookingId` is provided). */
 export function submitCustomerReview(
   db: Db,
@@ -175,81 +325,7 @@ export function submitCustomerReview(
   }
 
   return ResultAsync.fromPromise(
-    (async (): Promise<
-      { kind: "ok"; review: PublicReview } | { kind: "not_found" } | { kind: "not_completed" }
-    > => {
-      let resolvedBookingId: string | undefined;
-
-      if (bookingIdInput && clientFilter) {
-        const bookingDocs = await db
-          .collection("bookings")
-          .find(buildBookingIdAndClientFilter(bookingIdInput, clientFilter))
-          .limit(1)
-          .toArray();
-
-        const bookingDoc = bookingDocs[0];
-        if (!bookingDoc) {
-          return { kind: "not_found" };
-        }
-
-        const end = typeof bookingDoc.end === "number" ? bookingDoc.end : 0;
-        if (end <= 0 || end > nowMs) {
-          return { kind: "not_completed" };
-        }
-
-        resolvedBookingId = String(bookingDoc._id);
-        const existing = await db
-          .collection("reviews")
-          .find({ bookingId: resolvedBookingId })
-          .limit(1)
-          .toArray();
-        if (existing[0]) {
-          const mappedExisting = mapReviewDoc(existing[0]);
-          if (mappedExisting) {
-            return { kind: "ok", review: mappedExisting };
-          }
-        }
-      }
-
-      const lang = input.lang ?? customer.preferredLocale ?? "es";
-      const displayName = customer.name.trim() || "Cliente";
-      const description = input.description.trim();
-      const userId = customer.legacyUserId ?? customer.id;
-
-      const insertResult = await db.collection("reviews").insertOne({
-        name: displayName,
-        rate: input.rate,
-        description,
-        created: nowMs,
-        userId,
-        lang,
-        ...(resolvedBookingId ? { bookingId: resolvedBookingId } : {}),
-      });
-
-      if (resolvedBookingId) {
-        await db.collection("user").updateOne(buildMongoIdFilter(customer.id), {
-          $set: {
-            lastReviewedBookingId: resolvedBookingId,
-            updatedAt: new Date(nowMs),
-          },
-          $unset: {
-            dismissedFeedbackBookingId: "",
-          },
-        });
-      }
-
-      return {
-        kind: "ok",
-        review: publicReviewSchema.parse({
-          id: String(insertResult.insertedId),
-          name: displayName,
-          rate: input.rate,
-          description,
-          created: nowMs,
-          lang,
-        }),
-      };
-    })(),
+    persistCustomerReview({ db, customer, input, bookingIdInput, clientFilter, nowMs }),
     (error) =>
       apiError({
         code: "INTERNAL_SERVER_ERROR",
@@ -257,27 +333,7 @@ export function submitCustomerReview(
         service: "reviews",
         originalError: error,
       }),
-  ).andThen((outcome) => {
-    if (outcome.kind === "not_found") {
-      return errAsync(
-        apiError({
-          code: "NOT_FOUND",
-          message: "Completed appointment not found",
-          service: "reviews",
-        }),
-      );
-    }
-    if (outcome.kind === "not_completed") {
-      return errAsync(
-        apiError({
-          code: "BAD_REQUEST",
-          message: "You can submit feedback after your appointment finishes",
-          service: "reviews",
-        }),
-      );
-    }
-    return okAsync(outcome.review);
-  });
+  ).andThen(mapSubmitReviewOutcome);
 }
 
 /** Marks a completed appointment feedback prompt as dismissed for the signed-in customer. */

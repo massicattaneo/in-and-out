@@ -10,7 +10,9 @@ import {
 } from "./supplierInvoiceParser.js";
 import { computeBbvaEntryTax } from "./vatCalculator.js";
 
-function makeBbva(overrides: Partial<AdminBbvaEntry> & { id: string; amount: number }): AdminBbvaEntry {
+function makeBbva(
+  overrides: Partial<AdminBbvaEntry> & { id: string; amount: number },
+): AdminBbvaEntry {
   return {
     date: Date.UTC(2026, 2, 10, 12, 0, 0),
     description: "TRANSFERENCIA NATURA BISSE",

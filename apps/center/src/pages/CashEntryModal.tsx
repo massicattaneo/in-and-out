@@ -5,7 +5,12 @@ import type {
   DesktopClientSummary,
   LegacyCenterId,
 } from "@in-and-out/domain";
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { createEffect, createSignal, Show } from "solid-js";
+import {
+  CashEntryPrimaryFields,
+  PaymentTypeFieldset,
+  type CashPaymentMethodSelection,
+} from "./CashEntryFormFields";
 import { DesktopModal } from "./DesktopModal";
 import {
   buildDefaultMadridDatetimeLocal,
@@ -29,12 +34,131 @@ export interface CashEntryModalProps {
   onSaved: (entryDateMs: number) => void;
 }
 
+interface ValidatedCashEntryInput {
+  amount: number;
+  date: number;
+  description: string;
+  type: "tarjeta" | "efectivo";
+}
+
+function resolveClientLabel(
+  entryContext: Pick<CashEntryModalProps, "mode" | "entry" | "client">,
+): string {
+  if (entryContext.mode === "edit" && entryContext.entry) {
+    return entryContext.entry.clientName || "SIN CONTACTO";
+  }
+  if (entryContext.client) {
+    return (
+      [entryContext.client.name, entryContext.client.surname].filter(Boolean).join(" ") ||
+      "SIN CONTACTO"
+    );
+  }
+  return "SIN CONTACTO";
+}
+
+function resolveInitialFormState(entryContext: CashEntryModalProps): {
+  dateTimeLocal: string;
+  amountStr: string;
+  description: string;
+  paymentType: CashPaymentMethodSelection;
+  centerUser: LegacyCenterId;
+} {
+  const defaultCenter = entryContext.editableCenters[0]?.id ?? "salitre";
+  if (entryContext.mode === "edit" && entryContext.entry) {
+    return {
+      dateTimeLocal: toMadridDatetimeLocal(entryContext.entry.date),
+      amountStr: String(entryContext.entry.amount),
+      description: entryContext.entry.description,
+      paymentType: entryContext.entry.type === "tarjeta" ? "tarjeta" : "efectivo",
+      centerUser: entryContext.entry.user,
+    };
+  }
+  const preferredCenter =
+    entryContext.initialCenterId &&
+    entryContext.editableCenters.some((c) => c.id === entryContext.initialCenterId)
+      ? entryContext.initialCenterId
+      : defaultCenter;
+  return {
+    dateTimeLocal: buildDefaultMadridDatetimeLocal(entryContext.selectedDate),
+    amountStr: entryContext.initialAmount !== undefined ? String(entryContext.initialAmount) : "",
+    description: entryContext.initialDescription ?? "",
+    paymentType: "",
+    centerUser: preferredCenter,
+  };
+}
+
+function validateCashEntryInput(input: {
+  dateTimeLocal: string;
+  amountStr: string;
+  description: string;
+  paymentType: CashPaymentMethodSelection;
+}): { ok: true; value: ValidatedCashEntryInput } | { ok: false; error: string } {
+  const timestampMs = madridDatetimeLocalToUtcMs(input.dateTimeLocal);
+  if (timestampMs === null) {
+    return { ok: false, error: "Introduce una fecha y hora válidas." };
+  }
+
+  const parsedAmount = Number(input.amountStr.replace(",", ".").trim());
+  if (!input.amountStr.trim() || !Number.isFinite(parsedAmount)) {
+    return { ok: false, error: "Introduce un valor numérico válido." };
+  }
+
+  const cleanDescription = input.description.trim();
+  if (!cleanDescription) {
+    return { ok: false, error: "La descripción es obligatoria." };
+  }
+
+  if (input.paymentType !== "tarjeta" && input.paymentType !== "efectivo") {
+    return { ok: false, error: "Selecciona el tipo de pago (Tarjeta o Efectivo)." };
+  }
+
+  return {
+    ok: true,
+    value: {
+      amount: parsedAmount,
+      date: timestampMs,
+      description: cleanDescription,
+      type: input.paymentType,
+    },
+  };
+}
+
+async function persistCashEntry(
+  entryContext: CashEntryModalProps,
+  validated: ValidatedCashEntryInput,
+  centerUser: LegacyCenterId,
+): Promise<void> {
+  if (entryContext.mode === "edit" && entryContext.entry) {
+    await entryContext.desktopClient.cash.update.mutate({
+      id: entryContext.entry.id,
+      amount: validated.amount,
+      date: validated.date,
+      description: validated.description,
+      type: validated.type,
+      user: centerUser,
+    });
+    return;
+  }
+
+  await entryContext.desktopClient.cash.create.mutate({
+    amount: validated.amount,
+    clientId: entryContext.client?.id ?? "",
+    date: validated.date,
+    description: validated.description,
+    type: validated.type,
+    user: centerUser,
+    ...(entryContext.initialCart && entryContext.initialCart.length > 0
+      ? { cart: [...entryContext.initialCart] }
+      : {}),
+  });
+}
+
 /** Modal for creating (`+ CAJA` / client click) or editing (`MODIFICA CAJA`) a cash movement. */
 export function CashEntryModal(props: CashEntryModalProps) {
   const [dateTimeLocal, setDateTimeLocal] = createSignal("");
   const [amountStr, setAmountStr] = createSignal("");
   const [description, setDescription] = createSignal("");
-  const [paymentType, setPaymentType] = createSignal<"tarjeta" | "efectivo" | "">("");
+  const [paymentType, setPaymentType] = createSignal<CashPaymentMethodSelection>("");
   const [centerUser, setCenterUser] = createSignal<LegacyCenterId>("salitre");
   const [errorMsg, setErrorMsg] = createSignal<string | null>(null);
   const [submitting, setSubmitting] = createSignal(false);
@@ -42,90 +166,34 @@ export function CashEntryModal(props: CashEntryModalProps) {
   createEffect(() => {
     if (!props.open) return;
     setErrorMsg(null);
-    const defaultCenter = props.editableCenters[0]?.id ?? "salitre";
-    if (props.mode === "edit" && props.entry) {
-      setDateTimeLocal(toMadridDatetimeLocal(props.entry.date));
-      setAmountStr(String(props.entry.amount));
-      setDescription(props.entry.description);
-      setPaymentType(props.entry.type === "tarjeta" ? "tarjeta" : "efectivo");
-      setCenterUser(props.entry.user);
-    } else {
-      const preferredCenter =
-        props.initialCenterId && props.editableCenters.some((c) => c.id === props.initialCenterId)
-          ? props.initialCenterId
-          : defaultCenter;
-      setDateTimeLocal(buildDefaultMadridDatetimeLocal(props.selectedDate));
-      setAmountStr(props.initialAmount !== undefined ? String(props.initialAmount) : "");
-      setDescription(props.initialDescription ?? "");
-      setPaymentType("");
-      setCenterUser(preferredCenter);
-    }
+    const initial = resolveInitialFormState(props);
+    setDateTimeLocal(initial.dateTimeLocal);
+    setAmountStr(initial.amountStr);
+    setDescription(initial.description);
+    setPaymentType(initial.paymentType);
+    setCenterUser(initial.centerUser);
   });
-
-  const clientLabel = () => {
-    if (props.mode === "edit" && props.entry) {
-      return props.entry.clientName || "SIN CONTACTO";
-    }
-    if (props.client) {
-      return [props.client.name, props.client.surname].filter(Boolean).join(" ") || "SIN CONTACTO";
-    }
-    return "SIN CONTACTO";
-  };
 
   const handleSubmit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (submitting()) return;
 
-    const timestampMs = madridDatetimeLocalToUtcMs(dateTimeLocal());
-    if (timestampMs === null) {
-      setErrorMsg("Introduce una fecha y hora válidas.");
-      return;
-    }
-
-    const parsedAmount = Number(amountStr().replace(",", ".").trim());
-    if (!amountStr().trim() || !Number.isFinite(parsedAmount)) {
-      setErrorMsg("Introduce un valor numérico válido.");
-      return;
-    }
-
-    const cleanDescription = description().trim();
-    if (!cleanDescription) {
-      setErrorMsg("La descripción es obligatoria.");
-      return;
-    }
-
-    const chosenType = paymentType();
-    if (chosenType !== "tarjeta" && chosenType !== "efectivo") {
-      setErrorMsg("Selecciona el tipo de pago (Tarjeta o Efectivo).");
+    const validation = validateCashEntryInput({
+      dateTimeLocal: dateTimeLocal(),
+      amountStr: amountStr(),
+      description: description(),
+      paymentType: paymentType(),
+    });
+    if (!validation.ok) {
+      setErrorMsg(validation.error);
       return;
     }
 
     setErrorMsg(null);
     setSubmitting(true);
     try {
-      if (props.mode === "edit" && props.entry) {
-        await props.desktopClient.cash.update.mutate({
-          id: props.entry.id,
-          amount: parsedAmount,
-          date: timestampMs,
-          description: cleanDescription,
-          type: chosenType,
-          user: centerUser(),
-        });
-      } else {
-        await props.desktopClient.cash.create.mutate({
-          amount: parsedAmount,
-          clientId: props.client?.id ?? "",
-          date: timestampMs,
-          description: cleanDescription,
-          type: chosenType,
-          user: centerUser(),
-          ...(props.initialCart && props.initialCart.length > 0
-            ? { cart: [...props.initialCart] }
-            : {}),
-        });
-      }
-      props.onSaved(timestampMs);
+      await persistCashEntry(props, validation.value, centerUser());
+      props.onSaved(validation.value.date);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "No se pudo guardar el movimiento.");
     } finally {
@@ -151,128 +219,25 @@ export function CashEntryModal(props: CashEntryModalProps) {
         onSubmit={(e) => void handleSubmit(e)}
       >
         <div class="space-y-3.5">
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label for="cash-entry-datetime" class="block text-xs font-medium text-stone-700">
-                Fecha y hora *
-              </label>
-              <input
-                id="cash-entry-datetime"
-                type="datetime-local"
-                value={dateTimeLocal()}
-                onInput={(e) => setDateTimeLocal(e.currentTarget.value)}
-                disabled={submitting()}
-                class="mt-1 w-full rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-900 focus:border-[#56ab29] focus:outline-none disabled:bg-stone-100"
-              />
-            </div>
+          <CashEntryPrimaryFields
+            dateTimeLocal={dateTimeLocal()}
+            onDateTimeChange={setDateTimeLocal}
+            clientLabel={resolveClientLabel(props)}
+            amountStr={amountStr()}
+            onAmountChange={setAmountStr}
+            centerUser={centerUser()}
+            onCenterChange={setCenterUser}
+            editableCenters={props.editableCenters}
+            description={description()}
+            onDescriptionChange={setDescription}
+            disabled={submitting()}
+          />
 
-            <div>
-              <label for="cash-entry-client" class="block text-xs font-medium text-stone-700">
-                Cliente
-              </label>
-              <input
-                id="cash-entry-client"
-                type="text"
-                value={clientLabel()}
-                disabled
-                class="mt-1 w-full rounded-lg border border-stone-200 bg-stone-100 px-3 py-1.5 text-sm text-stone-600"
-              />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label for="cash-entry-amount" class="block text-xs font-medium text-stone-700">
-                Valor (€) *
-              </label>
-              <input
-                id="cash-entry-amount"
-                type="number"
-                step="0.01"
-                placeholder="Ej. 45.00 o -20.00"
-                value={amountStr()}
-                onInput={(e) => setAmountStr(e.currentTarget.value)}
-                disabled={submitting()}
-                autofocus
-                class="mt-1 w-full rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-900 tabular-nums focus:border-[#56ab29] focus:outline-none disabled:bg-stone-100"
-              />
-            </div>
-
-            <div>
-              <label for="cash-entry-center" class="block text-xs font-medium text-stone-700">
-                Centro *
-              </label>
-              <select
-                id="cash-entry-center"
-                value={centerUser()}
-                onChange={(e) => setCenterUser(e.currentTarget.value as LegacyCenterId)}
-                disabled={submitting()}
-                class="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm text-stone-900 focus:border-[#56ab29] focus:outline-none disabled:bg-stone-100"
-              >
-                <For each={props.editableCenters}>
-                  {(center) => <option value={center.id}>{center.label}</option>}
-                </For>
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label for="cash-entry-description" class="block text-xs font-medium text-stone-700">
-              Descripción *
-            </label>
-            <textarea
-              id="cash-entry-description"
-              rows={2}
-              maxLength={500}
-              value={description()}
-              onInput={(e) => setDescription(e.currentTarget.value)}
-              disabled={submitting()}
-              class="mt-1 w-full resize-y rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-900 focus:border-[#56ab29] focus:outline-none disabled:bg-stone-100"
-            />
-          </div>
-
-          <fieldset>
-            <legend class="block text-xs font-medium text-stone-700">Tipo *</legend>
-            <div class="mt-1.5 grid grid-cols-2 gap-2.5">
-              <label
-                class={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition ${
-                  paymentType() === "tarjeta"
-                    ? "border-[#56ab29] bg-[#56ab29]/10 text-stone-900"
-                    : "border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="cash-entry-type"
-                  value="tarjeta"
-                  checked={paymentType() === "tarjeta"}
-                  onChange={() => setPaymentType("tarjeta")}
-                  disabled={submitting()}
-                  class="accent-[#56ab29]"
-                />
-                <span>Tarjeta</span>
-              </label>
-
-              <label
-                class={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition ${
-                  paymentType() === "efectivo"
-                    ? "border-[#56ab29] bg-[#56ab29]/10 text-stone-900"
-                    : "border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="cash-entry-type"
-                  value="efectivo"
-                  checked={paymentType() === "efectivo"}
-                  onChange={() => setPaymentType("efectivo")}
-                  disabled={submitting()}
-                  class="accent-[#56ab29]"
-                />
-                <span>Efectivo</span>
-              </label>
-            </div>
-          </fieldset>
+          <PaymentTypeFieldset
+            paymentType={paymentType()}
+            onChange={setPaymentType}
+            disabled={submitting()}
+          />
 
           <Show when={errorMsg()}>
             {(err) => (
