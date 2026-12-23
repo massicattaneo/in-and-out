@@ -1,5 +1,10 @@
 import { formatEur } from "@in-and-out/domain";
-import { drawPdfBrandWordmark, PDF_COLORS, type PdfFontSet } from "../pdfTheme.js";
+import {
+  drawPdfAppleWatermark,
+  drawPdfBrandWordmark,
+  PDF_COLORS,
+  type PdfFontSet,
+} from "../pdfTheme.js";
 
 export const A4_WIDTH = 595.28;
 export const A4_HEIGHT = 841.89;
@@ -40,9 +45,19 @@ export function formatMonthYearEs(timestampMs: number): string {
 
 export function drawPageShell({ doc, fonts }: QuarterBillsCanvas): void {
   doc.rect(0, 0, A4_WIDTH, A4_HEIGHT).fill(PDF_COLORS.white);
-  doc.rect(0, 0, A4_WIDTH, HEADER_HEIGHT).fill(PDF_COLORS.ink);
+  doc.save();
+  doc.rect(0, 0, A4_WIDTH, HEADER_HEIGHT).clip();
+  doc.rect(0, 0, A4_WIDTH, HEADER_HEIGHT).fill(PDF_COLORS.canvasSage);
+  doc
+    .circle(A4_WIDTH - 40, 18, 84)
+    .fillOpacity(0.55)
+    .fill(PDF_COLORS.sageWash);
+  doc.fillOpacity(1);
+  drawPdfAppleWatermark(doc, { x: 295, y: 20, width: 90, opacity: 0.08 });
   doc.rect(0, 0, 5, HEADER_HEIGHT).fill(PDF_COLORS.brand);
-  drawPdfBrandWordmark(doc, fonts, { x: PAGE_MARGIN, y: 24, tone: "light" });
+  doc.restore();
+  doc.rect(0, HEADER_HEIGHT - 1, A4_WIDTH, 1).fill(PDF_COLORS.borderSage);
+  drawPdfBrandWordmark(doc, fonts, { x: PAGE_MARGIN, y: 24, tone: "dark" });
 }
 
 export function drawPageFooter({ doc, fonts }: QuarterBillsCanvas): void {

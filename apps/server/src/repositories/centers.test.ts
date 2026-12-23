@@ -266,4 +266,161 @@ describe("centers repository", () => {
     ]);
     expect(result[1]?.closures).toBeUndefined();
   });
+
+  it("uses only the current week without merging previous weeks, applying current-week exceptions and worker closures", async () => {
+    const now = madridLocalToUtcMs("2026-12-30", 12);
+    const db = createFakeDb({
+      centers: [
+        {
+          _id: "640f8baea6ec0f3ec1f71330",
+          id: "buenaventura",
+          index: 2,
+          label: "Buenaventura",
+          color: "#ffcdcd",
+          address: "C. Prta Buenaventura, 4",
+          phone: "951 387 919",
+          mobile: "695 685 291",
+          closed: false,
+          physical: true,
+          billRef: "18",
+          bbvaRef: "18",
+          rooms: ["Faciales"],
+          google: { latitude: "36.7", longitude: "-4.4", placeId: "p2", embedSrc: "e2" },
+        },
+      ],
+      calendars: [
+        {
+          _id: "6b1cbc7388795eb48dd86757",
+          from: madridLocalToUtcMs("2026-12-21", 0),
+          to: madridLocalToUtcMs("2027-01-10", 23.99),
+          exceptions: [
+            // Previous week exception (must be ignored)
+            {
+              timestamp: madridLocalToUtcMs("2026-12-23", 12),
+              workerIndex: 18,
+              centerIndex: 2,
+              from: 9,
+              to: 21,
+            },
+            // Current week Thursday exception: Patricia closes at 17:30 instead of 19:00
+            {
+              timestamp: madridLocalToUtcMs("2026-12-31", 12),
+              workerIndex: 18,
+              centerIndex: 2,
+              from: 10,
+              to: 17.5,
+            },
+          ],
+          weeks: [
+            // Week 0 (previous week: 2026-12-21..27, closes at 20:00 — must NOT be merged)
+            {
+              created: now,
+              days: [
+                [],
+                [{ centerIndex: 2, workerIndex: 18, from: 10, to: 20, created: now }],
+                [{ centerIndex: 2, workerIndex: 18, from: 10, to: 20, created: now }],
+                [{ centerIndex: 2, workerIndex: 18, from: 10, to: 20, created: now }],
+                [{ centerIndex: 2, workerIndex: 18, from: 10, to: 20, created: now }],
+                [],
+                [],
+              ],
+            },
+            // Week 1 (current week: 2026-12-28..2027-01-03, closes at 19:00)
+            {
+              created: now,
+              days: [
+                [],
+                [
+                  { centerIndex: 2, workerIndex: 5, from: 10, to: 16, created: now },
+                  { centerIndex: 2, workerIndex: 18, from: 11, to: 19, created: now },
+                ],
+                [],
+                [
+                  { centerIndex: 2, workerIndex: 5, from: 10, to: 16, created: now },
+                  { centerIndex: 2, workerIndex: 18, from: 11, to: 19, created: now },
+                ],
+                [
+                  { centerIndex: 2, workerIndex: 5, from: 10, to: 16, created: now },
+                  { centerIndex: 2, workerIndex: 18, from: 11, to: 19, created: now },
+                ],
+                [],
+                [],
+              ],
+            },
+          ],
+        },
+      ],
+      closures: [
+        // Patricia on accepted holiday on Monday 2026-12-28 -> center closes at 16:00 (Eila only)
+        {
+          _id: "641f447ae6e56816dae57609",
+          type: "holiday",
+          description: "Vacaciones Patricia",
+          status: "accepted",
+          workerIndex: 18,
+          from: madridLocalToUtcMs("2026-12-28", 0),
+          to: madridLocalToUtcMs("2026-12-28", 23.99),
+          created: now,
+        },
+      ],
+    });
+
+    const result = await listPublicCenters(db, now);
+
+    expect(result[0]?.weeklyHours).toEqual([
+      { dayOfWeek: 1, open: "10:00", close: "16:00" },
+      { dayOfWeek: 3, open: "10:00", close: "19:00" },
+      { dayOfWeek: 4, open: "10:00", close: "17:30" },
+    ]);
+  });
+
+  it("does not fall back to expired previous calendars when none covers the current week", async () => {
+    const now = madridLocalToUtcMs("2026-12-30", 12);
+    const db = createFakeDb({
+      centers: [
+        {
+          _id: "640f8baea6ec0f3ec1f71330",
+          id: "buenaventura",
+          index: 2,
+          label: "Buenaventura",
+          color: "#ffcdcd",
+          address: "C. Prta Buenaventura, 4",
+          phone: "951 387 919",
+          mobile: "695 685 291",
+          closed: false,
+          physical: true,
+          billRef: "18",
+          bbvaRef: "18",
+          rooms: ["Faciales"],
+          google: { latitude: "36.7", longitude: "-4.4", placeId: "p2", embedSrc: "e2" },
+        },
+      ],
+      calendars: [
+        {
+          _id: "6a40e3172f7cdb0027c89bf5",
+          from: madridLocalToUtcMs("2026-06-27", 0),
+          to: madridLocalToUtcMs("2026-12-20", 23.99),
+          exceptions: [],
+          weeks: [
+            {
+              created: now,
+              days: [
+                [],
+                [{ centerIndex: 2, workerIndex: 18, from: 10, to: 20, created: now }],
+                [],
+                [],
+                [],
+                [],
+                [],
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    const result = await listPublicCenters(db, now);
+
+    expect(result[0]?.weeklyHours).toEqual([]);
+  });
 });

@@ -1,5 +1,6 @@
 import type { GiftPdfTreatmentItem } from "../../repositories/gifts.js";
 import {
+  drawPdfAppleWatermark,
   drawPdfBrandWordmark,
   formatPdfEuro,
   PDF_COLORS as COLORS,
@@ -65,19 +66,26 @@ export function buildGiftSummaryLine(
   return `${prefix}${parts.join(" · ")}`;
 }
 
-/** Draws the light canvas, rounded card shell, dark left sidebar, and brand wordmark. */
+/** Draws the light botanical canvas, rounded card shell, soft sage sidebar, and brand wordmark. */
 export function drawSplitCardFrame(doc: PDFKit.PDFDocument, fonts: FontSet): void {
-  doc.rect(0, 0, GIFT_PAGE_WIDTH, GIFT_PAGE_HEIGHT).fill(COLORS.canvas);
-  doc
-    .roundedRect(16, 16, GIFT_PAGE_WIDTH - 32, GIFT_PAGE_HEIGHT - 32, 14)
-    .fillAndStroke(COLORS.white, COLORS.borderLight);
+  doc.rect(0, 0, GIFT_PAGE_WIDTH, GIFT_PAGE_HEIGHT).fill(COLORS.canvasSage);
 
   doc.save();
-  doc.roundedRect(16, 16, 194, GIFT_PAGE_HEIGHT - 32, 14).clip();
-  doc.rect(16, 16, 194, GIFT_PAGE_HEIGHT - 32).fill(COLORS.ink);
+  doc.roundedRect(16, 16, GIFT_PAGE_WIDTH - 32, GIFT_PAGE_HEIGHT - 32, 16).clip();
+  doc.rect(16, 16, GIFT_PAGE_WIDTH - 32, GIFT_PAGE_HEIGHT - 32).fill(COLORS.white);
+  doc.rect(16, 16, 194, GIFT_PAGE_HEIGHT - 32).fill(COLORS.sageTint);
+  drawPdfAppleWatermark(doc, { x: 108, y: 174, width: 112, opacity: 0.1 });
+  doc.rect(16, 16, 6, GIFT_PAGE_HEIGHT - 32).fill(COLORS.brand);
+  doc.rect(209.25, 16, 0.75, GIFT_PAGE_HEIGHT - 32).fill(COLORS.borderSage);
   doc.restore();
 
-  drawPdfBrandWordmark(doc, fonts, { x: 34, y: 34, tone: "light" });
+  doc
+    .roundedRect(16, 16, GIFT_PAGE_WIDTH - 32, GIFT_PAGE_HEIGHT - 32, 16)
+    .lineWidth(0.9)
+    .strokeColor(COLORS.borderSage)
+    .stroke();
+
+  drawPdfBrandWordmark(doc, fonts, { x: 34, y: 34, tone: "dark" });
 }
 
 export function drawSidebarRecipient(
@@ -88,12 +96,12 @@ export function drawSidebarRecipient(
   doc
     .font(fonts.regular)
     .fontSize(options.labelFontSize)
-    .fillColor("#a3a3a3")
+    .fillColor(COLORS.muted)
     .text(options.label, 34, 240, { width: 158 });
 
   doc
     .font(fonts.bold)
     .fontSize(options.nameFontSize)
-    .fillColor(COLORS.white)
+    .fillColor(COLORS.ink)
     .text(options.recipient, 34, 255, { width: 158, height: 36, ellipsis: true });
 }

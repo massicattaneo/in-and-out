@@ -1,5 +1,5 @@
 import { InOutLogo } from "@in-and-out/ui";
-import { createSignal, For, onMount, Show } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { isServer } from "solid-js/web";
 import { COPY, persistPreferredLocale, useLocale, type Locale, type LocalizedText } from "./i18n";
 import { getLocaleBasePath } from "./treatmentHelpers";
@@ -137,7 +137,7 @@ function WelcomePrivacyNotice() {
         </span>
       </div>
 
-      <div class="mt-2.5 max-h-48 space-y-3 overflow-y-auto rounded-2xl border border-stone-200 bg-[#fafafa] p-4 text-xs leading-relaxed text-[#444444] sm:max-h-56">
+      <div class="mt-2.5 space-y-3 rounded-2xl border border-stone-200 bg-[#fafafa] p-4 text-xs leading-relaxed text-[#444444]">
         <div>
           <h3 class="font-bold text-[#111111]">{t(COPY.privacy.dataNotice.title)}</h3>
           <p class="mt-1.5">
@@ -208,6 +208,18 @@ export function WelcomePrivacyModal(props: WelcomePrivacyModalProps) {
     }
   });
 
+  createEffect(() => {
+    if (isServer || typeof document === "undefined" || !open()) return;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    onCleanup(() => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+    });
+  });
+
   const handleAccept = () => {
     const currentLocale = locale();
     persistPreferredLocale(currentLocale);
@@ -253,13 +265,17 @@ export function WelcomePrivacyModal(props: WelcomePrivacyModalProps) {
                 {t(COPY.welcomeModal.title)}
               </h2>
               <p class="mt-1.5 text-xs leading-relaxed text-stone-300 sm:text-sm">
-                {t(COPY.welcomeModal.subtitle)}
+                {t(COPY.welcomeModal.subtitlePrefix)}
+                <strong class="font-semibold text-white">
+                  {t(COPY.welcomeModal.subtitleHighlight)}
+                </strong>
+                {t(COPY.welcomeModal.subtitleSuffix)}
               </p>
             </div>
           </div>
 
-          {/* Body: Step 2 (Language) -> Step 3 (Privacy & Accept) */}
-          <div class="flex-1 space-y-5 overflow-y-auto p-6 sm:p-8">
+          {/* Body: Step 2 (Language) -> Step 3 (Privacy & Accept) — single scroll container */}
+          <div class="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-5 sm:p-8">
             <WelcomeLanguageSelector />
             <WelcomePrivacyNotice />
           </div>

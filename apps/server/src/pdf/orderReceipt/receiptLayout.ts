@@ -101,7 +101,7 @@ export function getCategoryBadgeLabel(category: OrderPdfLineCategory, locale: "e
 }
 
 export function drawCanvasBackground(doc: PDFKit.PDFDocument): void {
-  doc.rect(0, 0, A4_WIDTH, A4_HEIGHT).fill(PDF_COLORS.canvas);
+  doc.rect(0, 0, A4_WIDTH, A4_HEIGHT).fill(PDF_COLORS.white);
 }
 
 export function drawFooter(ctx: OrderReceiptContext): void {
@@ -157,11 +157,13 @@ export function startContinuationPage(ctx: OrderReceiptContext): number {
   doc.addPage();
   drawCanvasBackground(doc);
 
-  doc.rect(0, 0, A4_WIDTH, 46).fill(PDF_COLORS.ink);
+  doc.rect(0, 0, A4_WIDTH, 46).fill(PDF_COLORS.canvasSage);
+  doc.rect(0, 0, 5, 46).fill(PDF_COLORS.brand);
+  doc.rect(0, 45, A4_WIDTH, 1).fill(PDF_COLORS.borderSage);
   doc
     .font(fonts.bold)
     .fontSize(10)
-    .fillColor(PDF_COLORS.white)
+    .fillColor(PDF_COLORS.ink)
     .text(`In&Out Belleza · #${shortId}`, PAGE_MARGIN, 17);
 
   drawFooter(ctx);

@@ -1,6 +1,12 @@
 import { formatEur, type BbvaExpenseCategory } from "@in-and-out/domain";
 import type { AnnualFinancialReportData } from "../../repositories/adminAnnualReport.js";
-import { drawPdfBrandWordmark, drawPdfPill, PDF_COLORS, type PdfFontSet } from "../pdfTheme.js";
+import {
+  drawPdfAppleWatermark,
+  drawPdfBrandWordmark,
+  drawPdfPill,
+  PDF_COLORS,
+  type PdfFontSet,
+} from "../pdfTheme.js";
 
 export const A4_WIDTH = 595.28;
 export const A4_HEIGHT = 841.89;
@@ -87,13 +93,23 @@ export function drawReportPageHeader(
   const subtitleY = pageNumber === 1 ? 56 : 44;
 
   doc.rect(0, 0, A4_WIDTH, A4_HEIGHT).fill(PDF_COLORS.white);
-  doc.rect(0, 0, A4_WIDTH, headerH).fill(PDF_COLORS.ink);
+  doc.save();
+  doc.rect(0, 0, A4_WIDTH, headerH).clip();
+  doc.rect(0, 0, A4_WIDTH, headerH).fill(PDF_COLORS.canvasSage);
+  doc
+    .circle(A4_WIDTH - 44, 14, 72)
+    .fillOpacity(0.55)
+    .fill(PDF_COLORS.sageWash);
+  doc.fillOpacity(1);
+  drawPdfAppleWatermark(doc, { x: 280, y: 12, width: 64, opacity: 0.08 });
   doc.rect(0, 0, 5, headerH).fill(PDF_COLORS.brand);
+  doc.restore();
+  doc.rect(0, headerH - 1, A4_WIDTH, 1).fill(PDF_COLORS.borderSage);
 
   drawPdfBrandWordmark(doc, fonts, {
     x: PAGE_MARGIN,
-    y: pageNumber === 1 ? 18 : 16,
-    tone: "light",
+    y: pageNumber === 1 ? 18 : 14,
+    tone: "dark",
   });
 
   const pillText = report.isCurrentYear
@@ -105,8 +121,8 @@ export function drawReportPageHeader(
     x: A4_WIDTH - PAGE_MARGIN - pillW,
     y: 18,
     text: pillText,
-    bgColor: PDF_COLORS.lime,
-    textColor: PDF_COLORS.ink,
+    bgColor: PDF_COLORS.brandSoft,
+    textColor: PDF_COLORS.brandDark,
     fontSize: 8,
     padX: 10,
     padY: 4,
@@ -115,13 +131,13 @@ export function drawReportPageHeader(
   doc
     .font(fonts.regular)
     .fontSize(8.5)
-    .fillColor(PDF_COLORS.stoneLight)
+    .fillColor("#474d44")
     .text(subtitle, PAGE_MARGIN, subtitleY, { width: 350, lineBreak: false });
 
   doc
     .font(fonts.regular)
     .fontSize(8)
-    .fillColor("#a3a3a3")
+    .fillColor(PDF_COLORS.muted)
     .text(
       `Generado: ${formatSpanishDate(report.generatedAtMs)} · Pág. ${pageNumber}/${totalPages}`,
       A4_WIDTH - PAGE_MARGIN - 180,
@@ -173,9 +189,12 @@ export function drawTableHeaderRow(canvas: AnnualReportCanvas, spec: TableHeader
   const fontSize = spec.fontSize ?? 7.2;
   const rightInset = spec.cellRightInset ?? 6;
 
-  doc.roundedRect(PAGE_MARGIN, spec.y, CONTENT_WIDTH, 22, 4).fill(PDF_COLORS.ink);
+  doc
+    .roundedRect(PAGE_MARGIN, spec.y, CONTENT_WIDTH, 22, 4)
+    .lineWidth(0.75)
+    .fillAndStroke(PDF_COLORS.sageTint, PDF_COLORS.borderSage);
   let cursorX = PAGE_MARGIN + 6;
-  doc.font(fonts.bold).fontSize(fontSize).fillColor(PDF_COLORS.white);
+  doc.font(fonts.bold).fontSize(fontSize).fillColor(PDF_COLORS.brandDark);
   for (const col of spec.columns) {
     doc.text(col.label, cursorX, spec.y + 7, {
       width: col.width - rightInset,

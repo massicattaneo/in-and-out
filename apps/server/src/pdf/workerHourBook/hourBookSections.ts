@@ -1,5 +1,5 @@
 import type { AdminHourBookEntry } from "@in-and-out/domain";
-import { drawPdfBrandWordmark, PDF_COLORS } from "../pdfTheme.js";
+import { drawPdfAppleWatermark, drawPdfBrandWordmark, PDF_COLORS } from "../pdfTheme.js";
 import {
   formatHours,
   formatIsoToEs,
@@ -42,13 +42,25 @@ function drawHeaderBanner(
 ): void {
   const { doc, fonts, fromDate, toDate } = canvas;
   doc.save();
-  doc.rect(0, 0, HOUR_BOOK_PAGE_WIDTH, 76).fill(PDF_COLORS.ink);
-  drawPdfBrandWordmark(doc, fonts, { x: HOUR_BOOK_LEFT, y: 22, tone: "light" });
+  doc.rect(0, 0, HOUR_BOOK_PAGE_WIDTH, 76).clip();
+  doc.rect(0, 0, HOUR_BOOK_PAGE_WIDTH, 76).fill(PDF_COLORS.canvasSage);
+  doc
+    .circle(HOUR_BOOK_PAGE_WIDTH - 40, 14, 68)
+    .fillOpacity(0.55)
+    .fill(PDF_COLORS.sageWash);
+  doc.fillOpacity(1);
+  drawPdfAppleWatermark(doc, { x: 246, y: 12, width: 58, opacity: 0.08 });
+  doc.rect(0, 0, 5, 76).fill(PDF_COLORS.brand);
+  doc.restore();
+  doc.rect(0, 75, HOUR_BOOK_PAGE_WIDTH, 1).fill(PDF_COLORS.borderSage);
+
+  doc.save();
+  drawPdfBrandWordmark(doc, fonts, { x: HOUR_BOOK_LEFT, y: 22, tone: "dark" });
 
   doc
     .font(fonts.bold)
     .fontSize(13)
-    .fillColor(PDF_COLORS.white)
+    .fillColor(PDF_COLORS.ink)
     .text("REGISTRO DE JORNADA · LIBRO DE FIRMAS", HOUR_BOOK_LEFT, 22, {
       width: HOUR_BOOK_CONTENT_WIDTH,
       align: "right",
@@ -57,7 +69,7 @@ function drawHeaderBanner(
   doc
     .font(fonts.regular)
     .fontSize(9)
-    .fillColor("#d4d4d4")
+    .fillColor(PDF_COLORS.muted)
     .text(
       `${formatMonthLabel(page.yearMonth)}${monthSuffix} · Periodo ${formatIsoToEs(fromDate)} – ${formatIsoToEs(toDate)}`,
       HOUR_BOOK_LEFT,
@@ -72,7 +84,8 @@ function drawWorkerMetadataCard(canvas: HourBookCanvas, page: WorkerMonthPage): 
   doc.save();
   doc
     .roundedRect(HOUR_BOOK_LEFT, 90, HOUR_BOOK_CONTENT_WIDTH, 38, 6)
-    .fillAndStroke(PDF_COLORS.canvas, PDF_COLORS.borderLight);
+    .lineWidth(0.8)
+    .fillAndStroke("#f8faf6", PDF_COLORS.borderSage);
 
   doc
     .font(fonts.bold)
@@ -115,8 +128,11 @@ export function drawContinuationHeader(canvas: HourBookCanvas, page: WorkerMonth
 export function drawEntriesTableHeader(canvas: HourBookCanvas, y: number): number {
   const { doc, fonts } = canvas;
   doc.save();
-  doc.rect(HOUR_BOOK_LEFT, y, HOUR_BOOK_CONTENT_WIDTH, 20).fill("#ecece8");
-  doc.font(fonts.bold).fontSize(8).fillColor(PDF_COLORS.inkSoft);
+  doc
+    .roundedRect(HOUR_BOOK_LEFT, y, HOUR_BOOK_CONTENT_WIDTH, 20, 4)
+    .lineWidth(0.75)
+    .fillAndStroke(PDF_COLORS.sageTint, PDF_COLORS.borderSage);
+  doc.font(fonts.bold).fontSize(8).fillColor(PDF_COLORS.brandDark);
   doc.text("Fecha", HOUR_BOOK_COLUMNS.date, y + 6);
   doc.text("Centro", HOUR_BOOK_COLUMNS.center, y + 6);
   doc.text("Entrada", HOUR_BOOK_COLUMNS.from, y + 6);

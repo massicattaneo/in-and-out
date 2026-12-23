@@ -1,6 +1,7 @@
 import type { GiftPdfTreatmentItem } from "../../repositories/gifts.js";
 import {
   drawPdfPill,
+  drawPdfRightArrow,
   PDF_COLORS as COLORS,
   truncatePdfTextAtWord as truncateAtWord,
   type PdfFontSet as FontSet,
@@ -49,8 +50,8 @@ function drawTreatmentSidebar(
     x: 34,
     y: 118,
     text: formatTreatmentSessionsLabel(item.quantity, input.locale),
-    bgColor: COLORS.lime,
-    textColor: COLORS.ink,
+    bgColor: COLORS.brandSoft,
+    textColor: COLORS.brandDark,
     fontSize: 8.5,
     padX: 11,
     padY: 5,
@@ -60,7 +61,7 @@ function drawTreatmentSidebar(
     doc
       .font(fonts.regular)
       .fontSize(8.5)
-      .fillColor(COLORS.stoneLight)
+      .fillColor("#474d44")
       .text(
         isEn
           ? `Approx. ${item.averageDuration} min / session`
@@ -89,18 +90,29 @@ function drawTreatmentBookingCta(
     return;
   }
 
-  const ctaText = locale === "en" ? "BOOK THIS TREATMENT →" : "RESERVAR ESTE TRATAMIENTO →";
-  const pillWidth = drawPdfPill(doc, fonts, {
-    x: TREATMENT_CONTENT_X,
-    y: 222,
-    text: ctaText,
-    bgColor: COLORS.brand,
-    textColor: COLORS.white,
-    fontSize: 9,
-    padX: 14,
-    padY: 7,
+  const ctaText = locale === "en" ? "BOOK THIS TREATMENT" : "RESERVAR ESTE TRATAMIENTO";
+  const fontSize = 9;
+  const padX = 14;
+  const padY = 7;
+  const ctaY = 222;
+  doc.font(fonts.bold).fontSize(fontSize);
+  const textWidth = doc.widthOfString(ctaText);
+  const pillWidth = textWidth + padX * 2 + 14;
+  const pillHeight = fontSize + padY * 2;
+
+  doc
+    .roundedRect(TREATMENT_CONTENT_X, ctaY, pillWidth, pillHeight, pillHeight / 2)
+    .fill(COLORS.brand);
+  doc
+    .fillColor(COLORS.white)
+    .text(ctaText, TREATMENT_CONTENT_X + padX, ctaY + padY + 0.5, { lineBreak: false });
+  drawPdfRightArrow(doc, {
+    x: TREATMENT_CONTENT_X + padX + textWidth + 6,
+    y: ctaY + pillHeight / 2 + 0.5,
+    size: 7.5,
+    color: COLORS.white,
   });
-  doc.link(TREATMENT_CONTENT_X, 222, pillWidth, 24, bookingUrl);
+  doc.link(TREATMENT_CONTENT_X, ctaY, pillWidth, pillHeight, bookingUrl);
 }
 
 function drawTreatmentDetails(

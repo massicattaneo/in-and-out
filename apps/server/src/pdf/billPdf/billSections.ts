@@ -24,7 +24,8 @@ export function drawClientFiscalBox(
   const clientBoxH = 86;
   doc
     .roundedRect(PAGE_MARGIN, startY, CONTENT_WIDTH, clientBoxH, 10)
-    .fillAndStroke(PDF_COLORS.canvas, PDF_COLORS.borderLight);
+    .lineWidth(0.8)
+    .fillAndStroke("#f8faf6", PDF_COLORS.borderSage);
 
   doc
     .font(fonts.bold)
@@ -79,7 +80,7 @@ function drawBillLineItemRow(params: {
 }): void {
   const { doc, fonts, item, split, rowY, rowHeight, shaded } = params;
   if (shaded) {
-    doc.roundedRect(PAGE_MARGIN, rowY, CONTENT_WIDTH, rowHeight, 4).fill(PDF_COLORS.canvas);
+    doc.roundedRect(PAGE_MARGIN, rowY, CONTENT_WIDTH, rowHeight, 4).fill("#f8faf6");
   }
 
   const label = item.description.trim() || "Servicios de estética";
@@ -210,7 +211,8 @@ export function drawBillTotalsSummaryBox(params: {
 
   doc
     .roundedRect(summaryX, summaryY, summaryW, summaryH, 10)
-    .fillAndStroke(PDF_COLORS.canvas, PDF_COLORS.borderLight);
+    .lineWidth(0.8)
+    .fillAndStroke("#f8faf6", PDF_COLORS.borderSage);
 
   drawSummaryMetricRow({
     doc,
@@ -229,17 +231,20 @@ export function drawBillTotalsSummaryBox(params: {
     rowY: summaryY + 34,
   });
 
-  doc.roundedRect(summaryX + 8, summaryY + 56, summaryW - 16, 32, 8).fill(PDF_COLORS.ink);
+  doc
+    .roundedRect(summaryX + 8, summaryY + 56, summaryW - 16, 32, 8)
+    .lineWidth(1)
+    .fillAndStroke(PDF_COLORS.sageTint, PDF_COLORS.brand);
 
   doc
     .font(fonts.bold)
     .fontSize(9.5)
-    .fillColor(PDF_COLORS.stoneLight)
+    .fillColor(PDF_COLORS.brandDark)
     .text("TOTAL", summaryX + 18, summaryY + 67, { width: 90, lineBreak: false });
   doc
     .font(fonts.bold)
     .fontSize(13)
-    .fillColor(PDF_COLORS.lime)
+    .fillColor(PDF_COLORS.ink)
     .text(formatBillEuro(grandSplit.totalEur), summaryX + 108, summaryY + 65, {
       width: 122,
       align: "right",

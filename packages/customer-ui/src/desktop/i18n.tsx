@@ -1853,9 +1853,17 @@ export const COPY = {
       es: "¡Bienvenidos a In&Out Belleza!",
       en: "Welcome to In&Out Belleza!",
     },
-    subtitle: {
-      es: "Tu espacio de belleza de precisión, rituales faciales y bienestar en Málaga. Elige tu idioma y revisa nuestra política de privacidad antes de entrar.",
-      en: "Your destination for precision beauty, signature facials, and wellness in Málaga. Choose your language and review our privacy policy to continue.",
+    subtitlePrefix: {
+      es: "Tu espacio especialista en ",
+      en: "Your destination for expert ",
+    },
+    subtitleHighlight: {
+      es: "diseño de cejas",
+      en: "brow design",
+    },
+    subtitleSuffix: {
+      es: ", rituales faciales y bienestar en Málaga. Elige tu idioma y revisa nuestra política de privacidad antes de entrar.",
+      en: ", signature facials, and wellness in Málaga. Choose your language and review our privacy policy to continue.",
     },
     languageStepTitle: {
       es: "1. Elige tu idioma",

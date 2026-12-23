@@ -1,5 +1,11 @@
 import { formatEur, roundCurrency, type DesktopBillInfo } from "@in-and-out/domain";
-import { drawPdfBrandWordmark, drawPdfPill, PDF_COLORS, type PdfFontSet } from "../pdfTheme.js";
+import {
+  drawPdfAppleWatermark,
+  drawPdfBrandWordmark,
+  drawPdfPill,
+  PDF_COLORS,
+  type PdfFontSet,
+} from "../pdfTheme.js";
 
 export interface BillPdfLineItem {
   description: string;
@@ -71,21 +77,31 @@ export function drawBillHeader(
   fonts: PdfFontSet,
   input: CreateBillPdfInput,
 ): void {
-  doc.rect(0, 0, A4_WIDTH, HEADER_HEIGHT).fill(PDF_COLORS.ink);
+  doc.save();
+  doc.rect(0, 0, A4_WIDTH, HEADER_HEIGHT).clip();
+  doc.rect(0, 0, A4_WIDTH, HEADER_HEIGHT).fill(PDF_COLORS.canvasSage);
+  doc
+    .circle(A4_WIDTH - 40, 18, 86)
+    .fillOpacity(0.55)
+    .fill(PDF_COLORS.sageWash);
+  doc.fillOpacity(1);
+  drawPdfAppleWatermark(doc, { x: 295, y: 24, width: 92, opacity: 0.08 });
   doc.rect(0, 0, 5, HEADER_HEIGHT).fill(PDF_COLORS.brand);
+  doc.restore();
+  doc.rect(0, HEADER_HEIGHT - 1, A4_WIDTH, 1).fill(PDF_COLORS.borderSage);
 
-  drawPdfBrandWordmark(doc, fonts, { x: PAGE_MARGIN, y: 26, tone: "light" });
+  drawPdfBrandWordmark(doc, fonts, { x: PAGE_MARGIN, y: 24, tone: "dark" });
 
   doc
     .font(fonts.bold)
     .fontSize(9.5)
-    .fillColor(PDF_COLORS.white)
+    .fillColor(PDF_COLORS.ink)
     .text(COMPANY_FISCAL_IDENTITY.name, PAGE_MARGIN, 66, { width: 270 });
 
   doc
     .font(fonts.regular)
     .fontSize(8.5)
-    .fillColor(PDF_COLORS.stoneLight)
+    .fillColor("#474d44")
     .text(COMPANY_FISCAL_IDENTITY.address, PAGE_MARGIN, 81, { width: 270 })
     .text(COMPANY_FISCAL_IDENTITY.nif, PAGE_MARGIN, 95, { width: 270 });
 
@@ -95,8 +111,8 @@ export function drawBillHeader(
     x: A4_WIDTH - PAGE_MARGIN - 78,
     y: 26,
     text: "FACTURA",
-    bgColor: PDF_COLORS.lime,
-    textColor: PDF_COLORS.ink,
+    bgColor: PDF_COLORS.brandSoft,
+    textColor: PDF_COLORS.brandDark,
     fontSize: 8.5,
     padX: 12,
     padY: 4,
@@ -105,7 +121,7 @@ export function drawBillHeader(
   doc
     .font(fonts.bold)
     .fontSize(17)
-    .fillColor(PDF_COLORS.white)
+    .fillColor(PDF_COLORS.ink)
     .text(`Nº ${input.billNumber}`, rightColX, 60, {
       width: 200,
       align: "right",
@@ -114,7 +130,7 @@ export function drawBillHeader(
   doc
     .font(fonts.regular)
     .fontSize(9)
-    .fillColor(PDF_COLORS.stoneLight)
+    .fillColor(PDF_COLORS.muted)
     .text(`Fecha: ${formatBillDateEs(input.dateStr)}`, rightColX, 86, {
       width: 200,
       align: "right",
@@ -137,9 +153,12 @@ export function drawBillFooter(doc: PDFKit.PDFDocument, fonts: PdfFontSet): void
 
 export function drawTableHeader(doc: PDFKit.PDFDocument, fonts: PdfFontSet, y: number): number {
   const headerH = 26;
-  doc.roundedRect(PAGE_MARGIN, y, CONTENT_WIDTH, headerH, 6).fill(PDF_COLORS.ink);
+  doc
+    .roundedRect(PAGE_MARGIN, y, CONTENT_WIDTH, headerH, 6)
+    .lineWidth(0.75)
+    .fillAndStroke(PDF_COLORS.sageTint, PDF_COLORS.borderSage);
 
-  doc.font(fonts.bold).fontSize(8).fillColor(PDF_COLORS.white);
+  doc.font(fonts.bold).fontSize(8).fillColor(PDF_COLORS.brandDark);
   doc.text("CONCEPTO", BILL_TABLE_COLUMNS.conceptX, y + 9, { width: 255, lineBreak: false });
   doc.text("BASE IMP.", BILL_TABLE_COLUMNS.baseX, y + 9, {
     width: 78,
@@ -167,12 +186,13 @@ export function startContinuationPage(
 ): number {
   doc.addPage();
   drawCanvasBackground(doc);
-  doc.rect(0, 0, A4_WIDTH, 46).fill(PDF_COLORS.ink);
+  doc.rect(0, 0, A4_WIDTH, 46).fill(PDF_COLORS.canvasSage);
   doc.rect(0, 0, 5, 46).fill(PDF_COLORS.brand);
+  doc.rect(0, 45, A4_WIDTH, 1).fill(PDF_COLORS.borderSage);
   doc
     .font(fonts.bold)
     .fontSize(10)
-    .fillColor(PDF_COLORS.white)
+    .fillColor(PDF_COLORS.ink)
     .text(
       `HIDIME BELLEZA S.L. · Factura Nº ${input.billNumber} · ${formatBillDateEs(input.dateStr)}`,
       PAGE_MARGIN,

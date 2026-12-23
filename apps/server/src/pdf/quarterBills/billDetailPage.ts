@@ -33,12 +33,12 @@ function drawBillHeader(canvas: QuarterBillsCanvas, bill: QuarterBillPdfGroup): 
   doc
     .font(fonts.bold)
     .fontSize(9.5)
-    .fillColor(PDF_COLORS.white)
+    .fillColor(PDF_COLORS.ink)
     .text(COMPANY_LEGAL_DETAILS.name, PAGE_MARGIN, 64, { width: 260 });
   doc
     .font(fonts.regular)
     .fontSize(8.5)
-    .fillColor(PDF_COLORS.stoneLight)
+    .fillColor("#474d44")
     .text(COMPANY_LEGAL_DETAILS.address, PAGE_MARGIN, 79, { width: 260 })
     .text(COMPANY_LEGAL_DETAILS.nif, PAGE_MARGIN, 93, { width: 260 });
 
@@ -47,8 +47,8 @@ function drawBillHeader(canvas: QuarterBillsCanvas, bill: QuarterBillPdfGroup): 
     x: A4_WIDTH - PAGE_MARGIN - 78,
     y: 24,
     text: "FACTURA",
-    bgColor: PDF_COLORS.lime,
-    textColor: PDF_COLORS.ink,
+    bgColor: PDF_COLORS.brandSoft,
+    textColor: PDF_COLORS.brandDark,
     fontSize: 8.5,
     padX: 12,
     padY: 4,
@@ -57,12 +57,12 @@ function drawBillHeader(canvas: QuarterBillsCanvas, bill: QuarterBillPdfGroup): 
   doc
     .font(fonts.bold)
     .fontSize(16)
-    .fillColor(PDF_COLORS.white)
+    .fillColor(PDF_COLORS.ink)
     .text(`Nº ${bill.billNumber}`, rightX, 58, { width: 200, align: "right" });
   doc
     .font(fonts.regular)
     .fontSize(9)
-    .fillColor(PDF_COLORS.stoneLight)
+    .fillColor(PDF_COLORS.muted)
     .text(`Fecha: ${formatDateEs(bill.dateStr)}`, rightX, 82, { width: 200, align: "right" });
 }
 
@@ -83,12 +83,13 @@ function drawBillClientCard(
 ): number {
   doc
     .roundedRect(PAGE_MARGIN, cursorY, CONTENT_WIDTH, 62, 10)
-    .fillAndStroke(PDF_COLORS.canvas, PDF_COLORS.borderLight);
+    .lineWidth(0.8)
+    .fillAndStroke("#f8faf6", PDF_COLORS.borderSage);
 
   doc
     .font(fonts.bold)
     .fontSize(7.5)
-    .fillColor("#666666")
+    .fillColor(PDF_COLORS.brandDark)
     .text("CLIENTE", PAGE_MARGIN + 14, cursorY + 12, { width: 200, lineBreak: false });
   doc
     .font(fonts.bold)
@@ -115,11 +116,14 @@ function drawBillClientCard(
 }
 
 function drawBillItemsHeader({ doc, fonts }: QuarterBillsCanvas, cursorY: number): number {
-  doc.roundedRect(PAGE_MARGIN, cursorY, CONTENT_WIDTH, 24, 6).fill(PDF_COLORS.ink);
+  doc
+    .roundedRect(PAGE_MARGIN, cursorY, CONTENT_WIDTH, 24, 6)
+    .lineWidth(0.75)
+    .fillAndStroke(PDF_COLORS.sageTint, PDF_COLORS.borderSage);
   doc
     .font(fonts.bold)
     .fontSize(8)
-    .fillColor(PDF_COLORS.white)
+    .fillColor(PDF_COLORS.brandDark)
     .text("#", BILL_TABLE_COLUMNS.indexX, cursorY + 8, { width: 22, lineBreak: false })
     .text("DESCRIPCIÓN", BILL_TABLE_COLUMNS.descriptionX, cursorY + 8, {
       width: 260,
@@ -152,9 +156,7 @@ function drawBillItemRow(
 ): number {
   const split = splitVatAmount(item.amountEur);
   if (index % 2 === 1) {
-    doc
-      .roundedRect(PAGE_MARGIN, cursorY, CONTENT_WIDTH, BILL_ITEM_ROW_HEIGHT, 4)
-      .fill(PDF_COLORS.canvas);
+    doc.roundedRect(PAGE_MARGIN, cursorY, CONTENT_WIDTH, BILL_ITEM_ROW_HEIGHT, 4).fill("#f8faf6");
   }
 
   doc
@@ -214,11 +216,32 @@ function drawBillItemsTable(
   return { cursorY, grandTotal };
 }
 
-function drawBillTotalsSummary(
+function drawSummaryAmountRow(
   { doc, fonts }: QuarterBillsCanvas,
+  params: { label: string; amount: string; x: number; y: number },
+): void {
+  doc
+    .font(fonts.regular)
+    .fontSize(9)
+    .fillColor("#444444")
+    .text(params.label, params.x + 14, params.y, { width: 120, lineBreak: false });
+  doc
+    .font(fonts.bold)
+    .fontSize(9)
+    .fillColor(PDF_COLORS.ink)
+    .text(params.amount, params.x + 134, params.y, {
+      width: 100,
+      align: "right",
+      lineBreak: false,
+    });
+}
+
+function drawBillTotalsSummary(
+  canvas: QuarterBillsCanvas,
   grandTotal: number,
   cursorY: number,
 ): void {
+  const { doc, fonts } = canvas;
   const summaryW = 248;
   const summaryX = A4_WIDTH - PAGE_MARGIN - summaryW;
   const summaryH = 92;
@@ -227,48 +250,35 @@ function drawBillTotalsSummary(
 
   doc
     .roundedRect(summaryX, boxY, summaryW, summaryH, 10)
-    .fillAndStroke(PDF_COLORS.canvas, PDF_COLORS.borderLight);
+    .lineWidth(0.8)
+    .fillAndStroke("#f8faf6", PDF_COLORS.borderSage);
+
+  drawSummaryAmountRow(canvas, {
+    label: "Base Imponible",
+    amount: formatEuro(grandSplit.baseEur),
+    x: summaryX,
+    y: boxY + 12,
+  });
+  drawSummaryAmountRow(canvas, {
+    label: "IVA (21%)",
+    amount: formatEuro(grandSplit.ivaEur),
+    x: summaryX,
+    y: boxY + 30,
+  });
 
   doc
-    .font(fonts.regular)
-    .fontSize(9)
-    .fillColor("#444444")
-    .text("Base Imponible", summaryX + 14, boxY + 12, { width: 120, lineBreak: false });
-  doc
-    .font(fonts.bold)
-    .fontSize(9)
-    .fillColor(PDF_COLORS.ink)
-    .text(formatEuro(grandSplit.baseEur), summaryX + 134, boxY + 12, {
-      width: 100,
-      align: "right",
-      lineBreak: false,
-    });
-
-  doc
-    .font(fonts.regular)
-    .fontSize(9)
-    .fillColor("#444444")
-    .text("IVA (21%)", summaryX + 14, boxY + 30, { width: 120, lineBreak: false });
-  doc
-    .font(fonts.bold)
-    .fontSize(9)
-    .fillColor(PDF_COLORS.ink)
-    .text(formatEuro(grandSplit.ivaEur), summaryX + 134, boxY + 30, {
-      width: 100,
-      align: "right",
-      lineBreak: false,
-    });
-
-  doc.roundedRect(summaryX + 8, boxY + 52, summaryW - 16, 32, 8).fill(PDF_COLORS.ink);
+    .roundedRect(summaryX + 8, boxY + 52, summaryW - 16, 32, 8)
+    .lineWidth(1)
+    .fillAndStroke(PDF_COLORS.sageTint, PDF_COLORS.brand);
   doc
     .font(fonts.bold)
     .fontSize(9.5)
-    .fillColor(PDF_COLORS.stoneLight)
+    .fillColor(PDF_COLORS.brandDark)
     .text("TOTAL", summaryX + 18, boxY + 63, { width: 90, lineBreak: false });
   doc
     .font(fonts.bold)
     .fontSize(13)
-    .fillColor(PDF_COLORS.lime)
+    .fillColor(PDF_COLORS.ink)
     .text(formatEuro(grandSplit.totalEur), summaryX + 108, boxY + 61, {
       width: 122,
       align: "right",

@@ -1,5 +1,11 @@
 import { stripTrailingSlashes } from "@in-and-out/domain";
-import { drawPdfPill, formatPdfEuro, PDF_COLORS, truncatePdfTextAtWord } from "../pdfTheme.js";
+import {
+  drawPdfPill,
+  drawPdfRightArrow,
+  formatPdfEuro,
+  PDF_COLORS,
+  truncatePdfTextAtWord,
+} from "../pdfTheme.js";
 import {
   A4_WIDTH,
   CONTENT_WIDTH,
@@ -79,8 +85,8 @@ function drawServiceRow(ctx: OrderReceiptContext, item: OrderPdfLineItem): void 
     x: PAGE_MARGIN + 10,
     y: ctx.cursorY + 7,
     text: getCategoryBadgeLabel(item.category, input.locale),
-    bgColor: PDF_COLORS.ink,
-    textColor: PDF_COLORS.white,
+    bgColor: PDF_COLORS.sageTint,
+    textColor: PDF_COLORS.brandDark,
     fontSize: 6.8,
     padX: 7,
     padY: 3,
@@ -187,21 +193,21 @@ function drawGiftCardRow(
       lineBreak: false,
     });
 
-  doc
-    .font(fonts.bold)
-    .fontSize(8.2)
-    .fillColor(PDF_COLORS.brandDark)
-    .text(
-      isEn ? "OPEN GIFT CARD →" : "VER TARJETA →",
-      A4_WIDTH - PAGE_MARGIN - 122,
-      ctx.cursorY + 14,
-      {
-        width: 110,
-        align: "right",
-        underline: true,
-        link: giftUrl,
-      },
-    );
+  const giftCtaLabel = isEn ? "OPEN GIFT CARD" : "VER TARJETA";
+  doc.font(fonts.bold).fontSize(8.2).fillColor(PDF_COLORS.brandDark);
+  const giftCtaW = doc.widthOfString(giftCtaLabel);
+  const giftCtaX = A4_WIDTH - PAGE_MARGIN - 20 - giftCtaW;
+  doc.text(giftCtaLabel, giftCtaX, ctx.cursorY + 14, {
+    lineBreak: false,
+    underline: true,
+    link: giftUrl,
+  });
+  drawPdfRightArrow(doc, {
+    x: A4_WIDTH - PAGE_MARGIN - 15,
+    y: ctx.cursorY + 18,
+    size: 6,
+    color: PDF_COLORS.brandDark,
+  });
 
   ctx.cursorY += GIFT_ROW_HEIGHT;
 }
@@ -216,8 +222,8 @@ export function drawGiftCardsSection(ctx: OrderReceiptContext): void {
     x: PAGE_MARGIN,
     y: ctx.cursorY,
     text: input.locale === "en" ? "GIFT CARDS" : "TARJETAS REGALO",
-    bgColor: PDF_COLORS.lime,
-    textColor: PDF_COLORS.ink,
+    bgColor: PDF_COLORS.brandSoft,
+    textColor: PDF_COLORS.brandDark,
     fontSize: 8,
     padX: 10,
     padY: 4,
@@ -347,12 +353,15 @@ export function drawTotalPaidSummary(ctx: OrderReceiptContext): void {
   const { doc, fonts, input } = ctx;
   ensureReceiptSpace(ctx, 48);
 
-  doc.roundedRect(PAGE_MARGIN, ctx.cursorY + 4, CONTENT_WIDTH, 40, 12).fill(PDF_COLORS.ink);
+  doc
+    .roundedRect(PAGE_MARGIN, ctx.cursorY + 4, CONTENT_WIDTH, 40, 12)
+    .lineWidth(1.1)
+    .fillAndStroke(PDF_COLORS.sageTint, PDF_COLORS.brand);
 
   doc
     .font(fonts.bold)
     .fontSize(9.5)
-    .fillColor(PDF_COLORS.stoneLight)
+    .fillColor(PDF_COLORS.brandDark)
     .text(
       input.locale === "en" ? "TOTAL PAID" : "TOTAL PAGADO",
       PAGE_MARGIN + 16,
@@ -365,7 +374,7 @@ export function drawTotalPaidSummary(ctx: OrderReceiptContext): void {
   doc
     .font(fonts.bold)
     .fontSize(15)
-    .fillColor(PDF_COLORS.lime)
+    .fillColor(PDF_COLORS.ink)
     .text(formatPdfEuro(input.totalEur), A4_WIDTH - PAGE_MARGIN - 160, ctx.cursorY + 15, {
       width: 144,
       align: "right",

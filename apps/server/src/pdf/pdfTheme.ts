@@ -7,15 +7,19 @@ export const PDF_COLORS = {
   ink: "#111111",
   inkSoft: "#1c1c1c",
   canvas: "#f5f5f3",
+  canvasSage: "#f3f7f0",
+  sageTint: "#edf5e7",
+  sageWash: "#e2f0d9",
   white: "#ffffff",
   brand: "#56ab29",
   brandDark: "#36671b",
   brandSoft: "#d3edc4",
   lime: "#d3ff00",
   blush: "#feaeff",
-  muted: "#7d7d7d",
+  muted: "#6e756b",
   stoneLight: "#d4d4d4",
   borderLight: "#e4e4e0",
+  borderSage: "#d8e4d1",
   borderDark: "#2a2a2a",
 } as const;
 
@@ -25,6 +29,37 @@ const ASSETS_DIR = path.resolve(__dirname, "../../assets");
 const FONT_COND_PATH = path.join(ASSETS_DIR, "fonts", "HelveticaNeueLTStd-MdCn.ttf");
 const FONT_BOLD_PATH = path.join(ASSETS_DIR, "fonts", "HelveticaNeueLTStd-Bd.ttf");
 const APPLE_ICON_PATH = path.join(ASSETS_DIR, "manzana.png");
+
+/** Draws a translucent green apple watermark at `(x, y)` if the bundled asset exists. */
+export function drawPdfAppleWatermark(
+  doc: PDFKit.PDFDocument,
+  options: { x: number; y: number; width: number; opacity?: number },
+): void {
+  if (!fs.existsSync(APPLE_ICON_PATH)) return;
+  doc.save();
+  doc.opacity(options.opacity ?? 0.1);
+  doc.image(APPLE_ICON_PATH, options.x, options.y, { width: options.width });
+  doc.restore();
+}
+
+/** Draws a crisp vector right-arrow glyph compatible with all embedded PDF fonts. */
+export function drawPdfRightArrow(
+  doc: PDFKit.PDFDocument,
+  options: { x: number; y: number; size?: number; color: string },
+): void {
+  const size = options.size ?? 7;
+  const half = size * 0.45;
+  doc.save();
+  doc.lineWidth(1.25).lineCap("round").lineJoin("round").strokeColor(options.color);
+  doc
+    .moveTo(options.x, options.y)
+    .lineTo(options.x + size, options.y)
+    .moveTo(options.x + size - half, options.y - half)
+    .lineTo(options.x + size, options.y)
+    .lineTo(options.x + size - half, options.y + half)
+    .stroke();
+  doc.restore();
+}
 
 export interface PdfFontSet {
   cond: string;

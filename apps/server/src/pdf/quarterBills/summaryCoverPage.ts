@@ -36,12 +36,12 @@ function drawSummaryCoverHeader(
   doc
     .font(fonts.bold)
     .fontSize(9.5)
-    .fillColor(PDF_COLORS.white)
+    .fillColor(PDF_COLORS.ink)
     .text(COMPANY_LEGAL_DETAILS.name, PAGE_MARGIN, 64, { width: 270 });
   doc
     .font(fonts.regular)
     .fontSize(8.5)
-    .fillColor(PDF_COLORS.stoneLight)
+    .fillColor("#474d44")
     .text(`${COMPANY_LEGAL_DETAILS.address} · ${COMPANY_LEGAL_DETAILS.nif}`, PAGE_MARGIN, 80, {
       width: 290,
     });
@@ -50,8 +50,8 @@ function drawSummaryCoverHeader(
     x: A4_WIDTH - PAGE_MARGIN - 122,
     y: 26,
     text: "RESUMEN TRIMESTRAL",
-    bgColor: PDF_COLORS.lime,
-    textColor: PDF_COLORS.ink,
+    bgColor: PDF_COLORS.brandSoft,
+    textColor: PDF_COLORS.brandDark,
     fontSize: 8,
     padX: 10,
     padY: 4,
@@ -60,7 +60,7 @@ function drawSummaryCoverHeader(
   doc
     .font(fonts.bold)
     .fontSize(14)
-    .fillColor(PDF_COLORS.white)
+    .fillColor(PDF_COLORS.ink)
     .text(`${totalBillsCount} facturas`, A4_WIDTH - PAGE_MARGIN - 200, 58, {
       width: 200,
       align: "right",
@@ -70,7 +70,7 @@ function drawSummaryCoverHeader(
     doc
       .font(fonts.regular)
       .fontSize(9)
-      .fillColor(PDF_COLORS.stoneLight)
+      .fillColor(PDF_COLORS.muted)
       .text(periodLabel, A4_WIDTH - PAGE_MARGIN - 200, 82, {
         width: 200,
         align: "right",
@@ -85,7 +85,8 @@ function drawCenterSummaryCard(
 ): number {
   doc
     .roundedRect(PAGE_MARGIN, cursorY, CONTENT_WIDTH, CENTER_CARD_HEIGHT, 10)
-    .fillAndStroke(PDF_COLORS.canvas, PDF_COLORS.borderLight);
+    .lineWidth(0.8)
+    .fillAndStroke("#f8faf6", PDF_COLORS.borderSage);
 
   doc
     .font(fonts.bold)
@@ -134,17 +135,20 @@ function drawGrandTotalBanner(
   cursorY: number,
 ): void {
   const totalSplit = splitVatAmount(grandTotal);
-  doc.roundedRect(PAGE_MARGIN, cursorY + 4, CONTENT_WIDTH, 52, 10).fill(PDF_COLORS.ink);
+  doc
+    .roundedRect(PAGE_MARGIN, cursorY + 4, CONTENT_WIDTH, 52, 10)
+    .lineWidth(1.1)
+    .fillAndStroke(PDF_COLORS.sageTint, PDF_COLORS.brand);
 
   doc
     .font(fonts.bold)
     .fontSize(10)
-    .fillColor(PDF_COLORS.stoneLight)
+    .fillColor(PDF_COLORS.brandDark)
     .text("TOTAL FACTURADO", PAGE_MARGIN + 18, cursorY + 16, { width: 180, lineBreak: false });
   doc
     .font(fonts.regular)
     .fontSize(8.5)
-    .fillColor(PDF_COLORS.stoneLight)
+    .fillColor("#474d44")
     .text(
       `Base: ${formatEuro(totalSplit.baseEur)} · IVA (21%): ${formatEuro(totalSplit.ivaEur)}`,
       PAGE_MARGIN + 18,
@@ -154,7 +158,7 @@ function drawGrandTotalBanner(
   doc
     .font(fonts.bold)
     .fontSize(16)
-    .fillColor(PDF_COLORS.lime)
+    .fillColor(PDF_COLORS.ink)
     .text(formatEuro(totalSplit.totalEur), A4_WIDTH - PAGE_MARGIN - 198, cursorY + 20, {
       width: 180,
       align: "right",
