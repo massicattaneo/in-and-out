@@ -10,6 +10,7 @@ import {
 import { createSseChatResponse, resolveChatEnrichment } from "./aiChat/chatStream.js";
 import {
   chatRequestSchema,
+  getQuotaExceededMessage,
   getUnavailableMessage,
   type AiChatAvailabilityLoader,
   type AiChatResponsePayload,
@@ -17,6 +18,11 @@ import {
 } from "./aiChat/contracts.js";
 import { requestLlmCompletion } from "./aiChat/llmClient.js";
 import { parseLlmJson } from "./aiChat/llmResponseParser.js";
+import {
+  createAiQuotaCooldownStore,
+  LlmQuotaExceededError,
+  type AiQuotaCooldownStore,
+} from "./aiChat/quotaCooldown.js";
 
 export type {
   AiBookingProposal,
@@ -98,6 +104,7 @@ interface ChatPostHandlerContext {
   options: RegisterAiChatRouteOptions;
   fetchImpl: typeof fetch;
   checkRateLimit: (ip: string) => boolean;
+  cooldownStore: AiQuotaCooldownStore;
 }
 
 async function executeAiChatRequest(
@@ -126,6 +133,7 @@ async function executeAiChatRequest(
       fetchImpl: ctx.fetchImpl,
       availabilityLoader,
       logger: ctx.options.logger,
+      onQuotaExceeded: (err) => ctx.cooldownStore.recordCooldown(err.retryUntilMs, err.reason),
     });
   }
 
@@ -181,9 +189,36 @@ async function handleAiChatPost(c: Context, ctx: ChatPostHandlerContext): Promis
     return c.json({ error: "Invalid chat request.", issues: parsed.error.issues }, 400);
   }
 
+  const activeCooldown = await ctx.cooldownStore.getActiveCooldown();
+  if (activeCooldown) {
+    return c.json(
+      {
+        error: getQuotaExceededMessage(parsed.data.locale),
+        code: "QUOTA_EXCEEDED",
+        disabledUntil: activeCooldown.disabledUntilIso,
+      },
+      503,
+    );
+  }
+
   try {
     return await executeAiChatRequest(c, ctx, aiChatConfig, parsed.data);
   } catch (error) {
+    if (error instanceof LlmQuotaExceededError) {
+      const recorded = await ctx.cooldownStore.recordCooldown(error.retryUntilMs, error.reason);
+      ctx.options.logger?.error(
+        { err: error, disabledUntil: recorded.disabledUntilIso },
+        "Gemini quota exceeded during AI chat request",
+      );
+      return c.json(
+        {
+          error: getQuotaExceededMessage(parsed.data.locale),
+          code: "QUOTA_EXCEEDED",
+          disabledUntil: recorded.disabledUntilIso,
+        },
+        503,
+      );
+    }
     ctx.options.logger?.error({ err: error }, "AI chat request failed");
     return c.json({ error: getUnavailableMessage(parsed.data.locale) }, 502);
   }
@@ -191,6 +226,12 @@ async function handleAiChatPost(c: Context, ctx: ChatPostHandlerContext): Promis
 
 /** Registers public AI Mode status and chat endpoints backed by the configured LLM (Gemini or Ollama) and real catalog data. */
 export function registerAiChatRoutes(app: Hono, options: RegisterAiChatRouteOptions): void {
+  const cooldownStore = createAiQuotaCooldownStore({
+    db: options.db,
+    logger: options.logger,
+    now: options.now,
+  });
+
   const ctx: ChatPostHandlerContext = {
     options,
     fetchImpl: options.fetchImpl ?? fetch,
@@ -198,12 +239,26 @@ export function registerAiChatRoutes(app: Hono, options: RegisterAiChatRouteOpti
       options.rateLimitMaxRequests ?? 20,
       options.rateLimitWindowMs ?? 5 * 60 * 1000,
     ),
+    cooldownStore,
   };
 
-  app.get("/api/ai/status", (c) => {
-    return c.json({ enabled: isAiChatConfigured(options.aiChat) }, 200, {
-      "Cache-Control": "public, max-age=60",
-    });
+  app.get("/api/ai/status", async (c) => {
+    if (!isAiChatConfigured(options.aiChat)) {
+      return c.json({ enabled: false }, 200, { "Cache-Control": "no-store" });
+    }
+    const activeCooldown = await cooldownStore.getActiveCooldown();
+    if (activeCooldown) {
+      return c.json(
+        {
+          enabled: false,
+          reason: "quota_exceeded",
+          disabledUntil: activeCooldown.disabledUntilIso,
+        },
+        200,
+        { "Cache-Control": "no-store" },
+      );
+    }
+    return c.json({ enabled: true }, 200, { "Cache-Control": "no-store" });
   });
 
   app.post("/api/ai/chat", (c) => handleAiChatPost(c, ctx));

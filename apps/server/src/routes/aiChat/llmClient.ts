@@ -1,6 +1,7 @@
 import { stripTrailingSlashes } from "@in-and-out/domain";
 import type { AiChatEnvConfig } from "../../config/env.js";
 import type { AiChatMessage } from "./contracts.js";
+import { parseGeminiQuotaError } from "./quotaCooldown.js";
 
 interface GeminiResponsePayload {
   candidates?: Array<{
@@ -98,6 +99,8 @@ async function callGeminiChat(
 
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
+    const quotaErr = parseGeminiQuotaError(res, detail);
+    if (quotaErr) throw quotaErr;
     throw new Error(`Gemini HTTP ${res.status}: ${detail.slice(0, 200)}`);
   }
 
@@ -172,6 +175,8 @@ async function* streamGeminiChat(
 
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
+    const quotaErr = parseGeminiQuotaError(res, detail);
+    if (quotaErr) throw quotaErr;
     throw new Error(`Gemini stream HTTP ${res.status}: ${detail.slice(0, 200)}`);
   }
   if (!res.body) {

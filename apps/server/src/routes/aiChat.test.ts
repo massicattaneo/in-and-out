@@ -1,6 +1,7 @@
 import { Hono } from "hono";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { isAiChatConfigured, registerAiChatRoutes } from "./aiChat.js";
+import { computeNextPacificMidnightMs, parseGeminiQuotaError } from "./aiChat/quotaCooldown.js";
 
 describe("aiChat routes", () => {
   it("reports disabled status when no LLM provider is configured", async () => {
@@ -418,5 +419,191 @@ describe("aiChat routes", () => {
       body: JSON.stringify({ locale: "es", messages: [] }),
     });
     expect(res.status).toBe(400);
+  });
+
+  describe("Gemini quota cooldown", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("disables /api/ai/status and blocks chat on Gemini 429 retryDelay, then re-enables automatically once reset time passes", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-12-28T22:00:00.000Z"));
+
+      const fetchMock = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              error: {
+                code: 429,
+                status: "RESOURCE_EXHAUSTED",
+                message: "Rate limit exceeded. Please retry in 120s.",
+                details: [
+                  {
+                    "@type": "type.googleapis.com/google.rpc.RetryInfo",
+                    retryDelay: "120s",
+                  },
+                ],
+              },
+            }),
+            { status: 429, headers: { "Content-Type": "application/json" } },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              candidates: [
+                {
+                  content: {
+                    parts: [{ text: JSON.stringify({ reply: "¡Listo, ya hemos vuelto!" }) }],
+                  },
+                },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+
+      const app = new Hono();
+      registerAiChatRoutes(app, {
+        aiChat: {
+          enabled: true,
+          provider: "gemini",
+          geminiApiKey: "secret-key",
+          geminiModel: "gemini-3.5-flash-lite",
+          ollamaModel: "qwen2.5:7b",
+        },
+        fetchImpl: fetchMock,
+      });
+
+      const failedChat = await app.request("/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ locale: "es", messages: [{ role: "user", content: "Hola" }] }),
+      });
+      expect(failedChat.status).toBe(503);
+      const failedBody = (await failedChat.json()) as {
+        code?: string;
+        disabledUntil?: string;
+      };
+      expect(failedBody.code).toBe("QUOTA_EXCEEDED");
+      expect(failedBody.disabledUntil).toBe("2026-12-28T22:02:02.000Z");
+
+      const statusDuringCooldown = await app.request("/api/ai/status");
+      expect(statusDuringCooldown.status).toBe(200);
+      expect(await statusDuringCooldown.json()).toEqual({
+        enabled: false,
+        reason: "quota_exceeded",
+        disabledUntil: "2026-12-28T22:02:02.000Z",
+      });
+
+      // Subsequent chat while in cooldown short-circuits without calling Gemini again.
+      const blockedChat = await app.request("/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ locale: "es", messages: [{ role: "user", content: "Otra vez" }] }),
+      });
+      expect(blockedChat.status).toBe(503);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      // Advance past reset time -> AI Mode re-enables automatically.
+      vi.setSystemTime(new Date("2026-12-28T22:02:03.000Z"));
+      const statusRecovered = await app.request("/api/ai/status");
+      expect(await statusRecovered.json()).toEqual({ enabled: true });
+
+      const recoveredChat = await app.request("/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ locale: "es", messages: [{ role: "user", content: "Hola" }] }),
+      });
+      expect(recoveredChat.status).toBe(200);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("disables until next Pacific midnight on daily quota exhaustion during SSE streaming", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-12-28T22:30:00.000Z"));
+
+      const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: 429,
+              status: "RESOURCE_EXHAUSTED",
+              message: "You exceeded your current quota, please check your plan and billing.",
+              details: [
+                {
+                  "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+                  violations: [
+                    {
+                      quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+                    },
+                  ],
+                },
+                {
+                  "@type": "type.googleapis.com/google.rpc.RetryInfo",
+                  retryDelay: "42s",
+                },
+              ],
+            },
+          }),
+          { status: 429, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+      const app = new Hono();
+      registerAiChatRoutes(app, {
+        aiChat: {
+          enabled: true,
+          provider: "gemini",
+          geminiApiKey: "secret-key",
+          geminiModel: "gemini-3.5-flash-lite",
+          ollamaModel: "qwen2.5:7b",
+        },
+        fetchImpl: fetchMock,
+      });
+
+      const streamRes = await app.request("/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          locale: "es",
+          stream: true,
+          messages: [{ role: "user", content: "Hola" }],
+        }),
+      });
+
+      expect(streamRes.status).toBe(200);
+      const rawSse = await streamRes.text();
+      expect(rawSse).toContain("event: error");
+      expect(rawSse).toContain('"code":"QUOTA_EXCEEDED"');
+      // Dec 29 00:00 PST = 2026-12-29T08:00:00Z + 1 min safety buffer
+      expect(rawSse).toContain('"disabledUntil":"2026-12-29T08:01:00.000Z"');
+
+      const statusRes = await app.request("/api/ai/status");
+      expect(await statusRes.json()).toEqual({
+        enabled: false,
+        reason: "quota_exceeded",
+        disabledUntil: "2026-12-29T08:01:00.000Z",
+      });
+    });
+
+    it("computes Pacific midnight accurately across PST and PDT and parses Retry-After dates", () => {
+      const winterReset = computeNextPacificMidnightMs(Date.parse("2026-12-28T22:30:00.000Z"));
+      expect(new Date(winterReset).toISOString()).toBe("2026-12-29T08:01:00.000Z");
+
+      const summerReset = computeNextPacificMidnightMs(Date.parse("2026-07-15T20:00:00.000Z"));
+      expect(new Date(summerReset).toISOString()).toBe("2026-07-16T07:01:00.000Z");
+
+      const nowMs = Date.parse("2026-12-28T22:00:00.000Z");
+      const res = new Response('{"error":{"status":"RESOURCE_EXHAUSTED"}}', {
+        status: 429,
+        headers: { "Retry-After": "Tue, 29 Dec 2026 03:30:00 GMT" },
+      });
+      const parsed = parseGeminiQuotaError(res, '{"error":{"status":"RESOURCE_EXHAUSTED"}}', nowMs);
+      expect(parsed).not.toBeNull();
+      expect(new Date(parsed!.retryUntilMs).toISOString()).toBe("2026-12-29T03:30:02.000Z");
+    });
   });
 });

@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AiChatMessage } from "./aiChatTypes";
 import { createAiChatSender } from "./createAiChatSender";
 
-function createTestSender(initialMessages: AiChatMessage[] = []) {
+function createTestSender(
+  initialMessages: AiChatMessage[] = [],
+  onQuotaExceeded = vi.fn(),
+) {
   return createRoot((dispose) => {
     const [messages, setMessages] = createSignal<AiChatMessage[]>(initialMessages);
     const onAfterSend = vi.fn();
@@ -14,8 +17,9 @@ function createTestSender(initialMessages: AiChatMessage[] = []) {
       messages,
       setMessages,
       onAfterSend,
+      onQuotaExceeded,
     });
-    return { messages, sender, onAfterSend, dispose };
+    return { messages, sender, onAfterSend, onQuotaExceeded, dispose };
   });
 }
 
@@ -90,6 +94,55 @@ describe("createAiChatSender retryMessage", () => {
 
       expect(fetchMock).not.toHaveBeenCalled();
       expect(messages()).toHaveLength(1);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("notifies onQuotaExceeded when the server returns QUOTA_EXCEEDED via SSE error or 503 JSON", async () => {
+    const disabledUntil = "2026-12-29T08:01:00.000Z";
+    const sseBody = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(
+          new TextEncoder().encode(
+            `event: error\ndata: ${JSON.stringify({
+              error: "Límite alcanzado",
+              code: "QUOTA_EXCEEDED",
+              disabledUntil,
+            })}\n\n`,
+          ),
+        );
+        controller.close();
+      },
+    });
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(sseBody, {
+          status: 200,
+          headers: { "Content-Type": "text/event-stream" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: "Límite alcanzado",
+            code: "QUOTA_EXCEEDED",
+            disabledUntil,
+          }),
+          { status: 503, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { sender, onQuotaExceeded, dispose } = createTestSender();
+    try {
+      await sender.sendMessage("Primera consulta");
+      expect(onQuotaExceeded).toHaveBeenCalledWith(disabledUntil);
+
+      await sender.sendMessage("Segunda consulta");
+      expect(onQuotaExceeded).toHaveBeenCalledTimes(2);
+      expect(onQuotaExceeded).toHaveBeenLastCalledWith(disabledUntil);
     } finally {
       dispose();
     }

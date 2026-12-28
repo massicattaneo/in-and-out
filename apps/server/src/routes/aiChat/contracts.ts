@@ -114,6 +114,7 @@ export interface RegisterAiChatRouteOptions {
   fetchAvailabilityImpl?: AiChatAvailabilityLoader;
   rateLimitMaxRequests?: number;
   rateLimitWindowMs?: number;
+  now?: () => number;
 }
 
 export interface AiChatMessage {
@@ -227,4 +228,10 @@ export function getUnavailableMessage(locale: AppLocale): string {
   return locale === "en"
     ? "The AI assistant is temporarily unavailable. Please try again in a moment."
     : "El asistente IA no está disponible en este momento. Inténtalo de nuevo en unos segundos.";
+}
+
+export function getQuotaExceededMessage(locale: AppLocale): string {
+  return locale === "en"
+    ? "AI Mode has temporarily reached its usage limit and will be back automatically once the quota resets."
+    : "AI Mode ha alcanzado temporalmente su límite de uso y volverá a estar disponible automáticamente cuando se restablezca.";
 }

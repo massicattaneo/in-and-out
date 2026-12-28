@@ -209,6 +209,7 @@ export function App(props: AppProps = {}) {
     aiMessages,
     setAiMessages,
     toggleAiMode,
+    handleQuotaExceeded,
   } = useAiModeState(resolvedApiBaseUrl);
 
   return (
@@ -237,6 +238,7 @@ export function App(props: AppProps = {}) {
                   setMessages={setAiMessages}
                   onClose={() => setAiOpen(false)}
                   onExited={() => setAiMounted(false)}
+                  onQuotaExceeded={handleQuotaExceeded}
                 />
               </Suspense>
             </Show>

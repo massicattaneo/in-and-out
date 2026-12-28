@@ -3,6 +3,7 @@ import type { AiChatEnvConfig } from "../../config/env.js";
 import { buildSystemInstruction } from "./catalogPrompt.js";
 import {
   META_DELIMITER,
+  getQuotaExceededMessage,
   getUnavailableMessage,
   type AiBookingProposal,
   type AiChatAvailabilityLoader,
@@ -17,6 +18,7 @@ import { openLlmTokenStream } from "./llmClient.js";
 import { parseLlmMetaOnly } from "./llmResponseParser.js";
 import { resolveCards } from "./cardResolver.js";
 import { resolveBookingProposal, resolveGiftProposal } from "./proposalResolver.js";
+import { LlmQuotaExceededError, type ActiveQuotaCooldown } from "./quotaCooldown.js";
 
 export interface ResolvedChatEnrichment {
   cards: AiChatCard[];
@@ -134,6 +136,7 @@ export interface CreateSseChatResponseParams {
   fetchImpl: typeof fetch;
   availabilityLoader?: AiChatAvailabilityLoader;
   logger?: AiChatLogger;
+  onQuotaExceeded?: (error: LlmQuotaExceededError) => Promise<ActiveQuotaCooldown>;
 }
 
 export function createSseChatResponse(params: CreateSseChatResponseParams): Response {
@@ -159,6 +162,19 @@ export function createSseChatResponse(params: CreateSseChatResponseParams): Resp
         });
         controller.enqueue(formatSseEvent("done", enrichment));
       } catch (err) {
+        if (err instanceof LlmQuotaExceededError) {
+          const active = params.onQuotaExceeded ? await params.onQuotaExceeded(err) : null;
+          const disabledUntil = active?.disabledUntilIso ?? new Date(err.retryUntilMs).toISOString();
+          params.logger?.error({ err, disabledUntil }, "Gemini quota exceeded during AI chat stream");
+          controller.enqueue(
+            formatSseEvent("error", {
+              error: getQuotaExceededMessage(params.locale),
+              code: "QUOTA_EXCEEDED",
+              disabledUntil,
+            }),
+          );
+          return;
+        }
         params.logger?.error({ err }, "AI chat stream failed");
         controller.enqueue(
           formatSseEvent("error", { error: getUnavailableMessage(params.locale) }),

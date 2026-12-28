@@ -27,8 +27,8 @@ const STARTER_PROMPTS: Record<Locale, readonly string[]> = {
 export function AiWelcomeState(props: AiWelcomeStateProps) {
   return (
     <div class="my-auto flex flex-col items-center py-3 text-center sm:py-8">
-      <div class="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#56ab29]/30 bg-white/85 shadow-[0_12px_32px_rgba(45,105,18,0.14)] backdrop-blur-md sm:mb-5 sm:h-16 sm:w-16">
-        <AiAppleIcon class="h-7 w-7 sm:h-9 sm:w-9" />
+      <div class="animate-applebot-aura mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#56ab29]/30 bg-white/88 backdrop-blur-md sm:mb-5 sm:h-16 sm:w-16">
+        <AiAppleIcon motion="hero" class="h-7 w-7 sm:h-10 sm:w-10" />
       </div>
 
       <h1 class="text-2xl font-bold tracking-tight text-[#142010] sm:text-4xl">

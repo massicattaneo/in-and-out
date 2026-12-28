@@ -1,6 +1,7 @@
 import type { Locale } from "@in-and-out/customer-ui/desktop/i18n";
 import { createSignal, type Accessor, type Setter } from "solid-js";
 import {
+  AiQuotaExceededClientError,
   requestAiChatReply,
   resolveAiChatErrorMessage,
   type AiChatCompletion,
@@ -14,6 +15,7 @@ export interface CreateAiChatSenderParams {
   messages: Accessor<AiChatMessage[]>;
   setMessages: Setter<AiChatMessage[]>;
   onAfterSend: () => void;
+  onQuotaExceeded?: (disabledUntil?: string) => void;
 }
 
 function createMessageId(prefix: "u" | "a"): string {
@@ -104,6 +106,7 @@ async function streamAssistantReply(params: {
   currentPath: string;
   history: AiChatMessage[];
   setMessages: Setter<AiChatMessage[]>;
+  onQuotaExceeded?: (disabledUntil?: string) => void;
 }): Promise<void> {
   const isEn = params.locale === "en";
   const assistant = createAssistantUpserter(createMessageId("a"), params.setMessages);
@@ -136,6 +139,9 @@ async function streamAssistantReply(params: {
     }
     assistant.upsert((msg) => ({ ...msg, streaming: false }));
   } catch (error) {
+    if (error instanceof AiQuotaExceededClientError) {
+      params.onQuotaExceeded?.(error.disabledUntil);
+    }
     recordChatFailure({
       error,
       isEn,
@@ -159,6 +165,7 @@ export function createAiChatSender(params: CreateAiChatSenderParams) {
         currentPath: params.pathname(),
         history: nextHistory,
         setMessages: params.setMessages,
+        onQuotaExceeded: params.onQuotaExceeded,
       });
     } finally {
       setSending(false);

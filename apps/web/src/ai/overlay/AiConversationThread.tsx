@@ -240,7 +240,7 @@ function AiThinkingIndicator(props: { isEn: boolean }) {
   return (
     <div class="flex items-center gap-2.5 py-1">
       <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#56ab29]/25 bg-white/85 shadow-2xs">
-        <AiAppleIcon class="h-4 w-4" />
+        <AiAppleIcon motion="thinking" class="h-4 w-4" />
       </span>
       <div class="inline-flex items-center gap-2 text-xs font-medium text-[#283823]">
         <span class="flex gap-1">

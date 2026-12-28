@@ -26,6 +26,7 @@ export interface AiModeOverlayProps {
   setMessages: Setter<AiChatMessage[]>;
   onClose: () => void;
   onExited: () => void;
+  onQuotaExceeded?: (disabledUntil?: string) => void;
 }
 
 function buildCartItemFromAiCard(card: AiChatCard, apiBaseUrl: string) {
@@ -70,6 +71,7 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
     messages: () => props.messages(),
     setMessages: ((value) => props.setMessages(value)) as Setter<AiChatMessage[]>,
     onAfterSend: () => inputRef?.focus(),
+    onQuotaExceeded: (disabledUntil) => props.onQuotaExceeded?.(disabledUntil),
   });
 
   const scrollToBottom = () => {

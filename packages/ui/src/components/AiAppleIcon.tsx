@@ -1,7 +1,11 @@
 import { createUniqueId } from "solid-js";
 
+export type AiAppleIconMotion = "idle" | "hero" | "thinking" | "static";
+
 export interface AiAppleIconProps {
   class?: string;
+  /** Controls the robot-apple micro-animation: subtle blink & leaf sway (`idle`), graceful float (`hero`), curious nod (`thinking`), or none (`static`). */
+  motion?: AiAppleIconMotion;
 }
 
 /** Stylized robot-apple AI mascot with two leaf-hair tufts, robotic side pods, glowing eyes, and a friendly smile. */
@@ -11,11 +15,19 @@ export function AiAppleIcon(props: AiAppleIconProps) {
   const leafGradId = `inout-bot-leaf-${uid}`;
   const visorGradId = `inout-bot-visor-${uid}`;
 
+  const motion = () => props.motion ?? "idle";
+  const isAnimated = () => motion() !== "static";
+  const rootMotionClass = () => {
+    if (motion() === "hero") return "animate-applebot-hero";
+    if (motion() === "thinking") return "animate-applebot-thinking";
+    return "";
+  };
+
   return (
     <svg
       viewBox="0 0 64 64"
       preserveAspectRatio="xMidYMid meet"
-      class={`shrink-0 ${props.class ?? "h-4 w-4"}`}
+      class={`shrink-0 overflow-visible ${rootMotionClass()} ${props.class ?? "h-4 w-4"}`}
       fill="none"
       aria-hidden="true"
     >
@@ -37,10 +49,12 @@ export function AiAppleIcon(props: AiAppleIconProps) {
 
       {/* Two leaf tufts styled like playful robot hair */}
       <path
+        class={isAnimated() ? "animate-applebot-leaf-left" : undefined}
         d="M31.5 17.5 C28.5 10.5 22.5 6.5 16.5 8 C18 13.5 23.5 17 31.5 17.5 Z"
         fill={`url(#${leafGradId})`}
       />
       <path
+        class={isAnimated() ? "animate-applebot-leaf-right" : undefined}
         d="M32.5 17.5 C34.5 9.5 41.5 4.5 48.5 6.5 C46.5 13 40.5 17 32.5 17.5 Z"
         fill={`url(#${leafGradId})`}
       />
@@ -72,11 +86,13 @@ export function AiAppleIcon(props: AiAppleIconProps) {
         stroke-width="1.4"
       />
 
-      {/* Glowing robot eyes with subtle tech glint */}
-      <rect x="21.5" y="30.5" width="5.5" height="7" rx="2.75" fill="#d3ff00" />
-      <rect x="37" y="30.5" width="5.5" height="7" rx="2.75" fill="#d3ff00" />
-      <circle cx="23.2" cy="32.4" r="1" fill="#ffffff" fill-opacity="0.85" />
-      <circle cx="38.7" cy="32.4" r="1" fill="#ffffff" fill-opacity="0.85" />
+      {/* Glowing robot eyes with subtle tech glint & natural periodic blink */}
+      <g class={isAnimated() ? "animate-applebot-eyes" : undefined}>
+        <rect x="21.5" y="30.5" width="5.5" height="7" rx="2.75" fill="#d3ff00" />
+        <rect x="37" y="30.5" width="5.5" height="7" rx="2.75" fill="#d3ff00" />
+        <circle cx="23.2" cy="32.4" r="1" fill="#ffffff" fill-opacity="0.85" />
+        <circle cx="38.7" cy="32.4" r="1" fill="#ffffff" fill-opacity="0.85" />
+      </g>
 
       {/* Friendly glowing robot smile */}
       <path

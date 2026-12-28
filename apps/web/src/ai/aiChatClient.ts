@@ -16,11 +16,26 @@ interface AiChatMetadataPayload {
 interface AiChatStreamPayload extends AiChatMetadataPayload {
   text?: string;
   error?: string;
+  code?: string;
+  disabledUntil?: string;
 }
 
 interface AiChatJsonPayload extends AiChatMetadataPayload {
   reply?: string;
   error?: string;
+  code?: string;
+  disabledUntil?: string;
+}
+
+export class AiQuotaExceededClientError extends Error {
+  readonly code = "QUOTA_EXCEEDED";
+  readonly disabledUntil?: string;
+
+  constructor(message: string, disabledUntil?: string) {
+    super(message);
+    this.name = "AiQuotaExceededClientError";
+    this.disabledUntil = disabledUntil;
+  }
 }
 
 export interface AiChatCompletion {
@@ -97,12 +112,15 @@ function applySseBlock(params: {
     return;
   }
   if (eventName === "error") {
-    throw new Error(
+    const message =
       eventPayload.error ||
-        (params.isEn
-          ? "The AI assistant is temporarily unavailable."
-          : "El asistente IA no está disponible en este momento."),
-    );
+      (params.isEn
+        ? "The AI assistant is temporarily unavailable."
+        : "El asistente IA no está disponible en este momento.");
+    if (eventPayload.code === "QUOTA_EXCEEDED") {
+      throw new AiQuotaExceededClientError(message, eventPayload.disabledUntil);
+    }
+    throw new Error(message);
   }
 }
 
@@ -192,8 +210,16 @@ export async function requestAiChatReply(
   });
 
   if (!response.ok) {
-    const errorPayload = (await response.json().catch(() => ({}))) as { error?: string };
-    throw new Error(errorPayload.error || getGenericErrorText(isEn));
+    const errorPayload = (await response.json().catch(() => ({}))) as {
+      error?: string;
+      code?: string;
+      disabledUntil?: string;
+    };
+    const message = errorPayload.error || getGenericErrorText(isEn);
+    if (errorPayload.code === "QUOTA_EXCEEDED") {
+      throw new AiQuotaExceededClientError(message, errorPayload.disabledUntil);
+    }
+    throw new Error(message);
   }
 
   const contentType = response.headers.get("content-type") ?? "";

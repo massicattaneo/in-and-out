@@ -165,6 +165,80 @@
   }
 }
 
+@keyframes inout-applebot-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate3d(0, -2.5px, 0) rotate(-2.4deg);
+  }
+  50% {
+    transform: translate3d(0, -1px, 0) rotate(0deg);
+  }
+  75% {
+    transform: translate3d(0, -2.5px, 0) rotate(2.4deg);
+  }
+}
+
+@keyframes inout-applebot-think {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  30% {
+    transform: translate3d(0, -2px, 0) rotate(-6deg);
+  }
+  70% {
+    transform: translate3d(0, -2px, 0) rotate(6deg);
+  }
+}
+
+@keyframes inout-applebot-blink {
+  0%,
+  44%,
+  48%,
+  90%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  46%,
+  92% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes inout-applebot-leaf-left {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-8deg);
+  }
+}
+
+@keyframes inout-applebot-leaf-right {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes inout-applebot-aura {
+  0%,
+  100% {
+    box-shadow: 0 12px 32px rgba(45, 105, 18, 0.14);
+  }
+  50% {
+    box-shadow: 0 16px 40px rgba(86, 171, 41, 0.28);
+  }
+}
+
 @layer utilities {
   .font-display {
     font-family: var(--font-display);
@@ -216,6 +290,36 @@
     animation: inout-card-swap 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
+  .animate-applebot-hero {
+    animation: inout-applebot-float 4.4s ease-in-out infinite;
+    transform-origin: center;
+  }
+
+  .animate-applebot-thinking {
+    animation: inout-applebot-think 1.6s ease-in-out infinite;
+    transform-origin: center;
+  }
+
+  .animate-applebot-eyes {
+    animation: inout-applebot-blink 5.2s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .animate-applebot-leaf-left {
+    animation: inout-applebot-leaf-left 3.6s ease-in-out infinite;
+    transform-origin: 31.5px 17.5px;
+  }
+
+  .animate-applebot-leaf-right {
+    animation: inout-applebot-leaf-right 3.6s ease-in-out 0.35s infinite;
+    transform-origin: 32.5px 17.5px;
+  }
+
+  .animate-applebot-aura {
+    animation: inout-applebot-aura 4.4s ease-in-out infinite;
+  }
+
   .card-photo-zoom {
     transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -239,7 +343,13 @@
   .animate-pulse-ring,
   .animate-hero-zoom,
   .animate-float,
-  .animate-card-swap {
+  .animate-card-swap,
+  .animate-applebot-hero,
+  .animate-applebot-thinking,
+  .animate-applebot-eyes,
+  .animate-applebot-leaf-left,
+  .animate-applebot-leaf-right,
+  .animate-applebot-aura {
     animation: none !important;
   }
 
