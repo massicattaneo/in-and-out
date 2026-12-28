@@ -158,6 +158,20 @@ export function createBatchOcrAction(params: {
   };
 }
 
+function formatMultiUploadNotice(
+  createdCount: number,
+  totalCount: number,
+  singleFileName?: string,
+): string {
+  if (totalCount === 1) {
+    return `Factura "${singleFileName ?? "factura.pdf"}" subida y seleccionada.`;
+  }
+  if (createdCount === totalCount) {
+    return `${createdCount} facturas subidas y seleccionadas.`;
+  }
+  return `${createdCount} de ${totalCount} facturas subidas y seleccionadas.`;
+}
+
 export function createInvoiceUploadAction(params: {
   getApiBaseUrl: () => string;
   periodState: FinancePeriodState;
@@ -165,29 +179,51 @@ export function createInvoiceUploadAction(params: {
   feedback: ReconciliationFeedbackChannels;
 }) {
   const [uploading, setUploading] = createSignal(false);
+  const [uploadStatus, setUploadStatus] = createSignal<string | null>(null);
 
-  const uploadInvoice = async (file: File) => {
-    if (uploading()) return;
+  const uploadInvoices = async (files: File[]) => {
+    if (uploading() || files.length === 0) return;
     setUploading(true);
     params.feedback.setError(null);
     params.feedback.setNotice(null);
+
+    const created: { id: string; fileName: string | null }[] = [];
+    const failedMessages: string[] = [];
+
     try {
-      const created = await uploadSupplierInvoiceFile({
-        apiBaseUrl: params.getApiBaseUrl(),
-        file,
-        defaultDateMs: params.periodState.period().fromMs,
-      });
-      params.addSelectedInvoiceId(created.id);
-      params.feedback.setNotice(
-        `Factura "${created.fileName ?? file.name}" subida y seleccionada.`,
-      );
-      params.feedback.triggerRefresh();
-    } catch (err: unknown) {
-      params.feedback.setError(toErrorMessage(err, "Error al subir la factura."));
+      for (let i = 0; i < files.length; i += 1) {
+        const file = files[i]!;
+        setUploadStatus(
+          files.length > 1 ? `Subiendo (${i + 1}/${files.length})...` : "Subiendo factura...",
+        );
+        try {
+          const invoice = await uploadSupplierInvoiceFile({
+            apiBaseUrl: params.getApiBaseUrl(),
+            file,
+            defaultDateMs: params.periodState.period().fromMs,
+          });
+          created.push({ id: invoice.id, fileName: invoice.fileName ?? file.name });
+          params.addSelectedInvoiceId(invoice.id);
+        } catch (err: unknown) {
+          const msg = toErrorMessage(err, "Error al subir la factura.");
+          failedMessages.push(files.length > 1 ? `${file.name}: ${msg}` : msg);
+        }
+      }
+
+      if (created.length > 0) {
+        params.feedback.setNotice(
+          formatMultiUploadNotice(created.length, files.length, created[0]?.fileName ?? undefined),
+        );
+        params.feedback.triggerRefresh();
+      }
+      if (failedMessages.length > 0) {
+        params.feedback.setError(failedMessages.join(" · "));
+      }
     } finally {
       setUploading(false);
+      setUploadStatus(null);
     }
   };
 
-  return { uploading, uploadInvoice };
+  return { uploading, uploadStatus, uploadInvoices };
 }

@@ -27,6 +27,7 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
         syncStatus={state.syncStatus()}
         syncSummary={state.syncSummary()}
         batchAiProgress={state.batchAiProgress()}
+        uploadProgress={state.uploadProgress()}
         error={state.error()}
         syncing={state.syncing()}
         uploading={state.uploading()}
@@ -36,7 +37,7 @@ export function SupplierInvoicesTab(props: SupplierInvoicesTabProps) {
         onSyncEmails={() => void state.syncEmails()}
         onBatchExtractAi={() => void state.batchExtractPendingWithAi()}
         onStopBatchAi={state.stopBatchAi}
-        onUploadFile={(file) => void state.uploadFile(file)}
+        onUploadFiles={(files) => void state.uploadFiles(files)}
         onExportGestoriaZip={() => void state.exportGestoriaZip()}
       />
 

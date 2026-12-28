@@ -36,6 +36,52 @@ export async function uploadSupplierInvoiceFile(params: {
   return (await response.json()) as SupplierInvoice;
 }
 
+export interface BatchInvoiceUploadResult {
+  created: SupplierInvoice[];
+  failedFiles: { name: string; error: string }[];
+}
+
+export async function uploadSupplierInvoiceFilesBatch(params: {
+  apiBaseUrl: string;
+  files: File[];
+  defaultDateMs: number;
+  onProgress?: (progress: {
+    current: number;
+    total: number;
+    succeeded: number;
+    failed: number;
+  }) => void;
+}): Promise<BatchInvoiceUploadResult> {
+  const created: SupplierInvoice[] = [];
+  const failedFiles: { name: string; error: string }[] = [];
+  const total = params.files.length;
+
+  for (let i = 0; i < total; i += 1) {
+    const file = params.files[i]!;
+    params.onProgress?.({
+      current: i + 1,
+      total,
+      succeeded: created.length,
+      failed: failedFiles.length,
+    });
+    try {
+      const invoice = await uploadSupplierInvoiceFile({
+        apiBaseUrl: params.apiBaseUrl,
+        file,
+        defaultDateMs: params.defaultDateMs,
+      });
+      created.push(invoice);
+    } catch (err) {
+      failedFiles.push({
+        name: file.name,
+        error: err instanceof Error ? err.message : "Error al subir el archivo.",
+      });
+    }
+  }
+
+  return { created, failedFiles };
+}
+
 export async function exportGestoriaZipArchive(params: {
   apiBaseUrl: string;
   fromMs: number;

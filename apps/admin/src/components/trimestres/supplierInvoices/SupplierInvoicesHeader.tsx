@@ -3,12 +3,13 @@ import type {
   AdminSyncEmailInvoicesResponse,
 } from "@in-and-out/domain";
 import { For, Show } from "solid-js";
-import type { BatchAiProgress } from "./invoiceFormatting";
+import type { BatchAiProgress, BatchUploadProgress } from "./invoiceFormatting";
 
 export interface SupplierInvoicesHeaderProps {
   syncStatus: AdminEmailSyncStatusResponse | null;
   syncSummary: AdminSyncEmailInvoicesResponse | null;
   batchAiProgress: BatchAiProgress | null;
+  uploadProgress: BatchUploadProgress | null;
   error: string | null;
   syncing: boolean;
   uploading: boolean;
@@ -18,14 +19,65 @@ export interface SupplierInvoicesHeaderProps {
   onSyncEmails: () => void;
   onBatchExtractAi: () => void;
   onStopBatchAi: () => void;
-  onUploadFile: (file: File) => void;
+  onUploadFiles: (files: File[]) => void;
   onExportGestoriaZip: () => void;
+}
+
+function formatUploadButtonLabel(uploading: boolean, progress: BatchUploadProgress | null): string {
+  if (!uploading) return "Subir facturas";
+  if (progress && !progress.done && progress.total > 1) {
+    return `Subiendo (${progress.current}/${progress.total})...`;
+  }
+  return "Subiendo...";
+}
+
+function getUploadBannerClasses(prog: BatchUploadProgress): string {
+  if (!prog.done) return "border-amber-200 bg-amber-50 text-amber-900";
+  if (prog.failed === 0) return "border-emerald-200 bg-emerald-50 text-emerald-900";
+  if (prog.succeeded === 0) return "border-rose-200 bg-rose-50 text-rose-700";
+  return "border-amber-200 bg-amber-50 text-amber-900";
+}
+
+function UploadProgressBanner(props: { progress: BatchUploadProgress }) {
+  return (
+    <div
+      role={props.progress.done && props.progress.succeeded === 0 ? "alert" : "status"}
+      class={`rounded-xl border px-3 py-2 text-xs ${getUploadBannerClasses(props.progress)}`}
+    >
+      <Show
+        when={props.progress.done}
+        fallback={
+          <p class="font-semibold">
+            Subiendo facturas: {props.progress.current} de {props.progress.total} (
+            {props.progress.succeeded} subidas
+            {props.progress.failed > 0 ? ` · ${props.progress.failed} con error` : ""})...
+          </p>
+        }
+      >
+        <p class="font-semibold">
+          {props.progress.succeeded === 0
+            ? `No se pudo subir ninguna de las ${props.progress.total} facturas.`
+            : props.progress.failed === 0
+              ? `Subida completada: ${props.progress.succeeded} facturas subidas.`
+              : `Subida completada con errores: ${props.progress.succeeded} de ${props.progress.total} facturas subidas · ${props.progress.failed} con error.`}
+        </p>
+        <For each={props.progress.failedFiles}>
+          {(item) => (
+            <p class="mt-1 text-[11px]">
+              {item.name}: {item.error}
+            </p>
+          )}
+        </For>
+      </Show>
+    </div>
+  );
 }
 
 function SupplierInvoicesStatusBanners(props: {
   syncStatus: AdminEmailSyncStatusResponse | null;
   syncSummary: AdminSyncEmailInvoicesResponse | null;
   batchAiProgress: BatchAiProgress | null;
+  uploadProgress: BatchUploadProgress | null;
   error: string | null;
 }) {
   return (
@@ -106,6 +158,10 @@ function SupplierInvoicesStatusBanners(props: {
         )}
       </Show>
 
+      <Show when={props.uploadProgress}>
+        {(prog) => <UploadProgressBanner progress={prog()} />}
+      </Show>
+
       <Show when={props.error}>
         {(msg) => (
           <p
@@ -172,16 +228,21 @@ export function SupplierInvoicesHeader(props: SupplierInvoicesHeaderProps) {
             </button>
           </Show>
 
-          <label class="cursor-pointer rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-50">
-            {props.uploading ? "Subiendo..." : "Subir factura"}
+          <label
+            class={`rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 transition ${
+              props.uploading ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-stone-50"
+            }`}
+          >
+            {formatUploadButtonLabel(props.uploading, props.uploadProgress)}
             <input
               type="file"
+              multiple
               accept=".pdf,image/jpeg,image/png"
               class="hidden"
               disabled={props.uploading}
               onChange={(e) => {
-                const file = e.currentTarget.files?.[0];
-                if (file) props.onUploadFile(file);
+                const files = Array.from(e.currentTarget.files ?? []);
+                if (files.length > 0) props.onUploadFiles(files);
                 e.currentTarget.value = "";
               }}
             />
@@ -202,6 +263,7 @@ export function SupplierInvoicesHeader(props: SupplierInvoicesHeaderProps) {
         syncStatus={props.syncStatus}
         syncSummary={props.syncSummary}
         batchAiProgress={props.batchAiProgress}
+        uploadProgress={props.uploadProgress}
         error={props.error}
       />
     </>

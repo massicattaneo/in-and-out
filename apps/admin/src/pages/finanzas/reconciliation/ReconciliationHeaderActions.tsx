@@ -6,9 +6,10 @@ export interface ReconciliationHeaderActionsProps {
   busy: boolean;
   loading: boolean;
   uploading: boolean;
+  uploadStatus?: string | null;
   onRunOcrAndReconcile: () => void;
   onStopAutoOcr: () => void;
-  onUploadInvoice: (file: File) => void;
+  onUploadInvoices: (files: File[]) => void;
 }
 
 export function ReconciliationHeaderActions(props: ReconciliationHeaderActionsProps) {
@@ -36,16 +37,23 @@ export function ReconciliationHeaderActions(props: ReconciliationHeaderActionsPr
           Detener ({props.autoOcrStatus ?? "Procesando..."})
         </button>
       </Show>
-      <label class="cursor-pointer rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-50">
-        {props.uploading ? "Subiendo factura..." : "+ Subir factura (OCR)"}
+      <label
+        class={`rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition ${
+          props.uploading ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-stone-50"
+        }`}
+      >
+        {props.uploading
+          ? (props.uploadStatus ?? "Subiendo facturas...")
+          : "+ Subir facturas (OCR)"}
         <input
           type="file"
+          multiple
           accept=".pdf,image/jpeg,image/png"
           class="hidden"
           disabled={props.uploading}
           onChange={(e) => {
-            const selectedFile = e.currentTarget.files?.[0];
-            if (selectedFile) props.onUploadInvoice(selectedFile);
+            const selectedFiles = Array.from(e.currentTarget.files ?? []);
+            if (selectedFiles.length > 0) props.onUploadInvoices(selectedFiles);
             e.currentTarget.value = "";
           }}
         />

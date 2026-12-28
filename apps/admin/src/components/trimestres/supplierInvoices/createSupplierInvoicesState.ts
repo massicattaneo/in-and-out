@@ -8,6 +8,7 @@ import type {
 import { createEffect, createMemo, createSignal, type Accessor, type Setter } from "solid-js";
 import type { SupplierInvoicesTabProps } from "../SupplierInvoicesTab";
 import { createInvoiceAiActions } from "./createInvoiceAiActions";
+import { createInvoiceFileActions } from "./createInvoiceFileActions";
 import { createInvoiceReviewForm } from "./createInvoiceReviewForm";
 import {
   buildUpdateInvoiceInput,
@@ -17,7 +18,6 @@ import {
   type InvoiceFilterTab,
   type InvoiceFormSnapshot,
 } from "./invoiceFormatting";
-import { exportGestoriaZipArchive, uploadSupplierInvoiceFile } from "./invoiceRequests";
 
 function createEmailSyncStatusQuery(props: SupplierInvoicesTabProps, localNonce: Accessor<number>) {
   const [syncStatus, setSyncStatus] = createSignal<AdminEmailSyncStatusResponse | null>(null);
@@ -149,57 +149,6 @@ function createEmailSyncAction(params: {
   return { syncing, syncSummary, syncEmails };
 }
 
-function createFileTransferActions(params: {
-  props: SupplierInvoicesTabProps;
-  notifyChanged: () => void;
-  setSelectedId: Setter<string | null>;
-  setError: Setter<string | null>;
-}) {
-  const [uploading, setUploading] = createSignal(false);
-  const [exportingZip, setExportingZip] = createSignal(false);
-
-  const uploadFile = async (file: File, attachToInvoiceId?: string) => {
-    if (uploading()) return;
-    setUploading(true);
-    params.setError(null);
-    try {
-      const created = await uploadSupplierInvoiceFile({
-        apiBaseUrl: params.props.apiBaseUrl,
-        file,
-        defaultDateMs: params.props.fromMs,
-        attachToInvoiceId,
-      });
-      params.setSelectedId(created.id);
-      params.notifyChanged();
-    } catch (err) {
-      params.setError(err instanceof Error ? err.message : "Error al subir el archivo.");
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const exportGestoriaZip = async () => {
-    if (exportingZip()) return;
-    setExportingZip(true);
-    params.setError(null);
-    try {
-      await exportGestoriaZipArchive({
-        apiBaseUrl: params.props.apiBaseUrl,
-        fromMs: params.props.fromMs,
-        toMs: params.props.toMs,
-        quarterKey: params.props.quarterKey,
-        periodLabel: params.props.periodLabel,
-      });
-    } catch (err) {
-      params.setError(err instanceof Error ? err.message : "Error al descargar el paquete ZIP.");
-    } finally {
-      setExportingZip(false);
-    }
-  };
-
-  return { uploading, exportingZip, uploadFile, exportGestoriaZip };
-}
-
 interface InvoiceMutationParams {
   props: SupplierInvoicesTabProps;
   selectedInvoice: Accessor<SupplierInvoice | null>;
@@ -317,7 +266,7 @@ export function createSupplierInvoicesState(props: SupplierInvoicesTabProps) {
     selectedInvoice: derived.selectedInvoice,
   });
   const emailSync = createEmailSyncAction({ props, notifyChanged, setError });
-  const fileTransfer = createFileTransferActions({ props, notifyChanged, setSelectedId, setError });
+  const fileTransfer = createInvoiceFileActions({ props, notifyChanged, setSelectedId, setError });
   const ai = createInvoiceAiActions({
     props,
     pendingWithPdf: derived.pendingWithPdf,

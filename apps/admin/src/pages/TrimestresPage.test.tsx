@@ -530,4 +530,53 @@ describe("TrimestresPage (Milestone 1)", () => {
       linkedBbvaId: "bbva-1",
     });
   });
+
+  it("uploads multiple invoice files from Subir facturas and reports partial errors", async () => {
+    const { adminClient } = createMockAdminClient([]);
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
+      const formData = init?.body as FormData | undefined;
+      const file = formData?.get("file") as File | null;
+      if (file?.name === "corrupta.pdf") {
+        return new Response(JSON.stringify({ error: "PDF dañado." }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          id: `created-${file?.name ?? "file"}`,
+          fileName: file?.name ?? "factura.pdf",
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+    });
+
+    try {
+      const screen = renderFinanceRouter(adminClient, "/finanzas/recibidas");
+      await expect.element(screen.getByText("Subir facturas")).toBeVisible();
+
+      const fileInput = screen.getByLabelText("Subir facturas").element() as HTMLInputElement;
+      expect(fileInput.multiple).toBe(true);
+
+      const dt = new DataTransfer();
+      dt.items.add(new File(["%PDF-1"], "factura-1.pdf", { type: "application/pdf" }));
+      dt.items.add(new File(["bad"], "corrupta.pdf", { type: "application/pdf" }));
+      dt.items.add(new File(["%PDF-2"], "factura-2.pdf", { type: "application/pdf" }));
+      Object.defineProperty(fileInput, "files", { value: dt.files, configurable: true });
+      fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+
+      await expect
+        .element(
+          screen.getByText("Subida completada con errores: 2 de 3 facturas subidas · 1 con error."),
+        )
+        .toBeVisible();
+      await expect.element(screen.getByText("corrupta.pdf: PDF dañado.")).toBeVisible();
+      expect(fetchSpy).toHaveBeenCalledTimes(3);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });

@@ -27,6 +27,15 @@ export interface BatchAiProgress {
   cancelled: boolean;
 }
 
+export interface BatchUploadProgress {
+  current: number;
+  total: number;
+  succeeded: number;
+  failed: number;
+  done: boolean;
+  failedFiles: { name: string; error: string }[];
+}
+
 export type InvoiceCounts = AdminListSupplierInvoicesResponse["counts"];
 
 export interface InvoiceFormSnapshot {

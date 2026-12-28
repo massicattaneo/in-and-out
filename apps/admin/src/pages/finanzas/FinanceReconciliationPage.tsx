@@ -35,9 +35,10 @@ export function FinanceReconciliationPage(props: FinanceReconciliationPageProps)
           busy={state.busy()}
           loading={state.loading()}
           uploading={state.uploading()}
+          uploadStatus={state.uploadStatus()}
           onRunOcrAndReconcile={() => void state.runOcrAndReconcile()}
           onStopAutoOcr={() => state.stopAutoOcr()}
-          onUploadInvoice={(file) => void state.uploadInvoice(file)}
+          onUploadInvoices={(files) => void state.uploadInvoices(files)}
         />
       }
     >
