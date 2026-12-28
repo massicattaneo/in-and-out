@@ -167,6 +167,7 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
                 onNavigate={navigateAndClose}
                 onAddToCart={handleAddCardToCart}
                 onSelectPrompt={(prompt) => void sender.sendMessage(prompt)}
+                onRetry={(messageId) => void sender.retryMessage(messageId)}
                 onPrepareOAuthResume={(pending) => saveAiOAuthResume(props.messages(), pending)}
               />
             </Show>

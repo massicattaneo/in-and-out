@@ -1,0 +1,97 @@
+import { createRoot, createSignal } from "solid-js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AiChatMessage } from "./aiChatTypes";
+import { createAiChatSender } from "./createAiChatSender";
+
+function createTestSender(initialMessages: AiChatMessage[] = []) {
+  return createRoot((dispose) => {
+    const [messages, setMessages] = createSignal<AiChatMessage[]>(initialMessages);
+    const onAfterSend = vi.fn();
+    const sender = createAiChatSender({
+      apiBaseUrl: () => "https://api.example.test",
+      locale: () => "es",
+      pathname: () => "/",
+      messages,
+      setMessages,
+      onAfterSend,
+    });
+    return { messages, sender, onAfterSend, dispose };
+  });
+}
+
+describe("createAiChatSender retryMessage", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("removes the failed error bubble and retries without duplicating the user message", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: "El asistente IA no está disponible en este momento.",
+          }),
+          { status: 503, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            reply: "¡Hola! Claro, te ayudo con tu cita.",
+            cards: [],
+            suggestedPrompts: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { messages, sender, dispose } = createTestSender();
+    try {
+      await sender.sendMessage("Quiero reservar depilación con hilo");
+
+      expect(messages()).toHaveLength(2);
+      expect(messages()[0]?.role).toBe("user");
+      expect(messages()[1]?.error).toBe(true);
+
+      const errorId = messages()[1]!.id;
+      await sender.retryMessage(errorId);
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const retryBody = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body)) as {
+        messages: Array<{ role: string; content: string }>;
+      };
+      expect(retryBody.messages).toEqual([
+        { role: "user", content: "Quiero reservar depilación con hilo" },
+      ]);
+
+      expect(messages()).toHaveLength(2);
+      expect(messages()[0]?.role).toBe("user");
+      expect(messages()[0]?.content).toBe("Quiero reservar depilación con hilo");
+      expect(messages()[1]?.role).toBe("assistant");
+      expect(messages()[1]?.error).toBeFalsy();
+      expect(messages()[1]?.content).toBe("¡Hola! Claro, te ayudo con tu cita.");
+    } finally {
+      dispose();
+    }
+  });
+
+  it("ignores retry requests for non-error messages or when there is no preceding user message", async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { messages, sender, dispose } = createTestSender([
+      { id: "e-orphan", role: "assistant", content: "Error", error: true },
+    ]);
+    try {
+      await sender.retryMessage("e-orphan");
+      await sender.retryMessage("missing-id");
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(messages()).toHaveLength(1);
+    } finally {
+      dispose();
+    }
+  });
+});

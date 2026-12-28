@@ -150,18 +150,8 @@ export function createAiChatSender(params: CreateAiChatSenderParams) {
   const [input, setInput] = createSignal("");
   const [sending, setSending] = createSignal(false);
 
-  const sendMessage = async (rawText?: string) => {
-    const text = (rawText ?? input()).trim();
-    if (!text || sending()) return;
-
-    const nextHistory: AiChatMessage[] = [
-      ...params.messages(),
-      { id: createMessageId("u"), role: "user", content: text },
-    ];
-    params.setMessages(nextHistory);
-    setInput("");
+  const runReply = async (nextHistory: AiChatMessage[]) => {
     setSending(true);
-
     try {
       await streamAssistantReply({
         apiBaseUrl: params.apiBaseUrl(),
@@ -176,6 +166,32 @@ export function createAiChatSender(params: CreateAiChatSenderParams) {
     }
   };
 
+  const sendMessage = async (rawText?: string) => {
+    const text = (rawText ?? input()).trim();
+    if (!text || sending()) return;
+
+    const nextHistory: AiChatMessage[] = [
+      ...params.messages(),
+      { id: createMessageId("u"), role: "user", content: text },
+    ];
+    params.setMessages(nextHistory);
+    setInput("");
+    await runReply(nextHistory);
+  };
+
+  const retryMessage = async (errorMessageId: string) => {
+    if (sending()) return;
+    const current = params.messages();
+    const errorIndex = current.findIndex((msg) => msg.id === errorMessageId && msg.error);
+    if (errorIndex === -1) return;
+
+    const nextHistory = current.slice(0, errorIndex);
+    if (!nextHistory.some((msg) => msg.role === "user")) return;
+
+    params.setMessages(nextHistory);
+    await runReply(nextHistory);
+  };
+
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
@@ -188,6 +204,7 @@ export function createAiChatSender(params: CreateAiChatSenderParams) {
     setInput,
     sending,
     sendMessage,
+    retryMessage,
     handleKeyDown,
   };
 }

@@ -22,10 +22,16 @@ export interface AiConversationThreadProps {
   onNavigate: (href: string) => void;
   onAddToCart: (card: AiChatCard) => void;
   onSelectPrompt: (prompt: string) => void;
+  onRetry: (messageId: string) => void;
   onPrepareOAuthResume: (pending: PendingAiBooking) => void;
 }
 
-function AiMessageBubble(props: { message: AiChatMessage }) {
+function AiMessageBubble(props: {
+  message: AiChatMessage;
+  isEn: boolean;
+  canRetry: boolean;
+  onRetry: () => void;
+}) {
   return (
     <Show
       when={props.message.role === "user"}
@@ -43,8 +49,32 @@ function AiMessageBubble(props: { message: AiChatMessage }) {
           <Show
             when={!props.message.error}
             fallback={
-              <div class="rounded-2xl border border-red-400/35 bg-red-950/40 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap text-red-200">
-                {props.message.content}
+              <div class="rounded-2xl border border-red-400/35 bg-red-950/40 px-4 py-3 text-sm leading-relaxed text-red-200">
+                <p class="whitespace-pre-wrap">{props.message.content}</p>
+                <Show when={props.canRetry}>
+                  <div class="mt-3">
+                    <button
+                      type="button"
+                      onClick={() => props.onRetry()}
+                      class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-red-300/40 bg-red-500/15 px-3.5 py-1.5 text-xs font-semibold text-red-100 transition-colors hover:border-red-200/70 hover:bg-red-500/25 hover:text-white"
+                    >
+                      <svg
+                        class="h-3.5 w-3.5"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                        <path d="M21 3v6h-6" />
+                      </svg>
+                      <span>{props.isEn ? "Try again" : "Reintentar"}</span>
+                    </button>
+                  </div>
+                </Show>
               </div>
             }
           >
@@ -238,7 +268,12 @@ export function AiConversationThread(props: AiConversationThreadProps) {
       <For each={props.messages()}>
         {(msg, idx) => (
           <div class={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}>
-            <AiMessageBubble message={msg} />
+            <AiMessageBubble
+              message={msg}
+              isEn={props.isEn}
+              canRetry={idx() === props.messages().length - 1 && !props.sending}
+              onRetry={() => props.onRetry(msg.id)}
+            />
             <Show when={msg.role === "assistant"}>
               <AiAssistantAttachments
                 message={msg}
