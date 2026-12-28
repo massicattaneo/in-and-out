@@ -20,7 +20,7 @@ export function ReconciliationSelectionBar(props: ReconciliationSelectionBarProp
   };
 
   return (
-    <div class="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-900 bg-stone-900 px-4 py-3 text-white shadow-lg">
+    <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-900 bg-stone-900 px-4 py-2.5 text-white shadow-md">
       <div class="flex flex-wrap items-center gap-3 text-xs">
         <span>
           <strong>{props.selectedBbvaCount}</strong> pago

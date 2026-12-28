@@ -20,6 +20,7 @@ interface BbvaLinkSnapshot {
   linkedInvoiceId: string | null;
   reconciled: boolean;
   invoiceNotRequired: boolean;
+  invoiceDifferenceAccepted: boolean;
 }
 
 function toObjectIdIfValid(id: string): ObjectId | string {
@@ -42,9 +43,10 @@ async function linkBbvaEntryToInvoices(params: {
   bbvaCol: DocumentCollection;
   bbvaId: string;
   invoiceIds: readonly string[];
+  acceptDifference: boolean;
   snapshots: BbvaLinkSnapshot[];
 }): Promise<void> {
-  const { bbvaCol, bbvaId, invoiceIds, snapshots } = params;
+  const { bbvaCol, bbvaId, invoiceIds, acceptDifference, snapshots } = params;
   const bbvaDoc = await bbvaCol.findOne({ _id: toObjectIdIfValid(bbvaId) as ObjectId });
   if (!bbvaDoc) return;
 
@@ -63,6 +65,7 @@ async function linkBbvaEntryToInvoices(params: {
     linkedInvoiceId: previousInvoiceIds[0] ?? null,
     reconciled: bbvaDoc.reconciled === true,
     invoiceNotRequired: bbvaDoc.invoiceNotRequired === true,
+    invoiceDifferenceAccepted: bbvaDoc.invoiceDifferenceAccepted === true,
   });
 
   await bbvaCol.updateOne(
@@ -73,6 +76,7 @@ async function linkBbvaEntryToInvoices(params: {
         linkedInvoiceId: mergedInvoiceIds[0] ?? null,
         reconciled: true,
         invoiceNotRequired: false,
+        ...(acceptDifference ? { invoiceDifferenceAccepted: true } : {}),
       },
     },
   );
@@ -118,6 +122,7 @@ async function rollbackBbvaLinkSnapshots(
             linkedInvoiceId: snap.linkedInvoiceId,
             reconciled: snap.reconciled,
             invoiceNotRequired: snap.invoiceNotRequired,
+            invoiceDifferenceAccepted: snap.invoiceDifferenceAccepted,
           },
         },
       )
@@ -129,16 +134,23 @@ async function executeReconcileGroup(params: {
   db: Db;
   uniqueBbvaIds: readonly string[];
   uniqueInvoiceIds: readonly string[];
+  acceptDifference: boolean;
   now: number;
 }): Promise<AdminReconcileMutationResponse> {
-  const { db, uniqueBbvaIds, uniqueInvoiceIds, now } = params;
+  const { db, uniqueBbvaIds, uniqueInvoiceIds, acceptDifference, now } = params;
   const bbvaCol = db.collection<Record<string, unknown>>("bbva");
   const invoicesCol = db.collection<Record<string, unknown>>(SUPPLIER_INVOICES_COLLECTION);
   const snapshots: BbvaLinkSnapshot[] = [];
 
   try {
     for (const bbvaId of uniqueBbvaIds) {
-      await linkBbvaEntryToInvoices({ bbvaCol, bbvaId, invoiceIds: uniqueInvoiceIds, snapshots });
+      await linkBbvaEntryToInvoices({
+        bbvaCol,
+        bbvaId,
+        invoiceIds: uniqueInvoiceIds,
+        acceptDifference,
+        snapshots,
+      });
     }
     for (const invoiceId of uniqueInvoiceIds) {
       await linkInvoiceToBbvaEntries({ invoicesCol, invoiceId, bbvaIds: uniqueBbvaIds, now });
@@ -178,7 +190,13 @@ export function reconcileBbvaInvoiceGroup(
   }
 
   return fromMongoPromise(
-    executeReconcileGroup({ db, uniqueBbvaIds, uniqueInvoiceIds, now: nowMs ?? Date.now() }),
+    executeReconcileGroup({
+      db,
+      uniqueBbvaIds,
+      uniqueInvoiceIds,
+      acceptDifference: input.acceptDifference === true,
+      now: nowMs ?? Date.now(),
+    }),
     "Failed to reconcile BBVA entries with supplier invoices",
   );
 }
@@ -198,7 +216,13 @@ async function unlinkInvoiceFromBbvaDoc(
 
   await bbvaCol.updateOne(
     { _id: bbvaDoc._id },
-    { $set: { linkedInvoiceIds: remaining, linkedInvoiceId: remaining[0] ?? null } },
+    {
+      $set: {
+        linkedInvoiceIds: remaining,
+        linkedInvoiceId: remaining[0] ?? null,
+        invoiceDifferenceAccepted: false,
+      },
+    },
   );
 }
 

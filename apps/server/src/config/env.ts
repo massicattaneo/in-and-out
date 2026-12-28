@@ -37,13 +37,8 @@ export interface AiChatEnvConfig {
 export interface EmailInvoicesEnvConfig {
   facturas?: ImapMailboxConfig;
   info?: ImapMailboxConfig;
-  aiFallbackEnabled: boolean;
-  aiProvider: InvoiceAiProvider;
   geminiApiKey?: string;
   geminiModel: string;
-  ollamaBaseUrl?: string;
-  ollamaModel: string;
-  ollamaStructuringModel?: string;
 }
 
 export interface ServerEnv {
@@ -304,19 +299,11 @@ function loadFtpBackupConfig(env: NodeJS.ProcessEnv): FtpBackupConfig | undefine
 }
 
 function loadEmailInvoicesConfig(env: NodeJS.ProcessEnv): EmailInvoicesEnvConfig {
-  const explicitProvider = optionalEnv(env.INVOICE_AI_PROVIDER)?.toLowerCase();
-  const { provider: aiProvider, ollamaBaseUrl } = resolveAiProviderEndpoint(env, explicitProvider);
-
   return {
     facturas: loadImapMailbox(env, "IMAP_FACTURAS"),
     info: loadImapMailbox(env, "IMAP_INFO"),
-    aiFallbackEnabled: env.INVOICE_AI_FALLBACK_ENABLED === "true",
-    aiProvider,
     geminiApiKey: optionalEnv(env.GEMINI_API_KEY),
     geminiModel: optionalEnv(env.GEMINI_MODEL) ?? "gemini-3.5-flash-lite",
-    ollamaBaseUrl,
-    ollamaModel: optionalEnv(env.OLLAMA_MODEL) ?? "qwen2.5:7b",
-    ollamaStructuringModel: optionalEnv(env.OLLAMA_STRUCTURING_MODEL),
   };
 }
 

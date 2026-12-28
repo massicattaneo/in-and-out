@@ -1,13 +1,10 @@
 import type { AdminBbvaEntry, SupplierInvoice } from "@in-and-out/domain";
-import { PDFDocument, StandardFonts } from "pdf-lib";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { computeReconciliationSuggestions } from "./bbvaReconciliation.js";
+import { describe, expect, it } from "vitest";
 import {
-  isPureOcrModel,
-  normalizeOcrTextForParsing,
-  parseSpanishInvoiceText,
-  runInvoiceAiFallbackDetailed,
-} from "./supplierInvoiceParser.js";
+  aggregateSupplierAnnualAudit,
+  computeReconciliationSuggestions,
+} from "./bbvaReconciliation.js";
+import { normalizeBbvaPatternKey } from "./bbvaReconciliation/learnedPatterns.js";
 import { computeBbvaEntryTax } from "./vatCalculator.js";
 
 function makeBbva(
@@ -31,6 +28,7 @@ function makeBbva(
     linkedInvoiceId: null,
     linkedInvoiceIds: [],
     invoiceNotRequired: false,
+    invoiceDifferenceAccepted: false,
     invoiceMatchStatus: "unmatched",
     linkedInvoicesTotalEur: 0,
     vatLines: [],
@@ -195,6 +193,37 @@ describe("M:N BBVA <-> Invoice VAT calculation", () => {
     );
     expect(tax.invoiceMatchStatus).toBe("not_required");
   });
+
+  it("marks partial linked invoice as matched when invoiceDifferenceAccepted is true (e.g. rent + comunidad)", () => {
+    const tax = computeBbvaEntryTax(
+      {
+        id: "bbva-rent",
+        amount: -1351,
+        type: "wire-payment",
+        description: "TRANSFERENCIAS,ALQUILER LOCAL CALLE SALITRE",
+      },
+      { linkedInvoiceIds: ["inv-emilio"], invoiceDifferenceAccepted: true },
+      [],
+      [
+        {
+          id: "inv-emilio",
+          vatProfile: "rent_21_irpf_19",
+          baseEur: 1250,
+          vatEur: 262.5,
+          irpfEur: 237.5,
+          totalEur: 1275,
+          linkedBbvaIds: ["bbva-rent"],
+        },
+      ],
+    );
+
+    expect(tax.invoiceMatchStatus).toBe("matched");
+    expect(tax.invoiceDifferenceAccepted).toBe(true);
+    expect(tax.vatBaseEur).toBe(1250);
+    expect(tax.vatAmountEur).toBe(262.5);
+    expect(tax.irpfAmountEur).toBe(237.5);
+    expect(tax.linkedInvoicesTotalEur).toBe(1275);
+  });
 });
 
 describe("computeReconciliationSuggestions (1:1, 1:N, N:1)", () => {
@@ -280,85 +309,197 @@ describe("computeReconciliationSuggestions (1:1, 1:N, N:1)", () => {
     const suggestions = computeReconciliationSuggestions(bbva, invoices);
     expect(suggestions).toHaveLength(0);
   });
+
+  it("matches recurring monthly rent with different bank vs legal name when exact amount is locally unique", () => {
+    const bbva = [
+      makeBbva({
+        id: "b-oct",
+        amount: -1173,
+        date: Date.UTC(2026, 9, 8, 12, 0, 0),
+        description: "TRANSFERENCIAS,Nieves Padilla",
+        supplierName: "Nieves Padilla",
+      }),
+      makeBbva({
+        id: "b-nov",
+        amount: -1173,
+        date: Date.UTC(2026, 10, 9, 12, 0, 0),
+        description: "TRANSFERENCIAS,Nieves Padilla",
+        supplierName: "Nieves Padilla",
+      }),
+    ];
+    const invoices = [
+      makeInvoice({
+        id: "inv-oct",
+        totalEur: 1173,
+        invoiceDateMs: Date.UTC(2026, 9, 1, 12, 0, 0),
+        supplierName: "ALFINM INVERSIONES SL",
+        fromName: "ALFINM INVERSIONES SL",
+        fromEmail: "admin@alfinm.es",
+      }),
+      makeInvoice({
+        id: "inv-nov",
+        totalEur: 1173,
+        invoiceDateMs: Date.UTC(2026, 10, 3, 12, 0, 0),
+        supplierName: "ALFINM INVERSIONES SL",
+        fromName: "ALFINM INVERSIONES SL",
+        fromEmail: "admin@alfinm.es",
+      }),
+      makeInvoice({
+        id: "inv-dec",
+        totalEur: 1173,
+        invoiceDateMs: Date.UTC(2026, 11, 1, 12, 0, 0),
+        supplierName: "ALFINM INVERSIONES SL",
+        fromName: "ALFINM INVERSIONES SL",
+        fromEmail: "admin@alfinm.es",
+      }),
+    ];
+
+    const suggestions = computeReconciliationSuggestions(bbva, invoices);
+    expect(suggestions).toHaveLength(2);
+    expect(suggestions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ bbvaIds: ["b-oct"], invoiceIds: ["inv-oct"], diffEur: 0 }),
+        expect.objectContaining({ bbvaIds: ["b-nov"], invoiceIds: ["inv-nov"], diffEur: 0 }),
+      ]),
+    );
+  });
+
+  it("matches grouped 1:N supplier invoices across more than 30 days within the same year (e.g. Dimaco)", () => {
+    const bbva = [
+      makeBbva({
+        id: "b-dimaco",
+        amount: -320.53,
+        date: Date.UTC(2026, 10, 27, 12, 0, 0),
+        description: "ADEUDO A SU CARGO DIMACO TRADING S.L.",
+        supplierName: "DIMACO TRADING S.L.",
+      }),
+    ];
+    const invoices = [
+      makeInvoice({
+        id: "d-1",
+        totalEur: 14.52,
+        invoiceDateMs: Date.UTC(2026, 8, 15, 12, 0, 0), // 73 days earlier
+        supplierName: "Dimaco",
+        fromName: "Dimaco Trading SL",
+        fromEmail: "facturas@dimaco.es",
+      }),
+      makeInvoice({
+        id: "d-2",
+        totalEur: 174.12,
+        invoiceDateMs: Date.UTC(2026, 9, 2, 12, 0, 0), // 56 days earlier
+        supplierName: "Dimaco",
+        fromName: "Dimaco Trading SL",
+        fromEmail: "facturas@dimaco.es",
+      }),
+      makeInvoice({
+        id: "d-3",
+        totalEur: 131.89,
+        invoiceDateMs: Date.UTC(2026, 9, 20, 12, 0, 0), // 38 days earlier
+        supplierName: "Dimaco",
+        fromName: "Dimaco Trading SL",
+        fromEmail: "facturas@dimaco.es",
+      }),
+    ];
+
+    const suggestions = computeReconciliationSuggestions(bbva, invoices);
+    expect(suggestions).toHaveLength(1);
+    expect(suggestions[0]?.kind).toBe("1_to_n");
+    expect(suggestions[0]?.invoiceIds.sort()).toEqual(["d-1", "d-2", "d-3"]);
+  });
+
+  it("reapplies learned manual pairings with accepted differences automatically (e.g. Salitre rent -> Emilio)", () => {
+    const bbva = [
+      makeBbva({
+        id: "b-aug",
+        amount: -1351,
+        date: Date.UTC(2026, 7, 2, 12, 0, 0),
+        description: "TRANSFERENCIAS,ALQUILER LOCAL CALLE SALITRE",
+        supplierName: "",
+      }),
+    ];
+    const invoices = [
+      makeInvoice({
+        id: "inv-emilio-aug",
+        totalEur: 1275,
+        invoiceDateMs: Date.UTC(2026, 7, 1, 12, 0, 0),
+        supplierName: "EMILIO DE LA CRUZ CANTERO",
+        supplierNif: "24.850.935-X",
+        fromName: "Emilio",
+        fromEmail: "emilio@example.com",
+      }),
+    ];
+    const learnedKey = normalizeBbvaPatternKey("", "TRANSFERENCIAS,ALQUILER LOCAL CALLE SALITRE")!;
+
+    const suggestions = computeReconciliationSuggestions(bbva, invoices, [
+      {
+        bbvaKey: learnedKey,
+        supplierNifKey: "24850935X",
+        supplierNameKey: "emilio de la cruz cantero",
+        acceptDifference: true,
+        acceptedDiffEur: 76,
+      },
+    ]);
+
+    expect(suggestions).toHaveLength(1);
+    expect(suggestions[0]?.bbvaIds).toEqual(["b-aug"]);
+    expect(suggestions[0]?.invoiceIds).toEqual(["inv-emilio-aug"]);
+    expect(suggestions[0]?.acceptDifference).toBe(true);
+    expect(suggestions[0]?.diffEur).toBe(76);
+  });
 });
 
-describe("glm-ocr vision OCR pipeline", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it("recognizes glm-ocr as a pure OCR model and normalizes Markdown/HTML tables", () => {
-    expect(isPureOcrModel("glm-ocr")).toBe(true);
-    expect(isPureOcrModel("glm-ocr:latest")).toBe(true);
-    expect(isPureOcrModel("qwen2.5:7b")).toBe(false);
-
-    const ocrMarkdown = [
-      "## **NATURA BISSE INTERNATIONAL S.A.**",
-      "CIF: A08556677",
-      "Factura Nº: F-2026-0891",
-      "Fecha factura: 12/03/2026",
-      "| Base Imponible | IVA 21% | Total Factura |",
-      "| --- | --- | --- |",
-      "| 100,00 € | 21,00 € | 121,00 € |",
-      "Base Imponible: 100,00 €",
-      "Cuota IVA 21%: 21,00 €",
-      "Total Factura: 121,00 €",
-    ].join("\n");
-
-    const normalized = normalizeOcrTextForParsing(ocrMarkdown);
-    const parsed = parseSpanishInvoiceText(normalized);
-    expect(parsed.supplierNif).toBe("A08556677");
-    expect(parsed.invoiceNumber).toBe("F-2026-0891");
-    expect(parsed.baseEur).toBe(100);
-    expect(parsed.vatEur).toBe(21);
-    expect(parsed.totalEur).toBe(121);
-    expect(parsed.extractionStatus).toBe("parsed");
-  });
-
-  it("sends rendered PNG image to Ollama glm-ocr and extracts structured Spanish invoice fields", async () => {
-    const doc = await PDFDocument.create();
-    const page = doc.addPage([400, 200]);
-    const font = await doc.embedFont(StandardFonts.Helvetica);
-    page.drawText("Scanned Invoice", { x: 20, y: 100, size: 16, font });
-    const pdfBuffer = Buffer.from(await doc.save());
-
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        message: {
-          content: [
-            "PROVEEDOR ESTETICA S.L.",
-            "CIF: B12345678",
-            "Factura Nº: 2026-445",
-            "Fecha: 15/03/2026",
-            "Base Imponible: 200,00 €",
-            "IVA 21%: 42,00 €",
-            "Total Factura: 242,00 €",
-          ].join("\n"),
-        },
+describe("aggregateSupplierAnnualAudit", () => {
+  it("groups BBVA & invoices by supplier/learned alias and flags missing invoices, overpayments, and unlinked invoices", () => {
+    const bbvaOutflows = [
+      makeBbva({
+        id: "b-rent",
+        amount: -1351,
+        description: "TRANSFERENCIAS,ALQUILER LOCAL CALLE SALITRE",
+        supplierName: "",
+        invoiceMatchStatus: "partial",
+        linkedInvoiceIds: ["inv-emilio"],
+        linkedInvoicesTotalEur: 1275,
       }),
-    });
-    vi.stubGlobal("fetch", fetchMock);
+      makeBbva({
+        id: "b-dimaco",
+        amount: -320.53,
+        description: "ADEUDO DIMACO TRADING S.L.",
+        supplierName: "DIMACO TRADING S.L.",
+        invoiceMatchStatus: "unmatched",
+      }),
+    ];
+    const activeInvoices = [
+      makeInvoice({
+        id: "inv-emilio",
+        supplierName: "EMILIO DE LA CRUZ CANTERO",
+        supplierNif: "24850935X",
+        totalEur: 1275,
+        linkedBbvaIds: ["b-rent"],
+      }),
+      makeInvoice({
+        id: "inv-orange",
+        supplierName: "Orange Espagne, S.A.U.",
+        supplierNif: "A82009812",
+        totalEur: 366.1,
+        linkedBbvaIds: [],
+      }),
+    ];
 
-    const result = await runInvoiceAiFallbackDetailed(pdfBuffer, "application/pdf", {
-      enabled: true,
-      provider: "ollama",
-      ollamaBaseUrl: "http://127.0.0.1:11434",
-      ollamaModel: "glm-ocr",
+    const items = aggregateSupplierAnnualAudit({
+      bbvaOutflows,
+      activeInvoices,
+      learnedPatterns: [],
     });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data.supplierNif).toBe("B12345678");
-      expect(result.data.invoiceNumber).toBe("2026-445");
-      expect(result.data.baseEur).toBe(200);
-      expect(result.data.vatEur).toBe(42);
-      expect(result.data.totalEur).toBe(242);
-    }
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
-    expect(body.model).toBe("glm-ocr");
-    expect(Array.isArray(body.messages[0].images)).toBe(true);
-    expect(body.messages[0].images[0].length).toBeGreaterThan(100);
+    const emilio = items.find((i) => i.supplierNif === "24850935X");
+    const dimaco = items.find((i) => i.supplierName.includes("DIMACO"));
+    const orange = items.find((i) => i.supplierNif === "A82009812");
+
+    expect(emilio?.status).toBe("possible_overpayment");
+    expect(emilio?.deltaEur).toBe(76);
+    expect(dimaco?.status).toBe("missing_invoices");
+    expect(dimaco?.deltaEur).toBe(320.53);
+    expect(orange?.status).toBe("invoices_without_payment");
+    expect(orange?.deltaEur).toBe(-366.1);
   });
 });

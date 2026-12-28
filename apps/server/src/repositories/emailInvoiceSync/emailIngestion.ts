@@ -3,9 +3,10 @@ import type { Collection, Db, ObjectId } from "mongodb";
 import {
   extractSupplierInvoiceData,
   type ExtractedSupplierInvoice,
-  type InvoiceAiFallbackConfig,
+  type InvoiceAiConfig,
 } from "../supplierInvoiceParser.js";
 import { classifyEmailAttachment, scoreEmailForInvoice } from "./emailScoring.js";
+import { findDuplicateInvoiceDoc } from "./invoiceDeduplication.js";
 import {
   computeQuarterKeyFromMs,
   convertImageBufferToA4Pdf,
@@ -28,7 +29,7 @@ export interface EmailIngestionContext {
   invoicesCol: Collection<Record<string, unknown>>;
   mailbox: ImapMailboxName;
   knownSupplierEmails: ReadonlySet<string>;
-  aiFallback: InvoiceAiFallbackConfig;
+  aiConfig: InvoiceAiConfig;
 }
 
 interface UsableEmailAttachment {
@@ -57,49 +58,6 @@ async function isDuplicateMailboxEmail(
   }
   const existing = await invoicesCol.findOne({ $or: dupQuery }, { projection: { _id: 1 } });
   return Boolean(existing);
-}
-
-async function insertMissingAttachmentInvoice(params: {
-  invoicesCol: Collection<Record<string, unknown>>;
-  mailbox: ImapMailboxName;
-  email: ParsedSyncEmail;
-  filterScore: number;
-  now: number;
-}): Promise<void> {
-  const { invoicesCol, mailbox, email, filterScore, now } = params;
-  await invoicesCol.insertOne({
-    mailbox,
-    imapUid: email.uid,
-    messageId: email.messageId,
-    emailDateMs: email.dateMs,
-    fromName: email.fromName,
-    fromEmail: email.fromEmail,
-    subject: email.subject,
-    fileId: null,
-    fileName: null,
-    mimeType: null,
-    sha256: null,
-    pageCount: null,
-    status: "missing_attachment",
-    extractionStatus: "needs_manual_data",
-    invoiceDateMs: null,
-    invoiceNumber: null,
-    supplierName: email.fromName || null,
-    supplierNif: null,
-    baseEur: null,
-    vatRate: null,
-    vatEur: null,
-    irpfEur: null,
-    totalEur: null,
-    vatProfile: "standard_21",
-    vatLines: [],
-    linkedBbvaId: null,
-    quarterKey: computeQuarterKeyFromMs(email.dateMs),
-    notes: null,
-    filterScore,
-    createdAt: now,
-    updatedAt: now,
-  });
 }
 
 async function resolveAttachmentPdf(
@@ -193,14 +151,26 @@ async function ingestEmailAttachment(params: {
   }
 
   const extracted = await extractSupplierInvoiceData(pdfBuffer, {
+    mimeType: "application/pdf",
     meta: {
       fromName: email.fromName,
       fromEmail: email.fromEmail,
       subject: email.subject,
       emailDateMs: email.dateMs,
     },
-    aiFallback: context.aiFallback,
+    aiConfig: context.aiConfig,
   });
+
+  const existingDuplicate = await findDuplicateInvoiceDoc(context.invoicesCol, {
+    sha256: hash,
+    supplierNif: extracted.supplierNif,
+    invoiceNumber: extracted.invoiceNumber,
+    totalEur: extracted.totalEur,
+  });
+  if (existingDuplicate) {
+    counters.skippedDuplicateCount += 1;
+    return;
+  }
 
   const fileId = await storePdfInGridFs(context.db, pdfBuffer, finalFileName, {
     mailbox: context.mailbox,
@@ -245,15 +215,7 @@ export async function ingestMailboxEmail(
 
   const now = Date.now();
   if (usable.length === 0) {
-    await insertMissingAttachmentInvoice({
-      invoicesCol: context.invoicesCol,
-      mailbox: context.mailbox,
-      email,
-      filterScore: scoring.score,
-      now,
-    });
-    counters.missingAttachmentCount += 1;
-    counters.importedCount += 1;
+    counters.discardedNoiseCount += 1;
     return;
   }
 

@@ -31,12 +31,9 @@ export const ADMIN_NAV_GROUPS: ReadonlyArray<AdminNavGroup> = [
   {
     label: "Finanzas",
     items: [
-      { href: "/finanzas/bbva", label: "Gastos BBVA" },
       { href: "/finanzas/conciliacion", label: "Conciliación" },
-      { href: "/finanzas/iva", label: "Facturas e IVA" },
-      { href: "/finanzas/recibidas", label: "Facturas recibidas" },
-      { href: "/finanzas/gastos", label: "Dónde va el dinero" },
-      { href: "/finanzas/beneficios", label: "Beneficios" },
+      { href: "/finanzas/iva", label: "IVA y Facturas" },
+      { href: "/finanzas/resumen", label: "Resumen" },
     ],
   },
   {

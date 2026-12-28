@@ -1,10 +1,12 @@
 import {
+  adminAutoReconcileResponseSchema,
   adminReconciliationOverviewResponseSchema,
   assertNever,
   centsToEur,
   eurToCents,
   roundCurrency,
   sumCurrency,
+  type AdminAutoReconcileResponse,
   type AdminBbvaEntry,
   type AdminFinancePeriodInput,
   type AdminReconciliationOverviewResponse,
@@ -13,16 +15,75 @@ import {
 } from "@in-and-out/domain";
 import type { Db } from "mongodb";
 import { ResultAsync } from "neverthrow";
-import { listAdminBbvaEntries } from "./adminFinance.js";
+import { fromMongoPromise } from "../trpc/helpers.js";
+import { listAdminBbvaEntries, reclassifyAdminBbvaEntries } from "./adminFinance.js";
+import {
+  loadLearnedReconciliationPatterns,
+  type LearnedReconciliationPattern,
+} from "./bbvaReconciliation/learnedPatterns.js";
 import {
   reconcileBbvaInvoiceGroup,
   unlinkBbvaInvoicePair,
 } from "./bbvaReconciliation/reconciliationMutations.js";
 import { DAY_MS } from "./bbvaReconciliation/subsetSearch.js";
 import { computeReconciliationSuggestions } from "./bbvaReconciliation/suggestionEngine.js";
-import { listSupplierInvoices } from "./emailInvoiceSync.js";
+import {
+  deduplicateSupplierInvoicesInPeriod,
+  listSupplierInvoices,
+} from "./emailInvoiceSync.js";
 
-export { computeReconciliationSuggestions, reconcileBbvaInvoiceGroup, unlinkBbvaInvoicePair };
+import {
+  aggregateSupplierAnnualAudit,
+  getSupplierAnnualAudit,
+} from "./bbvaReconciliation/supplierAnnualAudit.js";
+
+export {
+  aggregateSupplierAnnualAudit,
+  computeReconciliationSuggestions,
+  getSupplierAnnualAudit,
+  reconcileBbvaInvoiceGroup,
+  unlinkBbvaInvoicePair,
+};
+
+/**
+ * Deduplicates supplier invoices in the selected period, links all detected matches,
+ * and recalculates BBVA tax/match classifications in a single 1-click operation.
+ */
+export function autoReconcileAdminPeriod(
+  db: Db,
+  input: AdminFinancePeriodInput,
+): ResultAsync<AdminAutoReconcileResponse, ApiError> {
+  return fromMongoPromise(
+    deduplicateSupplierInvoicesInPeriod(db, input),
+    "Failed to deduplicate supplier invoices",
+  ).andThen((removedDuplicates) =>
+    getAdminReconciliationOverview(db, input).andThen((overview) =>
+      fromMongoPromise(
+        (async () => {
+          let linkedGroups = 0;
+          for (const suggestion of overview.suggestions) {
+            const res = await reconcileBbvaInvoiceGroup(db, {
+              bbvaIds: suggestion.bbvaIds,
+              invoiceIds: suggestion.invoiceIds,
+              acceptDifference: suggestion.acceptDifference || undefined,
+            });
+            if (res.isOk()) linkedGroups += 1;
+          }
+          return linkedGroups;
+        })(),
+        "Failed to auto-link reconciliation suggestions",
+      ).andThen((linkedGroups) =>
+        reclassifyAdminBbvaEntries(db, input).map((reclassified) =>
+          adminAutoReconcileResponseSchema.parse({
+            removedDuplicates,
+            linkedGroups,
+            reclassifiedCount: reclassified.updated,
+          }),
+        ),
+      ),
+    ),
+  );
+}
 
 interface BbvaCoverageTotals {
   matchedCount: number;
@@ -80,9 +141,12 @@ function buildReconciliationOverview(
   input: AdminFinancePeriodInput,
   bbvaItems: readonly AdminBbvaEntry[],
   invoiceItems: readonly SupplierInvoice[],
+  learnedPatterns: readonly LearnedReconciliationPattern[],
 ): AdminReconciliationOverviewResponse {
   const bbvaOutflows = bbvaItems.filter((e) => e.amount < 0);
-  const activeInvoices = invoiceItems.filter((i) => i.status !== "discarded");
+  const activeInvoices = invoiceItems.filter(
+    (i) => i.status !== "discarded" && i.status !== "missing_attachment" && Boolean(i.fileId),
+  );
   const coverage = summarizeBbvaOutflowCoverage(bbvaOutflows);
 
   const totalOperationalExpenses =
@@ -99,7 +163,11 @@ function buildReconciliationOverview(
   });
   const unlinkedInvoices = periodInvoices.filter((inv) => inv.linkedBbvaIds.length === 0);
   const unlinkedInvoicesTotalEur = sumCurrency(unlinkedInvoices.map((inv) => inv.totalEur ?? 0));
-  const suggestions = computeReconciliationSuggestions(bbvaOutflows, activeInvoices);
+  const suggestions = computeReconciliationSuggestions(
+    bbvaOutflows,
+    activeInvoices,
+    learnedPatterns,
+  );
 
   return adminReconciliationOverviewResponseSchema.parse({
     bbvaEntries: bbvaOutflows,
@@ -120,21 +188,35 @@ function buildReconciliationOverview(
   });
 }
 
+function computeYearInvoiceWindow(input: AdminFinancePeriodInput): {
+  fromMs: number;
+  toMs: number;
+} {
+  const startYear = new Date(input.fromMs).getUTCFullYear();
+  const endYear = new Date(input.toMs).getUTCFullYear();
+  return {
+    fromMs: Date.UTC(startYear, 0, 1, 0, 0, 0) - 31 * DAY_MS,
+    toMs: Date.UTC(endYear, 11, 31, 23, 59, 59, 999),
+  };
+}
+
 /**
- * Loads the complete reconciliation overview for a period: BBVA outflows, nearby supplier invoices,
- * smart 1:1 / 1:N / N:1 suggestions, and coverage summary KPIs.
+ * Loads the complete reconciliation overview for a period: BBVA outflows, full-year supplier
+ * invoices (so delayed/grouped supplier payments >30 days apart match cleanly), suggestions, and KPIs.
  */
 export function getAdminReconciliationOverview(
   db: Db,
   input: AdminFinancePeriodInput,
 ): ResultAsync<AdminReconciliationOverviewResponse, ApiError> {
+  const invoiceWindow = computeYearInvoiceWindow(input);
   return ResultAsync.combine([
     listAdminBbvaEntries(db, input),
-    listSupplierInvoices(db, {
-      fromMs: input.fromMs - 30 * DAY_MS,
-      toMs: input.toMs + 30 * DAY_MS,
-    }),
-  ]).map(([bbvaRes, invoicesRes]) =>
-    buildReconciliationOverview(input, bbvaRes.items, invoicesRes.items),
+    listSupplierInvoices(db, invoiceWindow),
+    fromMongoPromise(
+      loadLearnedReconciliationPatterns(db),
+      "Failed to load learned reconciliation patterns",
+    ),
+  ]).map(([bbvaRes, invoicesRes, learnedPatterns]) =>
+    buildReconciliationOverview(input, bbvaRes.items, invoicesRes.items, learnedPatterns),
   );
 }

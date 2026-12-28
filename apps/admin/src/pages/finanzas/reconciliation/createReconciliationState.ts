@@ -5,18 +5,19 @@ import type {
   SupplierInvoice,
 } from "@in-and-out/domain";
 import { createEffect, createMemo, createSignal, type Accessor } from "solid-js";
-import type { useFinancePeriod } from "../../../components/trimestres/FinanceShell";
+import type { FinancePeriodState } from "../../../components/trimestres/FinanceShell";
 import {
-  createBatchOcrAction,
-  createInvoiceUploadAction,
+  createAiExtractionActions,
+  createInvoiceOperations,
   createLinkActions,
-  createSingleInvoiceOcrAction,
   toErrorMessage,
   type ReconciliationFeedbackChannels,
 } from "./reconciliationMutations";
 import {
+  isBbvaPending,
   matchesBbvaFilter,
   matchesInvoiceFilter,
+  rankInvoicesForFocus,
   roundEuroAmount,
   sumSelectedBbvaEur,
   sumSelectedInvoicesEur,
@@ -24,8 +25,7 @@ import {
   type BbvaMatchFilter,
   type InvoiceLinkFilter,
 } from "./reconciliationPresentation";
-
-type FinancePeriodState = ReturnType<typeof useFinancePeriod>;
+import { selectInvoicesPendingAi } from "./runBatchAiReconciliation";
 
 export interface CreateReconciliationStateParams {
   getAdminClient: () => AdminApiClient;
@@ -57,10 +57,11 @@ function createOverviewQuery(params: {
         if (!cancelled) setOverview(response);
       })
       .catch((err: unknown) => {
-        if (cancelled) return;
-        params.setError(
-          toErrorMessage(err, "No se pudo cargar la conciliación entre BBVA y facturas."),
-        );
+        if (!cancelled) {
+          params.setError(
+            toErrorMessage(err, "No se pudo cargar la conciliación entre BBVA y facturas."),
+          );
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -96,53 +97,17 @@ function createReconciliationLookups(
   return { bbvaById, invoicesById };
 }
 
-function createReconciliationFiltering(
-  overview: Accessor<AdminReconciliationOverviewResponse | null>,
-) {
-  const [bbvaFilter, setBbvaFilter] = createSignal<BbvaMatchFilter>("unmatched");
-  const [invoiceFilter, setInvoiceFilter] = createSignal<InvoiceLinkFilter>("unlinked");
-  const [bbvaSearch, setBbvaSearch] = createSignal("");
-  const [invoiceSearch, setInvoiceSearch] = createSignal("");
-  const [showSuggestions, setShowSuggestions] = createSignal(true);
-
-  const filteredBbva = createMemo(() => {
-    const filter = bbvaFilter();
-    const query = bbvaSearch().trim().toLowerCase();
-    return (overview()?.bbvaEntries ?? []).filter((entry) =>
-      matchesBbvaFilter(entry, filter, query),
-    );
-  });
-
-  const filteredInvoices = createMemo(() => {
-    const filter = invoiceFilter();
-    const query = invoiceSearch().trim().toLowerCase();
-    return (overview()?.invoices ?? []).filter((invoice) =>
-      matchesInvoiceFilter(invoice, filter, query),
-    );
-  });
-
-  return {
-    bbvaFilter,
-    setBbvaFilter,
-    invoiceFilter,
-    setInvoiceFilter,
-    bbvaSearch,
-    setBbvaSearch,
-    invoiceSearch,
-    setInvoiceSearch,
-    showSuggestions,
-    toggleShowSuggestions: () => setShowSuggestions((visible) => !visible),
-    filteredBbva,
-    filteredInvoices,
-  };
-}
-
 function createReconciliationSelection(params: {
   bbvaById: Accessor<Map<string, AdminBbvaEntry>>;
   invoicesById: Accessor<Map<string, SupplierInvoice>>;
 }) {
   const [selectedBbvaIds, setSelectedBbvaIds] = createSignal<string[]>([]);
   const [selectedInvoiceIds, setSelectedInvoiceIds] = createSignal<string[]>([]);
+
+  const focusedBbva = createMemo<AdminBbvaEntry | null>(() => {
+    const ids = selectedBbvaIds();
+    return ids.length === 1 ? (params.bbvaById().get(ids[0]!) ?? null) : null;
+  });
 
   const selectedBbvaTotalEur = createMemo(() =>
     sumSelectedBbvaEur(selectedBbvaIds(), params.bbvaById()),
@@ -157,23 +122,87 @@ function createReconciliationSelection(params: {
   return {
     selectedBbvaIds,
     selectedInvoiceIds,
+    focusedBbva,
     selectedBbvaTotalEur,
     selectedInvoicesTotalEur,
     selectionDiffEur,
+    focusSingleBbva: (id: string) =>
+      setSelectedBbvaIds((prev) => (prev.length === 1 && prev[0] === id ? [] : [id])),
     toggleBbvaSelection: (id: string) => setSelectedBbvaIds((prev) => toggleSelectionId(prev, id)),
     toggleInvoiceSelection: (id: string) =>
       setSelectedInvoiceIds((prev) => toggleSelectionId(prev, id)),
-    selectPairIds: (bbvaIds: string[], invoiceIds: string[]) => {
-      setSelectedBbvaIds(bbvaIds);
-      setSelectedInvoiceIds(invoiceIds);
-    },
-    addSelectedInvoiceId: (invoiceId: string) => {
-      setSelectedInvoiceIds((prev) => (prev.includes(invoiceId) ? prev : [...prev, invoiceId]));
-    },
     clearSelection: () => {
       setSelectedBbvaIds([]);
       setSelectedInvoiceIds([]);
     },
+  };
+}
+
+function createReconciliationFilters(params: {
+  overview: Accessor<AdminReconciliationOverviewResponse | null>;
+  focusedBbva: Accessor<AdminBbvaEntry | null>;
+}) {
+  const [bbvaFilter, setBbvaFilter] = createSignal<BbvaMatchFilter>("pending");
+  const [invoiceFilter, setInvoiceFilter] = createSignal<InvoiceLinkFilter>("unlinked");
+  const [bbvaSearch, setBbvaSearch] = createSignal("");
+  const [invoiceSearch, setInvoiceSearch] = createSignal("");
+
+  const allBbva = createMemo(() => params.overview()?.bbvaEntries ?? []);
+  const pendingBbvaCount = createMemo(() => allBbva().filter(isBbvaPending).length);
+  const reconciledBbvaCount = createMemo(() => allBbva().length - pendingBbvaCount());
+  const filteredBbva = createMemo(() => {
+    const filter = bbvaFilter();
+    const search = bbvaSearch().trim().toLowerCase();
+    return allBbva().filter((entry) => matchesBbvaFilter(entry, filter, search));
+  });
+
+  const activeInvoices = createMemo(() =>
+    (params.overview()?.invoices ?? []).filter((inv) => inv.status !== "discarded"),
+  );
+  const pendingAiCount = createMemo(() => selectInvoicesPendingAi(activeInvoices()).length);
+  const rankedInvoices = createMemo(() => {
+    const filter = invoiceFilter();
+    const search = invoiceSearch().trim().toLowerCase();
+    const matched = activeInvoices().filter((inv) => matchesInvoiceFilter(inv, filter, search));
+    return rankInvoicesForFocus(matched, params.focusedBbva());
+  });
+
+  return {
+    bbvaFilter,
+    setBbvaFilter,
+    invoiceFilter,
+    setInvoiceFilter,
+    bbvaSearch,
+    setBbvaSearch,
+    invoiceSearch,
+    setInvoiceSearch,
+    pendingBbvaCount,
+    reconciledBbvaCount,
+    totalBbvaCount: () => allBbva().length,
+    filteredBbva,
+    activeInvoices,
+    pendingAiCount,
+    rankedInvoices,
+  };
+}
+
+function createUiToggles(invoicesById: Accessor<Map<string, SupplierInvoice>>) {
+  const [showCsvImport, setShowCsvImport] = createSignal(false);
+  const [showSuggestions, setShowSuggestions] = createSignal(true);
+  const [inspectingInvoiceId, setInspectingInvoiceId] = createSignal<string | null>(null);
+  const inspectingInvoice = createMemo(() => {
+    const id = inspectingInvoiceId();
+    return id ? (invoicesById().get(id) ?? null) : null;
+  });
+
+  return {
+    showCsvImport,
+    toggleCsvImport: () => setShowCsvImport((v) => !v),
+    showSuggestions,
+    toggleShowSuggestions: () => setShowSuggestions((v) => !v),
+    inspectingInvoiceId,
+    setInspectingInvoiceId,
+    inspectingInvoice,
   };
 }
 
@@ -187,48 +216,45 @@ export function createReconciliationState(params: CreateReconciliationStateParam
     setError,
   });
   const lookups = createReconciliationLookups(query.overview);
-  const filters = createReconciliationFiltering(query.overview);
   const selection = createReconciliationSelection(lookups);
+  const filters = createReconciliationFilters({
+    overview: query.overview,
+    focusedBbva: selection.focusedBbva,
+  });
   const feedback: ReconciliationFeedbackChannels = {
     setError,
     setNotice,
     triggerRefresh: query.triggerRefresh,
   };
-  const linkActions = createLinkActions({
-    getAdminClient: params.getAdminClient,
-    selection,
-    feedback,
-  });
-  const singleOcrActions = createSingleInvoiceOcrAction({
-    getAdminClient: params.getAdminClient,
-    feedback,
-  });
-  const batchOcrActions = createBatchOcrAction({
-    getAdminClient: params.getAdminClient,
-    periodState: params.periodState,
-    overview: query.overview,
-    feedback,
-  });
-  const uploadActions = createInvoiceUploadAction({
-    getApiBaseUrl: params.getApiBaseUrl,
-    periodState: params.periodState,
-    addSelectedInvoiceId: selection.addSelectedInvoiceId,
-    feedback,
-  });
 
   return {
     overview: query.overview,
     summary: () => query.overview()?.summary,
     suggestions: () => query.overview()?.suggestions ?? [],
     loading: query.loading,
+    triggerRefresh: query.triggerRefresh,
     error,
     notice,
+    ...createUiToggles(lookups.invoicesById),
     ...lookups,
-    ...filters,
     ...selection,
-    ...linkActions,
-    ...singleOcrActions,
-    ...batchOcrActions,
-    ...uploadActions,
+    ...filters,
+    ...createLinkActions({
+      getAdminClient: params.getAdminClient,
+      periodState: params.periodState,
+      selection,
+      feedback,
+    }),
+    ...createAiExtractionActions({
+      getAdminClient: params.getAdminClient,
+      overview: query.overview,
+      feedback,
+    }),
+    ...createInvoiceOperations({
+      getAdminClient: params.getAdminClient,
+      getApiBaseUrl: params.getApiBaseUrl,
+      periodState: params.periodState,
+      feedback,
+    }),
   };
 }

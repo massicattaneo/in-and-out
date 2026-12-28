@@ -85,6 +85,9 @@ function buildBbvaTaxUpdateDoc(input: AdminUpdateBbvaEntryTaxInput): Record<stri
   if (input.invoiceNotRequired !== undefined) {
     buckets.$set.invoiceNotRequired = input.invoiceNotRequired;
   }
+  if (input.invoiceDifferenceAccepted !== undefined) {
+    buckets.$set.invoiceDifferenceAccepted = input.invoiceDifferenceAccepted;
+  }
   assignNullableTrimmedString(buckets, "supplierNote", input.supplierNote);
 
   if (input.resetToAuto) {

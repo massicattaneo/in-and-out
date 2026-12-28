@@ -7,6 +7,7 @@ import {
   adminListSupplierInvoicesInputSchema,
   adminQuarterPreviewInputSchema,
   adminReconcileGroupInputSchema,
+  adminSupplierAnnualAuditInputSchema,
   adminSyncEmailInvoicesInputSchema,
   adminUnlinkReconciliationPairInputSchema,
   adminUpdateBbvaEntryTaxInputSchema,
@@ -28,7 +29,9 @@ import {
   upsertAdminVatRule,
 } from "../../repositories/adminFinance.js";
 import {
+  autoReconcileAdminPeriod,
   getAdminReconciliationOverview,
+  getSupplierAnnualAudit,
   reconcileBbvaInvoiceGroup,
   unlinkBbvaInvoicePair,
 } from "../../repositories/bbvaReconciliation.js";
@@ -267,6 +270,32 @@ export const adminFinanceRouter = router({
           })
           .run()
           .map(({ unlinkedPair }) => unlinkedPair),
+      );
+    }),
+  autoReconcile: desktopAdminProcedure
+    .input(adminFinancePeriodInputSchema)
+    .mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "autoReconcile",
+            execute: ({ mongodb }) => autoReconcileAdminPeriod(mongodb, input),
+          })
+          .run()
+          .map(({ autoReconcile }) => autoReconcile),
+      );
+    }),
+  supplierAnnualAudit: desktopAdminProcedure
+    .input(adminSupplierAnnualAuditInputSchema)
+    .mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "supplierAnnualAudit",
+            execute: ({ mongodb }) => getSupplierAnnualAudit(mongodb, input, ctx.emailInvoices),
+          })
+          .run()
+          .map(({ supplierAnnualAudit }) => supplierAnnualAudit),
       );
     }),
 });

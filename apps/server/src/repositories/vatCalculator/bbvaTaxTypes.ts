@@ -10,6 +10,7 @@ import type {
 export interface PersistedBbvaTaxFields {
   reconciled?: boolean;
   invoiceNotRequired?: boolean;
+  invoiceDifferenceAccepted?: boolean;
   manualVatProfile?: BbvaVatProfile | null;
   customBaseEur?: number | null;
   customVatEur?: number | null;
@@ -32,6 +33,7 @@ export interface LinkedSupplierInvoiceTax {
 export interface ComputedBbvaTax {
   reconciled: boolean;
   invoiceNotRequired: boolean;
+  invoiceDifferenceAccepted: boolean;
   invoiceMatchStatus: BbvaInvoiceMatchStatus;
   linkedInvoicesTotalEur: number;
   vatProfile: BbvaVatProfile;

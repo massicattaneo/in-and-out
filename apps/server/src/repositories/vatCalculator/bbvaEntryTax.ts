@@ -24,6 +24,7 @@ import {
 interface NormalizedTaxInputs {
   reconciled: boolean;
   invoiceNotRequired: boolean;
+  invoiceDifferenceAccepted: boolean;
   customBaseEur: number | null;
   customVatEur: number | null;
   supplierNote: string | null;
@@ -74,6 +75,7 @@ function normalizeTaxInputs(
   return {
     reconciled: Boolean(persisted.reconciled),
     invoiceNotRequired: Boolean(persisted.invoiceNotRequired),
+    invoiceDifferenceAccepted: Boolean(persisted.invoiceDifferenceAccepted),
     customBaseEur: parseFiniteCurrency(persisted.customBaseEur),
     customVatEur: parseFiniteCurrency(persisted.customVatEur),
     supplierNote: trimmedNote ? trimmedNote : null,
@@ -119,6 +121,7 @@ function buildUnlinkedTaxResult(
   return {
     reconciled: normalized.reconciled,
     invoiceNotRequired: outcome.invoiceNotRequired ?? normalized.invoiceNotRequired,
+    invoiceDifferenceAccepted: false,
     invoiceMatchStatus: outcome.invoiceMatchStatus,
     linkedInvoicesTotalEur: 0,
     vatProfile: outcome.vatProfile,
@@ -255,6 +258,7 @@ export function computeBbvaEntryTax(
       linkedList: normalized.linkedList,
       linkedInvoiceId: normalized.linkedInvoiceId,
       linkedInvoiceIds: normalized.linkedInvoiceIds,
+      invoiceDifferenceAccepted: normalized.invoiceDifferenceAccepted,
       customBaseEur: normalized.customBaseEur,
       customVatEur: normalized.customVatEur,
       supplierNote: normalized.supplierNote,

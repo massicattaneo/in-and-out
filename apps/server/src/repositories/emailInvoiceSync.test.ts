@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildInvoiceDedupeKeys,
   classifyEmailAttachment,
   computeQuarterKeyFromMs,
   computeSuggestedBbvaMatches,
@@ -105,18 +106,35 @@ describe("emailInvoiceSync", () => {
     expect(res.accept).toBe(true);
     expect(res.score).toBeGreaterThanOrEqual(70);
 
-    // facturas@... accepts an invoice email even if attachment is missing (flagged later as missing_attachment)
+    // Emails without a usable PDF/image attachment are skipped on both mailboxes
     const missingOnFacturas = makeEmail({
       subject: "Reenvío factura febrero",
       attachments: [],
     });
-    expect(scoreEmailForInvoice(missingOnFacturas, "facturas", knownSuppliers).accept).toBe(true);
+    expect(scoreEmailForInvoice(missingOnFacturas, "facturas", knownSuppliers).accept).toBe(false);
+    expect(scoreEmailForInvoice(missingOnFacturas, "info", knownSuppliers).accept).toBe(false);
   });
 
   it("converts a PNG image buffer into a valid A4 PDF", async () => {
     const pdfBuffer = await convertImageBufferToA4Pdf(TINY_PNG, "image/png");
     expect(pdfBuffer.subarray(0, 5).toString("ascii")).toBe("%PDF-");
     expect(pdfBuffer.byteLength).toBeGreaterThan(200);
+  });
+
+  it("normalizes NIF punctuation and invoice numbers when generating deduplication keys", () => {
+    const keysEmail = buildInvoiceDedupeKeys({
+      supplierNif: "A82009812",
+      invoiceNumber: "E10011492017-1026",
+      totalEur: 416.22,
+    });
+    const keysManual = buildInvoiceDedupeKeys({
+      supplierNif: "A-82009812",
+      invoiceNumber: " E10011492017-1026 ",
+      totalEur: 416.22,
+    });
+    expect(keysEmail).toEqual(keysManual);
+    expect(keysEmail).toContain("nif_num:A82009812|E10011492017-1026");
+    expect(keysEmail).toContain("num_amt:E10011492017-1026|416.22");
   });
 
   it("suggests matching BBVA entries by exact amount, supplier name, and date proximity", () => {

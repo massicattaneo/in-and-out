@@ -2,39 +2,23 @@ import { Navigate, useSearchParams } from "@solidjs/router";
 import { readSearchParam } from "../components/trimestres/FinanceShell";
 
 const LEGACY_TAB_ROUTES: Record<string, string> = {
-  extractos: "/finanzas/bbva",
+  extractos: "/finanzas/conciliacion",
+  conciliacion: "/finanzas/conciliacion",
+  recibidas: "/finanzas/conciliacion",
   facturas: "/finanzas/iva",
-  recibidas: "/finanzas/recibidas",
-  gastos: "/finanzas/gastos",
-  beneficios: "/finanzas/beneficios",
+  iva: "/finanzas/iva",
+  gastos: "/finanzas/resumen",
+  beneficios: "/finanzas/resumen",
+  resumen: "/finanzas/resumen",
 };
 
 /**
- * Legacy `/trimestres` redirector that preserves query parameters (`q`, `types`, `vat`, `cat`, `view`)
- * and forwards old `?tab=...` bookmarks to the corresponding dedicated `/finanzas/*` page.
+ * Legacy `/trimestres` redirector that forwards old bookmarks to the simplified `/finanzas/*` pages.
  */
 export function TrimestresPage() {
-  const [searchParams] = useSearchParams<{
-    q?: string;
-    tab?: string;
-    view?: string;
-    types?: string;
-    vat?: string;
-    cat?: string;
-  }>();
-
+  const [searchParams] = useSearchParams<{ q?: string; tab?: string }>();
   const tab = readSearchParam(searchParams.tab);
-  const targetPath = LEGACY_TAB_ROUTES[tab] ?? "/finanzas/bbva";
-
-  const params = new URLSearchParams();
-  for (const key of ["q", "view", "types", "vat", "cat"] as const) {
-    const val = readSearchParam(searchParams[key]);
-    if (val) params.set(key, val);
-  }
-  if (tab === "extractos") {
-    params.set("upload", "1");
-  }
-
-  const qs = params.toString();
-  return <Navigate href={qs ? `${targetPath}?${qs}` : targetPath} />;
+  const targetPath = LEGACY_TAB_ROUTES[tab] ?? "/finanzas/conciliacion";
+  const q = readSearchParam(searchParams.q);
+  return <Navigate href={q ? `${targetPath}?q=${encodeURIComponent(q)}` : targetPath} />;
 }

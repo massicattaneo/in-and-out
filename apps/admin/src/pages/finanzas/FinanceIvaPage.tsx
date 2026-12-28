@@ -14,9 +14,8 @@ export function FinanceIvaPage(props: FinanceIvaPageProps) {
 
   return (
     <FinanceShell
-      title="Facturas e IVA (Modelo 303)"
-      subtitle="Liquidación trimestral de IVA repercutido y soportado, retenciones IRPF y emisión de facturas"
-      apiBaseUrl={props.apiBaseUrl}
+      title="IVA y Facturas"
+      subtitle="Liquidación trimestral Modelo 303 y emisión de facturas"
       periodState={periodState}
     >
       <section class="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs">

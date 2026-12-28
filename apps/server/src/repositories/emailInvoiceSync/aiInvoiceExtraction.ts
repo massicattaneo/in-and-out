@@ -12,15 +12,15 @@ import { ObjectId, type Db } from "mongodb";
 import { errAsync, ResultAsync } from "neverthrow";
 import type { EmailInvoicesEnvConfig } from "../../config/env.js";
 import {
+  extractInvoiceWithGemini,
   isInvoiceAiConfigured,
-  runInvoiceAiFallbackDetailed,
   type ExtractedSupplierInvoice,
-  type InvoiceAiFallbackConfig,
+  type InvoiceAiConfig,
 } from "../supplierInvoiceParser.js";
 import { normalizeSupplierInvoiceDoc } from "./invoiceNormalization.js";
 import {
   asIdString,
-  buildForcedAiFallbackConfig,
+  buildInvoiceAiConfig,
   computeQuarterKeyFromMs,
   fromMongoPromise,
   readNumberOrNow,
@@ -150,7 +150,7 @@ function buildAiExtractionUpdatePayload(
 async function runAiExtractionForInvoice(
   db: Db,
   invoiceId: string,
-  aiConfig: InvoiceAiFallbackConfig,
+  aiConfig: InvoiceAiConfig,
 ): Promise<AiExtractionOutcome> {
   const invoicesCol = db.collection<Record<string, unknown>>(SUPPLIER_INVOICES_COLLECTION);
   const oid = new ObjectId(invoiceId);
@@ -165,7 +165,7 @@ async function runAiExtractionForInvoice(
     return { error: "No se encontró el archivo PDF en el almacenamiento." };
   }
 
-  const aiResult = await runInvoiceAiFallbackDetailed(pdfBuffer, "application/pdf", aiConfig);
+  const aiResult = await extractInvoiceWithGemini(pdfBuffer, "application/pdf", aiConfig);
   if (!aiResult.ok) return { error: aiResult.error };
 
   const updateFields = buildAiExtractionUpdatePayload(aiResult.data, existing);
@@ -194,14 +194,13 @@ export function extractSupplierInvoiceWithAi(
       }),
     );
   }
-  const aiConfig = buildForcedAiFallbackConfig(config);
+  const aiConfig = buildInvoiceAiConfig(config);
   if (!isInvoiceAiConfigured(aiConfig)) {
     return errAsync(
       apiError({
         code: "BAD_REQUEST",
         service: "adminFinance",
-        message:
-          "Configura OLLAMA_BASE_URL (local) o GEMINI_API_KEY en el servidor para usar la extracción con IA.",
+        message: "Configura GEMINI_API_KEY en el servidor para usar la extracción con IA.",
       }),
     );
   }

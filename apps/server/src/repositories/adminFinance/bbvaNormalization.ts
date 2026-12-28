@@ -90,6 +90,7 @@ export function extractPersistedTaxFields(doc: Record<string, unknown>): Persist
   return {
     reconciled: doc.reconciled === true,
     invoiceNotRequired: doc.invoiceNotRequired === true,
+    invoiceDifferenceAccepted: doc.invoiceDifferenceAccepted === true,
     manualVatProfile: normalizeOptionalVatProfile(doc.manualVatProfile),
     customBaseEur: parseFiniteNumber(doc.customBaseEur),
     customVatEur: parseFiniteNumber(doc.customVatEur),

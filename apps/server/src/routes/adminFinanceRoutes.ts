@@ -3,6 +3,7 @@ import { handleBbvaCsvUpload, handleBbvaXlsxExport } from "./adminFinance/bbvaHa
 import {
   handleAnnualReportPdfExport,
   handleQuarterBillsPdfExport,
+  handleSupplierAuditPdfExport,
 } from "./adminFinance/pdfReportHandlers.js";
 import type { RegisterAdminFinanceRoutesOptions } from "./adminFinance/sessionGuard.js";
 import {
@@ -31,6 +32,9 @@ export function registerAdminFinanceRoutes(
   app.post("/api/admin/finance/bbva-export", (c) => handleBbvaXlsxExport(c, options));
   app.post("/api/admin/finance/bills-pdf", (c) => handleQuarterBillsPdfExport(c, options));
   app.post("/api/admin/finance/annual-report-pdf", (c) => handleAnnualReportPdfExport(c, options));
+  app.post("/api/admin/finance/supplier-audit-pdf", (c) =>
+    handleSupplierAuditPdfExport(c, options),
+  );
   app.get("/api/admin/finance/supplier-invoices/:id/pdf", (c) =>
     handleSupplierInvoicePdfDownload(c, options),
   );

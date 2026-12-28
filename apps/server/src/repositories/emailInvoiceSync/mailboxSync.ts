@@ -24,8 +24,7 @@ import { fetchEmailsFromImap } from "./imapClient.js";
 import { normalizeEmailSyncRun } from "./invoiceNormalization.js";
 import {
   asIdString,
-  buildConfiguredAiFallbackConfig,
-  buildForcedAiFallbackConfig,
+  buildInvoiceAiConfig,
   DAY_MS,
   EMAIL_SYNC_RUNS_COLLECTION,
   fromMongoPromise,
@@ -71,10 +70,10 @@ export function getEmailSyncStatus(
       buildMailboxStatus("facturas", config?.facturas, facturasRuns[0]),
       buildMailboxStatus("info", config?.info, infoRuns[0]),
     ];
-    const aiReady = isInvoiceAiConfigured(buildForcedAiFallbackConfig(config));
+    const aiReady = isInvoiceAiConfigured(buildInvoiceAiConfig(config));
     return adminEmailSyncStatusResponseSchema.parse({
       mailboxes,
-      aiFallbackEnabled: Boolean(config?.aiFallbackEnabled && aiReady),
+      aiFallbackEnabled: aiReady,
       aiAvailable: aiReady,
     });
   });
@@ -179,7 +178,7 @@ export function syncEmailInvoices(
 ): ResultAsync<AdminSyncEmailInvoicesResponse, ApiError> {
   const requestedMailboxes: ImapMailboxName[] = input.mailboxes ?? ["facturas", "info"];
   const fetcher = options.imapFetcher ?? fetchEmailsFromImap;
-  const aiFallback = buildConfiguredAiFallbackConfig(config);
+  const aiConfig = buildInvoiceAiConfig(config);
 
   return fromMongoPromise(
     (async () => {
@@ -195,7 +194,7 @@ export function syncEmailInvoices(
       for (const mailbox of requestedMailboxes) {
         const mailboxConfig = mailbox === "facturas" ? config?.facturas : config?.info;
         const run = await syncSingleMailbox({
-          context: { db, invoicesCol, mailbox, knownSupplierEmails, aiFallback },
+          context: { db, invoicesCol, mailbox, knownSupplierEmails, aiConfig },
           runsCol,
           mailboxConfig,
           fetcher,

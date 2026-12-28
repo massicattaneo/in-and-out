@@ -24,6 +24,7 @@ export interface LinkedInvoicesTaxParams {
   linkedList: readonly LinkedSupplierInvoiceTax[];
   linkedInvoiceId: string | null;
   linkedInvoiceIds: string[];
+  invoiceDifferenceAccepted: boolean;
   customBaseEur: number | null;
   customVatEur: number | null;
   supplierNote: string | null;
@@ -195,11 +196,13 @@ export function resolveLinkedInvoicesTax(params: LinkedInvoicesTaxParams): Compu
 
   const roundedAllocatedTotal = centsToEur(allocatedInvoicesTotalCents);
   const diffEur = roundCurrency(Math.abs(params.grossOutflow - roundedAllocatedTotal));
-  const invoiceMatchStatus: BbvaInvoiceMatchStatus = diffEur <= 0.5 ? "matched" : "partial";
+  const invoiceMatchStatus: BbvaInvoiceMatchStatus =
+    diffEur <= 0.5 || params.invoiceDifferenceAccepted ? "matched" : "partial";
 
   return {
     reconciled: true,
     invoiceNotRequired: false,
+    invoiceDifferenceAccepted: params.invoiceDifferenceAccepted,
     invoiceMatchStatus,
     linkedInvoicesTotalEur: roundedAllocatedTotal,
     vatProfile: params.linkedList[0]!.vatProfile,

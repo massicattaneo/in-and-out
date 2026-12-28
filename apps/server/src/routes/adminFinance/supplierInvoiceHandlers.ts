@@ -9,7 +9,7 @@ import {
   uploadSupplierInvoiceManual,
 } from "../../repositories/emailInvoiceSync.js";
 import { buildGestoriaZipPackage } from "../../repositories/gestoriaZipExport.js";
-import type { InvoiceAiFallbackConfig } from "../../repositories/supplierInvoiceParser.js";
+import type { InvoiceAiConfig } from "../../repositories/supplierInvoiceParser.js";
 import {
   buildBinaryDownloadResponse,
   readJsonRequestBody,
@@ -71,20 +71,12 @@ function extractValidatedSupplierInvoiceUpload(
   };
 }
 
-function buildAiFallbackConfig(
+function buildInvoiceAiConfig(
   emailInvoices: EmailInvoicesEnvConfig | undefined,
-): InvoiceAiFallbackConfig {
-  if (!emailInvoices) {
-    return { enabled: false };
-  }
+): InvoiceAiConfig {
   return {
-    enabled: Boolean(emailInvoices.aiFallbackEnabled),
-    provider: emailInvoices.aiProvider,
-    apiKey: emailInvoices.geminiApiKey,
-    model: emailInvoices.geminiModel,
-    ollamaBaseUrl: emailInvoices.ollamaBaseUrl,
-    ollamaModel: emailInvoices.ollamaModel,
-    ollamaStructuringModel: emailInvoices.ollamaStructuringModel,
+    apiKey: emailInvoices?.geminiApiKey,
+    model: emailInvoices?.geminiModel,
   };
 }
 
@@ -146,7 +138,7 @@ export async function handleSupplierInvoiceUpload(
     mimeType: file.type || "application/pdf",
     attachToInvoiceId,
     defaultDateMs,
-    aiFallback: buildAiFallbackConfig(options.emailInvoices),
+    aiConfig: buildInvoiceAiConfig(options.emailInvoices),
   });
 
   if (result.isErr()) {

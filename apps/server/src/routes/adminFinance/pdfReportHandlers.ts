@@ -1,7 +1,12 @@
-import { adminAnnualReportInputSchema, adminQuarterBillsPdfInputSchema } from "@in-and-out/domain";
+import {
+  adminAnnualReportInputSchema,
+  adminQuarterBillsPdfInputSchema,
+  adminSupplierAnnualAuditResponseSchema,
+} from "@in-and-out/domain";
 import type { Context } from "hono";
 import { createAnnualReportPdfBuffer } from "../../pdf/createAnnualReportPdf.js";
 import { createQuarterBillsPdfBuffer } from "../../pdf/createQuarterBillsPdf.js";
+import { createSupplierAuditPdfBuffer } from "../../pdf/createSupplierAuditPdf.js";
 import { loadAnnualFinancialReportData } from "../../repositories/adminAnnualReport.js";
 import { loadQuarterBillsForPdf } from "../../repositories/adminFinance.js";
 import {
@@ -91,5 +96,33 @@ export async function handleAnnualReportPdfExport(
   } catch (error) {
     options.logger.error({ err: error }, "Failed to render annual financial report PDF");
     return c.json({ error: "No se pudo generar el informe anual PDF." }, 500);
+  }
+}
+
+export async function handleSupplierAuditPdfExport(
+  c: Context,
+  options: RegisterAdminFinanceRoutesOptions,
+): Promise<Response> {
+  const authResult = await requireAdminSession(c, options);
+  if (authResult instanceof Response) return authResult;
+
+  const bodyResult = await readJsonRequestBody(c);
+  if (!bodyResult.ok) return bodyResult.response;
+
+  const parsed = adminSupplierAnnualAuditResponseSchema.safeParse(bodyResult.body);
+  if (!parsed.success) {
+    return c.json({ error: "Datos del informe anual de proveedores no válidos." }, 400);
+  }
+
+  try {
+    const pdfBuffer = await createSupplierAuditPdfBuffer(parsed.data);
+    return buildBinaryDownloadResponse({
+      buffer: pdfBuffer,
+      contentType: "application/pdf",
+      filename: `Informe-Proveedores-IA-${parsed.data.year}.pdf`,
+    });
+  } catch (error) {
+    options.logger.error({ err: error }, "Failed to render supplier audit PDF");
+    return c.json({ error: "No se pudo generar el PDF del informe de proveedores." }, 500);
   }
 }

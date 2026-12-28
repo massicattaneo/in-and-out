@@ -11,7 +11,7 @@ import { EXPENSE_CATEGORY_META, formatEuro } from "./quarterUtils";
 export interface ExpensesBreakdownTabProps {
   entries: readonly AdminBbvaEntry[];
   loading: boolean;
-  onSelectCategory: (category: BbvaExpenseCategory) => void;
+  onSelectCategory?: (category: BbvaExpenseCategory) => void;
 }
 
 interface CategorySummaryRow {
@@ -105,7 +105,7 @@ function aggregateTopSuppliers(
 
 function ExpensesCategoryList(props: {
   rows: readonly CategorySummaryRow[];
-  onSelectCategory: (category: BbvaExpenseCategory) => void;
+  onSelectCategory?: (category: BbvaExpenseCategory) => void;
 }) {
   return (
     <div class="space-y-2 rounded-xl border border-stone-200 bg-white p-3.5">
@@ -117,8 +117,11 @@ function ExpensesCategoryList(props: {
             return (
               <button
                 type="button"
-                onClick={() => props.onSelectCategory(row.category)}
-                class="group block w-full cursor-pointer rounded-lg p-1.5 text-left transition hover:bg-stone-50"
+                disabled={!props.onSelectCategory}
+                onClick={() => props.onSelectCategory?.(row.category)}
+                class={`group block w-full rounded-lg p-1.5 text-left transition ${
+                  props.onSelectCategory ? "cursor-pointer hover:bg-stone-50" : "cursor-default"
+                }`}
               >
                 <div class="flex items-center justify-between gap-2 text-xs">
                   <div class="flex min-w-0 items-center gap-1.5">
@@ -153,7 +156,7 @@ function ExpensesCategoryList(props: {
 
 function ExpensesTopSuppliersList(props: {
   suppliers: readonly SupplierSummaryRow[];
-  onSelectCategory: (category: BbvaExpenseCategory) => void;
+  onSelectCategory?: (category: BbvaExpenseCategory) => void;
 }) {
   return (
     <div class="space-y-2 rounded-xl border border-stone-200 bg-white p-3.5">
@@ -165,8 +168,11 @@ function ExpensesTopSuppliersList(props: {
             return (
               <button
                 type="button"
-                onClick={() => props.onSelectCategory(sup.category)}
-                class="flex w-full cursor-pointer items-center justify-between gap-2 py-2 text-left text-xs transition hover:bg-stone-50"
+                disabled={!props.onSelectCategory}
+                onClick={() => props.onSelectCategory?.(sup.category)}
+                class={`flex w-full items-center justify-between gap-2 py-2 text-left text-xs transition ${
+                  props.onSelectCategory ? "cursor-pointer hover:bg-stone-50" : "cursor-default"
+                }`}
               >
                 <div class="min-w-0 flex-1">
                   <p class="truncate font-medium text-stone-800">{sup.name}</p>
@@ -226,10 +232,9 @@ export function ExpensesBreakdownTab(props: ExpensesBreakdownTabProps) {
     <div class="space-y-4">
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 class="text-sm font-semibold text-stone-900">¿Dónde va el dinero?</h2>
+          <h2 class="text-sm font-bold text-stone-900">Dónde va el dinero</h2>
           <p class="mt-0.5 text-xs text-stone-500">
-            Distribución de salidas BBVA por tipo de gasto y proveedor. Haz clic en una categoría
-            para filtrarla a la izquierda.
+            Distribución de gastos BBVA por categoría y principales proveedores.
           </p>
         </div>
       </div>
@@ -279,12 +284,12 @@ export function ExpensesBreakdownTab(props: ExpensesBreakdownTabProps) {
 
           <ExpensesCategoryList
             rows={categoryRows()}
-            onSelectCategory={(category) => props.onSelectCategory(category)}
+            onSelectCategory={props.onSelectCategory}
           />
 
           <ExpensesTopSuppliersList
             suppliers={topSuppliers()}
-            onSelectCategory={(category) => props.onSelectCategory(category)}
+            onSelectCategory={props.onSelectCategory}
           />
         </Show>
       </Show>

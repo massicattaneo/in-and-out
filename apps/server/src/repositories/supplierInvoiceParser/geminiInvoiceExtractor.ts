@@ -1,12 +1,9 @@
 import { parseAiStructuredJson } from "./aiResponseParser.js";
 import {
   OUR_COMPANY_NIF,
-  resolveAiProvider,
-  type InvoiceAiFallbackConfig,
-  type InvoiceAiFallbackResult,
-  type ParsedSupplierInvoiceData,
+  type InvoiceAiConfig,
+  type InvoiceAiExtractionResult,
 } from "./invoiceTypes.js";
-import { runOllamaInvoiceExtraction } from "./ollamaExtractor.js";
 
 interface GeminiGenerateContentResponse {
   candidates?: Array<{
@@ -15,7 +12,14 @@ interface GeminiGenerateContentResponse {
   }>;
 }
 
-function buildGeminiInvoiceRequestBody(pdfBuffer: Buffer, mimeType: string, model: string): string {
+const DEFAULT_GEMINI_INVOICE_MODEL = "gemini-3.5-flash-lite";
+const MAX_AI_INVOICE_BYTES = 15 * 1024 * 1024;
+
+function buildGeminiInvoiceRequestBody(
+  fileBuffer: Buffer,
+  mimeType: string,
+  model: string,
+): string {
   const prompt = [
     "Extract Spanish/EU supplier invoice fields as a single JSON object (not an array).",
     `Ignore buyer NIF ${OUR_COMPANY_NIF} (HIDIME BELLEZA S.L.).`,
@@ -33,7 +37,7 @@ function buildGeminiInvoiceRequestBody(pdfBuffer: Buffer, mimeType: string, mode
           {
             inline_data: {
               mime_type: mimeType || "application/pdf",
-              data: pdfBuffer.toString("base64"),
+              data: fileBuffer.toString("base64"),
             },
           },
         ],
@@ -74,21 +78,32 @@ function extractGeminiResponseText(
   return { ok: true, text: rawText };
 }
 
-async function callGeminiInvoiceExtraction(
-  pdfBuffer: Buffer,
+/**
+ * Extracts structured supplier invoice metadata directly from a PDF/image buffer using Gemini.
+ */
+export async function extractInvoiceWithGemini(
+  fileBuffer: Buffer,
   mimeType: string,
-  apiKey: string,
-  model: string,
-): Promise<InvoiceAiFallbackResult> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  config: InvoiceAiConfig,
+): Promise<InvoiceAiExtractionResult> {
+  if (!config.apiKey) {
+    return { ok: false, error: "GEMINI_API_KEY no configurada en el servidor." };
+  }
+  if (fileBuffer.byteLength === 0 || fileBuffer.byteLength > MAX_AI_INVOICE_BYTES) {
+    return { ok: false, error: "El archivo está vacío o supera el límite de 15 MB para IA." };
+  }
+
+  const model = config.model || DEFAULT_GEMINI_INVOICE_MODEL;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(config.apiKey)}`;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 45_000);
+
   try {
     const response = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
-      body: buildGeminiInvoiceRequestBody(pdfBuffer, mimeType, model),
+      body: buildGeminiInvoiceRequestBody(fileBuffer, mimeType, model),
     });
 
     if (!response.ok) {
@@ -105,46 +120,4 @@ async function callGeminiInvoiceExtraction(
   } finally {
     clearTimeout(timeout);
   }
-}
-
-/**
- * Detailed AI extraction (Ollama local or Gemini API) returning either parsed fields or a human-readable error.
- */
-export async function runInvoiceAiFallbackDetailed(
-  pdfBuffer: Buffer,
-  mimeType: string,
-  config: InvoiceAiFallbackConfig,
-): Promise<InvoiceAiFallbackResult> {
-  if (!config.enabled) {
-    return { ok: false, error: "Extracción IA desactivada." };
-  }
-  if (resolveAiProvider(config) === "ollama") {
-    return runOllamaInvoiceExtraction(pdfBuffer, mimeType, config);
-  }
-  if (!config.apiKey) {
-    return { ok: false, error: "IA desactivada o GEMINI_API_KEY no configurada." };
-  }
-  if (pdfBuffer.byteLength === 0 || pdfBuffer.byteLength > 15 * 1024 * 1024) {
-    return { ok: false, error: "El PDF está vacío o supera el límite de 15 MB para IA." };
-  }
-
-  return callGeminiInvoiceExtraction(
-    pdfBuffer,
-    mimeType,
-    config.apiKey,
-    config.model || "gemini-3.5-flash-lite",
-  );
-}
-
-/**
- * Optional ENV-gated Gemini multimodal fallback for scanned/image PDFs where `unpdf` finds
- * insufficient text. Disabled by default (`INVOICE_AI_FALLBACK_ENABLED !== "true"`).
- */
-export async function runInvoiceAiFallback(
-  pdfBuffer: Buffer,
-  mimeType: string,
-  config: InvoiceAiFallbackConfig,
-): Promise<Partial<ParsedSupplierInvoiceData> | null> {
-  const res = await runInvoiceAiFallbackDetailed(pdfBuffer, mimeType, config);
-  return res.ok ? res.data : null;
 }

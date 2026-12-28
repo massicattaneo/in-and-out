@@ -1,63 +1,211 @@
-import { Show } from "solid-js";
+import { createSignal, onCleanup, onMount, Show } from "solid-js";
 
 export interface ReconciliationHeaderActionsProps {
-  runningAutoOcr: boolean;
-  autoOcrStatus: string | null;
+  showCsvImport: boolean;
+  syncingEmails: boolean;
+  uploading: boolean;
+  uploadStatus: string | null;
+  exportingZip: boolean;
+  runningBatchAi: boolean;
+  batchAiStatus: string | null;
+  pendingAiCount: number;
   busy: boolean;
   loading: boolean;
-  uploading: boolean;
-  uploadStatus?: string | null;
-  onRunOcrAndReconcile: () => void;
-  onStopAutoOcr: () => void;
+  onToggleCsvImport: () => void;
+  onSyncEmails: () => void;
   onUploadInvoices: (files: File[]) => void;
+  onAutoReconcile: () => void;
+  onOpenAudit: () => void;
+  onExportGestoriaZip: () => void;
+  onRunPendingAi: () => void;
+  onStopBatchAi: () => void;
+}
+
+function OverflowActionsMenu(props: {
+  uploading: boolean;
+  exportingZip: boolean;
+  onUploadInvoices: (files: File[]) => void;
+  onOpenAudit: () => void;
+  onExportGestoriaZip: () => void;
+}) {
+  const [menuOpen, setMenuOpen] = createSignal(false);
+  let menuContainerRef: HTMLDivElement | undefined;
+  let fileInputRef: HTMLInputElement | undefined;
+
+  onMount(() => {
+    const handlePointerDown = (event: PointerEvent) => {
+      if (menuOpen() && menuContainerRef && !menuContainerRef.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && menuOpen()) setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    onCleanup(() => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    });
+  });
+
+  return (
+    <>
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept=".pdf,image/jpeg,image/png"
+        class="hidden"
+        disabled={props.uploading}
+        onChange={(e) => {
+          const selectedFiles = Array.from(e.currentTarget.files ?? []);
+          if (selectedFiles.length > 0) props.onUploadInvoices(selectedFiles);
+          e.currentTarget.value = "";
+        }}
+      />
+
+      <div ref={menuContainerRef} class="relative">
+        <button
+          type="button"
+          aria-label="Más acciones"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen()}
+          onClick={() => setMenuOpen((v) => !v)}
+          class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 transition hover:bg-stone-50 hover:text-stone-950"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="12" cy="5" r="1.8" />
+            <circle cx="12" cy="12" r="1.8" />
+            <circle cx="12" cy="19" r="1.8" />
+          </svg>
+        </button>
+
+        <Show when={menuOpen()}>
+          <div
+            role="menu"
+            class="absolute right-0 z-30 mt-1.5 w-52 rounded-xl border border-stone-200 bg-white p-1.5 shadow-lg"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              disabled={props.uploading}
+              onClick={() => {
+                setMenuOpen(false);
+                fileInputRef?.click();
+              }}
+              class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
+            >
+              <span>+ Subir facturas</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                props.onOpenAudit();
+              }}
+              class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50"
+            >
+              <span>Informe IA (anual)</span>
+            </button>
+            <div class="my-1 border-t border-stone-100" />
+            <button
+              type="button"
+              role="menuitem"
+              disabled={props.exportingZip}
+              onClick={() => {
+                setMenuOpen(false);
+                props.onExportGestoriaZip();
+              }}
+              class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-stone-800 transition hover:bg-stone-100 disabled:opacity-50"
+            >
+              <span>{props.exportingZip ? "Generando ZIP..." : "ZIP gestoría"}</span>
+            </button>
+          </div>
+        </Show>
+      </div>
+    </>
+  );
 }
 
 export function ReconciliationHeaderActions(props: ReconciliationHeaderActionsProps) {
+  const activeProgressText = () =>
+    props.uploading
+      ? (props.uploadStatus ?? "Subiendo facturas...")
+      : props.exportingZip
+        ? "Generando ZIP..."
+        : null;
+
   return (
     <div class="flex flex-wrap items-center gap-1.5">
-      <Show
-        when={props.runningAutoOcr}
-        fallback={
-          <button
-            type="button"
-            disabled={props.busy || props.loading}
-            onClick={() => props.onRunOcrAndReconcile()}
-            title="Ejecuta OCR en facturas pendientes, vincula automáticamente cruces seguros (1:1, 1:N, N:1) y recalcula BBVA"
-            class="cursor-pointer rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            OCR + Conciliar
-          </button>
-        }
-      >
-        <button
-          type="button"
-          onClick={() => props.onStopAutoOcr()}
-          class="cursor-pointer rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
-        >
-          Detener ({props.autoOcrStatus ?? "Procesando..."})
-        </button>
-      </Show>
-      <label
-        class={`rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition ${
-          props.uploading ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-stone-50"
+      <button
+        type="button"
+        onClick={() => props.onToggleCsvImport()}
+        class={`cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+          props.showCsvImport
+            ? "border-[#56ab29] bg-[#56ab29]/10 text-[#3d7c1c]"
+            : "border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
         }`}
       >
-        {props.uploading
-          ? (props.uploadStatus ?? "Subiendo facturas...")
-          : "+ Subir facturas (OCR)"}
-        <input
-          type="file"
-          multiple
-          accept=".pdf,image/jpeg,image/png"
-          class="hidden"
-          disabled={props.uploading}
-          onChange={(e) => {
-            const selectedFiles = Array.from(e.currentTarget.files ?? []);
-            if (selectedFiles.length > 0) props.onUploadInvoices(selectedFiles);
-            e.currentTarget.value = "";
-          }}
-        />
-      </label>
+        {props.showCsvImport ? "Cerrar CSV" : "Importar BBVA"}
+      </button>
+
+      <button
+        type="button"
+        disabled={props.syncingEmails}
+        onClick={() => props.onSyncEmails()}
+        class="cursor-pointer rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {props.syncingEmails ? "Sincronizando..." : "Sincronizar emails"}
+      </button>
+
+      <button
+        type="button"
+        disabled={props.busy || props.loading}
+        title="Elimina facturas duplicadas y vuelve a conciliar automáticamente"
+        onClick={() => props.onAutoReconcile()}
+        class="cursor-pointer rounded-xl bg-[#56ab29] px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-[#499322] disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {props.busy ? "Conciliando..." : "Conciliar"}
+      </button>
+
+      <Show when={props.runningBatchAi}>
+        <button
+          type="button"
+          onClick={() => props.onStopBatchAi()}
+          class="cursor-pointer rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+        >
+          Detener ({props.batchAiStatus ?? "IA..."})
+        </button>
+      </Show>
+
+      <Show when={!props.runningBatchAi && props.pendingAiCount > 0}>
+        <button
+          type="button"
+          disabled={props.loading}
+          onClick={() => props.onRunPendingAi()}
+          class="cursor-pointer rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50"
+        >
+          Leer con IA ({props.pendingAiCount})
+        </button>
+      </Show>
+
+      <Show when={activeProgressText()}>
+        {(text) => (
+          <span class="rounded-xl border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-[11px] font-semibold text-stone-600">
+            {text()}
+          </span>
+        )}
+      </Show>
+
+      <OverflowActionsMenu
+        uploading={props.uploading}
+        exportingZip={props.exportingZip}
+        onUploadInvoices={props.onUploadInvoices}
+        onOpenAudit={props.onOpenAudit}
+        onExportGestoriaZip={props.onExportGestoriaZip}
+      />
     </div>
   );
 }

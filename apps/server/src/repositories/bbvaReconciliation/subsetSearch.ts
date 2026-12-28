@@ -4,7 +4,7 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 export const AMOUNT_TOLERANCE_EXACT = 0.02;
 export const AMOUNT_TOLERANCE_CLOSE = 0.05;
 export const AMOUNT_TOLERANCE_GROUP = 0.15;
-export const MAX_GROUP_SIZE = 4;
+export const MAX_GROUP_SIZE = 6;
 
 export interface SubsetSearchParams<T> {
   items: readonly T[];

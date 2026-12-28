@@ -5,7 +5,7 @@ import { ResultAsync } from "neverthrow";
 import { PDFDocument } from "pdf-lib";
 import { Readable } from "stream";
 import type { EmailInvoicesEnvConfig, ImapMailboxConfig } from "../../config/env.js";
-import type { InvoiceAiFallbackConfig } from "../supplierInvoiceParser.js";
+import type { InvoiceAiConfig } from "../supplierInvoiceParser.js";
 
 export const SUPPLIER_INVOICES_COLLECTION = "supplier_invoices";
 export const EMAIL_SYNC_RUNS_COLLECTION = "email_sync_runs";
@@ -179,25 +179,9 @@ export async function readPdfFromGridFs(db: Db, fileId: string): Promise<Buffer 
   });
 }
 
-export function buildConfiguredAiFallbackConfig(
-  config?: EmailInvoicesEnvConfig,
-): InvoiceAiFallbackConfig {
+export function buildInvoiceAiConfig(config?: EmailInvoicesEnvConfig): InvoiceAiConfig {
   return {
-    enabled: Boolean(config?.aiFallbackEnabled),
-    provider: config?.aiProvider ?? "gemini",
     apiKey: config?.geminiApiKey,
     model: config?.geminiModel,
-    ollamaBaseUrl: config?.ollamaBaseUrl,
-    ollamaModel: config?.ollamaModel,
-    ollamaStructuringModel: config?.ollamaStructuringModel,
-  };
-}
-
-export function buildForcedAiFallbackConfig(
-  config?: EmailInvoicesEnvConfig,
-): InvoiceAiFallbackConfig {
-  return {
-    ...buildConfiguredAiFallbackConfig(config),
-    enabled: true,
   };
 }

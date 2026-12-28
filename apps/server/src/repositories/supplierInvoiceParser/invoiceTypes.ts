@@ -13,14 +13,9 @@ export interface InvoiceFallbackMeta {
   emailDateMs?: number;
 }
 
-export interface InvoiceAiFallbackConfig {
-  enabled: boolean;
-  provider?: "gemini" | "ollama";
+export interface InvoiceAiConfig {
   apiKey?: string;
   model?: string;
-  ollamaBaseUrl?: string;
-  ollamaModel?: string;
-  ollamaStructuringModel?: string;
 }
 
 export interface ParsedSupplierInvoiceData {
@@ -37,20 +32,12 @@ export interface ParsedSupplierInvoiceData {
   vatProfile: BbvaVatProfile;
   vatLines: SupplierInvoiceVatLine[];
   pageCount: number | null;
-  rawTextLength: number;
-  usedAiFallback: boolean;
 }
 
-export type InvoiceAiFallbackResult =
-  { ok: true; data: Partial<ParsedSupplierInvoiceData> } | { ok: false; error: string };
+export type InvoiceAiExtractionResult =
+  | { ok: true; data: Partial<ParsedSupplierInvoiceData> }
+  | { ok: false; error: string };
 
-export function resolveAiProvider(config: InvoiceAiFallbackConfig): "gemini" | "ollama" {
-  return config.provider ?? (config.ollamaBaseUrl && !config.apiKey ? "ollama" : "gemini");
-}
-
-export function isInvoiceAiConfigured(config?: InvoiceAiFallbackConfig): boolean {
-  if (!config) return false;
-  const provider = resolveAiProvider(config);
-  if (provider === "ollama") return Boolean(config.ollamaBaseUrl);
-  return Boolean(config.apiKey);
+export function isInvoiceAiConfigured(config?: InvoiceAiConfig): boolean {
+  return Boolean(config?.apiKey);
 }

@@ -220,6 +220,7 @@ export const reconciliationSuggestionSchema = z.object({
   diffEur: z.number(),
   score: z.number(),
   reason: z.string(),
+  acceptDifference: z.boolean().default(false),
 });
 export type ReconciliationSuggestion = z.infer<typeof reconciliationSuggestionSchema>;
 
@@ -250,6 +251,7 @@ export type AdminReconciliationOverviewResponse = z.infer<
 export const adminReconcileGroupInputSchema = z.object({
   bbvaIds: z.array(z.string().min(1)).min(1),
   invoiceIds: z.array(z.string().min(1)).min(1),
+  acceptDifference: z.boolean().optional(),
 });
 export type AdminReconcileGroupInput = z.infer<typeof adminReconcileGroupInputSchema>;
 
@@ -265,3 +267,81 @@ export const adminReconcileMutationResponseSchema = z.object({
   linkedPairs: z.number().int().nonnegative(),
 });
 export type AdminReconcileMutationResponse = z.infer<typeof adminReconcileMutationResponseSchema>;
+
+export const adminAutoReconcileResponseSchema = z.object({
+  removedDuplicates: z.number().int().nonnegative(),
+  linkedGroups: z.number().int().nonnegative(),
+  reclassifiedCount: z.number().int().nonnegative(),
+});
+export type AdminAutoReconcileResponse = z.infer<typeof adminAutoReconcileResponseSchema>;
+
+// ---------------------------------------------------------------------------
+// Annual Supplier Reconciliation Audit (Deterministic + Gemini AI)
+// ---------------------------------------------------------------------------
+
+export const adminSupplierAnnualAuditInputSchema = z.object({
+  year: z.number().int().min(2020).max(2100),
+});
+export type AdminSupplierAnnualAuditInput = z.infer<typeof adminSupplierAnnualAuditInputSchema>;
+
+export const SUPPLIER_AUDIT_STATUSES = [
+  "missing_invoices",
+  "possible_overpayment",
+  "invoices_without_payment",
+  "balanced",
+] as const;
+export const supplierAuditStatusSchema = z.enum(SUPPLIER_AUDIT_STATUSES);
+export type SupplierAuditStatus = z.infer<typeof supplierAuditStatusSchema>;
+
+export const supplierAuditItemSchema = z.object({
+  supplierKey: z.string().min(1),
+  supplierName: z.string().min(1),
+  supplierNif: z.string().nullable(),
+  status: supplierAuditStatusSchema,
+  bbvaCount: z.number().int().nonnegative(),
+  bbvaTotalEur: z.number(),
+  invoicesCount: z.number().int().nonnegative(),
+  invoicesTotalEur: z.number(),
+  deltaEur: z.number(),
+  unmatchedBbva: z.array(
+    z.object({
+      id: z.string().min(1),
+      date: z.number(),
+      description: z.string(),
+      amountEur: z.number(),
+      partialMissingEur: z.number().nullable(),
+    }),
+  ),
+  unlinkedInvoices: z.array(
+    z.object({
+      id: z.string().min(1),
+      date: z.number(),
+      invoiceNumber: z.string().nullable(),
+      totalEur: z.number(),
+    }),
+  ),
+  aiInsight: z.string().nullable(),
+});
+export type SupplierAuditItem = z.infer<typeof supplierAuditItemSchema>;
+
+export const adminSupplierAnnualAuditResponseSchema = z.object({
+  year: z.number().int(),
+  summary: z.object({
+    totalSuppliers: z.number().int().nonnegative(),
+    suppliersWithIssues: z.number().int().nonnegative(),
+    missingInvoicesSuppliers: z.number().int().nonnegative(),
+    missingInvoicesEur: z.number(),
+    possibleOverpaymentSuppliers: z.number().int().nonnegative(),
+    possibleOverpaymentEur: z.number(),
+    invoicesWithoutPaymentSuppliers: z.number().int().nonnegative(),
+    invoicesWithoutPaymentEur: z.number(),
+  }),
+  aiAvailable: z.boolean(),
+  aiSummary: z.string().nullable(),
+  aiPriorityActions: z.array(z.string()),
+  aiError: z.string().nullable(),
+  suppliers: z.array(supplierAuditItemSchema),
+});
+export type AdminSupplierAnnualAuditResponse = z.infer<
+  typeof adminSupplierAnnualAuditResponseSchema
+>;

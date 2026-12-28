@@ -21,12 +21,9 @@ import { PromocionesPage } from "../pages/PromocionesPage";
 import { SesionesPage } from "../pages/SesionesPage";
 import { TratamientosPage } from "../pages/TratamientosPage";
 import { TrimestresPage } from "../pages/TrimestresPage";
-import { FinanceBbvaPage } from "../pages/finanzas/FinanceBbvaPage";
-import { FinanceBenefitsPage } from "../pages/finanzas/FinanceBenefitsPage";
-import { FinanceExpensesBreakdownPage } from "../pages/finanzas/FinanceExpensesBreakdownPage";
 import { FinanceIvaPage } from "../pages/finanzas/FinanceIvaPage";
-import { FinanceReceivedInvoicesPage } from "../pages/finanzas/FinanceReceivedInvoicesPage";
 import { FinanceReconciliationPage } from "../pages/finanzas/FinanceReconciliationPage";
+import { FinanceSummaryPage } from "../pages/finanzas/FinanceSummaryPage";
 
 export interface AdminRouteDependencies {
   adminClient: Accessor<AdminApiClient>;
@@ -36,29 +33,14 @@ export interface AdminRouteDependencies {
 
 function createFinancePageShells(deps: AdminRouteDependencies) {
   return {
-    FinanceBbvaShell: () => (
-      <FinanceBbvaPage adminClient={deps.adminClient()} apiBaseUrl={deps.apiBaseUrl()} />
-    ),
     FinanceReconciliationShell: () => (
       <FinanceReconciliationPage adminClient={deps.adminClient()} apiBaseUrl={deps.apiBaseUrl()} />
     ),
     FinanceIvaShell: () => (
       <FinanceIvaPage adminClient={deps.adminClient()} apiBaseUrl={deps.apiBaseUrl()} />
     ),
-    FinanceReceivedInvoicesShell: () => (
-      <FinanceReceivedInvoicesPage
-        adminClient={deps.adminClient()}
-        apiBaseUrl={deps.apiBaseUrl()}
-      />
-    ),
-    FinanceExpensesBreakdownShell: () => (
-      <FinanceExpensesBreakdownPage
-        adminClient={deps.adminClient()}
-        apiBaseUrl={deps.apiBaseUrl()}
-      />
-    ),
-    FinanceBenefitsShell: () => (
-      <FinanceBenefitsPage adminClient={deps.adminClient()} apiBaseUrl={deps.apiBaseUrl()} />
+    FinanceSummaryShell: () => (
+      <FinanceSummaryPage adminClient={deps.adminClient()} apiBaseUrl={deps.apiBaseUrl()} />
     ),
   };
 }
@@ -107,12 +89,17 @@ export function renderAdminRoutes(deps: AdminRouteDependencies) {
     <>
       <Route path="/" component={pages.HomeShell} />
       <Route path="/trimestres" component={pages.TrimestresShell} />
-      <Route path="/finanzas/bbva" component={finance.FinanceBbvaShell} />
+      <Route path="/finanzas" component={() => <Navigate href="/finanzas/conciliacion" />} />
       <Route path="/finanzas/conciliacion" component={finance.FinanceReconciliationShell} />
       <Route path="/finanzas/iva" component={finance.FinanceIvaShell} />
-      <Route path="/finanzas/recibidas" component={finance.FinanceReceivedInvoicesShell} />
-      <Route path="/finanzas/gastos" component={finance.FinanceExpensesBreakdownShell} />
-      <Route path="/finanzas/beneficios" component={finance.FinanceBenefitsShell} />
+      <Route path="/finanzas/resumen" component={finance.FinanceSummaryShell} />
+      <Route path="/finanzas/bbva" component={() => <Navigate href="/finanzas/conciliacion" />} />
+      <Route
+        path="/finanzas/recibidas"
+        component={() => <Navigate href="/finanzas/conciliacion" />}
+      />
+      <Route path="/finanzas/gastos" component={() => <Navigate href="/finanzas/resumen" />} />
+      <Route path="/finanzas/beneficios" component={() => <Navigate href="/finanzas/resumen" />} />
       <Route path="/estadisticas" component={pages.EstadisticasShell} />
       <Route path="/clientes" component={pages.ClientesShell} />
       <Route path="/empleados" component={pages.EmpleadosShell} />

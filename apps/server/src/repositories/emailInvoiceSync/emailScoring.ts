@@ -101,13 +101,7 @@ function extractEmailScoringSignals(email: ParsedSyncEmail): EmailScoringSignals
 function scoreFacturasMailboxEmail(signals: EmailScoringSignals): EmailInvoiceScoreResult {
   if (signals.hasPdf) return { accept: true, score: 100, reason: "facturas_mailbox_pdf" };
   if (signals.hasImage) return { accept: true, score: 85, reason: "facturas_mailbox_image" };
-  const hasInvoiceText =
-    SUBJECT_OR_FILE_INVOICE_KEYWORDS.test(signals.subjectAndFiles) ||
-    BODY_FISCAL_KEYWORDS.test(signals.bodySample);
-  if (hasInvoiceText) {
-    return { accept: true, score: 65, reason: "facturas_mailbox_no_attachment" };
-  }
-  return { accept: false, score: 15, reason: "facturas_conversation_without_attachment" };
+  return { accept: false, score: 0, reason: "no_usable_attachment" };
 }
 
 function rejectNoiseOnGeneralMailbox(signals: EmailScoringSignals): EmailInvoiceScoreResult | null {
@@ -163,8 +157,7 @@ function scoreGeneralMailboxEmail(
 
 /**
  * Scores an email to decide whether it is a supplier invoice candidate.
- * - `facturas`: permissive (imports almost everything, flags missing attachments).
- * - `info`: selective scored filter to reject client bookings, newsletters, and noise.
+ * Emails without a usable PDF or image attachment are always skipped.
  */
 export function scoreEmailForInvoice(
   email: ParsedSyncEmail,
@@ -172,6 +165,9 @@ export function scoreEmailForInvoice(
   knownSupplierEmails: ReadonlySet<string>,
 ): EmailInvoiceScoreResult {
   const signals = extractEmailScoringSignals(email);
+  if (!signals.hasPdf && !signals.hasImage) {
+    return { accept: false, score: 0, reason: "no_usable_attachment" };
+  }
   if (mailbox === "facturas") {
     return scoreFacturasMailboxEmail(signals);
   }

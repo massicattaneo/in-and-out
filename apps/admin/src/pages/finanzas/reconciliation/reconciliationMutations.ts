@@ -1,11 +1,21 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import type { AdminReconciliationOverviewResponse } from "@in-and-out/domain";
+import type {
+  AdminReconciliationOverviewResponse,
+  AdminUpdateSupplierInvoiceInput,
+  ReconciliationSuggestion,
+} from "@in-and-out/domain";
 import { createSignal, type Accessor } from "solid-js";
-import type { useFinancePeriod } from "../../../components/trimestres/FinanceShell";
+import type { FinancePeriodState } from "../../../components/trimestres/FinanceShell";
+import {
+  exportGestoriaZipArchive,
+  uploadSupplierInvoiceFile,
+} from "../../../components/trimestres/supplierInvoices/invoiceRequests";
 import { formatLinkSuccessNotice } from "./reconciliationPresentation";
-import { runBatchOcrReconciliation, uploadSupplierInvoiceFile } from "./runBatchOcrReconciliation";
-
-type FinancePeriodState = ReturnType<typeof useFinancePeriod>;
+import {
+  linkSuggestedMatchesBatch,
+  runBatchAiExtraction,
+  selectInvoicesPendingAi,
+} from "./runBatchAiReconciliation";
 
 export interface ReconciliationFeedbackChannels {
   setError: (message: string | null) => void;
@@ -17,208 +27,285 @@ export interface SelectionBindings {
   selectedBbvaIds: Accessor<string[]>;
   selectedInvoiceIds: Accessor<string[]>;
   clearSelection: () => void;
-  addSelectedInvoiceId: (invoiceId: string) => void;
 }
 
 export function toErrorMessage(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
 }
 
-export function createLinkActions(params: {
-  getAdminClient: () => AdminApiClient;
-  selection: SelectionBindings;
-  feedback: ReconciliationFeedbackChannels;
-}) {
+function createBusyRunner(feedback: ReconciliationFeedbackChannels) {
   const [busy, setBusy] = createSignal(false);
+  const [batchLinkStatus, setBatchLinkStatus] = createSignal<string | null>(null);
 
   const runBusyTask = async (task: () => Promise<void>, fallbackError: string) => {
     if (busy()) return;
     setBusy(true);
-    params.feedback.setError(null);
-    params.feedback.setNotice(null);
+    feedback.setError(null);
+    feedback.setNotice(null);
     try {
       await task();
-      params.feedback.triggerRefresh();
+      feedback.triggerRefresh();
     } catch (err: unknown) {
-      params.feedback.setError(toErrorMessage(err, fallbackError));
+      feedback.setError(toErrorMessage(err, fallbackError));
     } finally {
       setBusy(false);
+      setBatchLinkStatus(null);
     }
   };
 
-  const linkSelection = async (
+  return { busy, batchLinkStatus, setBatchLinkStatus, runBusyTask };
+}
+
+function formatAutoReconcileNotice(res: {
+  removedDuplicates: number;
+  linkedGroups: number;
+}): string {
+  const parts: string[] = [];
+  if (res.removedDuplicates > 0) {
+    parts.push(
+      `${res.removedDuplicates} ${res.removedDuplicates === 1 ? "duplicado eliminado" : "duplicados eliminados"}`,
+    );
+  }
+  if (res.linkedGroups > 0) {
+    parts.push(
+      `${res.linkedGroups} ${res.linkedGroups === 1 ? "cruce vinculado" : "cruces vinculados"}`,
+    );
+  }
+  return parts.length > 0
+    ? `Conciliación completada: ${parts.join(" · ")}.`
+    : "Todo limpio: sin duplicados ni nuevos cruces automáticos.";
+}
+
+function createBbvaFlagActions(
+  getAdminClient: () => AdminApiClient,
+  runBusyTask: (task: () => Promise<void>, fallbackError: string) => Promise<void>,
+) {
+  const updateFlag = (
+    entryId: string,
+    payload: { invoiceNotRequired?: boolean; invoiceDifferenceAccepted?: boolean },
+  ) =>
+    runBusyTask(async () => {
+      await getAdminClient().finance.updateBbvaTax.mutate({ id: entryId, ...payload });
+    }, "No se pudo actualizar el estado del gasto.");
+
+  return {
+    markEntryNotRequired: (entryId: string) => updateFlag(entryId, { invoiceNotRequired: true }),
+    requireInvoiceForEntry: (entryId: string) => updateFlag(entryId, { invoiceNotRequired: false }),
+    acceptEntryDifference: (entryId: string) =>
+      updateFlag(entryId, { invoiceDifferenceAccepted: true }),
+    revertEntryDifference: (entryId: string) =>
+      updateFlag(entryId, { invoiceDifferenceAccepted: false }),
+  };
+}
+
+export function createLinkActions(params: {
+  getAdminClient: () => AdminApiClient;
+  periodState: FinancePeriodState;
+  selection: SelectionBindings;
+  feedback: ReconciliationFeedbackChannels;
+}) {
+  const runner = createBusyRunner(params.feedback);
+
+  const linkSelection = (
     bbvaIds = params.selection.selectedBbvaIds(),
     invoiceIds = params.selection.selectedInvoiceIds(),
-  ) => {
-    if (bbvaIds.length === 0 || invoiceIds.length === 0) return;
-    await runBusyTask(async () => {
-      await params.getAdminClient().finance.reconcileGroup.mutate({ bbvaIds, invoiceIds });
-      params.selection.clearSelection();
-      params.feedback.setNotice(formatLinkSuccessNotice(bbvaIds.length, invoiceIds.length));
-    }, "No se pudo realizar la vinculación.");
-  };
+    acceptDifference?: boolean,
+  ) =>
+    bbvaIds.length === 0 || invoiceIds.length === 0
+      ? Promise.resolve()
+      : runner.runBusyTask(async () => {
+          await params.getAdminClient().finance.reconcileGroup.mutate({
+            bbvaIds,
+            invoiceIds,
+            ...(acceptDifference ? { acceptDifference: true } : {}),
+          });
+          params.selection.clearSelection();
+          params.feedback.setNotice(formatLinkSuccessNotice(bbvaIds.length, invoiceIds.length));
+        }, "No se pudo realizar la vinculación.");
 
-  const unlinkPair = async (bbvaId: string, invoiceId: string) => {
-    await runBusyTask(async () => {
+  const linkAllSuggestions = (suggestions: readonly ReconciliationSuggestion[]) =>
+    suggestions.length === 0
+      ? Promise.resolve()
+      : runner.runBusyTask(async () => {
+          const msg = await linkSuggestedMatchesBatch({
+            adminClient: params.getAdminClient(),
+            period: params.periodState.period(),
+            suggestions,
+            onStatusChange: runner.setBatchLinkStatus,
+          });
+          params.selection.clearSelection();
+          params.feedback.setNotice(msg);
+        }, "No se pudieron vincular las coincidencias.");
+
+  const unlinkPair = (bbvaId: string, invoiceId: string) =>
+    runner.runBusyTask(async () => {
       await params.getAdminClient().finance.unlinkReconciliationPair.mutate({ bbvaId, invoiceId });
       params.feedback.setNotice("Vínculo eliminado.");
     }, "No se pudo desvincular.");
-  };
 
-  const markEntryNotRequired = async (entryId: string) => {
-    await runBusyTask(async () => {
-      await params.getAdminClient().finance.updateBbvaTax.mutate({
-        id: entryId,
-        invoiceNotRequired: true,
-      });
-    }, "No se pudo actualizar el estado del gasto.");
-  };
+  const autoReconcile = () =>
+    runner.runBusyTask(async () => {
+      runner.setBatchLinkStatus("Conciliando...");
+      const res = await params
+        .getAdminClient()
+        .finance.autoReconcile.mutate(params.periodState.period());
+      params.selection.clearSelection();
+      params.feedback.setNotice(formatAutoReconcileNotice(res));
+    }, "No se pudo completar la conciliación automática.");
 
-  const requireInvoiceForEntry = async (entryId: string) => {
-    await runBusyTask(async () => {
-      await params.getAdminClient().finance.updateBbvaTax.mutate({
-        id: entryId,
-        invoiceNotRequired: false,
-      });
-    }, "No se pudo actualizar el estado del gasto.");
+  return {
+    busy: runner.busy,
+    batchLinkStatus: runner.batchLinkStatus,
+    linkSelection,
+    linkAllSuggestions,
+    autoReconcile,
+    unlinkPair,
+    ...createBbvaFlagActions(params.getAdminClient, runner.runBusyTask),
   };
-
-  return { busy, linkSelection, unlinkPair, markEntryNotRequired, requireInvoiceForEntry };
 }
 
-export function createSingleInvoiceOcrAction(params: {
+export function createAiExtractionActions(params: {
   getAdminClient: () => AdminApiClient;
+  overview: Accessor<AdminReconciliationOverviewResponse | null>;
   feedback: ReconciliationFeedbackChannels;
 }) {
   const [extractingId, setExtractingId] = createSignal<string | null>(null);
+  const [runningBatchAi, setRunningBatchAi] = createSignal(false);
+  const [batchAiStatus, setBatchAiStatus] = createSignal<string | null>(null);
+  let cancelBatchAi = false;
 
-  const extractOcr = async (invoiceId: string) => {
-    if (extractingId()) return;
+  const extractWithAi = async (invoiceId: string) => {
+    if (extractingId() || runningBatchAi()) return;
     setExtractingId(invoiceId);
     params.feedback.setError(null);
     try {
       await params.getAdminClient().finance.extractSupplierInvoiceWithAi.mutate({ id: invoiceId });
-      params.feedback.setNotice("Datos extraídos con OCR.");
+      params.feedback.setNotice("Datos extraídos con IA.");
       params.feedback.triggerRefresh();
     } catch (err: unknown) {
-      params.feedback.setError(toErrorMessage(err, "No se pudo ejecutar OCR en esta factura."));
+      params.feedback.setError(toErrorMessage(err, "No se pudo leer la factura con IA."));
     } finally {
       setExtractingId(null);
     }
   };
 
-  return { extractingId, extractOcr };
-}
+  const runPendingAi = async () => {
+    if (runningBatchAi()) return;
+    const pending = selectInvoicesPendingAi(params.overview()?.invoices ?? []);
+    if (pending.length === 0) return;
 
-export function createBatchOcrAction(params: {
-  getAdminClient: () => AdminApiClient;
-  periodState: FinancePeriodState;
-  overview: Accessor<AdminReconciliationOverviewResponse | null>;
-  feedback: ReconciliationFeedbackChannels;
-}) {
-  const [runningAutoOcr, setRunningAutoOcr] = createSignal(false);
-  const [autoOcrStatus, setAutoOcrStatus] = createSignal<string | null>(null);
-  let cancelAutoOcr = false;
-
-  const runOcrAndReconcile = async () => {
-    if (runningAutoOcr()) return;
-    cancelAutoOcr = false;
-    setRunningAutoOcr(true);
+    cancelBatchAi = false;
+    setRunningBatchAi(true);
     params.feedback.setError(null);
     params.feedback.setNotice(null);
-    setAutoOcrStatus("Preparando OCR...");
-
     try {
-      const noticeMessage = await runBatchOcrReconciliation({
+      const msg = await runBatchAiExtraction({
         adminClient: params.getAdminClient(),
-        period: params.periodState.period(),
-        currentOverview: params.overview(),
-        isCancelled: () => cancelAutoOcr,
-        onStatusChange: setAutoOcrStatus,
+        invoices: pending,
+        isCancelled: () => cancelBatchAi,
+        onStatusChange: setBatchAiStatus,
       });
-      params.feedback.setNotice(noticeMessage);
+      params.feedback.setNotice(msg);
       params.feedback.triggerRefresh();
     } catch (err: unknown) {
-      params.feedback.setError(
-        toErrorMessage(err, "No se pudo completar la extracción OCR y conciliación."),
-      );
+      params.feedback.setError(toErrorMessage(err, "Error al leer facturas pendientes con IA."));
     } finally {
-      setRunningAutoOcr(false);
-      setAutoOcrStatus(null);
+      setRunningBatchAi(false);
+      setBatchAiStatus(null);
     }
   };
 
   return {
-    runningAutoOcr,
-    autoOcrStatus,
-    stopAutoOcr: () => {
-      cancelAutoOcr = true;
+    extractingId,
+    runningBatchAi,
+    batchAiStatus,
+    extractWithAi,
+    runPendingAi,
+    stopBatchAi: () => {
+      cancelBatchAi = true;
     },
-    runOcrAndReconcile,
   };
 }
 
-function formatMultiUploadNotice(
-  createdCount: number,
-  totalCount: number,
-  singleFileName?: string,
-): string {
-  if (totalCount === 1) {
-    return `Factura "${singleFileName ?? "factura.pdf"}" subida y seleccionada.`;
-  }
-  if (createdCount === totalCount) {
-    return `${createdCount} facturas subidas y seleccionadas.`;
-  }
-  return `${createdCount} de ${totalCount} facturas subidas y seleccionadas.`;
+function createEmailSyncAction(params: {
+  getAdminClient: () => AdminApiClient;
+  periodState: FinancePeriodState;
+  feedback: ReconciliationFeedbackChannels;
+}) {
+  const [syncingEmails, setSyncingEmails] = createSignal(false);
+
+  const syncEmails = async () => {
+    if (syncingEmails()) return;
+    setSyncingEmails(true);
+    params.feedback.setError(null);
+    params.feedback.setNotice(null);
+    try {
+      const { fromMs, toMs } = params.periodState.period();
+      const summary = await params.getAdminClient().finance.syncEmailInvoices.mutate({
+        fromMs,
+        toMs,
+      });
+      params.feedback.setNotice(
+        `Emails sincronizados: ${summary.totalImported} facturas nuevas (${summary.totalScanned} correos revisados).`,
+      );
+      params.feedback.triggerRefresh();
+    } catch (err: unknown) {
+      params.feedback.setError(toErrorMessage(err, "No se pudieron sincronizar los correos."));
+    } finally {
+      setSyncingEmails(false);
+    }
+  };
+
+  return { syncingEmails, syncEmails };
 }
 
-export function createInvoiceUploadAction(params: {
+function createInvoiceUploadAction(params: {
   getApiBaseUrl: () => string;
   periodState: FinancePeriodState;
-  addSelectedInvoiceId: (invoiceId: string) => void;
   feedback: ReconciliationFeedbackChannels;
 }) {
   const [uploading, setUploading] = createSignal(false);
   const [uploadStatus, setUploadStatus] = createSignal<string | null>(null);
 
-  const uploadInvoices = async (files: File[]) => {
+  const uploadInvoices = async (files: File[], attachToInvoiceId?: string) => {
     if (uploading() || files.length === 0) return;
     setUploading(true);
     params.feedback.setError(null);
     params.feedback.setNotice(null);
-
-    const created: { id: string; fileName: string | null }[] = [];
+    let okCount = 0;
     const failedMessages: string[] = [];
 
     try {
       for (let i = 0; i < files.length; i += 1) {
         const file = files[i]!;
         setUploadStatus(
-          files.length > 1 ? `Subiendo (${i + 1}/${files.length})...` : "Subiendo factura...",
+          files.length > 1
+            ? `Subiendo y leyendo IA (${i + 1}/${files.length})...`
+            : "Subiendo y leyendo con IA...",
         );
         try {
-          const invoice = await uploadSupplierInvoiceFile({
+          await uploadSupplierInvoiceFile({
             apiBaseUrl: params.getApiBaseUrl(),
             file,
             defaultDateMs: params.periodState.period().fromMs,
+            attachToInvoiceId: i === 0 ? attachToInvoiceId : undefined,
           });
-          created.push({ id: invoice.id, fileName: invoice.fileName ?? file.name });
-          params.addSelectedInvoiceId(invoice.id);
+          okCount += 1;
         } catch (err: unknown) {
           const msg = toErrorMessage(err, "Error al subir la factura.");
           failedMessages.push(files.length > 1 ? `${file.name}: ${msg}` : msg);
         }
       }
 
-      if (created.length > 0) {
+      if (okCount > 0) {
         params.feedback.setNotice(
-          formatMultiUploadNotice(created.length, files.length, created[0]?.fileName ?? undefined),
+          okCount === 1
+            ? "Factura subida y procesada con IA."
+            : `${okCount} facturas subidas y procesadas con IA.`,
         );
         params.feedback.triggerRefresh();
       }
-      if (failedMessages.length > 0) {
-        params.feedback.setError(failedMessages.join(" · "));
-      }
+      if (failedMessages.length > 0) params.feedback.setError(failedMessages.join(" · "));
     } finally {
       setUploading(false);
       setUploadStatus(null);
@@ -226,4 +313,68 @@ export function createInvoiceUploadAction(params: {
   };
 
   return { uploading, uploadStatus, uploadInvoices };
+}
+
+function createZipAndSaveActions(params: {
+  getAdminClient: () => AdminApiClient;
+  getApiBaseUrl: () => string;
+  periodState: FinancePeriodState;
+  feedback: ReconciliationFeedbackChannels;
+}) {
+  const [exportingZip, setExportingZip] = createSignal(false);
+  const [savingInvoice, setSavingInvoice] = createSignal(false);
+
+  const exportGestoriaZip = async () => {
+    if (exportingZip()) return;
+    setExportingZip(true);
+    params.feedback.setError(null);
+    try {
+      const { fromMs, toMs, periodLabel } = params.periodState.period();
+      await exportGestoriaZipArchive({
+        apiBaseUrl: params.getApiBaseUrl(),
+        fromMs,
+        toMs,
+        quarterKey: params.periodState.activeQuarterKey(),
+        periodLabel,
+      });
+    } catch (err: unknown) {
+      params.feedback.setError(toErrorMessage(err, "No se pudo generar el ZIP de gestoría."));
+    } finally {
+      setExportingZip(false);
+    }
+  };
+
+  const saveInvoiceDetails = async (input: AdminUpdateSupplierInvoiceInput) => {
+    if (savingInvoice()) return false;
+    setSavingInvoice(true);
+    params.feedback.setError(null);
+    try {
+      await params.getAdminClient().finance.updateSupplierInvoice.mutate(input);
+      params.feedback.setNotice(
+        input.status === "discarded" ? "Factura descartada." : "Factura actualizada.",
+      );
+      params.feedback.triggerRefresh();
+      return true;
+    } catch (err: unknown) {
+      params.feedback.setError(toErrorMessage(err, "No se pudo guardar la factura."));
+      return false;
+    } finally {
+      setSavingInvoice(false);
+    }
+  };
+
+  return { exportingZip, savingInvoice, exportGestoriaZip, saveInvoiceDetails };
+}
+
+export function createInvoiceOperations(params: {
+  getAdminClient: () => AdminApiClient;
+  getApiBaseUrl: () => string;
+  periodState: FinancePeriodState;
+  feedback: ReconciliationFeedbackChannels;
+}) {
+  return {
+    ...createEmailSyncAction(params),
+    ...createInvoiceUploadAction(params),
+    ...createZipAndSaveActions(params),
+  };
 }

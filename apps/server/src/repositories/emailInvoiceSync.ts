@@ -7,6 +7,11 @@ export {
 } from "./emailInvoiceSync/emailScoring.js";
 export { fetchEmailsFromImap } from "./emailInvoiceSync/imapClient.js";
 export {
+  buildInvoiceDedupeKeys,
+  deduplicateSupplierInvoicesInPeriod,
+  findDuplicateInvoiceDoc,
+} from "./emailInvoiceSync/invoiceDeduplication.js";
+export {
   listSupplierInvoices,
   loadLinkedSupplierInvoicesMap,
 } from "./emailInvoiceSync/invoiceQueries.js";
@@ -27,8 +32,6 @@ export {
   type NormalizedEmailAttachment,
   type ParsedSyncEmail,
 } from "./emailInvoiceSync/invoiceStorage.js";
-export {
-  updateSupplierInvoice,
-  uploadSupplierInvoiceManual,
-} from "./emailInvoiceSync/invoiceUpdates.js";
+export { updateSupplierInvoice } from "./emailInvoiceSync/invoiceUpdates.js";
+export { uploadSupplierInvoiceManual } from "./emailInvoiceSync/invoiceUpload.js";
 export { getEmailSyncStatus, syncEmailInvoices } from "./emailInvoiceSync/mailboxSync.js";
