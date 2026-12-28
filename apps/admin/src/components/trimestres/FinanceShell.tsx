@@ -38,7 +38,7 @@ export interface FinancePeriodState {
 }
 
 export function useFinancePeriod(): FinancePeriodState {
-  const quarterOptions = buildQuarterOptions(8);
+  const quarterOptions = buildQuarterOptions(12);
   const validQuarterIds = new Set(quarterOptions.map((q) => q.id));
   const defaultQuarter = getDefaultQuarterOption(quarterOptions);
 
@@ -185,6 +185,11 @@ export function FinanceShell(props: FinanceShellProps) {
                 onSelectSingle={props.periodState.handleSelectSingle}
               />
               <span class="text-xs font-medium text-stone-500">
+                <Show when={props.periodState.selectedIds().length > 1}>
+                  <span class="mr-1.5 rounded-md bg-stone-100 px-1.5 py-0.5 font-semibold text-stone-700">
+                    {props.periodState.selectedIds().length} trimestres
+                  </span>
+                </Show>
                 {props.periodState.period().periodLabel}
               </span>
             </div>

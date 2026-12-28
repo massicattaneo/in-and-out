@@ -24,14 +24,9 @@ export function QuarterSelectorBar(props: QuarterSelectorBarProps) {
             <button
               type="button"
               aria-pressed={active()}
-              title={`${option.label} (Mayús+clic para combinar trimestres)`}
-              onClick={(event) => {
-                if (event.shiftKey || event.metaKey || event.ctrlKey) {
-                  props.onToggleQuarter(option.id);
-                } else {
-                  props.onSelectSingle(option.id);
-                }
-              }}
+              title={`${option.label} (clic para combinar · doble clic para dejar solo este)`}
+              onClick={() => props.onToggleQuarter(option.id)}
+              onDblClick={() => props.onSelectSingle(option.id)}
               class={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                 active()
                   ? "bg-stone-900 text-white shadow-2xs"

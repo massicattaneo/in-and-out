@@ -6,6 +6,7 @@ import type {
 import { createMemoryHistory, MemoryRouter, Route } from "@solidjs/router";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-solid";
+import { AdminHeader } from "../shell/AdminHeader";
 import { EstadisticasPage } from "./EstadisticasPage";
 
 const MOCK_OVERVIEW: AdminStatisticsOverviewResponse = {
@@ -268,7 +269,15 @@ function renderWithRouter(client: AdminApiClient, initialUrl = "/estadisticas") 
   const history = createMemoryHistory();
   history.set({ value: initialUrl });
   const screen = render(() => (
-    <MemoryRouter history={history}>
+    <MemoryRouter
+      history={history}
+      root={(routeProps) => (
+        <div class="flex h-screen flex-col">
+          <AdminHeader authenticated={true} onSignOut={() => undefined} />
+          <div class="min-h-0 flex-1">{routeProps.children}</div>
+        </div>
+      )}
+    >
       <Route path="/estadisticas" component={() => <EstadisticasPage adminClient={client} />} />
     </MemoryRouter>
   ));
@@ -276,16 +285,21 @@ function renderWithRouter(client: AdminApiClient, initialUrl = "/estadisticas") 
 }
 
 describe("EstadisticasPage", () => {
-  it("renders executive KPIs, trend chart, centers breakdown, and payment mix", async () => {
+  it("renders executive KPIs, trend chart, centers breakdown, payment mix, and Clientes dropdown", async () => {
     const { client, overviewQuery } = createMockClient();
     const { screen } = renderWithRouter(client);
 
-    await expect.element(screen.getByText("Estadísticas")).toBeVisible();
+    await expect.element(screen.getByRole("heading", { name: "Estadísticas" })).toBeVisible();
     await expect.element(screen.getByText("Evolución del periodo")).toBeVisible();
     await expect.element(screen.getByText("Rendimiento por Centro")).toBeVisible();
     await expect.element(screen.getByText("Mix de Métodos de Pago")).toBeVisible();
     await expect.element(screen.getByText("64,2%")).toBeVisible();
     expect(overviewQuery).toHaveBeenCalledTimes(1);
+
+    await screen.getByRole("button", { name: /Clientes/i }).click();
+    await expect.element(screen.getByRole("menuitem", { name: "Fidelización" })).toBeVisible();
+    await expect.element(screen.getByRole("menuitem", { name: "Cartera y Stats" })).toBeVisible();
+    await expect.element(screen.getByRole("menuitem", { name: "Newsletters" })).toBeVisible();
   });
 
   it("loads demand heatmap on tab switch and filters by worker", async () => {

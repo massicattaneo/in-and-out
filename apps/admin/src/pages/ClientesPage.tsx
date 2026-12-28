@@ -10,17 +10,27 @@ import {
   type StatsPeriodPreset,
 } from "../components/estadisticas/statsFormatters";
 
+export type ClientesTabId = "estadisticas" | "cartera" | "newsletters";
+
 export interface ClientesPageProps {
   adminClient: AdminApiClient;
+  routeTab?: ClientesTabId;
 }
 
-type ClientesTabId = "estadisticas" | "cartera" | "newsletters";
-
-const TABS: ReadonlyArray<{ id: ClientesTabId; label: string }> = [
-  { id: "estadisticas", label: "Fidelización" },
-  { id: "cartera", label: "Cartera y Stats" },
-  { id: "newsletters", label: "Newsletters" },
-];
+const SECTION_META: Record<ClientesTabId, { title: string; subtitle: string }> = {
+  estadisticas: {
+    title: "Fidelización",
+    subtitle: "Retención, recurrencia y evolución de la base de clientas.",
+  },
+  cartera: {
+    title: "Cartera y Stats",
+    subtitle: "Segmentación, gasto histórico y preferencias de cada clienta.",
+  },
+  newsletters: {
+    title: "Newsletters",
+    subtitle: "Redacción, segmentación y envío de campañas de correo.",
+  },
+};
 
 const PRESETS: ReadonlyArray<{ id: StatsPeriodPreset; label: string }> = [
   { id: "thisMonth", label: "Este mes" },
@@ -167,40 +177,6 @@ function ClientesPeriodFilterBar(props: ClientesPeriodFilterBarProps) {
   );
 }
 
-function ClientesTabBar(props: {
-  activeTab: ClientesTabId;
-  onSelectTab: (tab: ClientesTabId) => void;
-}) {
-  return (
-    <div
-      role="tablist"
-      aria-label="Secciones de clientes"
-      class="flex flex-wrap gap-1 rounded-xl bg-stone-100 p-1"
-    >
-      <For each={TABS}>
-        {(tab) => {
-          const selected = () => props.activeTab === tab.id;
-          return (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selected()}
-              onClick={() => props.onSelectTab(tab.id)}
-              class={
-                selected()
-                  ? "cursor-pointer rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-stone-950 shadow-xs transition"
-                  : "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-stone-600 transition hover:text-stone-900"
-              }
-            >
-              {tab.label}
-            </button>
-          );
-        }}
-      </For>
-    </div>
-  );
-}
-
 export function ClientesPage(props: ClientesPageProps) {
   const [searchParams, setSearchParams] = useSearchParams<{
     tab?: string;
@@ -213,10 +189,13 @@ export function ClientesPage(props: ClientesPageProps) {
   const defaultRange = getPresetDateRange("thisMonth");
 
   const activeTab = (): ClientesTabId => {
+    if (props.routeTab) return props.routeTab;
     const raw = readStringParam(searchParams.tab);
     if (raw === "cartera" || raw === "newsletters") return raw;
     return "estadisticas";
   };
+
+  const sectionMeta = () => SECTION_META[activeTab()];
 
   const resolvedPeriod = createMemo(() =>
     resolveClientPeriod(
@@ -291,23 +270,16 @@ export function ClientesPage(props: ClientesPageProps) {
   return (
     <section aria-label="Clientes" class="h-full overflow-y-auto bg-[#eeeeee] p-4 md:p-6">
       <div class="mx-auto flex w-full max-w-6xl flex-col gap-5">
-        {/* Header + Tabs */}
+        {/* Header */}
         <div class="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-xs">
-          <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div>
-              <h1 class="text-lg font-semibold tracking-tight text-stone-900">Clientes</h1>
-              <p class="mt-0.5 text-xs text-stone-500">
-                Fidelización, segmentación de cartera y envío de campañas de newsletter.
-              </p>
-            </div>
-
-            <ClientesTabBar
-              activeTab={activeTab()}
-              onSelectTab={(tab) => setSearchParams({ tab })}
-            />
+          <div>
+            <h1 class="text-lg font-semibold tracking-tight text-stone-900">
+              {sectionMeta().title}
+            </h1>
+            <p class="mt-0.5 text-xs text-stone-500">{sectionMeta().subtitle}</p>
           </div>
 
-          {/* Period & Center filters (only on Estadísticas tab) */}
+          {/* Period & Center filters (only on Fidelización view) */}
           <Show when={activeTab() === "estadisticas"}>
             <ClientesPeriodFilterBar
               activePreset={activePreset()}

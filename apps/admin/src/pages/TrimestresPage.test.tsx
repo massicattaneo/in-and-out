@@ -414,4 +414,23 @@ describe("Redesigned Finanzas (3 sections + guided Conciliación)", () => {
       .toBeVisible();
     expect(summaryRedirect.history.get()).toContain("/finanzas/resumen");
   });
+
+  it("allows combining multiple quarters with plain click and isolating one with double-click", async () => {
+    const mocks = createMockAdminClient();
+    const screen = renderFinanceRouter(mocks.adminClient, "/finanzas/conciliacion");
+
+    const selector = screen.getByRole("group", { name: "Selector de trimestres" });
+    const buttons = selector.getByRole("button");
+    await expect.element(buttons.nth(0)).toHaveAttribute("aria-pressed", "true");
+    await expect.element(buttons.nth(1)).toHaveAttribute("aria-pressed", "false");
+
+    await buttons.nth(1).click();
+    await expect.element(buttons.nth(0)).toHaveAttribute("aria-pressed", "true");
+    await expect.element(buttons.nth(1)).toHaveAttribute("aria-pressed", "true");
+    await expect.element(screen.getByText("2 trimestres")).toBeVisible();
+
+    await buttons.nth(1).dblClick();
+    await expect.element(buttons.nth(0)).toHaveAttribute("aria-pressed", "false");
+    await expect.element(buttons.nth(1)).toHaveAttribute("aria-pressed", "true");
+  });
 });

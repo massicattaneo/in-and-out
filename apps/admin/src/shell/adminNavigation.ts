@@ -16,6 +16,7 @@ export interface AdminBreadcrumb {
 
 export const ADMIN_DROPDOWN_GROUP_LABELS: ReadonlySet<string> = new Set([
   "Finanzas",
+  "Clientes",
   "Equipo",
   "Estudio",
   "Catálogo",
@@ -29,6 +30,10 @@ export const ADMIN_NAV_GROUPS: ReadonlyArray<AdminNavGroup> = [
     items: [{ href: "/", label: "Inicio", end: true }],
   },
   {
+    label: "Estadísticas",
+    items: [{ href: "/estadisticas", label: "Estadísticas" }],
+  },
+  {
     label: "Finanzas",
     items: [
       { href: "/finanzas/conciliacion", label: "Conciliación" },
@@ -37,12 +42,12 @@ export const ADMIN_NAV_GROUPS: ReadonlyArray<AdminNavGroup> = [
     ],
   },
   {
-    label: "Estadísticas",
-    items: [{ href: "/estadisticas", label: "Estadísticas" }],
-  },
-  {
     label: "Clientes",
-    items: [{ href: "/clientes", label: "Clientes" }],
+    items: [
+      { href: "/clientes/fidelizacion", label: "Fidelización" },
+      { href: "/clientes/cartera", label: "Cartera y Stats" },
+      { href: "/clientes/newsletters", label: "Newsletters" },
+    ],
   },
   {
     label: "Equipo",
@@ -86,22 +91,31 @@ export const ADMIN_NAV_GROUPS: ReadonlyArray<AdminNavGroup> = [
   },
 ];
 
+function matchesNavItem(pathname: string, itemHref: string): boolean {
+  return pathname === itemHref || pathname.endsWith(itemHref);
+}
+
+const LEGACY_GROUP_FALLBACKS: Record<string, AdminBreadcrumb> = {
+  "/clientes": { groupLabel: "Clientes", itemLabel: "Fidelización" },
+};
+
 export function isNavGroupActive(
   pathname: string,
   items: ReadonlyArray<Pick<AdminNavItem, "href">>,
 ): boolean {
-  return items.some((item) => pathname === item.href || pathname.endsWith(item.href));
+  if (items.some((item) => matchesNavItem(pathname, item.href))) return true;
+  const legacy = LEGACY_GROUP_FALLBACKS[pathname];
+  if (!legacy) return false;
+  return items.some((item) => item.href.startsWith(`${pathname}/`));
 }
 
 export function resolveActiveSubmenuBreadcrumb(pathname: string): AdminBreadcrumb | null {
   for (const group of ADMIN_NAV_GROUPS) {
     if (!ADMIN_DROPDOWN_GROUP_LABELS.has(group.label)) continue;
-    const matched = group.items.find(
-      (item) => pathname === item.href || pathname.endsWith(item.href),
-    );
+    const matched = group.items.find((item) => matchesNavItem(pathname, item.href));
     if (matched) {
       return { groupLabel: group.label, itemLabel: matched.label };
     }
   }
-  return null;
+  return LEGACY_GROUP_FALLBACKS[pathname] ?? null;
 }

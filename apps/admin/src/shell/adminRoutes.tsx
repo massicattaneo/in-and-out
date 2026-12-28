@@ -45,12 +45,27 @@ function createFinancePageShells(deps: AdminRouteDependencies) {
   };
 }
 
+function createClientShells(deps: AdminRouteDependencies) {
+  return {
+    ClientesShell: () => <ClientesPage adminClient={deps.adminClient()} />,
+    ClientesFidelizacionShell: () => (
+      <ClientesPage adminClient={deps.adminClient()} routeTab="estadisticas" />
+    ),
+    ClientesCarteraShell: () => (
+      <ClientesPage adminClient={deps.adminClient()} routeTab="cartera" />
+    ),
+    ClientesNewslettersShell: () => (
+      <ClientesPage adminClient={deps.adminClient()} routeTab="newsletters" />
+    ),
+  };
+}
+
 function createCatalogAndOperationsShells(deps: AdminRouteDependencies) {
   return {
     HomeShell: () => <HomePage user={deps.user()} adminClient={deps.adminClient()} />,
     TrimestresShell: () => <TrimestresPage />,
     EstadisticasShell: () => <EstadisticasPage adminClient={deps.adminClient()} />,
-    ClientesShell: () => <ClientesPage adminClient={deps.adminClient()} />,
+    ...createClientShells(deps),
     EmpleadosShell: () => (
       <EmpleadosPage adminClient={deps.adminClient()} apiBaseUrl={deps.apiBaseUrl()} />
     ),
@@ -102,6 +117,9 @@ export function renderAdminRoutes(deps: AdminRouteDependencies) {
       <Route path="/finanzas/beneficios" component={() => <Navigate href="/finanzas/resumen" />} />
       <Route path="/estadisticas" component={pages.EstadisticasShell} />
       <Route path="/clientes" component={pages.ClientesShell} />
+      <Route path="/clientes/fidelizacion" component={pages.ClientesFidelizacionShell} />
+      <Route path="/clientes/cartera" component={pages.ClientesCarteraShell} />
+      <Route path="/clientes/newsletters" component={pages.ClientesNewslettersShell} />
       <Route path="/empleados" component={pages.EmpleadosShell} />
       <Route path="/cierres" component={pages.CierresShell} />
       <Route path="/calendario" component={pages.CalendarioShell} />

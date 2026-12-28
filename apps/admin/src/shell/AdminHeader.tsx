@@ -65,7 +65,7 @@ function DesktopDropdownGroup(props: {
         <div
           role="menu"
           aria-label={props.group.label}
-          class={`absolute top-full z-50 mt-2 w-48 overflow-hidden rounded-xl border border-white/15 bg-[#1a1a1a] p-1.5 shadow-2xl ${
+          class={`absolute top-full z-50 mt-2 w-52 overflow-hidden rounded-xl border border-white/15 bg-[#1a1a1a] p-1.5 shadow-2xl ${
             isRightAligned() ? "right-0" : "left-0"
           }`}
         >
