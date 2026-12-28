@@ -67,37 +67,82 @@ function createStatusRecheckScheduler(onRecheck: () => void) {
   };
 }
 
+function createStatusRefreshAction(params: {
+  statusUrl: string;
+  scheduler: ReturnType<typeof createStatusRecheckScheduler>;
+  isOpen: () => boolean;
+  setAvailable: (v: boolean) => void;
+  setOpen: (v: boolean) => void;
+  setMounted: (v: boolean) => void;
+  setQuotaLimitUntil: (v: string | null) => void;
+  setQuotaModalOpen: (v: boolean) => void;
+}) {
+  return async (openIfResumed: boolean) => {
+    const payload = await fetchAiModeStatus(params.statusUrl);
+    if (params.scheduler.isDisposed()) return;
+    if (payload?.enabled) {
+      params.scheduler.clear();
+      params.setQuotaLimitUntil(null);
+      params.setQuotaModalOpen(false);
+      params.setAvailable(true);
+      if (openIfResumed) {
+        params.setMounted(true);
+        params.setOpen(true);
+      }
+      return;
+    }
+    params.setAvailable(false);
+    params.setQuotaLimitUntil(payload?.disabledUntil ?? null);
+    if (!params.isOpen()) params.setMounted(false);
+    params.scheduler.schedule(payload?.disabledUntil);
+  };
+}
+
+function registerAiModeMount(params: {
+  setAiMessages: (messages: AiChatMessage[]) => void;
+  refreshStatus: (openIfResumed: boolean) => Promise<void>;
+  disposeScheduler: () => void;
+}): void {
+  if (isServer) return;
+  onMount(() => {
+    const resumed = consumeAiOAuthResumeForApp();
+    if (resumed && resumed.messages.length > 0) params.setAiMessages(resumed.messages);
+    void params.refreshStatus(Boolean(resumed));
+    onCleanup(() => params.disposeScheduler());
+  });
+}
+
 export function useAiModeState(resolvedApiBaseUrl: string) {
   const [aiAvailable, setAiAvailable] = createSignal(false);
   const [aiOpen, setAiOpen] = createSignal(false);
   const [aiMounted, setAiMounted] = createSignal(false);
   const [aiMessages, setAiMessages] = createSignal<AiChatMessage[]>([]);
+  const [quotaLimitUntil, setQuotaLimitUntil] = createSignal<string | null>(null);
+  const [quotaModalOpen, setQuotaModalOpen] = createSignal(false);
 
-  const statusUrl = buildStatusUrl(resolvedApiBaseUrl);
-  const scheduler = createStatusRecheckScheduler(() => {
-    void refreshStatus(false);
+  const scheduler = createStatusRecheckScheduler(() => void refreshStatus(false));
+  const refreshStatus = createStatusRefreshAction({
+    statusUrl: buildStatusUrl(resolvedApiBaseUrl),
+    scheduler,
+    isOpen: aiOpen,
+    setAvailable: setAiAvailable,
+    setOpen: setAiOpen,
+    setMounted: setAiMounted,
+    setQuotaLimitUntil,
+    setQuotaModalOpen,
   });
 
   const handleQuotaExceeded = (disabledUntilIso?: string) => {
     setAiAvailable(false);
-    setAiOpen(false);
-    setAiMounted(false);
+    setQuotaLimitUntil(disabledUntilIso ?? null);
     scheduler.schedule(disabledUntilIso);
+    if (aiOpen()) setQuotaModalOpen(true);
+    else setAiMounted(false);
   };
 
-  const refreshStatus = async (openIfResumed: boolean) => {
-    const payload = await fetchAiModeStatus(statusUrl);
-    if (scheduler.isDisposed()) return;
-    if (payload?.enabled) {
-      scheduler.clear();
-      setAiAvailable(true);
-      if (openIfResumed) {
-        setAiMounted(true);
-        setAiOpen(true);
-      }
-      return;
-    }
-    handleQuotaExceeded(payload?.disabledUntil);
+  const dismissQuotaModal = () => {
+    setQuotaModalOpen(false);
+    setAiOpen(false);
   };
 
   const toggleAiMode = () => {
@@ -110,14 +155,11 @@ export function useAiModeState(resolvedApiBaseUrl: string) {
     setAiOpen(true);
   };
 
-  if (!isServer) {
-    onMount(() => {
-      const resumed = consumeAiOAuthResumeForApp();
-      if (resumed && resumed.messages.length > 0) setAiMessages(resumed.messages);
-      void refreshStatus(Boolean(resumed));
-      onCleanup(() => scheduler.dispose());
-    });
-  }
+  registerAiModeMount({
+    setAiMessages,
+    refreshStatus,
+    disposeScheduler: () => scheduler.dispose(),
+  });
 
   return {
     aiAvailable,
@@ -127,7 +169,10 @@ export function useAiModeState(resolvedApiBaseUrl: string) {
     setAiMounted,
     aiMessages,
     setAiMessages,
+    quotaLimitUntil,
+    quotaModalOpen,
     toggleAiMode,
     handleQuotaExceeded,
+    dismissQuotaModal,
   };
 }

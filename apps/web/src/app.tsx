@@ -208,8 +208,11 @@ export function App(props: AppProps = {}) {
     setAiMounted,
     aiMessages,
     setAiMessages,
+    quotaLimitUntil,
+    quotaModalOpen,
     toggleAiMode,
     handleQuotaExceeded,
+    dismissQuotaModal,
   } = useAiModeState(resolvedApiBaseUrl);
 
   return (
@@ -229,7 +232,7 @@ export function App(props: AppProps = {}) {
           >
             <SeasonalHomepageEffect apiClient={apiClient} />
             <Suspense>{routeProps.children}</Suspense>
-            <Show when={!isServer && aiAvailable() && aiMounted()}>
+            <Show when={!isServer && aiMounted()}>
               <Suspense>
                 <AiModeOverlay
                   open={aiOpen()}
@@ -239,6 +242,9 @@ export function App(props: AppProps = {}) {
                   onClose={() => setAiOpen(false)}
                   onExited={() => setAiMounted(false)}
                   onQuotaExceeded={handleQuotaExceeded}
+                  quotaModalOpen={quotaModalOpen()}
+                  quotaLimitUntil={quotaLimitUntil()}
+                  onDismissQuotaModal={dismissQuotaModal}
                 />
               </Suspense>
             </Show>

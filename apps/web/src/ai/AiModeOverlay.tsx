@@ -15,6 +15,7 @@ import {
 import { AiChatComposer } from "./overlay/AiChatComposer";
 import { AiConversationThread } from "./overlay/AiConversationThread";
 import { AiOverlayHeader } from "./overlay/AiOverlayHeader";
+import { AiQuotaLimitModal } from "./overlay/AiQuotaLimitModal";
 import { AiWelcomeState } from "./overlay/AiWelcomeState";
 
 export type { AiChatCard, AiChatMessage };
@@ -27,6 +28,9 @@ export interface AiModeOverlayProps {
   onClose: () => void;
   onExited: () => void;
   onQuotaExceeded?: (disabledUntil?: string) => void;
+  quotaModalOpen?: boolean;
+  quotaLimitUntil?: string | null;
+  onDismissQuotaModal?: () => void;
 }
 
 function buildCartItemFromAiCard(card: AiChatCard, apiBaseUrl: string) {
@@ -39,6 +43,20 @@ function buildCartItemFromAiCard(card: AiChatCard, apiBaseUrl: string) {
     price: card.cartItem.price,
     image: resolveAiCardPhoto(card.cartItem.photo, apiBaseUrl) ?? "",
   };
+}
+
+function scheduleAddedBadgeClear(
+  setAddedIds: Setter<Record<string, boolean>>,
+  key: string,
+): void {
+  if (typeof window === "undefined") return;
+  window.setTimeout(() => {
+    setAddedIds((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }, 1800);
 }
 
 /** Client-only full-screen AI Mode concierge overlay for `apps/web`. */
@@ -112,15 +130,7 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
     cart.addItem(item);
     const key = `${card.kind}:${card.id}`;
     setAddedIds((prev) => ({ ...prev, [key]: true }));
-    if (typeof window !== "undefined") {
-      window.setTimeout(() => {
-        setAddedIds((prev) => {
-          const next = { ...prev };
-          delete next[key];
-          return next;
-        });
-      }, 1800);
-    }
+    scheduleAddedBadgeClear(setAddedIds, key);
   };
 
   return (
@@ -188,7 +198,7 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
           <AiChatComposer
             isEn={isEn()}
             input={sender.input()}
-            sending={sender.sending()}
+            sending={sender.sending() || Boolean(props.quotaModalOpen)}
             onInput={sender.setInput}
             onKeyDown={sender.handleKeyDown}
             onSubmit={() => void sender.sendMessage()}
@@ -197,6 +207,13 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
             }}
           />
         </div>
+
+        <AiQuotaLimitModal
+          open={Boolean(props.quotaModalOpen)}
+          locale={locale()}
+          disabledUntil={props.quotaLimitUntil}
+          onAcknowledge={() => (props.onDismissQuotaModal ?? props.onClose)()}
+        />
       </div>
     </div>
   );

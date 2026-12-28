@@ -135,14 +135,16 @@ describe("createAiChatSender retryMessage", () => {
       );
     vi.stubGlobal("fetch", fetchMock);
 
-    const { sender, onQuotaExceeded, dispose } = createTestSender();
+    const { messages, sender, onQuotaExceeded, dispose } = createTestSender();
     try {
       await sender.sendMessage("Primera consulta");
       expect(onQuotaExceeded).toHaveBeenCalledWith(disabledUntil);
+      expect(messages().some((m) => m.error)).toBe(false);
 
       await sender.sendMessage("Segunda consulta");
       expect(onQuotaExceeded).toHaveBeenCalledTimes(2);
       expect(onQuotaExceeded).toHaveBeenLastCalledWith(disabledUntil);
+      expect(messages().some((m) => m.error)).toBe(false);
     } finally {
       dispose();
     }

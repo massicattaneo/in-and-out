@@ -288,22 +288,25 @@ async function readCooldownFromDb(
   db: Db,
   currentMs: number,
   logger?: AiChatLogger,
-): Promise<ActiveQuotaCooldown | null> {
+): Promise<{ ok: true; value: ActiveQuotaCooldown | null } | { ok: false }> {
   try {
     const doc = await db
       .collection<QuotaCooldownDocument>(COOLDOWN_COLLECTION)
       .findOne({ _id: COOLDOWN_DOC_ID });
-    if (!doc?.disabledUntil) return null;
+    if (!doc?.disabledUntil) return { ok: true, value: null };
     const docMs = doc.disabledUntil.getTime();
-    if (docMs <= currentMs) return null;
+    if (docMs <= currentMs) return { ok: true, value: null };
     return {
-      disabledUntilMs: docMs,
-      disabledUntilIso: new Date(docMs).toISOString(),
-      reason: doc.reason || "quota_exceeded",
+      ok: true,
+      value: {
+        disabledUntilMs: docMs,
+        disabledUntilIso: new Date(docMs).toISOString(),
+        reason: doc.reason || "quota_exceeded",
+      },
     };
   } catch (err) {
     logger?.error({ err }, "Failed to read AI quota cooldown state from MongoDB");
-    return null;
+    return { ok: false };
   }
 }
 
@@ -342,9 +345,9 @@ export function createAiQuotaCooldownStore(
       const currentMs = now();
       if (options.db && currentMs - lastDbSyncMs >= DB_SYNC_TTL_MS) {
         lastDbSyncMs = currentMs;
-        const dbCooldown = await readCooldownFromDb(options.db, currentMs, options.logger);
-        if (dbCooldown && (!cached || dbCooldown.disabledUntilMs > cached.disabledUntilMs)) {
-          cached = dbCooldown;
+        const dbResult = await readCooldownFromDb(options.db, currentMs, options.logger);
+        if (dbResult.ok) {
+          cached = dbResult.value;
         }
       }
       if (!cached || cached.disabledUntilMs <= currentMs) {

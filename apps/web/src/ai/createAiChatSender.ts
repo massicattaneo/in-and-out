@@ -139,8 +139,12 @@ async function streamAssistantReply(params: {
     }
     assistant.upsert((msg) => ({ ...msg, streaming: false }));
   } catch (error) {
-    if (error instanceof AiQuotaExceededClientError) {
-      params.onQuotaExceeded?.(error.disabledUntil);
+    if (error instanceof AiQuotaExceededClientError && params.onQuotaExceeded) {
+      if (assistant.isInserted()) {
+        assistant.upsert((msg) => ({ ...msg, streaming: false }));
+      }
+      params.onQuotaExceeded(error.disabledUntil);
+      return;
     }
     recordChatFailure({
       error,
