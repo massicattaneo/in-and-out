@@ -9,6 +9,7 @@ import {
 import { GalleryLightbox } from "./GalleryLightbox";
 import { useGalleryPhotos } from "./galleryPhotosStore";
 import { COPY, useLocale } from "./i18n";
+import { BotanicalSageBackdrop } from "./PageHeroBanner";
 import { getPhotosBasePath } from "./treatmentHelpers";
 
 function getBentoTileClass(index: number, total: number): string {
@@ -37,7 +38,7 @@ function getBentoTileClass(index: number, total: number): string {
   return `h-72 sm:h-64 lg:h-72 ${spans[index % spans.length] ?? "lg:col-span-4"}`;
 }
 
-/** Editorial dark Bento photo gallery showcase for the desktop home page, backed by MongoDB. */
+/** Sunlit botanical Bento photo gallery showcase for the desktop home page, backed by MongoDB. */
 export function DesktopGallerySection() {
   const { locale, t } = useLocale();
   const platform = useCustomerPlatform();
@@ -53,38 +54,31 @@ export function DesktopGallerySection() {
       <Show when={featuredPhotos().length > 0}>
         <section
           id="gallery"
-          class="relative overflow-hidden bg-[#111111] py-20 text-[#eeeeee]"
+          class="relative overflow-hidden border-y border-[#1c2e16]/10 bg-[linear-gradient(116deg,#eff7ec_0%,#deeed7_42%,#c8e0bd_76%,#b4d4a6_100%)] py-20 text-[#142010]"
           aria-labelledby="home-gallery-heading"
         >
-          <div
-            class="pointer-events-none absolute -top-24 left-1/3 h-80 w-80 rounded-full bg-[#56ab29]/15 blur-3xl"
-            aria-hidden="true"
-          />
-          <div
-            class="pointer-events-none absolute -right-24 -bottom-24 h-80 w-80 rounded-full bg-[#d3ff00]/10 blur-3xl"
-            aria-hidden="true"
-          />
+          <BotanicalSageBackdrop />
 
           <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
             <div class="flex flex-col justify-between gap-6 md:flex-row md:items-end">
               <div class="max-w-2xl">
-                <span class="inline-block rounded-full border border-[#d3ff00]/30 bg-[#d3ff00]/10 px-3.5 py-1 text-xs font-semibold tracking-wider text-[#d3ff00] uppercase">
+                <span class="inline-block rounded-full border border-[#56ab29]/25 bg-white/75 px-3.5 py-1 text-xs font-semibold tracking-wider text-[#2d6912] uppercase backdrop-blur-md">
                   {t(COPY.gallery.eyebrow)}
                 </span>
                 <h2
                   id="home-gallery-heading"
-                  class="font-display mt-4 text-3xl leading-none font-bold tracking-tight text-white uppercase md:text-5xl"
+                  class="font-display mt-4 text-3xl leading-none font-bold tracking-tight text-[#142010] uppercase md:text-5xl"
                 >
                   {t(COPY.gallery.homeTitle)}
                 </h2>
-                <p class="mt-4 text-sm leading-relaxed text-stone-300 md:text-base">
+                <p class="mt-4 text-sm leading-relaxed text-[#283823] md:text-base">
                   {t(COPY.gallery.homeSubtitle)}
                 </p>
               </div>
 
               <a
                 href={getPhotosBasePath(locale())}
-                class="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-xl bg-[#56ab29] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#36671b] md:self-end"
+                class="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-xl bg-[#56ab29] px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#36671b] md:self-end"
               >
                 <span>
                   {t(COPY.gallery.homeCta)} ({allPhotos().length}{" "}
@@ -102,7 +96,7 @@ export function DesktopGallerySection() {
                     type="button"
                     onClick={() => setLightboxIndex(index())}
                     aria-label={`${t(COPY.gallery.openPhotoAria)}: ${t(photo.title)}`}
-                    class={`group relative w-[78vw] max-w-[310px] shrink-0 cursor-pointer snap-start overflow-hidden rounded-3xl border border-white/10 bg-stone-900 text-left sm:w-auto sm:max-w-none sm:shrink ${getBentoTileClass(
+                    class={`group relative w-[78vw] max-w-[310px] shrink-0 cursor-pointer snap-start overflow-hidden rounded-3xl border border-[#1c2e16]/12 bg-white/75 text-left shadow-md sm:w-auto sm:max-w-none sm:shrink ${getBentoTileClass(
                       index(),
                       featuredPhotos().length,
                     )}`}

@@ -8,25 +8,19 @@ export interface PageHeroBannerProps {
   children: JSX.Element;
 }
 
-/**
- * Shared botanical sunlit sage-green page header matching the homepage hero portrait backdrop
- * (`hero-beauty.jpg`), with soft diffused foliage shadows and warm daylight highlights.
- */
-export function PageHeroBanner(props: PageHeroBannerProps) {
+export interface BotanicalSageBackdropProps {
+  /** Extra classes for the foliage SVG container (e.g. `max-w-[75%]` on compact cards). */
+  foliageClass?: string;
+}
+
+/** Sunlit sage daylight glows and soft out-of-focus botanical foliage matching `hero-beauty.jpg`. */
+export function BotanicalSageBackdrop(props: BotanicalSageBackdropProps) {
   return (
-    <section
-      data-seasonal-host={props.seasonalHost ? "banner" : undefined}
-      class={`relative overflow-hidden border-b border-[#1c2e16]/10 bg-[linear-gradient(116deg,#eff7ec_0%,#deeed7_42%,#c8e0bd_76%,#b4d4a6_100%)] text-[#142010] print:border-0 print:bg-white print:bg-none print:text-[#111111] ${
-        props.class ?? "py-14 md:py-16"
-      }`}
-    >
-      {/* Warm sunlit window glow (upper-right, matching hero-beauty.jpg) */}
+    <>
       <div
         class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_90%_12%,rgba(255,255,255,0.72)_0%,rgba(255,255,255,0)_56%)] print:hidden"
         aria-hidden="true"
       />
-
-      {/* Soft brand-green atmospheric depth */}
       <div
         class="pointer-events-none absolute -top-24 -right-20 h-96 w-96 rounded-full bg-[#56ab29]/22 blur-3xl print:hidden"
         aria-hidden="true"
@@ -39,13 +33,13 @@ export function PageHeroBanner(props: PageHeroBannerProps) {
         class="pointer-events-none absolute -top-16 -left-16 h-72 w-72 rounded-full bg-white/55 blur-3xl print:hidden"
         aria-hidden="true"
       />
-
-      {/* Dreamy out-of-focus botanical foliage silhouettes echoing the homepage portrait */}
       <svg
         viewBox="0 0 600 320"
         fill="none"
         aria-hidden="true"
-        class="pointer-events-none absolute top-0 right-0 h-full w-auto max-w-[65%] opacity-[0.22] blur-[3px] select-none print:hidden"
+        class={`pointer-events-none absolute top-0 right-0 h-full w-auto opacity-[0.22] blur-[3px] select-none print:hidden ${
+          props.foliageClass ?? "max-w-[65%]"
+        }`}
       >
         <path
           d="M470 -20 C455 55, 430 120, 392 185"
@@ -62,7 +56,23 @@ export function PageHeroBanner(props: PageHeroBannerProps) {
         <ellipse cx="568" cy="116" rx="44" ry="18" transform="rotate(-40 568 116)" fill="#5f9149" />
         <ellipse cx="496" cy="252" rx="54" ry="21" transform="rotate(14 496 252)" fill="#6a9c52" />
       </svg>
+    </>
+  );
+}
 
+/**
+ * Shared botanical sunlit sage-green page header matching the homepage hero portrait backdrop
+ * (`hero-beauty.jpg`), with soft diffused foliage shadows and warm daylight highlights.
+ */
+export function PageHeroBanner(props: PageHeroBannerProps) {
+  return (
+    <section
+      data-seasonal-host={props.seasonalHost ? "banner" : undefined}
+      class={`relative overflow-hidden border-b border-[#1c2e16]/10 bg-[linear-gradient(116deg,#eff7ec_0%,#deeed7_42%,#c8e0bd_76%,#b4d4a6_100%)] text-[#142010] print:border-0 print:bg-white print:bg-none print:text-[#111111] ${
+        props.class ?? "py-14 md:py-16"
+      }`}
+    >
+      <BotanicalSageBackdrop />
       {props.children}
     </section>
   );

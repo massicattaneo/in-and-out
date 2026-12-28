@@ -131,7 +131,7 @@ export function GiftPreviewStep(props: { state: GiftBuilderState }) {
               src={
                 props.state.giftDraft().activeStep === 2 ? props.state.pdfPreviewUrl() : undefined
               }
-              class="h-[380px] w-full rounded-2xl border border-black/10 bg-[#111111]"
+              class="h-[380px] w-full rounded-2xl border border-[#1c2e16]/12 bg-[#eff7ec]"
             />
             <p class="text-center text-xs text-[#7d7d7d]">
               <a

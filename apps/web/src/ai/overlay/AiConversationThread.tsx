@@ -38,10 +38,10 @@ function AiMessageBubble(props: {
       fallback={
         <div class="w-full max-w-[66ch]">
           <div class="mb-2 flex items-center gap-2">
-            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#d3ff00]/30 bg-[#d3ff00]/10">
+            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#56ab29]/25 bg-white/85 shadow-2xs">
               <AiAppleIcon class="h-4 w-4" />
             </span>
-            <span class="text-[11px] font-semibold tracking-[0.14em] text-[#d3ff00]/90 uppercase">
+            <span class="text-[11px] font-semibold tracking-[0.14em] text-[#2d6912] uppercase">
               In&amp;Out Concierge
             </span>
           </div>
@@ -49,14 +49,14 @@ function AiMessageBubble(props: {
           <Show
             when={!props.message.error}
             fallback={
-              <div class="rounded-2xl border border-red-400/35 bg-red-950/40 px-4 py-3 text-sm leading-relaxed text-red-200">
+              <div class="rounded-2xl border border-rose-500/30 bg-rose-50/92 px-4 py-3 text-sm leading-relaxed text-rose-900 shadow-xs backdrop-blur-sm">
                 <p class="whitespace-pre-wrap">{props.message.content}</p>
                 <Show when={props.canRetry}>
                   <div class="mt-3">
                     <button
                       type="button"
                       onClick={() => props.onRetry()}
-                      class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-red-300/40 bg-red-500/15 px-3.5 py-1.5 text-xs font-semibold text-red-100 transition-colors hover:border-red-200/70 hover:bg-red-500/25 hover:text-white"
+                      class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-600/30 bg-white/90 px-3.5 py-1.5 text-xs font-semibold text-rose-800 transition-colors hover:border-rose-600 hover:bg-rose-600 hover:text-white"
                     >
                       <svg
                         class="h-3.5 w-3.5"
@@ -78,12 +78,12 @@ function AiMessageBubble(props: {
               </div>
             }
           >
-            <div class="border-l-2 border-[#d3ff00]/35 pl-4 text-[15.5px] sm:pl-5 sm:text-[16px]">
+            <div class="rounded-2xl border border-[#1c2e16]/10 border-l-[3px] border-l-[#56ab29] bg-white/82 px-4 py-3.5 text-[15.5px] shadow-xs backdrop-blur-md sm:px-5 sm:text-[16px]">
               <AiFormattedReply text={props.message.content} />
               <Show when={props.message.streaming}>
                 <span
                   aria-hidden="true"
-                  class="mt-1 inline-block h-4 w-1.5 animate-pulse rounded-xs bg-[#d3ff00] align-middle"
+                  class="mt-1 inline-block h-4 w-1.5 animate-pulse rounded-xs bg-[#56ab29] align-middle"
                 />
               </Show>
             </div>
@@ -91,7 +91,7 @@ function AiMessageBubble(props: {
         </div>
       }
     >
-      <div class="max-w-[86%] rounded-2xl rounded-br-sm bg-gradient-to-br from-[#5cb82c] to-[#3f821c] px-4 py-3 text-[15px] leading-snug font-medium whitespace-pre-wrap text-white shadow-[0_8px_24px_rgba(86,171,41,0.22)] ring-1 ring-white/15 sm:max-w-[78%]">
+      <div class="max-w-[86%] rounded-2xl rounded-br-sm bg-gradient-to-br from-[#5cb82c] to-[#3f821c] px-4 py-3 text-[15px] leading-snug font-medium whitespace-pre-wrap text-white shadow-[0_8px_22px_rgba(63,130,28,0.24)] ring-1 ring-[#2d6912]/20 sm:max-w-[78%]">
         {props.message.content}
       </div>
     </Show>
@@ -112,12 +112,10 @@ function AiSuggestedPromptsRow(props: {
           <button
             type="button"
             onClick={() => props.onSelectPrompt(prompt)}
-            class="ai-stagger-item group inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-3.5 py-2 text-xs font-medium text-stone-100 transition-all hover:border-[#d3ff00]/55 hover:bg-white/12 hover:text-white"
+            class="ai-stagger-item group inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#1c2e16]/12 bg-white/80 px-3.5 py-2 text-xs font-medium text-[#142010] shadow-2xs backdrop-blur-md transition-all hover:border-[#56ab29]/60 hover:bg-white hover:shadow-xs"
             style={{ "animation-delay": `${baseDelay() + promptIdx() * 75}ms` }}
           >
-            <span class="text-[#d3ff00]/80 transition-transform group-hover:translate-x-0.5">
-              ↳
-            </span>
+            <span class="text-[#2d6912] transition-transform group-hover:translate-x-0.5">↳</span>
             <span>{prompt}</span>
           </button>
         )}
@@ -144,7 +142,7 @@ function AiMessageCtas(props: {
           <button
             type="button"
             onClick={() => props.onNavigate(getAccountBasePath(props.locale))}
-            class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#d3ff00]/45 bg-[#d3ff00]/14 px-4 py-2.5 text-xs font-semibold text-[#d3ff00] transition-all hover:border-[#d3ff00] hover:bg-[#d3ff00]/22 hover:shadow-[0_0_20px_rgba(211,255,0,0.18)]"
+            class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#56ab29]/35 bg-white/85 px-4 py-2.5 text-xs font-semibold text-[#2d6912] shadow-xs backdrop-blur-md transition-all hover:border-[#56ab29] hover:bg-white hover:shadow-sm"
           >
             <span>{props.isEn ? "Go to My Account" : "Ir a Mi Cuenta"}</span>
             <span>→</span>
@@ -241,14 +239,14 @@ function AiAssistantAttachments(props: {
 function AiThinkingIndicator(props: { isEn: boolean }) {
   return (
     <div class="flex items-center gap-2.5 py-1">
-      <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#d3ff00]/30 bg-[#d3ff00]/10">
+      <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#56ab29]/25 bg-white/85 shadow-2xs">
         <AiAppleIcon class="h-4 w-4" />
       </span>
-      <div class="inline-flex items-center gap-2 text-xs font-medium text-stone-300">
+      <div class="inline-flex items-center gap-2 text-xs font-medium text-[#283823]">
         <span class="flex gap-1">
-          <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#d3ff00] [animation-delay:0ms]" />
-          <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#d3ff00] [animation-delay:150ms]" />
-          <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#d3ff00] [animation-delay:300ms]" />
+          <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#56ab29] [animation-delay:0ms]" />
+          <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#56ab29] [animation-delay:150ms]" />
+          <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#56ab29] [animation-delay:300ms]" />
         </span>
         <span>{props.isEn ? "Thinking…" : "Pensando…"}</span>
       </div>

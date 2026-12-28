@@ -2,6 +2,7 @@ import type { PublicProduct } from "@in-and-out/domain";
 import { useParams } from "@solidjs/router";
 import { For, Show, Suspense } from "solid-js";
 import { COPY, useLocale } from "./i18n";
+import { BotanicalSageBackdrop } from "./PageHeroBanner";
 import { ProductCard } from "./ProductCard";
 import { getProductBrandHref, getProductsBasePath } from "./productHelpers";
 import { createProductCategoryState } from "./products/createProductCategoryState";
@@ -37,16 +38,17 @@ function BrandNotFoundCard() {
 function MembersOnlyPricingBanner(props: { loginHref: string }) {
   const { t } = useLocale();
   return (
-    <div class="mb-6 flex flex-col justify-between gap-4 rounded-3xl border border-[#111111]/15 bg-[#111111] p-6 text-white md:flex-row md:items-center">
-      <div>
-        <span class="inline-block rounded-full bg-[#d3ff00] px-3 py-0.5 text-[11px] font-bold text-[#111111] uppercase">
+    <div class="relative mb-6 flex flex-col justify-between gap-4 overflow-hidden rounded-3xl border border-[#1c2e16]/12 bg-[linear-gradient(116deg,#eff7ec_0%,#deeed7_42%,#c8e0bd_76%,#b4d4a6_100%)] p-6 text-[#142010] shadow-sm md:flex-row md:items-center">
+      <BotanicalSageBackdrop />
+      <div class="relative">
+        <span class="inline-block rounded-full border border-[#56ab29]/25 bg-white/80 px-3 py-0.5 text-[11px] font-bold text-[#2d6912] uppercase backdrop-blur-md">
           {t(COPY.productsPage.membersOnlyBadge)}
         </span>
-        <p class="mt-2 text-sm text-stone-200">{t(COPY.productsPage.signInForPriceDesc)}</p>
+        <p class="mt-2 text-sm text-[#283823]">{t(COPY.productsPage.signInForPriceDesc)}</p>
       </div>
       <a
         href={props.loginHref}
-        class="inline-flex shrink-0 items-center justify-center rounded-xl bg-[#56ab29] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#36671b]"
+        class="relative inline-flex shrink-0 items-center justify-center rounded-xl bg-[#56ab29] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#36671b]"
       >
         {t(COPY.productsPage.signInCta)} →
       </a>

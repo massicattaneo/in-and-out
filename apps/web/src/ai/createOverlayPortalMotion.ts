@@ -15,7 +15,7 @@ export interface CreateOverlayPortalMotionParams {
 
 const DEFAULT_PORTAL_ORIGIN: PortalOrigin = { x: "82%", y: "2.25rem" };
 const BACKDROP_GRADIENT =
-  "radial-gradient(ellipse 70% 45% at 50% -10%, rgba(211,255,0,0.13), transparent 65%), radial-gradient(ellipse 50% 40% at 85% 100%, rgba(86,171,41,0.14), transparent 70%)";
+  "radial-gradient(ellipse 68% 48% at 90% 10%, rgba(255,255,255,0.78), transparent 58%), radial-gradient(ellipse 52% 42% at 12% 16%, rgba(255,255,255,0.52), transparent 62%), radial-gradient(ellipse 55% 45% at 86% 96%, rgba(86,171,41,0.2), transparent 68%), linear-gradient(128deg, #f3f9f0 0%, #e4f1de 44%, #d1e6c8 80%, #c0dbb4 100%)";
 
 function measureTriggerOrigin(): PortalOrigin | null {
   if (typeof document === "undefined") return null;

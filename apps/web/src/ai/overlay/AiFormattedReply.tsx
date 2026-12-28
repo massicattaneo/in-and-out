@@ -6,10 +6,10 @@ function renderInlineMarkdown(text: string) {
     <For each={parts}>
       {(part) => {
         if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-          return <strong class="font-semibold text-white">{part.slice(2, -2)}</strong>;
+          return <strong class="font-semibold text-[#142010]">{part.slice(2, -2)}</strong>;
         }
         if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
-          return <em class="text-stone-200 italic">{part.slice(1, -1)}</em>;
+          return <em class="text-[#283823] italic">{part.slice(1, -1)}</em>;
         }
         return part;
       }}
@@ -19,12 +19,12 @@ function renderInlineMarkdown(text: string) {
 
 function getListItemClass(isSubItem: boolean, hasNested: boolean, index: number): string {
   if (isSubItem) {
-    return "pl-4 text-[14.5px] leading-[1.65] text-stone-300";
+    return "pl-4 text-[14.5px] leading-[1.65] text-[#3b5233]";
   }
   if (hasNested) {
-    return `${index > 0 ? "pt-2.5" : ""} leading-[1.65] text-white`;
+    return `${index > 0 ? "pt-2.5" : ""} leading-[1.65] text-[#142010]`;
   }
-  return "flex items-start gap-2.5 leading-[1.7] text-stone-100/95";
+  return "flex items-start gap-2.5 leading-[1.7] text-[#1f2e1a]";
 }
 
 function AiMarkdownList(props: { lines: string[] }) {
@@ -39,7 +39,7 @@ function AiMarkdownList(props: { lines: string[] }) {
           return (
             <li class={getListItemClass(isSubItem, hasNested(), idx())}>
               <Show when={!isSubItem && !hasNested()}>
-                <span aria-hidden="true" class="shrink-0 text-[#d3ff00]/75 select-none">
+                <span aria-hidden="true" class="shrink-0 font-semibold text-[#56ab29] select-none">
                   —
                 </span>
               </Show>
@@ -67,7 +67,7 @@ function AiReplyBlock(props: { block: string }) {
     <Show
       when={!isHeading()}
       fallback={
-        <h3 class="pt-1 text-base font-semibold tracking-tight text-[#e8ff75]">
+        <h3 class="pt-1 text-base font-semibold tracking-tight text-[#2d6912]">
           {renderInlineMarkdown(
             rawLines()[0]!
               .trim()
@@ -77,7 +77,7 @@ function AiReplyBlock(props: { block: string }) {
       }
     >
       <Show when={!isList()} fallback={<AiMarkdownList lines={rawLines()} />}>
-        <p class="leading-[1.72] text-stone-100/95">
+        <p class="leading-[1.72] text-[#1f2e1a]">
           <For each={rawLines()}>
             {(line, lineIdx) => (
               <>

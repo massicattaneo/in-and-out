@@ -49,7 +49,7 @@ export function AiBookingCard(props: AiBookingCardProps) {
   };
 
   return (
-    <div class="mt-3 w-full overflow-hidden rounded-2xl border border-[#d3ff00]/30 bg-[#151815] shadow-lg">
+    <div class="mt-3 w-full overflow-hidden rounded-2xl border border-[#1c2e16]/12 bg-white/94 text-[#142010] shadow-[0_12px_30px_rgba(20,32,16,0.1)] backdrop-blur-md">
       <Show
         when={!state.confirmed()}
         fallback={
@@ -93,7 +93,7 @@ export function AiBookingCard(props: AiBookingCardProps) {
 
           <Show when={state.errorMsg()}>
             {(msg) => (
-              <p class="mt-3 rounded-xl border border-red-400/35 bg-red-950/40 px-3 py-2 text-xs text-red-200">
+              <p class="mt-3 rounded-xl border border-rose-500/30 bg-rose-50 px-3 py-2 text-xs text-rose-800">
                 {msg()}
               </p>
             )}

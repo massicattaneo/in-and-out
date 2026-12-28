@@ -12,10 +12,10 @@ function GiftCatalogFilterDock(props: { state: GiftBuilderState }) {
   const { t } = useLocale();
 
   return (
-    <div class="mt-3 rounded-2xl bg-[#111111] p-3 text-white shadow-sm sm:p-3.5">
+    <div class="mt-3 rounded-2xl border border-[#1c2e16]/12 bg-[linear-gradient(125deg,#f3f9f1_0%,#e5f2e0_55%,#d5e8cd_100%)] p-3 text-[#142010] shadow-xs sm:p-3.5">
       <div class="relative">
         <svg
-          class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#d3ff00]"
+          class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#2d6912]"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -31,18 +31,18 @@ function GiftCatalogFilterDock(props: { state: GiftBuilderState }) {
           value={props.state.searchQuery()}
           onInput={(e) => props.state.setSearchQuery(e.currentTarget.value)}
           placeholder={t(COPY.giftPage.treatmentsSearchPlaceholder)}
-          class="w-full rounded-xl border border-white/15 bg-white/10 py-2.5 pr-16 pl-10 text-sm text-white transition-colors placeholder:text-stone-400 focus:border-[#d3ff00] focus:bg-white/15 focus:outline-none"
+          class="w-full rounded-xl border border-[#1c2e16]/12 bg-white/90 py-2.5 pr-16 pl-10 text-sm text-[#142010] shadow-2xs transition-colors placeholder:text-[#5b7152] focus:border-[#56ab29] focus:bg-white focus:ring-2 focus:ring-[#56ab29]/20 focus:outline-none"
         />
         <Show when={props.state.searchQuery().trim().length > 0}>
           <div class="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1.5">
-            <span class="rounded-full bg-[#d3ff00]/20 px-2 py-0.5 text-[10px] font-bold text-[#d3ff00] tabular-nums">
+            <span class="rounded-full bg-[#e3f2da] px-2 py-0.5 text-[10px] font-bold text-[#2d6912] tabular-nums">
               {props.state.filteredCatalog().length}
             </span>
             <button
               type="button"
               onClick={() => props.state.setSearchQuery("")}
               aria-label={t(COPY.nav.searchClose)}
-              class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg bg-white/10 text-xs font-bold text-stone-200 transition-colors hover:bg-white/25 hover:text-white"
+              class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg bg-[#1c2e16]/8 text-xs font-bold text-[#283823] transition-colors hover:bg-[#1c2e16]/15 hover:text-[#142010]"
             >
               ×
             </button>
@@ -57,12 +57,12 @@ function GiftCatalogFilterDock(props: { state: GiftBuilderState }) {
             onClick={() => props.state.setSelectedCategory("all")}
             class={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
               props.state.selectedCategory() === "all"
-                ? "bg-[#d3ff00] text-[#111111] shadow-xs"
-                : "border border-white/12 bg-white/8 text-stone-200 hover:bg-white/16 hover:text-white"
+                ? "bg-[#56ab29] text-white shadow-xs"
+                : "border border-[#1c2e16]/12 bg-white/75 text-[#283823] hover:bg-white hover:text-[#142010]"
             }`}
           >
             {t(COPY.categories.allFilter)}{" "}
-            <span class="tabular-nums opacity-75">({props.state.treatments().length})</span>
+            <span class="tabular-nums opacity-80">({props.state.treatments().length})</span>
           </button>
           <For each={props.state.categoryTabs().slice(0, 8)}>
             {(cat) => (
@@ -71,11 +71,11 @@ function GiftCatalogFilterDock(props: { state: GiftBuilderState }) {
                 onClick={() => props.state.setSelectedCategory(cat.type)}
                 class={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
                   props.state.selectedCategory() === cat.type
-                    ? "bg-[#d3ff00] text-[#111111] shadow-xs"
-                    : "border border-white/12 bg-white/8 text-stone-200 hover:bg-white/16 hover:text-white"
+                    ? "bg-[#56ab29] text-white shadow-xs"
+                    : "border border-[#1c2e16]/12 bg-white/75 text-[#283823] hover:bg-white hover:text-[#142010]"
                 }`}
               >
-                {cat.displayType} <span class="tabular-nums opacity-70">({cat.count})</span>
+                {cat.displayType} <span class="tabular-nums opacity-75">({cat.count})</span>
               </button>
             )}
           </For>

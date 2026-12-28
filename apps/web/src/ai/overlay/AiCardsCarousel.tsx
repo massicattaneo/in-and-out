@@ -38,7 +38,7 @@ function AiCardThumbnail(props: { card: AiChatCard; apiBaseUrl: string }) {
     <Show
       when={imgSrc()}
       fallback={
-        <div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-white/8 text-[#d3ff00]">
+        <div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-[#1c2e16]/8 bg-[#ebf5e6] text-[#2d6912]">
           <Show when={props.card.kind === "center"} fallback={<AiAppleIcon class="h-8 w-8" />}>
             <svg
               class="h-6 w-6"
@@ -71,20 +71,20 @@ function AiCardPriceRow(props: { card: AiChatCard; isEn: boolean }) {
   return (
     <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
       <Show when={props.card.price != null}>
-        <span class="font-bold text-[#d3ff00]">{formatEuroPrice(props.card.price!)}</span>
+        <span class="font-bold text-[#2d6912]">{formatEuroPrice(props.card.price!)}</span>
       </Show>
       <Show when={props.card.originalPrice != null}>
-        <span class="text-stone-500 line-through">
+        <span class="text-[#708469] line-through">
           {formatEuroPrice(props.card.originalPrice!)}
         </span>
       </Show>
       <Show when={props.card.priceRequiresAuth}>
-        <span class="text-stone-400 italic">
+        <span class="text-[#4a6142] italic">
           {props.isEn ? "Sign in for price" : "Inicia sesión para ver precio"}
         </span>
       </Show>
       <Show when={props.card.durationMinutes}>
-        {(mins) => <span class="text-stone-400">· {mins()} min</span>}
+        {(mins) => <span class="text-[#4a6142]">· {mins()} min</span>}
       </Show>
     </div>
   );
@@ -105,11 +105,11 @@ function AiCardActions(props: {
   };
 
   return (
-    <div class="flex items-center gap-2 border-t border-white/8 bg-white/[0.03] px-3.5 py-2.5">
+    <div class="flex items-center gap-2 border-t border-[#1c2e16]/8 bg-[#f5faf2]/90 px-3.5 py-2.5">
       <button
         type="button"
         onClick={() => props.onNavigate(props.card.href)}
-        class="flex-1 cursor-pointer rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-center text-xs font-medium text-stone-200 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white"
+        class="flex-1 cursor-pointer rounded-lg border border-[#1c2e16]/14 bg-white px-2.5 py-1.5 text-center text-xs font-medium text-[#142010] transition-colors hover:border-[#56ab29]/50 hover:bg-[#eff7ec]"
       >
         {props.isEn ? "View" : "Ver detalle"}
       </button>
@@ -132,7 +132,7 @@ function AiCardActions(props: {
           onClick={() => props.onAddToCart(props.card)}
           class={`flex-1 cursor-pointer rounded-lg px-2.5 py-1.5 text-center text-xs font-semibold transition-colors ${
             props.isAdded
-              ? "bg-[#d3ff00] text-[#111111]"
+              ? "bg-[#2d6912] text-white"
               : "bg-[#56ab29] text-white hover:bg-[#3f821c]"
           }`}
         >
@@ -156,7 +156,7 @@ function AiCatalogCard(props: {
 }) {
   return (
     <div
-      class={`ai-stagger-item flex flex-col justify-between overflow-hidden rounded-2xl border border-white/12 bg-[#161916]/95 shadow-[0_10px_28px_rgba(0,0,0,0.32)] transition-all hover:border-[#d3ff00]/45 ${
+      class={`ai-stagger-item flex flex-col justify-between overflow-hidden rounded-2xl border border-[#1c2e16]/12 bg-white/92 shadow-[0_8px_24px_rgba(20,32,16,0.08)] backdrop-blur-md transition-all hover:border-[#56ab29]/55 hover:shadow-[0_10px_28px_rgba(45,105,18,0.14)] ${
         props.isMulti ? "w-[272px] shrink-0 snap-start sm:w-[300px]" : "w-full max-w-sm"
       }`}
       style={{ "animation-delay": `${40 + props.cardIndex * 85}ms` }}
@@ -164,11 +164,11 @@ function AiCatalogCard(props: {
       <div class="flex gap-3 p-3.5">
         <AiCardThumbnail card={props.card} apiBaseUrl={props.apiBaseUrl} />
         <div class="min-w-0 flex-1">
-          <span class="inline-block rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#d3ff00] uppercase">
+          <span class="inline-block rounded-md bg-[#e6f3de] px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#2d6912] uppercase">
             {KIND_BADGE_LABELS[props.locale][props.card.kind]}
           </span>
-          <h3 class="mt-1 truncate text-sm font-semibold text-white">{props.card.title}</h3>
-          <p class="truncate text-xs text-stone-400">{props.card.subtitle}</p>
+          <h3 class="mt-1 truncate text-sm font-semibold text-[#142010]">{props.card.title}</h3>
+          <p class="truncate text-xs text-[#4a6142]">{props.card.subtitle}</p>
           <AiCardPriceRow card={props.card} isEn={props.isEn} />
         </div>
       </div>
@@ -200,7 +200,7 @@ export function AiCardsCarousel(props: AiCardsCarouselProps) {
           class="ai-stagger-item mb-2 flex items-center justify-between px-1"
           style={{ "animation-delay": "20ms" }}
         >
-          <span class="text-[11px] font-medium tracking-wide text-stone-400">
+          <span class="text-[11px] font-medium tracking-wide text-[#3b5233]">
             {props.cards.length} {props.isEn ? "recommendations" : "recomendaciones"}
           </span>
           <div class="hidden items-center gap-1 sm:flex">
@@ -208,7 +208,7 @@ export function AiCardsCarousel(props: AiCardsCarouselProps) {
               type="button"
               onClick={() => scrollTrack(-1)}
               aria-label={props.isEn ? "Scroll left" : "Desplazar izquierda"}
-              class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-white/12 bg-white/5 text-stone-300 transition-colors hover:border-[#d3ff00]/50 hover:bg-white/10 hover:text-white"
+              class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#1c2e16]/12 bg-white/80 text-[#283823] transition-colors hover:border-[#56ab29]/50 hover:bg-white hover:text-[#142010]"
             >
               ‹
             </button>
@@ -216,7 +216,7 @@ export function AiCardsCarousel(props: AiCardsCarouselProps) {
               type="button"
               onClick={() => scrollTrack(1)}
               aria-label={props.isEn ? "Scroll right" : "Desplazar derecha"}
-              class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-white/12 bg-white/5 text-stone-300 transition-colors hover:border-[#d3ff00]/50 hover:bg-white/10 hover:text-white"
+              class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#1c2e16]/12 bg-white/80 text-[#283823] transition-colors hover:border-[#56ab29]/50 hover:bg-white hover:text-[#142010]"
             >
               ›
             </button>
@@ -228,7 +228,7 @@ export function AiCardsCarousel(props: AiCardsCarouselProps) {
         ref={trackRef}
         class={
           isMulti()
-            ? "flex snap-x snap-mandatory [scrollbar-width:thin] [scrollbar-color:rgba(211,255,0,0.28)_transparent] gap-3 overflow-x-auto pb-2"
+            ? "flex snap-x snap-mandatory [scrollbar-width:thin] [scrollbar-color:rgba(86,171,41,0.35)_transparent] gap-3 overflow-x-auto pb-2"
             : "flex"
         }
       >

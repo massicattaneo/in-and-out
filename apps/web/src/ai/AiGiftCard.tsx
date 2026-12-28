@@ -152,7 +152,7 @@ export function AiGiftCard(props: AiGiftCardProps) {
   const checkoutPath = () => (isEn() ? "/en/checkout" : "/es/cesta");
 
   return (
-    <div class="mt-4 w-full overflow-hidden rounded-2xl border border-[#d3ff00]/30 bg-[#151815] shadow-[0_12px_32px_rgba(0,0,0,0.4)]">
+    <div class="mt-4 w-full overflow-hidden rounded-2xl border border-[#1c2e16]/12 bg-white/94 text-[#142010] shadow-[0_12px_30px_rgba(20,32,16,0.1)] backdrop-blur-md">
       <GiftCardPreviewHeader
         isEn={isEn()}
         recipientName={recipientName()}

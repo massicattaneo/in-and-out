@@ -1,5 +1,6 @@
 import { useCart } from "@in-and-out/customer-ui/desktop/cartStore";
 import { useLocale } from "@in-and-out/customer-ui/desktop/i18n";
+import { BotanicalSageBackdrop } from "@in-and-out/customer-ui/desktop/PageHeroBanner";
 import { useLocaleSwitch } from "@in-and-out/customer-ui/desktop/useLocaleSwitch";
 import { useLocation, useNavigate } from "@solidjs/router";
 import { createEffect, createSignal, Show, type Accessor, type Setter } from "solid-js";
@@ -25,6 +26,18 @@ export interface AiModeOverlayProps {
   setMessages: Setter<AiChatMessage[]>;
   onClose: () => void;
   onExited: () => void;
+}
+
+function buildCartItemFromAiCard(card: AiChatCard, apiBaseUrl: string) {
+  if (!card.cartItem) return null;
+  return {
+    id: card.cartItem.id,
+    kind: card.cartItem.kind,
+    title: card.cartItem.title,
+    subtitle: card.cartItem.subtitle,
+    price: card.cartItem.price,
+    image: resolveAiCardPhoto(card.cartItem.photo, apiBaseUrl) ?? "",
+  };
 }
 
 /** Client-only full-screen AI Mode concierge overlay for `apps/web`. */
@@ -92,16 +105,9 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
   };
 
   const handleAddCardToCart = (card: AiChatCard) => {
-    if (!card.cartItem) return;
-    const resolvedPhoto = resolveAiCardPhoto(card.cartItem.photo, props.apiBaseUrl) ?? "";
-    cart.addItem({
-      id: card.cartItem.id,
-      kind: card.cartItem.kind,
-      title: card.cartItem.title,
-      subtitle: card.cartItem.subtitle,
-      price: card.cartItem.price,
-      image: resolvedPhoto,
-    });
+    const item = buildCartItemFromAiCard(card, props.apiBaseUrl);
+    if (!item) return;
+    cart.addItem(item);
     const key = `${card.kind}:${card.id}`;
     setAddedIds((prev) => ({ ...prev, [key]: true }));
     if (typeof window !== "undefined") {
@@ -120,7 +126,7 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
       role="dialog"
       aria-modal="true"
       aria-label="In&Out AI Mode"
-      class={`fixed inset-0 z-50 flex flex-col bg-[#0d0e0d] text-[#eeeeee] ${
+      class={`fixed inset-0 z-50 flex flex-col bg-[#ebf4e7] text-[#142010] ${
         motion.entered() ? "pointer-events-auto" : "pointer-events-none"
       }`}
       style={buildOverlayBackdropStyle({
@@ -130,7 +136,7 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
       })}
     >
       <div
-        class="flex min-h-0 flex-1 flex-col"
+        class="relative flex min-h-0 flex-1 flex-col"
         style={buildOverlayContentStyle({
           entered: motion.entered(),
           reducedMotion: motion.reducedMotion(),
@@ -145,46 +151,50 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
           onClose={() => props.onClose()}
         />
 
-        <div ref={scrollRef} class="flex-1 overflow-y-auto px-2 py-4 sm:px-6 sm:py-6">
-          <div class="mx-auto flex min-h-full max-w-3xl flex-col">
-            <Show
-              when={hasMessages()}
-              fallback={
-                <AiWelcomeState
+        <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          <BotanicalSageBackdrop foliageClass="max-w-[55%]" />
+
+          <div ref={scrollRef} class="relative flex-1 overflow-y-auto px-2 py-4 sm:px-6 sm:py-6">
+            <div class="mx-auto flex min-h-full max-w-3xl flex-col">
+              <Show
+                when={hasMessages()}
+                fallback={
+                  <AiWelcomeState
+                    locale={locale()}
+                    isEn={isEn()}
+                    onSelectPrompt={(prompt) => void sender.sendMessage(prompt)}
+                  />
+                }
+              >
+                <AiConversationThread
+                  messages={() => props.messages()}
+                  apiBaseUrl={props.apiBaseUrl}
                   locale={locale()}
                   isEn={isEn()}
+                  sending={sender.sending()}
+                  addedIds={addedIds}
+                  onNavigate={navigateAndClose}
+                  onAddToCart={handleAddCardToCart}
                   onSelectPrompt={(prompt) => void sender.sendMessage(prompt)}
+                  onRetry={(messageId) => void sender.retryMessage(messageId)}
+                  onPrepareOAuthResume={(pending) => saveAiOAuthResume(props.messages(), pending)}
                 />
-              }
-            >
-              <AiConversationThread
-                messages={() => props.messages()}
-                apiBaseUrl={props.apiBaseUrl}
-                locale={locale()}
-                isEn={isEn()}
-                sending={sender.sending()}
-                addedIds={addedIds}
-                onNavigate={navigateAndClose}
-                onAddToCart={handleAddCardToCart}
-                onSelectPrompt={(prompt) => void sender.sendMessage(prompt)}
-                onRetry={(messageId) => void sender.retryMessage(messageId)}
-                onPrepareOAuthResume={(pending) => saveAiOAuthResume(props.messages(), pending)}
-              />
-            </Show>
+              </Show>
+            </div>
           </div>
-        </div>
 
-        <AiChatComposer
-          isEn={isEn()}
-          input={sender.input()}
-          sending={sender.sending()}
-          onInput={sender.setInput}
-          onKeyDown={sender.handleKeyDown}
-          onSubmit={() => void sender.sendMessage()}
-          onInputRef={(el) => {
-            inputRef = el;
-          }}
-        />
+          <AiChatComposer
+            isEn={isEn()}
+            input={sender.input()}
+            sending={sender.sending()}
+            onInput={sender.setInput}
+            onKeyDown={sender.handleKeyDown}
+            onSubmit={() => void sender.sendMessage()}
+            onInputRef={(el) => {
+              inputRef = el;
+            }}
+          />
+        </div>
       </div>
     </div>
   );

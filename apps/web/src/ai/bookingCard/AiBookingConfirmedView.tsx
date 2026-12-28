@@ -17,7 +17,7 @@ export function AiBookingConfirmedView(props: AiBookingConfirmedViewProps) {
   return (
     <div class="p-4 sm:p-5">
       <div class="flex items-start gap-3">
-        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#56ab29]/25 text-[#d3ff00]">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e4f3dc] text-[#2d6912]">
           <svg
             class="h-5 w-5"
             viewBox="0 0 24 24"
@@ -30,21 +30,21 @@ export function AiBookingConfirmedView(props: AiBookingConfirmedViewProps) {
           </svg>
         </div>
         <div class="min-w-0 flex-1">
-          <span class="text-[11px] font-bold tracking-wider text-[#d3ff00] uppercase">
+          <span class="text-[11px] font-bold tracking-wider text-[#2d6912] uppercase">
             {isEn() ? "Appointment confirmed" : "Cita confirmada"}
           </span>
-          <h3 class="mt-0.5 text-base font-semibold text-white">{props.confirmed.summary}</h3>
-          <p class="mt-1 text-xs text-stone-300">
+          <h3 class="mt-0.5 text-base font-semibold text-[#142010]">{props.confirmed.summary}</h3>
+          <p class="mt-1 text-xs text-[#283823]">
             {formatReadableDate(props.date, props.locale)} · {props.confirmed.timeLabel} –{" "}
             {props.confirmed.endTimeLabel} ({props.confirmed.durationMinutes} min)
           </p>
-          <p class="mt-0.5 text-xs text-stone-400">
+          <p class="mt-0.5 text-xs text-[#4a6142]">
             {props.confirmed.centerLabel}
             {props.confirmed.centerAddress ? ` · ${props.confirmed.centerAddress}` : ""}
           </p>
           <Show when={props.confirmed.workerName}>
             {(worker) => (
-              <p class="mt-0.5 text-xs text-stone-400">
+              <p class="mt-0.5 text-xs text-[#4a6142]">
                 {isEn() ? "Specialist" : "Especialista"}: {worker()}
               </p>
             )}
@@ -52,8 +52,8 @@ export function AiBookingConfirmedView(props: AiBookingConfirmedViewProps) {
         </div>
       </div>
 
-      <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
-        <span class="text-xs text-stone-400">
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#1c2e16]/10 pt-3">
+        <span class="text-xs text-[#4a6142]">
           {isEn()
             ? "We have sent a confirmation email."
             : "Te hemos enviado un email de confirmación."}

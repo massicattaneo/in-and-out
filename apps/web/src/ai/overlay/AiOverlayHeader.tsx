@@ -17,7 +17,7 @@ export function AiOverlayHeader(props: AiOverlayHeaderProps) {
   const newChatLabel = () => (props.isEn ? "New chat" : "Nueva consulta");
 
   return (
-    <header class="flex h-16 shrink-0 items-center justify-between gap-1.5 border-b border-white/10 bg-[#111111]/85 px-2 backdrop-blur-md sm:gap-3 sm:px-6">
+    <header class="relative z-10 flex h-16 shrink-0 items-center justify-between gap-1.5 border-b border-white/10 bg-[#111111]/95 px-2 text-[#eeeeee] backdrop-blur-md sm:gap-3 sm:px-6">
       <div class="flex min-w-0 items-center gap-2 sm:gap-3">
         <button
           type="button"

@@ -51,10 +51,10 @@ interface DesktopAccountPortalProps extends DesktopAccountPageProps {
 function AccountLoadingSkeleton() {
   return (
     <div class="space-y-3 sm:space-y-6" aria-busy="true">
-      <div class="rounded-3xl bg-[#111111] p-7 shadow-xl md:p-9">
-        <div class="h-3 w-28 animate-pulse rounded bg-white/15" />
-        <div class="mt-3 h-8 w-56 animate-pulse rounded-lg bg-white/20" />
-        <div class="mt-2 h-4 w-44 animate-pulse rounded bg-white/10" />
+      <div class="rounded-3xl border border-[#1c2e16]/10 bg-[linear-gradient(116deg,#eff7ec_0%,#deeed7_42%,#c8e0bd_76%,#b4d4a6_100%)] p-7 shadow-lg md:p-9">
+        <div class="h-3 w-28 animate-pulse rounded bg-[#1c2e16]/12" />
+        <div class="mt-3 h-8 w-56 animate-pulse rounded-lg bg-[#1c2e16]/15" />
+        <div class="mt-2 h-4 w-44 animate-pulse rounded bg-[#1c2e16]/10" />
       </div>
       <div class="rounded-3xl border border-stone-200 bg-white p-6 shadow-xs">
         <div class="h-5 w-40 animate-pulse rounded bg-stone-200" />

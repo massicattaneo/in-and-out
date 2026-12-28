@@ -59,7 +59,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
       {/* 3. TREATMENT CATEGORIES & LIVE CATALOG */}
       <DesktopTreatmentsSection onBookTreatment={(id) => handleBookClick(id)} />
 
-      {/* 4. REGALA BELLEZA SHOWCASE (50/50 DARK CONTRAST) */}
+      {/* 4. REGALA BELLEZA SHOWCASE */}
       <DesktopHomeGiftSection onGiftClick={props.onGiftClick} />
 
       {/* 5. SHOP & BRANDS MARQUEE */}
