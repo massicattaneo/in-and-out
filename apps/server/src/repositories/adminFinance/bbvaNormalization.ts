@@ -13,6 +13,7 @@ import {
   type LegacyCenterId,
 } from "@in-and-out/domain";
 import type { Db } from "mongodb";
+import { resolveEffectiveBbvaType } from "../bbvaParser.js";
 import { computeBbvaExpenseMeta } from "../expenseClassifier.js";
 import {
   computeBbvaEntryTax,
@@ -89,7 +90,8 @@ export function extractPersistedTaxFields(doc: Record<string, unknown>): Persist
   const linkedInvoiceIds = extractRawLinkedInvoiceIds(doc);
   return {
     reconciled: doc.reconciled === true,
-    invoiceNotRequired: doc.invoiceNotRequired === true,
+    invoiceNotRequired:
+      typeof doc.invoiceNotRequired === "boolean" ? doc.invoiceNotRequired : undefined,
     invoiceDifferenceAccepted: doc.invoiceDifferenceAccepted === true,
     manualVatProfile: normalizeOptionalVatProfile(doc.manualVatProfile),
     customBaseEur: parseFiniteNumber(doc.customBaseEur),
@@ -137,27 +139,42 @@ function resolveLinkedInvoices(
   return linkedInvoices;
 }
 
+export interface NormalizeBbvaDocContext {
+  userRules?: readonly AdminVatRule[];
+  linkedInvoicesById?: ReadonlyMap<string, LinkedSupplierInvoiceTax>;
+  bbvaAmountsById?: ReadonlyMap<string, number>;
+  workerFullNames?: readonly string[];
+}
+
 export function normalizeBbvaDoc(
   doc: Record<string, unknown>,
-  userRules: readonly AdminVatRule[] = [],
-  linkedInvoicesById?: ReadonlyMap<string, LinkedSupplierInvoiceTax>,
-  bbvaAmountsById?: ReadonlyMap<string, number>,
+  context: NormalizeBbvaDocContext = {},
 ): AdminBbvaEntry | null {
   const id = asIdString(doc._id);
   const date = parseFiniteNumber(doc.date);
   const amount = parseFiniteNumber(doc.amount);
   if (!id || date === null || amount === null) return null;
 
+  const userRules = context.userRules ?? [];
   const description = typeof doc.description === "string" ? doc.description : "";
-  const type = normalizeBbvaType(doc.type, amount);
+  const type = resolveEffectiveBbvaType({
+    rawType: normalizeBbvaType(doc.type, amount),
+    amount,
+    description,
+    manualType: doc.manualType === true,
+    workerFullNames: context.workerFullNames,
+  });
   const persisted = extractPersistedTaxFields(doc);
-  const linkedInvoices = resolveLinkedInvoices(linkedInvoicesById, persisted.linkedInvoiceIds);
+  const linkedInvoices = resolveLinkedInvoices(
+    context.linkedInvoicesById,
+    persisted.linkedInvoiceIds,
+  );
   const tax = computeBbvaEntryTax(
     { id, amount, type, description },
     persisted,
     userRules,
     linkedInvoices,
-    bbvaAmountsById,
+    context.bbvaAmountsById,
   );
   const expenseMeta = computeBbvaExpenseMeta(
     { amount, type, description },

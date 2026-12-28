@@ -1,30 +1,11 @@
 import type { BbvaEntryType, LegacyCenterId } from "@in-and-out/domain";
+import { matchesWorkerSalaryName, resolveEffectiveBbvaType } from "./bbvaWorkerSalaryMatcher.js";
 import { getMadridDateParts, madridLocalToUtcMs } from "./booking.js";
+
+export { matchesWorkerSalaryName, resolveEffectiveBbvaType };
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const EIGHT_HOURS_MS = 8 * 60 * 60 * 1000;
-
-const SPANISH_NAME_STOPWORDS = new Set([
-  "de",
-  "del",
-  "la",
-  "las",
-  "los",
-  "el",
-  "y",
-  "e",
-  "da",
-  "do",
-]);
-
-/**
- * Known non-employee beneficiaries (e.g. commercial landlords) that must never be classified
- * as `salary-payment` even if a similarly named record exists in `workers`.
- */
-const NON_SALARY_TRANSFER_PATTERNS: readonly RegExp[] = [
-  /NIEVES\s+PADILLA/i,
-  /PIEDAD\s+DEL\s+RIO/i,
-];
 
 const POS_DEPOSIT_PATTERNS: readonly RegExp[] = [/LIQUIDACION REMESA DE COMERCIOS(.*)/i, /REDSYS/i];
 
@@ -98,60 +79,6 @@ interface BbvaClassificationRule {
 
 function matchesAnyPattern(value: string, patterns: readonly RegExp[]): boolean {
   return patterns.some((pattern) => pattern.test(value));
-}
-
-function normalizeNameTokens(value: string): string[] {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .split(/\s+/)
-    .filter((token) => token.length >= 3 && !SPANISH_NAME_STOPWORDS.has(token));
-}
-
-function tokensMatch(a: string, b: string): boolean {
-  if (a === b) return true;
-  // Allow minor spelling variations on first names >= 5 chars (e.g. "michel" <-> "michele")
-  if (a.length >= 5 && b.length >= 5 && (a.startsWith(b) || b.startsWith(a))) {
-    return Math.abs(a.length - b.length) <= 2;
-  }
-  return false;
-}
-
-function matchesSingleWorkerName(descTokens: readonly string[], fullName: string): boolean {
-  const nameTokens = Array.from(new Set(normalizeNameTokens(fullName)));
-  if (nameTokens.length === 0) return false;
-
-  // Exact single-token transfer matching a distinctive worker name (e.g. "TRANSFERENCIAS,Yulia")
-  if (descTokens.length === 1 && descTokens[0]!.length >= 5) {
-    return nameTokens.some((nameToken) => nameToken === descTokens[0]);
-  }
-
-  if (nameTokens.length < 2) return false;
-  const matchedCount = nameTokens.filter((nameToken) =>
-    descTokens.some((descToken) => tokensMatch(nameToken, descToken)),
-  ).length;
-  return matchedCount >= 2;
-}
-
-/**
- * Detects whether a bank transfer description matches a known employee's full name.
- * Handles Spanish `Surname1 Surname2 Name` ordering, minor spelling variations
- * (`Michel` <-> `Michele`), and exact single-name transfers (`TRANSFERENCIAS,Yulia`).
- */
-export function matchesWorkerSalaryName(
-  description: string,
-  workerFullNames?: readonly string[],
-): boolean {
-  if (matchesAnyPattern(description, NON_SALARY_TRANSFER_PATTERNS)) return false;
-  if (!workerFullNames || workerFullNames.length === 0) return false;
-
-  const beneficiary = description.replace(/^TRANSFERENCIAS?,?\s*/i, "").trim();
-  const descTokens = normalizeNameTokens(beneficiary);
-  if (descTokens.length === 0) return false;
-
-  return workerFullNames.some((fullName) => matchesSingleWorkerName(descTokens, fullName));
 }
 
 /** Shifts POS settlements back to the business day in `Europe/Madrid` (Monday -> Friday, else -1 day). */

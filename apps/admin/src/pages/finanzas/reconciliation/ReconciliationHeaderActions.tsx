@@ -3,6 +3,7 @@ import { createSignal, onCleanup, onMount, Show } from "solid-js";
 export interface ReconciliationHeaderActionsProps {
   showCsvImport: boolean;
   syncingEmails: boolean;
+  recalculatingRules: boolean;
   uploading: boolean;
   uploadStatus: string | null;
   exportingZip: boolean;
@@ -13,6 +14,7 @@ export interface ReconciliationHeaderActionsProps {
   loading: boolean;
   onToggleCsvImport: () => void;
   onSyncEmails: () => void;
+  onRecalculateRules: () => void;
   onUploadInvoices: (files: File[]) => void;
   onAutoReconcile: () => void;
   onOpenAudit: () => void;
@@ -22,8 +24,12 @@ export interface ReconciliationHeaderActionsProps {
 }
 
 function OverflowActionsMenu(props: {
+  syncingEmails: boolean;
+  recalculatingRules: boolean;
   uploading: boolean;
   exportingZip: boolean;
+  onSyncEmails: () => void;
+  onRecalculateRules: () => void;
   onUploadInvoices: (files: File[]) => void;
   onOpenAudit: () => void;
   onExportGestoriaZip: () => void;
@@ -89,6 +95,18 @@ function OverflowActionsMenu(props: {
             <button
               type="button"
               role="menuitem"
+              disabled={props.syncingEmails}
+              onClick={() => {
+                setMenuOpen(false);
+                props.onSyncEmails();
+              }}
+              class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
+            >
+              <span>{props.syncingEmails ? "Sincronizando..." : "Sincronizar emails"}</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
               disabled={props.uploading}
               onClick={() => {
                 setMenuOpen(false);
@@ -97,6 +115,18 @@ function OverflowActionsMenu(props: {
               class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
             >
               <span>+ Subir facturas</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={props.recalculatingRules}
+              onClick={() => {
+                setMenuOpen(false);
+                props.onRecalculateRules();
+              }}
+              class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
+            >
+              <span>{props.recalculatingRules ? "Recalculando..." : "Recalcular reglas"}</span>
             </button>
             <button
               type="button"
@@ -130,12 +160,13 @@ function OverflowActionsMenu(props: {
 }
 
 export function ReconciliationHeaderActions(props: ReconciliationHeaderActionsProps) {
-  const activeProgressText = () =>
-    props.uploading
-      ? (props.uploadStatus ?? "Subiendo facturas...")
-      : props.exportingZip
-        ? "Generando ZIP..."
-        : null;
+  const activeProgressText = () => {
+    if (props.uploading) return props.uploadStatus ?? "Subiendo facturas...";
+    if (props.syncingEmails) return "Sincronizando emails...";
+    if (props.recalculatingRules) return "Recalculando reglas...";
+    if (props.exportingZip) return "Generando ZIP...";
+    return null;
+  };
 
   return (
     <div class="flex flex-wrap items-center gap-1.5">
@@ -149,15 +180,6 @@ export function ReconciliationHeaderActions(props: ReconciliationHeaderActionsPr
         }`}
       >
         {props.showCsvImport ? "Cerrar CSV" : "Importar BBVA"}
-      </button>
-
-      <button
-        type="button"
-        disabled={props.syncingEmails}
-        onClick={() => props.onSyncEmails()}
-        class="cursor-pointer rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {props.syncingEmails ? "Sincronizando..." : "Sincronizar emails"}
       </button>
 
       <button
@@ -200,8 +222,12 @@ export function ReconciliationHeaderActions(props: ReconciliationHeaderActionsPr
       </Show>
 
       <OverflowActionsMenu
+        syncingEmails={props.syncingEmails}
+        recalculatingRules={props.recalculatingRules}
         uploading={props.uploading}
         exportingZip={props.exportingZip}
+        onSyncEmails={props.onSyncEmails}
+        onRecalculateRules={props.onRecalculateRules}
         onUploadInvoices={props.onUploadInvoices}
         onOpenAudit={props.onOpenAudit}
         onExportGestoriaZip={props.onExportGestoriaZip}

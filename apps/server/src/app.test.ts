@@ -2,6 +2,7 @@ import { getPinoLogger } from "@in-and-out/domain";
 import type { Db } from "mongodb";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
+import { createDesktopSessionTokenService } from "./auth/desktopSessionToken.js";
 import type { AuthMailer, SendEmailPayload } from "./auth/mailer.js";
 import { resolveAuthProviders } from "./auth/auth.js";
 import { resolveMongoUri } from "./config/env.js";
@@ -763,6 +764,107 @@ describe("server app", () => {
       body: JSON.stringify({ orderId: oversizedForJson }),
     });
     expect(normalOversizedRes.status).toBe(413);
+  });
+
+  it("lets authenticated admin batch uploads bypass WAF burst rate limits while keeping unauthenticated limits and signature checks", async () => {
+    const desktopSessionTokens = createDesktopSessionTokenService("test-admin-waf-secret");
+    const adminToken = desktopSessionTokens.signToken({ userId: "admin-1", adminLevel: 2 });
+    const app = createApp({
+      db: createFakeDb(),
+      desktopSessionTokens,
+      corsOrigins: ["http://localhost:3000"],
+      waf: {
+        rules: {
+          auth: {
+            id: "rate-auth",
+            burstMax: 5,
+            burstWindowMs: 10_000,
+            sustainedMax: 20,
+            sustainedWindowMs: 60_000,
+          },
+          checkout: {
+            id: "rate-checkout",
+            burstMax: 5,
+            burstWindowMs: 10_000,
+            sustainedMax: 20,
+            sustainedWindowMs: 60_000,
+          },
+          pdf: {
+            id: "rate-pdf",
+            burstMax: 5,
+            burstWindowMs: 10_000,
+            sustainedMax: 20,
+            sustainedWindowMs: 60_000,
+          },
+          trpc: {
+            id: "rate-trpc",
+            burstMax: 3,
+            burstWindowMs: 10_000,
+            sustainedMax: 10,
+            sustainedWindowMs: 60_000,
+          },
+          api: {
+            id: "rate-api",
+            burstMax: 3,
+            burstWindowMs: 10_000,
+            sustainedMax: 10,
+            sustainedWindowMs: 60_000,
+          },
+          web: {
+            id: "rate-web",
+            burstMax: 5,
+            burstWindowMs: 10_000,
+            sustainedMax: 20,
+            sustainedWindowMs: 60_000,
+          },
+          static: {
+            id: "rate-static",
+            burstMax: 10,
+            burstWindowMs: 10_000,
+            sustainedMax: 30,
+            sustainedWindowMs: 60_000,
+          },
+        },
+      },
+    });
+
+    // Verified admin cookie can fire more than burstMax (3) consecutive supplier-invoice uploads without hitting 429
+    for (let i = 0; i < 6; i += 1) {
+      const res = await app.request("/api/admin/finance/supplier-invoices/upload", {
+        method: "POST",
+        headers: {
+          cookie: `inout_admin_session=${encodeURIComponent(adminToken)}`,
+          "x-forwarded-for": "198.51.100.30",
+        },
+      });
+      expect(res.status).not.toBe(429);
+    }
+
+    // Verified admin is still blocked by WAF signature inspection (NoSQL operator injection)
+    const adminNosqlRes = await app.request("/trpc-admin/finance.updateSupplierInvoice", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: `inout_admin_session=${encodeURIComponent(adminToken)}`,
+        "x-forwarded-for": "198.51.100.30",
+      },
+      body: JSON.stringify({ id: { $ne: "" } }),
+    });
+    expect(adminNosqlRes.status).toBe(403);
+
+    // Unauthenticated callers on the same upload route still hit burst 429 after 3 calls
+    for (let i = 0; i < 3; i += 1) {
+      const res = await app.request("/api/admin/finance/supplier-invoices/upload", {
+        method: "POST",
+        headers: { "x-forwarded-for": "198.51.100.31" },
+      });
+      expect(res.status).toBe(401);
+    }
+    const unauthBlocked = await app.request("/api/admin/finance/supplier-invoices/upload", {
+      method: "POST",
+      headers: { "x-forwarded-for": "198.51.100.31" },
+    });
+    expect(unauthBlocked.status).toBe(429);
   });
 
   it("reports unauthenticated auth.me and blocks protected account routes when signed out", async () => {

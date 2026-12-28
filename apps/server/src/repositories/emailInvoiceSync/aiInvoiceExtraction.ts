@@ -94,20 +94,31 @@ function resolveAiTaxNumbers(
   return { vatLines, sumBase, sumVat, nextIrpf, nextTotal, nextVatRate };
 }
 
-function resolveAiVatProfile(existingProfile: unknown, tax: ResolvedAiTaxNumbers): BbvaVatProfile {
-  const parsedExisting = bbvaVatProfileSchema.safeParse(existingProfile);
-  const fallbackProfile: BbvaVatProfile = parsedExisting.success
-    ? parsedExisting.data
-    : "standard_21";
+function isIntraEuExempt(supplierNif: string | null, vatEur: number | null): boolean {
+  if (!supplierNif) return false;
+  const isSpanishNif = /^[A-Z]?\d{7,8}[A-Z0-9]?$/.test(supplierNif);
+  return !isSpanishNif && (vatEur === null || vatEur === 0);
+}
 
-  if (tax.nextIrpf && tax.nextIrpf > 0 && tax.sumBase && tax.sumBase > 0) {
-    const ratio = tax.nextIrpf / tax.sumBase;
-    return ratio >= 0.175 ? "rent_21_irpf_19" : "professional_21_irpf_15";
-  }
+function resolveIrpfVatProfile(tax: ResolvedAiTaxNumbers): BbvaVatProfile | null {
+  if (!tax.nextIrpf || tax.nextIrpf <= 0 || !tax.sumBase || tax.sumBase <= 0) return null;
+  return tax.nextIrpf / tax.sumBase >= 0.175 ? "rent_21_irpf_19" : "professional_21_irpf_15";
+}
+
+function resolveAiVatProfile(
+  existingProfile: unknown,
+  tax: ResolvedAiTaxNumbers,
+  supplierNif: string | null,
+): BbvaVatProfile {
+  const irpfProfile = resolveIrpfVatProfile(tax);
+  if (irpfProfile) return irpfProfile;
+  if (isIntraEuExempt(supplierNif, tax.sumVat)) return "intra_eu_isp";
   if (tax.nextVatRate !== null && tax.nextVatRate in VAT_RATE_TO_PROFILE) {
     return VAT_RATE_TO_PROFILE[tax.nextVatRate]!;
   }
-  return fallbackProfile;
+  if (tax.sumVat === 0 && (tax.sumBase ?? 0) > 0) return "exempt_0";
+  const parsedExisting = bbvaVatProfileSchema.safeParse(existingProfile);
+  return parsedExisting.success ? parsedExisting.data : "standard_21";
 }
 
 function resolveAiVatLinesPayload(tax: ResolvedAiTaxNumbers): SupplierInvoiceVatLine[] {
@@ -118,6 +129,16 @@ function resolveAiVatLinesPayload(tax: ResolvedAiTaxNumbers): SupplierInvoiceVat
   return [];
 }
 
+function resolveOptionalExistingString(candidate: string | null | undefined, existing: unknown) {
+  return candidate ?? (typeof existing === "string" ? existing : null);
+}
+
+function resolveNextManualFromName(existing: Record<string, unknown>, supplierName: string | null) {
+  const isDefaultManual = existing.mailbox === "manual" && existing.fromName === "Subida manual";
+  const trimmed = supplierName?.trim();
+  return isDefaultManual && trimmed ? trimmed : existing.fromName;
+}
+
 function buildAiExtractionUpdatePayload(
   aiExtraction: AiExtractedFields,
   existing: Record<string, unknown>,
@@ -125,21 +146,29 @@ function buildAiExtractionUpdatePayload(
   const tax = resolveAiTaxNumbers(aiExtraction, existing);
   const nextDateMs = resolveAiNumber(aiExtraction.invoiceDateMs, existing.invoiceDateMs);
   const effectiveDateMs = nextDateMs ?? readNumberOrNow(existing.emailDateMs);
-  const nextProfile = resolveAiVatProfile(existing.vatProfile, tax);
+  const nextSupplierNif = resolveOptionalExistingString(
+    aiExtraction.supplierNif,
+    existing.supplierNif,
+  );
+  const nextSupplierName = resolveOptionalExistingString(
+    aiExtraction.supplierName,
+    existing.supplierName,
+  );
   const isParsed =
-    tax.nextTotal !== null && tax.nextTotal > 0 && (tax.sumBase !== null || tax.sumVat !== null);
+    (tax.nextTotal ?? 0) > 0 && (tax.sumBase !== null || tax.sumVat !== null);
 
   return {
+    fromName: resolveNextManualFromName(existing, nextSupplierName),
     invoiceDateMs: nextDateMs,
-    invoiceNumber: aiExtraction.invoiceNumber ?? existing.invoiceNumber ?? null,
-    supplierName: aiExtraction.supplierName ?? existing.supplierName ?? null,
-    supplierNif: aiExtraction.supplierNif ?? existing.supplierNif ?? null,
+    invoiceNumber: resolveOptionalExistingString(aiExtraction.invoiceNumber, existing.invoiceNumber),
+    supplierName: nextSupplierName,
+    supplierNif: nextSupplierNif,
     baseEur: tax.sumBase,
     vatRate: tax.nextVatRate,
     vatEur: tax.sumVat,
     irpfEur: tax.nextIrpf,
     totalEur: tax.nextTotal,
-    vatProfile: nextProfile,
+    vatProfile: resolveAiVatProfile(existing.vatProfile, tax, nextSupplierNif),
     vatLines: resolveAiVatLinesPayload(tax),
     extractionStatus: isParsed ? "parsed" : "partial",
     quarterKey: computeQuarterKeyFromMs(effectiveDateMs),
@@ -177,7 +206,7 @@ async function runAiExtractionForInvoice(
 }
 
 /**
- * Manually triggers Gemini multimodal extraction on a single supplier invoice PDF stored in GridFS,
+ * Triggers Gemini multimodal extraction on a single supplier invoice PDF stored in GridFS,
  * updating its fiscal metadata and multi-VAT breakdown (`vatLines`).
  */
 export function extractSupplierInvoiceWithAi(

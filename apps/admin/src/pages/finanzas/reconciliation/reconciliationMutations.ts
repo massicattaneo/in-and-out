@@ -1,20 +1,17 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
 import type {
   AdminReconciliationOverviewResponse,
-  AdminUpdateSupplierInvoiceInput,
   ReconciliationSuggestion,
 } from "@in-and-out/domain";
 import { createSignal, type Accessor } from "solid-js";
 import type { FinancePeriodState } from "../../../components/trimestres/FinanceShell";
-import {
-  exportGestoriaZipArchive,
-  uploadSupplierInvoiceFile,
-} from "../../../components/trimestres/supplierInvoices/invoiceRequests";
 import { formatLinkSuccessNotice } from "./reconciliationPresentation";
 import {
+  formatBatchAiResultNotice,
   linkSuggestedMatchesBatch,
-  runBatchAiExtraction,
+  runBatchAiExtractionByIds,
   selectInvoicesPendingAi,
+  type BatchAiExtractionResult,
 } from "./runBatchAiReconciliation";
 
 export interface ReconciliationFeedbackChannels {
@@ -28,6 +25,10 @@ export interface SelectionBindings {
   selectedInvoiceIds: Accessor<string[]>;
   clearSelection: () => void;
 }
+
+export type RunAiForInvoiceIds = (
+  invoiceIds: readonly string[],
+) => Promise<BatchAiExtractionResult | null>;
 
 export function toErrorMessage(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
@@ -189,30 +190,32 @@ export function createAiExtractionActions(params: {
     }
   };
 
-  const runPendingAi = async () => {
-    if (runningBatchAi()) return;
-    const pending = selectInvoicesPendingAi(params.overview()?.invoices ?? []);
-    if (pending.length === 0) return;
-
+  const runAiForInvoiceIds: RunAiForInvoiceIds = async (invoiceIds) => {
+    if (runningBatchAi() || invoiceIds.length === 0) return null;
     cancelBatchAi = false;
     setRunningBatchAi(true);
-    params.feedback.setError(null);
-    params.feedback.setNotice(null);
     try {
-      const msg = await runBatchAiExtraction({
+      const res = await runBatchAiExtractionByIds({
         adminClient: params.getAdminClient(),
-        invoices: pending,
+        invoiceIds,
         isCancelled: () => cancelBatchAi,
         onStatusChange: setBatchAiStatus,
       });
-      params.feedback.setNotice(msg);
       params.feedback.triggerRefresh();
-    } catch (err: unknown) {
-      params.feedback.setError(toErrorMessage(err, "Error al leer facturas pendientes con IA."));
+      return res;
     } finally {
       setRunningBatchAi(false);
       setBatchAiStatus(null);
     }
+  };
+
+  const runPendingAi = async () => {
+    const ids = selectInvoicesPendingAi(params.overview()?.invoices ?? []).map((i) => i.id);
+    if (ids.length === 0) return;
+    params.feedback.setError(null);
+    params.feedback.setNotice(null);
+    const result = await runAiForInvoiceIds(ids);
+    if (result) params.feedback.setNotice(formatBatchAiResultNotice(result));
   };
 
   return {
@@ -220,161 +223,8 @@ export function createAiExtractionActions(params: {
     runningBatchAi,
     batchAiStatus,
     extractWithAi,
+    runAiForInvoiceIds,
     runPendingAi,
-    stopBatchAi: () => {
-      cancelBatchAi = true;
-    },
-  };
-}
-
-function createEmailSyncAction(params: {
-  getAdminClient: () => AdminApiClient;
-  periodState: FinancePeriodState;
-  feedback: ReconciliationFeedbackChannels;
-}) {
-  const [syncingEmails, setSyncingEmails] = createSignal(false);
-
-  const syncEmails = async () => {
-    if (syncingEmails()) return;
-    setSyncingEmails(true);
-    params.feedback.setError(null);
-    params.feedback.setNotice(null);
-    try {
-      const { fromMs, toMs } = params.periodState.period();
-      const summary = await params.getAdminClient().finance.syncEmailInvoices.mutate({
-        fromMs,
-        toMs,
-      });
-      params.feedback.setNotice(
-        `Emails sincronizados: ${summary.totalImported} facturas nuevas (${summary.totalScanned} correos revisados).`,
-      );
-      params.feedback.triggerRefresh();
-    } catch (err: unknown) {
-      params.feedback.setError(toErrorMessage(err, "No se pudieron sincronizar los correos."));
-    } finally {
-      setSyncingEmails(false);
-    }
-  };
-
-  return { syncingEmails, syncEmails };
-}
-
-function createInvoiceUploadAction(params: {
-  getApiBaseUrl: () => string;
-  periodState: FinancePeriodState;
-  feedback: ReconciliationFeedbackChannels;
-}) {
-  const [uploading, setUploading] = createSignal(false);
-  const [uploadStatus, setUploadStatus] = createSignal<string | null>(null);
-
-  const uploadInvoices = async (files: File[], attachToInvoiceId?: string) => {
-    if (uploading() || files.length === 0) return;
-    setUploading(true);
-    params.feedback.setError(null);
-    params.feedback.setNotice(null);
-    let okCount = 0;
-    const failedMessages: string[] = [];
-
-    try {
-      for (let i = 0; i < files.length; i += 1) {
-        const file = files[i]!;
-        setUploadStatus(
-          files.length > 1
-            ? `Subiendo y leyendo IA (${i + 1}/${files.length})...`
-            : "Subiendo y leyendo con IA...",
-        );
-        try {
-          await uploadSupplierInvoiceFile({
-            apiBaseUrl: params.getApiBaseUrl(),
-            file,
-            defaultDateMs: params.periodState.period().fromMs,
-            attachToInvoiceId: i === 0 ? attachToInvoiceId : undefined,
-          });
-          okCount += 1;
-        } catch (err: unknown) {
-          const msg = toErrorMessage(err, "Error al subir la factura.");
-          failedMessages.push(files.length > 1 ? `${file.name}: ${msg}` : msg);
-        }
-      }
-
-      if (okCount > 0) {
-        params.feedback.setNotice(
-          okCount === 1
-            ? "Factura subida y procesada con IA."
-            : `${okCount} facturas subidas y procesadas con IA.`,
-        );
-        params.feedback.triggerRefresh();
-      }
-      if (failedMessages.length > 0) params.feedback.setError(failedMessages.join(" · "));
-    } finally {
-      setUploading(false);
-      setUploadStatus(null);
-    }
-  };
-
-  return { uploading, uploadStatus, uploadInvoices };
-}
-
-function createZipAndSaveActions(params: {
-  getAdminClient: () => AdminApiClient;
-  getApiBaseUrl: () => string;
-  periodState: FinancePeriodState;
-  feedback: ReconciliationFeedbackChannels;
-}) {
-  const [exportingZip, setExportingZip] = createSignal(false);
-  const [savingInvoice, setSavingInvoice] = createSignal(false);
-
-  const exportGestoriaZip = async () => {
-    if (exportingZip()) return;
-    setExportingZip(true);
-    params.feedback.setError(null);
-    try {
-      const { fromMs, toMs, periodLabel } = params.periodState.period();
-      await exportGestoriaZipArchive({
-        apiBaseUrl: params.getApiBaseUrl(),
-        fromMs,
-        toMs,
-        quarterKey: params.periodState.activeQuarterKey(),
-        periodLabel,
-      });
-    } catch (err: unknown) {
-      params.feedback.setError(toErrorMessage(err, "No se pudo generar el ZIP de gestoría."));
-    } finally {
-      setExportingZip(false);
-    }
-  };
-
-  const saveInvoiceDetails = async (input: AdminUpdateSupplierInvoiceInput) => {
-    if (savingInvoice()) return false;
-    setSavingInvoice(true);
-    params.feedback.setError(null);
-    try {
-      await params.getAdminClient().finance.updateSupplierInvoice.mutate(input);
-      params.feedback.setNotice(
-        input.status === "discarded" ? "Factura descartada." : "Factura actualizada.",
-      );
-      params.feedback.triggerRefresh();
-      return true;
-    } catch (err: unknown) {
-      params.feedback.setError(toErrorMessage(err, "No se pudo guardar la factura."));
-      return false;
-    } finally {
-      setSavingInvoice(false);
-    }
-  };
-
-  return { exportingZip, savingInvoice, exportGestoriaZip, saveInvoiceDetails };
-}
-
-export function createInvoiceOperations(params: {
-  getAdminClient: () => AdminApiClient;
-  getApiBaseUrl: () => string;
-  periodState: FinancePeriodState;
-  feedback: ReconciliationFeedbackChannels;
-}) {
-  return {
-    ...createEmailSyncAction(params),
-    ...createInvoiceUploadAction(params),
-    ...createZipAndSaveActions(params),
+    stopBatchAi: () => { cancelBatchAi = true; },
   };
 }

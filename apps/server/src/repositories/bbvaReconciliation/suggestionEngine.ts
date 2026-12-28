@@ -16,6 +16,48 @@ import {
 } from "./subsetSearch.js";
 import { hasSupplierOverlap } from "./supplierMatching.js";
 
+const MAX_GROUP_DATE_GAP_DAYS = 90;
+const MAX_ONE_TO_MANY_FUTURE_INVOICE_DAYS = 3;
+const MAX_MANY_TO_ONE_PREPAYMENT_DAYS = 30;
+
+function isValidGroupSubsetSum(subsetLength: number, diffEur: number): boolean {
+  if (subsetLength >= 3) return diffEur === 0;
+  return diffEur <= AMOUNT_TOLERANCE_GROUP;
+}
+
+function buildOneToManySuggestion(
+  bbva: AdminBbvaEntry,
+  remainingTarget: number,
+  subset: readonly SupplierInvoice[],
+): RankedSuggestion {
+  const sumInvoices = sumCurrency(subset.map((inv) => inv.totalEur ?? 0));
+  const diffEur = roundCurrency(Math.abs(remainingTarget - sumInvoices));
+  const avgDateDiffDays =
+    subset.reduce(
+      (acc, inv) => acc + Math.abs(bbva.date - (inv.invoiceDateMs ?? inv.emailDateMs)) / DAY_MS,
+      0,
+    ) / subset.length;
+  const score = (diffEur <= AMOUNT_TOLERANCE_EXACT ? 92 : 82) + (avgDateDiffDays <= 10 ? 5 : 0);
+  const reasons = [
+    `1 pago BBVA = ${subset.length} facturas`,
+    "Mismo proveedor",
+    diffEur === 0 ? "Suma exacta" : `Dif. ${diffEur.toFixed(2)} €`,
+  ];
+
+  return {
+    kind: "1_to_n",
+    bbvaIds: [bbva.id],
+    invoiceIds: subset.map((i) => i.id),
+    bbvaTotalEur: remainingTarget,
+    invoicesTotalEur: sumInvoices,
+    diffEur,
+    score,
+    reason: reasons.join(" · "),
+    acceptDifference: false,
+    avgDateDiffDays,
+  };
+}
+
 function collectOneToManySuggestions(
   openBbva: readonly AdminBbvaEntry[],
   openInvoices: readonly SupplierInvoice[],
@@ -30,7 +72,10 @@ function collectOneToManySuggestions(
     const bbvaLabel = `${bbva.supplierName} ${bbva.description}`;
     const supplierMatchedInvoices = openInvoices.filter((inv) => {
       const invDate = inv.invoiceDateMs ?? inv.emailDateMs;
-      if (Math.abs(bbva.date - invDate) > 365 * DAY_MS) return false;
+      const ageDays = (bbva.date - invDate) / DAY_MS;
+      if (ageDays < -MAX_ONE_TO_MANY_FUTURE_INVOICE_DAYS || ageDays > MAX_GROUP_DATE_GAP_DAYS) {
+        return false;
+      }
       return hasSupplierOverlap(
         bbvaLabel,
         `${inv.supplierName ?? ""} ${inv.fromName}`,
@@ -46,38 +91,17 @@ function collectOneToManySuggestions(
       targetEur: remainingTarget,
       maxSize: MAX_GROUP_SIZE,
       tolerance: AMOUNT_TOLERANCE_GROUP,
-      maxResults: 2,
+      maxResults: 3,
+    }).filter((subset) => {
+      const sumInvoices = sumCurrency(subset.map((inv) => inv.totalEur ?? 0));
+      return isValidGroupSubsetSum(
+        subset.length,
+        roundCurrency(Math.abs(remainingTarget - sumInvoices)),
+      );
     });
 
-    for (const subset of candidateSubsets) {
-      const sumInvoices = sumCurrency(subset.map((inv) => inv.totalEur ?? 0));
-      const diffEur = roundCurrency(Math.abs(remainingTarget - sumInvoices));
-      const avgDateDiffDays =
-        subset.reduce(
-          (acc, inv) => acc + Math.abs(bbva.date - (inv.invoiceDateMs ?? inv.emailDateMs)) / DAY_MS,
-          0,
-        ) / subset.length;
-
-      const score = (diffEur <= AMOUNT_TOLERANCE_EXACT ? 92 : 82) + (avgDateDiffDays <= 10 ? 5 : 0);
-      const reasons = [
-        `1 pago BBVA = ${subset.length} facturas`,
-        "Mismo proveedor",
-        diffEur <= AMOUNT_TOLERANCE_EXACT ? "Suma exacta" : `Dif. ${diffEur.toFixed(2)} €`,
-      ];
-
-      pushSuggestion({
-        kind: "1_to_n",
-        bbvaIds: [bbva.id],
-        invoiceIds: subset.map((i) => i.id),
-        bbvaTotalEur: remainingTarget,
-        invoicesTotalEur: sumInvoices,
-        diffEur,
-        score,
-        reason: reasons.join(" · "),
-        acceptDifference: false,
-        avgDateDiffDays,
-      });
-    }
+    if (candidateSubsets.length !== 1) continue;
+    pushSuggestion(buildOneToManySuggestion(bbva, remainingTarget, candidateSubsets[0]!));
   }
 }
 
@@ -94,7 +118,13 @@ function collectManyToOneSuggestions(
     const invLabel = `${inv.supplierName ?? ""} ${inv.fromName}`;
 
     const supplierMatchedBbva = unlinkedBbva.filter((b) => {
-      if (Math.abs(b.date - invDate) > 365 * DAY_MS) return false;
+      const paymentOffsetDays = (b.date - invDate) / DAY_MS;
+      if (
+        paymentOffsetDays < -MAX_MANY_TO_ONE_PREPAYMENT_DAYS ||
+        paymentOffsetDays > MAX_GROUP_DATE_GAP_DAYS
+      ) {
+        return false;
+      }
       return hasSupplierOverlap(`${b.supplierName} ${b.description}`, invLabel, inv.fromEmail);
     });
 
@@ -106,35 +136,39 @@ function collectManyToOneSuggestions(
       targetEur: target,
       maxSize: MAX_GROUP_SIZE,
       tolerance: AMOUNT_TOLERANCE_GROUP,
-      maxResults: 2,
+      maxResults: 3,
+    }).filter((subset) => {
+      const sumBbva = sumCurrency(subset.map((b) => Math.abs(b.amount)));
+      return isValidGroupSubsetSum(subset.length, roundCurrency(Math.abs(target - sumBbva)));
     });
 
-    for (const subset of candidateSubsets) {
-      const sumBbva = sumCurrency(subset.map((b) => Math.abs(b.amount)));
-      const diffEur = roundCurrency(Math.abs(target - sumBbva));
-      const avgDateDiffDays =
-        subset.reduce((acc, b) => acc + Math.abs(b.date - invDate) / DAY_MS, 0) / subset.length;
+    if (candidateSubsets.length !== 1) continue;
 
-      const score = (diffEur <= AMOUNT_TOLERANCE_EXACT ? 90 : 80) + (avgDateDiffDays <= 10 ? 5 : 0);
-      const reasons = [
-        `${subset.length} pagos BBVA = 1 factura`,
-        "Mismo proveedor",
-        diffEur <= AMOUNT_TOLERANCE_EXACT ? "Suma exacta" : `Dif. ${diffEur.toFixed(2)} €`,
-      ];
+    const subset = candidateSubsets[0]!;
+    const sumBbva = sumCurrency(subset.map((b) => Math.abs(b.amount)));
+    const diffEur = roundCurrency(Math.abs(target - sumBbva));
+    const avgDateDiffDays =
+      subset.reduce((acc, b) => acc + Math.abs(b.date - invDate) / DAY_MS, 0) / subset.length;
 
-      pushSuggestion({
-        kind: "n_to_1",
-        bbvaIds: subset.map((b) => b.id),
-        invoiceIds: [inv.id],
-        bbvaTotalEur: sumBbva,
-        invoicesTotalEur: target,
-        diffEur,
-        score,
-        reason: reasons.join(" · "),
-        acceptDifference: false,
-        avgDateDiffDays,
-      });
-    }
+    const score = (diffEur <= AMOUNT_TOLERANCE_EXACT ? 90 : 80) + (avgDateDiffDays <= 10 ? 5 : 0);
+    const reasons = [
+      `${subset.length} pagos BBVA = 1 factura`,
+      "Mismo proveedor",
+      diffEur === 0 ? "Suma exacta" : `Dif. ${diffEur.toFixed(2)} €`,
+    ];
+
+    pushSuggestion({
+      kind: "n_to_1",
+      bbvaIds: subset.map((b) => b.id),
+      invoiceIds: [inv.id],
+      bbvaTotalEur: sumBbva,
+      invoicesTotalEur: target,
+      diffEur,
+      score,
+      reason: reasons.join(" · "),
+      acceptDifference: false,
+      avgDateDiffDays,
+    });
   }
 }
 
@@ -202,7 +236,14 @@ export function computeReconciliationSuggestions(
       inv.totalEur > 0,
   );
 
-  collectOneToOneSuggestions(openBbva, openInvoices, learnedPatterns, pushSuggestion);
+  collectOneToOneSuggestions({
+    openBbva,
+    openInvoices,
+    allBbva: bbvaEntries,
+    allInvoices: invoices,
+    learnedPatterns,
+    pushSuggestion,
+  });
   collectOneToManySuggestions(openBbva, openInvoices, pushSuggestion);
   collectManyToOneSuggestions(openBbva, openInvoices, pushSuggestion);
 

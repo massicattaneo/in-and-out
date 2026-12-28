@@ -24,6 +24,7 @@ import {
 interface NormalizedTaxInputs {
   reconciled: boolean;
   invoiceNotRequired: boolean;
+  explicitInvoiceRequired: boolean;
   invoiceDifferenceAccepted: boolean;
   customBaseEur: number | null;
   customVatEur: number | null;
@@ -74,7 +75,8 @@ function normalizeTaxInputs(
 
   return {
     reconciled: Boolean(persisted.reconciled),
-    invoiceNotRequired: Boolean(persisted.invoiceNotRequired),
+    invoiceNotRequired: persisted.invoiceNotRequired === true,
+    explicitInvoiceRequired: persisted.invoiceNotRequired === false,
     invoiceDifferenceAccepted: Boolean(persisted.invoiceDifferenceAccepted),
     customBaseEur: parseFiniteCurrency(persisted.customBaseEur),
     customVatEur: parseFiniteCurrency(persisted.customVatEur),
@@ -91,8 +93,10 @@ function isInvoiceNotRequiredByDefault(params: {
   vatProfile: BbvaVatProfile;
   matchedRuleId: string | null;
   invoiceNotRequired: boolean;
+  explicitInvoiceRequired: boolean;
 }): boolean {
   if (params.amount >= 0 || params.invoiceNotRequired) return true;
+  if (params.explicitInvoiceRequired) return false;
   if (LEGALLY_EXEMPT_BBVA_TYPES.has(params.type)) return true;
   return params.vatProfile === "non_deductible" || params.matchedRuleId === "builtin-bank-fees";
 }
@@ -110,6 +114,7 @@ function resolveUnlinkedMatchStatus(params: {
     vatProfile: params.vatProfile,
     matchedRuleId: params.matchedRuleId,
     invoiceNotRequired: params.normalized.invoiceNotRequired,
+    explicitInvoiceRequired: params.normalized.explicitInvoiceRequired,
   });
   return notRequired ? "not_required" : "unmatched";
 }
@@ -274,9 +279,10 @@ export function computeBbvaEntryTax(
 
   // Priority 3: Legally VAT-exempt BBVA categories (SS, salaries, taxes -> legally 0%, not estimated)
   if (LEGALLY_EXEMPT_BBVA_TYPES.has(entry.type)) {
+    const requireInvoice = normalized.explicitInvoiceRequired;
     return buildUnlinkedTaxResult(normalized, {
-      invoiceNotRequired: true,
-      invoiceMatchStatus: "not_required",
+      invoiceNotRequired: !requireInvoice,
+      invoiceMatchStatus: requireInvoice ? "unmatched" : "not_required",
       vatProfile: "exempt_0",
       vatSource: "rule",
       vatBaseEur: grossOutflow,

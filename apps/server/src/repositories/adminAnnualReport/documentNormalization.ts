@@ -11,6 +11,7 @@ import {
   type LegacyCenterId,
 } from "@in-and-out/domain";
 import type { FinanceCashRow, FinanceCenterInfo, FinanceClientRow } from "../adminFinance.js";
+import { resolveEffectiveBbvaType } from "../bbvaParser.js";
 import { computeBbvaExpenseMeta } from "../expenseClassifier.js";
 import {
   computeBbvaEntryTax,
@@ -105,7 +106,8 @@ function resolveLinkedInvoices(
 function buildBbvaTaxOverrides(doc: Record<string, unknown>, linkedInvoiceIds: string[]) {
   return {
     reconciled: doc.reconciled === true,
-    invoiceNotRequired: doc.invoiceNotRequired === true,
+    invoiceNotRequired:
+      typeof doc.invoiceNotRequired === "boolean" ? doc.invoiceNotRequired : undefined,
     manualVatProfile: normalizeOptionalVatProfile(doc.manualVatProfile),
     customBaseEur: parseFiniteNumber(doc.customBaseEur),
     customVatEur: parseFiniteNumber(doc.customVatEur),
@@ -148,11 +150,16 @@ export function normalizeCashDocument(doc: Record<string, unknown>): FinanceCash
   };
 }
 
+export interface NormalizeAnnualBbvaContext {
+  userRules: readonly AdminVatRule[];
+  linkedInvoicesById?: ReadonlyMap<string, LinkedSupplierInvoiceTax>;
+  bbvaAmountsById?: ReadonlyMap<string, number>;
+  workerFullNames?: readonly string[];
+}
+
 export function normalizeBbvaDocument(
   doc: Record<string, unknown>,
-  userRules: readonly AdminVatRule[],
-  linkedInvoicesById?: ReadonlyMap<string, LinkedSupplierInvoiceTax>,
-  bbvaAmountsById?: ReadonlyMap<string, number>,
+  context: NormalizeAnnualBbvaContext,
 ): AdminBbvaEntry | null {
   const id = asIdString(doc._id);
   const date = parseFiniteNumber(doc.date);
@@ -160,16 +167,22 @@ export function normalizeBbvaDocument(
   if (!id || date === null || amount === null) return null;
 
   const description = typeof doc.description === "string" ? doc.description : "";
-  const type = normalizeBbvaType(doc.type, amount);
+  const type = resolveEffectiveBbvaType({
+    rawType: normalizeBbvaType(doc.type, amount),
+    amount,
+    description,
+    manualType: doc.manualType === true,
+    workerFullNames: context.workerFullNames,
+  });
   const linkedInvoiceIds = extractLinkedInvoiceIds(doc);
-  const linkedInvoices = resolveLinkedInvoices(linkedInvoiceIds, linkedInvoicesById);
+  const linkedInvoices = resolveLinkedInvoices(linkedInvoiceIds, context.linkedInvoicesById);
 
   const tax = computeBbvaEntryTax(
     { id, amount, type, description },
     buildBbvaTaxOverrides(doc, linkedInvoiceIds),
-    userRules,
+    context.userRules,
     linkedInvoices,
-    bbvaAmountsById,
+    context.bbvaAmountsById,
   );
   const expenseMeta = computeBbvaExpenseMeta(
     { amount, type, description },
@@ -177,7 +190,7 @@ export function normalizeBbvaDocument(
       manualExpenseCategory: normalizeOptionalExpenseCategory(doc.manualExpenseCategory),
       supplierName: typeof doc.supplierName === "string" ? doc.supplierName : null,
     },
-    userRules,
+    context.userRules,
   );
 
   return {

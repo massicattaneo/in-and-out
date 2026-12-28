@@ -1,13 +1,8 @@
 import type { ImapMailboxName } from "@in-and-out/domain";
 import type { Collection, Db, ObjectId } from "mongodb";
-import {
-  extractSupplierInvoiceData,
-  type ExtractedSupplierInvoice,
-  type InvoiceAiConfig,
-} from "../supplierInvoiceParser.js";
 import { classifyEmailAttachment, scoreEmailForInvoice } from "./emailScoring.js";
-import { findDuplicateInvoiceDoc } from "./invoiceDeduplication.js";
 import {
+  asIdString,
   computeQuarterKeyFromMs,
   convertImageBufferToA4Pdf,
   sha256Buffer,
@@ -24,12 +19,20 @@ export interface MailboxSyncCounters {
   missingAttachmentCount: number;
 }
 
+export type StoreInvoicePdfFn = (
+  db: Db,
+  buffer: Buffer,
+  filename: string,
+  metadata: Record<string, unknown>,
+) => Promise<ObjectId>;
+
 export interface EmailIngestionContext {
   db: Db;
   invoicesCol: Collection<Record<string, unknown>>;
   mailbox: ImapMailboxName;
   knownSupplierEmails: ReadonlySet<string>;
-  aiConfig: InvoiceAiConfig;
+  importedInvoiceIds: string[];
+  storePdf?: StoreInvoicePdfFn;
 }
 
 interface UsableEmailAttachment {
@@ -79,18 +82,16 @@ async function resolveAttachmentPdf(
   }
 }
 
-function buildImportedInvoiceDocument(params: {
+function buildPendingEmailInvoiceDocument(params: {
   mailbox: ImapMailboxName;
   email: ParsedSyncEmail;
   fileId: ObjectId;
   finalFileName: string;
   hash: string;
-  extracted: ExtractedSupplierInvoice;
   filterScore: number;
   now: number;
 }): Record<string, unknown> {
-  const { mailbox, email, fileId, finalFileName, hash, extracted, filterScore, now } = params;
-  const effectiveDateMs = extracted.invoiceDateMs ?? email.dateMs;
+  const { mailbox, email, fileId, finalFileName, hash, filterScore, now } = params;
 
   return {
     mailbox,
@@ -104,22 +105,23 @@ function buildImportedInvoiceDocument(params: {
     fileName: finalFileName,
     mimeType: "application/pdf",
     sha256: hash,
-    pageCount: extracted.pageCount,
+    pageCount: null,
     status: "pending_review",
-    extractionStatus: extracted.extractionStatus,
-    invoiceDateMs: extracted.invoiceDateMs,
-    invoiceNumber: extracted.invoiceNumber,
-    supplierName: extracted.supplierName,
-    supplierNif: extracted.supplierNif,
-    baseEur: extracted.baseEur,
-    vatRate: extracted.vatRate,
-    vatEur: extracted.vatEur,
-    irpfEur: extracted.irpfEur,
-    totalEur: extracted.totalEur,
-    vatProfile: extracted.vatProfile,
-    vatLines: extracted.vatLines,
+    extractionStatus: "needs_manual_data",
+    invoiceDateMs: null,
+    invoiceNumber: null,
+    supplierName: null,
+    supplierNif: null,
+    baseEur: null,
+    vatRate: null,
+    vatEur: null,
+    irpfEur: null,
+    totalEur: null,
+    vatProfile: "standard_21",
+    vatLines: [],
     linkedBbvaId: null,
-    quarterKey: computeQuarterKeyFromMs(effectiveDateMs),
+    linkedBbvaIds: [],
+    quarterKey: computeQuarterKeyFromMs(email.dateMs),
     notes: null,
     filterScore,
     createdAt: now,
@@ -127,6 +129,10 @@ function buildImportedInvoiceDocument(params: {
   };
 }
 
+/**
+ * Phase 1 email ingestion: stores the PDF in MongoDB GridFS and inserts a raw record without AI
+ * fiscal data so AI scanning runs in Phase 2 and can always be retried on error.
+ */
 async function ingestEmailAttachment(params: {
   context: EmailIngestionContext;
   email: ParsedSyncEmail;
@@ -142,7 +148,7 @@ async function ingestEmailAttachment(params: {
   const { pdfBuffer, finalFileName } = resolved;
   const hash = sha256Buffer(pdfBuffer);
   const existingHash = await context.invoicesCol.findOne(
-    { sha256: hash },
+    { sha256: hash, status: { $ne: "discarded" } },
     { projection: { _id: 1 } },
   );
   if (existingHash) {
@@ -150,46 +156,26 @@ async function ingestEmailAttachment(params: {
     return;
   }
 
-  const extracted = await extractSupplierInvoiceData(pdfBuffer, {
-    mimeType: "application/pdf",
-    meta: {
-      fromName: email.fromName,
-      fromEmail: email.fromEmail,
-      subject: email.subject,
-      emailDateMs: email.dateMs,
-    },
-    aiConfig: context.aiConfig,
-  });
-
-  const existingDuplicate = await findDuplicateInvoiceDoc(context.invoicesCol, {
-    sha256: hash,
-    supplierNif: extracted.supplierNif,
-    invoiceNumber: extracted.invoiceNumber,
-    totalEur: extracted.totalEur,
-  });
-  if (existingDuplicate) {
-    counters.skippedDuplicateCount += 1;
-    return;
-  }
-
-  const fileId = await storePdfInGridFs(context.db, pdfBuffer, finalFileName, {
+  const storePdf = context.storePdf ?? storePdfInGridFs;
+  const fileId = await storePdf(context.db, pdfBuffer, finalFileName, {
     mailbox: context.mailbox,
     sha256: hash,
     fromEmail: email.fromEmail,
   });
 
-  await context.invoicesCol.insertOne(
-    buildImportedInvoiceDocument({
+  const inserted = await context.invoicesCol.insertOne(
+    buildPendingEmailInvoiceDocument({
       mailbox: context.mailbox,
       email,
       fileId,
       finalFileName,
       hash,
-      extracted,
       filterScore,
       now,
     }),
   );
+  const insertedId = asIdString(inserted.insertedId);
+  if (insertedId) context.importedInvoiceIds.push(insertedId);
   counters.importedCount += 1;
 }
 

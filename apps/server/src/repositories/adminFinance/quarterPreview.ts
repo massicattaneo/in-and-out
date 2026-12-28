@@ -19,6 +19,7 @@ import {
   buildBbvaAmountsMap,
   collectLinkedInvoiceIdsFromDocs,
   fetchUserVatRules,
+  fetchWorkerFullNames,
   normalizeBbvaDoc,
   normalizeUser,
 } from "./bbvaNormalization.js";
@@ -226,6 +227,7 @@ interface RawQuarterPreviewCollections {
   cashDocs: Record<string, unknown>[];
   clientDocs: Record<string, unknown>[];
   userRules: AdminVatRule[];
+  workerFullNames: string[];
   taxSettingsDoc: Record<string, unknown> | null;
   linkedInvoicesById: Map<string, LinkedSupplierInvoiceTax>;
 }
@@ -234,8 +236,8 @@ async function fetchQuarterPreviewCollections(
   db: Db,
   input: AdminQuarterPreviewInput,
 ): Promise<RawQuarterPreviewCollections> {
-  const [centerDocs, bbvaDocs, cashDocs, clientDocs, userRules, taxSettingsDoc] = await Promise.all(
-    [
+  const [centerDocs, bbvaDocs, cashDocs, clientDocs, userRules, workerFullNames, taxSettingsDoc] =
+    await Promise.all([
       db.collection<Record<string, unknown>>("centers").find({}).toArray(),
       db
         .collection<Record<string, unknown>>("bbva")
@@ -255,13 +257,13 @@ async function fetchQuarterPreviewCollections(
         )
         .toArray(),
       fetchUserVatRules(db),
+      fetchWorkerFullNames(db),
       input.quarterKey
         ? db
             .collection<Record<string, unknown>>("quarter_tax_settings")
             .findOne({ quarterKey: input.quarterKey })
         : Promise.resolve(null),
-    ],
-  );
+    ]);
   const linkedIds = collectLinkedInvoiceIdsFromDocs(bbvaDocs);
   const linkedInvoicesById = await loadLinkedSupplierInvoicesMap(db, linkedIds);
   return {
@@ -270,6 +272,7 @@ async function fetchQuarterPreviewCollections(
     cashDocs,
     clientDocs,
     userRules,
+    workerFullNames,
     taxSettingsDoc,
     linkedInvoicesById,
   };
@@ -297,7 +300,14 @@ function normalizeQuarterCollections(raw: RawQuarterPreviewCollections): {
     .filter((item): item is FinanceCenterInfo => item !== null);
   const bbvaAmountsById = buildBbvaAmountsMap(raw.bbvaDocs);
   const bbva = raw.bbvaDocs
-    .map((doc) => normalizeBbvaDoc(doc, raw.userRules, raw.linkedInvoicesById, bbvaAmountsById))
+    .map((doc) =>
+      normalizeBbvaDoc(doc, {
+        userRules: raw.userRules,
+        linkedInvoicesById: raw.linkedInvoicesById,
+        bbvaAmountsById,
+        workerFullNames: raw.workerFullNames,
+      }),
+    )
     .filter((item): item is AdminBbvaEntry => item !== null);
   const cash = raw.cashDocs
     .map(normalizeCashRow)

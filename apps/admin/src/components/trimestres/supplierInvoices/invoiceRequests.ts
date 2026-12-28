@@ -10,12 +10,19 @@ export async function fetchInvoicePdfBlob(
   return res.ok ? res.blob() : null;
 }
 
-export async function uploadSupplierInvoiceFile(params: {
-  apiBaseUrl: string;
+const MAX_UPLOAD_RATE_LIMIT_RETRIES = 2;
+
+function resolveRetryAfterMs(response: Response): number {
+  const raw = Number(response.headers.get("retry-after"));
+  const seconds = Number.isFinite(raw) && raw > 0 ? Math.min(raw, 15) : 2;
+  return Math.round(seconds * 1000);
+}
+
+function buildInvoiceUploadFormData(params: {
   file: File;
   defaultDateMs: number;
   attachToInvoiceId?: string;
-}): Promise<SupplierInvoice> {
+}): FormData {
   const formData = new FormData();
   formData.append("file", params.file);
   if (params.attachToInvoiceId) {
@@ -23,17 +30,35 @@ export async function uploadSupplierInvoiceFile(params: {
   } else {
     formData.append("defaultDateMs", String(params.defaultDateMs));
   }
+  return formData;
+}
 
-  const response = await fetch(`${params.apiBaseUrl}/api/admin/finance/supplier-invoices/upload`, {
-    method: "POST",
-    credentials: "include",
-    body: formData,
-  });
-  if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(body?.error ?? "No se pudo subir la factura.");
+export async function uploadSupplierInvoiceFile(params: {
+  apiBaseUrl: string;
+  file: File;
+  defaultDateMs: number;
+  attachToInvoiceId?: string;
+}): Promise<SupplierInvoice> {
+  const url = `${params.apiBaseUrl}/api/admin/finance/supplier-invoices/upload`;
+
+  for (let attempt = 0; attempt <= MAX_UPLOAD_RATE_LIMIT_RETRIES; attempt += 1) {
+    const response = await fetch(url, {
+      method: "POST",
+      credentials: "include",
+      body: buildInvoiceUploadFormData(params),
+    });
+    if (response.status === 429 && attempt < MAX_UPLOAD_RATE_LIMIT_RETRIES) {
+      await new Promise((resolve) => setTimeout(resolve, resolveRetryAfterMs(response)));
+      continue;
+    }
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(body?.error ?? "No se pudo subir la factura.");
+    }
+    return (await response.json()) as SupplierInvoice;
   }
-  return (await response.json()) as SupplierInvoice;
+
+  throw new Error("No se pudo subir la factura.");
 }
 
 export interface BatchInvoiceUploadResult {

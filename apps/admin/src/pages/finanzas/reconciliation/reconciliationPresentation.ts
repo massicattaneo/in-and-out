@@ -6,7 +6,7 @@ import type {
 } from "@in-and-out/domain";
 
 export type BbvaMatchFilter = "pending" | "reconciled" | "all";
-export type InvoiceLinkFilter = "unlinked" | "linked" | "all";
+export type InvoiceLinkFilter = "unlinked" | "pending_ai" | "linked" | "all";
 
 export interface InvoiceCandidateMatch {
   invoice: SupplierInvoice;
@@ -98,8 +98,19 @@ export function matchesBbvaFilter(
   return searchableFields.some((field) => (field ?? "").toLowerCase().includes(normalizedQuery));
 }
 
+export function isInvoicePendingAi(invoice: SupplierInvoice): boolean {
+  return (
+    invoice.status !== "discarded" &&
+    Boolean(invoice.fileId) &&
+    (invoice.extractionStatus !== "parsed" ||
+      invoice.totalEur === null ||
+      invoice.baseEur === null)
+  );
+}
+
 function matchesInvoiceLinkFilter(invoice: SupplierInvoice, filter: InvoiceLinkFilter): boolean {
   if (filter === "unlinked") return invoice.linkedBbvaIds.length === 0;
+  if (filter === "pending_ai") return isInvoicePendingAi(invoice);
   if (filter === "linked") return invoice.linkedBbvaIds.length > 0;
   return true;
 }

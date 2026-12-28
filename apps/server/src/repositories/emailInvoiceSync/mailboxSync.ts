@@ -19,6 +19,7 @@ import {
   ingestMailboxEmail,
   type EmailIngestionContext,
   type MailboxSyncCounters,
+  type StoreInvoicePdfFn,
 } from "./emailIngestion.js";
 import { fetchEmailsFromImap } from "./imapClient.js";
 import { normalizeEmailSyncRun } from "./invoiceNormalization.js";
@@ -155,7 +156,10 @@ async function syncSingleMailbox(params: {
   });
 }
 
-function summarizeEmailSyncRuns(runs: EmailSyncRun[]): AdminSyncEmailInvoicesResponse {
+function summarizeEmailSyncRuns(
+  runs: EmailSyncRun[],
+  importedInvoiceIds: string[],
+): AdminSyncEmailInvoicesResponse {
   return adminSyncEmailInvoicesResponseSchema.parse({
     runs,
     totalScanned: runs.reduce((acc, run) => acc + run.scannedCount, 0),
@@ -163,22 +167,23 @@ function summarizeEmailSyncRuns(runs: EmailSyncRun[]): AdminSyncEmailInvoicesRes
     totalSkippedDuplicate: runs.reduce((acc, run) => acc + run.skippedDuplicateCount, 0),
     totalDiscardedNoise: runs.reduce((acc, run) => acc + run.discardedNoiseCount, 0),
     totalMissingAttachment: runs.reduce((acc, run) => acc + run.missingAttachmentCount, 0),
+    importedInvoiceIds,
   });
 }
 
 /**
  * Synchronizes invoices from configured DonDominio IMAP mailboxes (`facturas@...` and/or `info@...`)
- * for the selected period, with two-level deduplication and GridFS PDF storage.
+ * for the selected period. Phase 1 saves all PDFs to MongoDB GridFS and inserts raw records without
+ * AI fiscal data; Phase 2 runs Gemini AI extraction so failed reads can always be retried.
  */
 export function syncEmailInvoices(
   db: Db,
   input: AdminSyncEmailInvoicesInput,
   config?: EmailInvoicesEnvConfig,
-  options: { imapFetcher?: ImapEmailFetcher } = {},
+  options: { imapFetcher?: ImapEmailFetcher; storePdf?: StoreInvoicePdfFn } = {},
 ): ResultAsync<AdminSyncEmailInvoicesResponse, ApiError> {
   const requestedMailboxes: ImapMailboxName[] = input.mailboxes ?? ["facturas", "info"];
   const fetcher = options.imapFetcher ?? fetchEmailsFromImap;
-  const aiConfig = buildInvoiceAiConfig(config);
 
   return fromMongoPromise(
     (async () => {
@@ -191,10 +196,19 @@ export function syncEmailInvoices(
       };
 
       const runs: EmailSyncRun[] = [];
+      const importedInvoiceIds: string[] = [];
+
       for (const mailbox of requestedMailboxes) {
         const mailboxConfig = mailbox === "facturas" ? config?.facturas : config?.info;
         const run = await syncSingleMailbox({
-          context: { db, invoicesCol, mailbox, knownSupplierEmails, aiConfig },
+          context: {
+            db,
+            invoicesCol,
+            mailbox,
+            knownSupplierEmails,
+            importedInvoiceIds,
+            storePdf: options.storePdf,
+          },
           runsCol,
           mailboxConfig,
           fetcher,
@@ -203,7 +217,8 @@ export function syncEmailInvoices(
         });
         runs.push(run);
       }
-      return summarizeEmailSyncRuns(runs);
+
+      return summarizeEmailSyncRuns(runs, importedInvoiceIds);
     })(),
     "Failed to sync email invoices",
   );

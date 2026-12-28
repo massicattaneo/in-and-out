@@ -1,7 +1,6 @@
 import { adminGestoriaExportInputSchema } from "@in-and-out/domain";
 import type { Context } from "hono";
 import { ObjectId } from "mongodb";
-import type { EmailInvoicesEnvConfig } from "../../config/env.js";
 import {
   MAX_ATTACHMENT_BYTES,
   readPdfFromGridFs,
@@ -9,7 +8,6 @@ import {
   uploadSupplierInvoiceManual,
 } from "../../repositories/emailInvoiceSync.js";
 import { buildGestoriaZipPackage } from "../../repositories/gestoriaZipExport.js";
-import type { InvoiceAiConfig } from "../../repositories/supplierInvoiceParser.js";
 import {
   buildBinaryDownloadResponse,
   readJsonRequestBody,
@@ -71,15 +69,6 @@ function extractValidatedSupplierInvoiceUpload(
   };
 }
 
-function buildInvoiceAiConfig(
-  emailInvoices: EmailInvoicesEnvConfig | undefined,
-): InvoiceAiConfig {
-  return {
-    apiKey: emailInvoices?.geminiApiKey,
-    model: emailInvoices?.geminiModel,
-  };
-}
-
 export async function handleSupplierInvoicePdfDownload(
   c: Context,
   options: RegisterAdminFinanceRoutesOptions,
@@ -138,7 +127,6 @@ export async function handleSupplierInvoiceUpload(
     mimeType: file.type || "application/pdf",
     attachToInvoiceId,
     defaultDateMs,
-    aiConfig: buildInvoiceAiConfig(options.emailInvoices),
   });
 
   if (result.isErr()) {

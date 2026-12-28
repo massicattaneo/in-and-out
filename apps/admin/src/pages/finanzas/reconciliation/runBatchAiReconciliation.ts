@@ -6,6 +6,13 @@ export interface PeriodRange {
   toMs: number;
 }
 
+export interface BatchAiExtractionResult {
+  ok: number;
+  failed: number;
+  total: number;
+  cancelled: boolean;
+}
+
 export function selectInvoicesPendingAi(invoices: readonly SupplierInvoice[]): SupplierInvoice[] {
   return invoices.filter(
     (invoice) =>
@@ -17,30 +24,37 @@ export function selectInvoicesPendingAi(invoices: readonly SupplierInvoice[]): S
   );
 }
 
-export async function runBatchAiExtraction(params: {
+export async function runBatchAiExtractionByIds(params: {
   adminClient: AdminApiClient;
-  invoices: readonly SupplierInvoice[];
+  invoiceIds: readonly string[];
   isCancelled: () => boolean;
   onStatusChange: (status: string) => void;
-}): Promise<string> {
+}): Promise<BatchAiExtractionResult> {
   let ok = 0;
   let failed = 0;
+  const total = params.invoiceIds.length;
 
-  for (let i = 0; i < params.invoices.length; i += 1) {
+  for (let i = 0; i < total; i += 1) {
     if (params.isCancelled()) break;
-    const invoice = params.invoices[i]!;
-    params.onStatusChange(`Leyendo con IA (${i + 1}/${params.invoices.length})...`);
+    const invoiceId = params.invoiceIds[i]!;
+    params.onStatusChange(`Leyendo con IA (${i + 1}/${total})...`);
     try {
-      await params.adminClient.finance.extractSupplierInvoiceWithAi.mutate({ id: invoice.id });
+      await params.adminClient.finance.extractSupplierInvoiceWithAi.mutate({ id: invoiceId });
       ok += 1;
     } catch {
       failed += 1;
     }
   }
 
-  const prefix = params.isCancelled() ? "Lectura detenida: " : "Lectura con IA completada: ";
-  const failSuffix = failed > 0 ? ` · ${failed} con error` : "";
-  return `${prefix}${ok} de ${params.invoices.length} facturas leídas${failSuffix}.`;
+  return { ok, failed, total, cancelled: params.isCancelled() };
+}
+
+export function formatBatchAiResultNotice(result: BatchAiExtractionResult): string {
+  const prefix = result.cancelled ? "Lectura detenida: " : "Lectura con IA completada: ";
+  const pending = Math.max(0, result.total - result.ok);
+  const failSuffix =
+    pending > 0 ? ` · ${pending} pendientes (reintenta con «Leer con IA»)` : "";
+  return `${prefix}${result.ok} de ${result.total} facturas leídas${failSuffix}.`;
 }
 
 export async function linkSuggestedMatchesBatch(params: {

@@ -6,9 +6,9 @@ import type {
 } from "@in-and-out/domain";
 import { createEffect, createMemo, createSignal, type Accessor } from "solid-js";
 import type { FinancePeriodState } from "../../../components/trimestres/FinanceShell";
+import { createInvoiceOperations } from "./invoiceOperations";
 import {
   createAiExtractionActions,
-  createInvoiceOperations,
   createLinkActions,
   toErrorMessage,
   type ReconciliationFeedbackChannels,
@@ -227,6 +227,12 @@ export function createReconciliationState(params: CreateReconciliationStateParam
     triggerRefresh: query.triggerRefresh,
   };
 
+  const aiActions = createAiExtractionActions({
+    getAdminClient: params.getAdminClient,
+    overview: query.overview,
+    feedback,
+  });
+
   return {
     overview: query.overview,
     summary: () => query.overview()?.summary,
@@ -245,16 +251,13 @@ export function createReconciliationState(params: CreateReconciliationStateParam
       selection,
       feedback,
     }),
-    ...createAiExtractionActions({
-      getAdminClient: params.getAdminClient,
-      overview: query.overview,
-      feedback,
-    }),
+    ...aiActions,
     ...createInvoiceOperations({
       getAdminClient: params.getAdminClient,
       getApiBaseUrl: params.getApiBaseUrl,
       periodState: params.periodState,
       feedback,
+      runAiForInvoiceIds: aiActions.runAiForInvoiceIds,
     }),
   };
 }

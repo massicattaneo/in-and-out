@@ -264,6 +264,7 @@ function createMockAdminClient() {
     totalSkippedDuplicate: 1,
     totalDiscardedNoise: 2,
     totalMissingAttachment: 0,
+    importedInvoiceIds: ["inv-1", "inv-2"],
   });
   const extractSupplierInvoiceWithAi = vi.fn().mockResolvedValue(SAMPLE_INVOICES[0]);
   const updateSupplierInvoice = vi.fn().mockResolvedValue(SAMPLE_INVOICES[0]);
@@ -292,6 +293,7 @@ function createMockAdminClient() {
     adminClient,
     reconcileGroup,
     autoReconcile,
+    reclassifyBbva,
     supplierAnnualAudit,
     updateBbvaTax,
     syncEmailInvoices,
@@ -326,8 +328,22 @@ describe("Redesigned Finanzas (3 sections + guided Conciliación)", () => {
       const screen = renderFinanceRouter(mocks.adminClient, "/finanzas/conciliacion");
       await expect.element(screen.getByText("Natura Bisse", { exact: true })).toBeVisible();
 
-      await screen.getByRole("button", { name: "Sincronizar emails" }).click();
+      await screen.getByRole("button", { name: "Más acciones" }).click();
+      await screen.getByRole("menuitem", { name: "Sincronizar emails" }).click();
       expect(mocks.syncEmailInvoices).toHaveBeenCalledTimes(1);
+      await expect
+        .element(
+          screen.getByText(
+            "Emails sincronizados (5 correos): 2 facturas guardadas y leídas con IA.",
+          ),
+        )
+        .toBeVisible();
+      expect(mocks.extractSupplierInvoiceWithAi).toHaveBeenCalledWith({ id: "inv-1" });
+      expect(mocks.extractSupplierInvoiceWithAi).toHaveBeenCalledWith({ id: "inv-2" });
+
+      await screen.getByRole("button", { name: "Más acciones" }).click();
+      await screen.getByRole("menuitem", { name: "Recalcular reglas" }).click();
+      expect(mocks.reclassifyBbva).toHaveBeenCalledTimes(1);
 
       await screen.getByRole("button", { name: "Conciliar", exact: true }).click();
       expect(mocks.autoReconcile).toHaveBeenCalledTimes(1);

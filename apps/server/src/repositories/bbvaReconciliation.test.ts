@@ -194,6 +194,52 @@ describe("M:N BBVA <-> Invoice VAT calculation", () => {
     expect(tax.invoiceMatchStatus).toBe("not_required");
   });
 
+  it("requires invoices by default for supermarkets/department stores and lets explicit invoiceNotRequired=false override automatic not_required rules", () => {
+    const lidlTax = computeBbvaEntryTax(
+      {
+        id: "bbva-lidl",
+        amount: -1.99,
+        type: "credit-card-payment",
+        description: "PAGO CON TARJETA EN SUPERMERCADOS,****2940 LIDL TORREMOLINOS",
+      },
+      {},
+    );
+    expect(lidlTax.invoiceMatchStatus).toBe("unmatched");
+
+    const eciTax = computeBbvaEntryTax(
+      {
+        id: "bbva-eci",
+        amount: -291,
+        type: "credit-card-payment",
+        description: "PAGO CON TARJETA EN GRANDES SUPERFICIES,****2940 EL CORTE INGLES",
+      },
+      {},
+    );
+    expect(eciTax.invoiceMatchStatus).toBe("unmatched");
+
+    const overriddenBankFee = computeBbvaEntryTax(
+      {
+        id: "bbva-fee",
+        amount: -125,
+        type: "generic-payment",
+        description: "CARGO POR GASTOS Y COMISIONES,0182-4101-43-0830116427",
+      },
+      { invoiceNotRequired: false },
+    );
+    expect(overriddenBankFee.invoiceMatchStatus).toBe("unmatched");
+
+    const overriddenTax = computeBbvaEntryTax(
+      {
+        id: "bbva-tax",
+        amount: -2006.4,
+        type: "tax-payment",
+        description: "CARGO POR PAGO DE IMPUESTOS - TRIBUTOS",
+      },
+      { invoiceNotRequired: false },
+    );
+    expect(overriddenTax.invoiceMatchStatus).toBe("unmatched");
+  });
+
   it("marks partial linked invoice as matched when invoiceDifferenceAccepted is true (e.g. rent + comunidad)", () => {
     const tax = computeBbvaEntryTax(
       {
@@ -445,6 +491,122 @@ describe("computeReconciliationSuggestions (1:1, 1:N, N:1)", () => {
     expect(suggestions[0]?.invoiceIds).toEqual(["inv-emilio-aug"]);
     expect(suggestions[0]?.acceptDifference).toBe(true);
     expect(suggestions[0]?.diffEur).toBe(76);
+  });
+
+  it("does NOT match recurring monthly subscriptions (e.g. Spotify) to invoices from earlier months", () => {
+    const bbva = [
+      makeBbva({
+        id: "b-oct",
+        amount: -20.99,
+        date: Date.UTC(2026, 9, 5, 12, 0, 0),
+        description: "Spotify P478F98027",
+        supplierName: "Spotify P478F98027",
+      }),
+      makeBbva({
+        id: "b-nov",
+        amount: -20.99,
+        date: Date.UTC(2026, 10, 4, 12, 0, 0),
+        description: "Spotify P48BE0AADD",
+        supplierName: "Spotify P48BE0AADD",
+      }),
+    ];
+    const invoices = [
+      makeInvoice({
+        id: "inv-feb",
+        totalEur: 20.99,
+        invoiceDateMs: Date.UTC(2026, 1, 2, 12, 0, 0),
+        invoiceNumber: "SP-2026-02",
+        supplierName: "Spotify AB",
+        fromName: "Spotify AB",
+        fromEmail: "no-reply@spotify.com",
+      }),
+      makeInvoice({
+        id: "inv-mar",
+        totalEur: 20.99,
+        invoiceDateMs: Date.UTC(2026, 2, 2, 12, 0, 0),
+        invoiceNumber: "SP-2026-03",
+        supplierName: "Spotify AB",
+        fromName: "Spotify AB",
+        fromEmail: "no-reply@spotify.com",
+      }),
+      makeInvoice({
+        id: "inv-sep",
+        totalEur: 20.99,
+        invoiceDateMs: Date.UTC(2026, 8, 2, 12, 0, 0), // 33 days before Oct 5
+        invoiceNumber: "SP-2026-09",
+        supplierName: "Spotify AB",
+        fromName: "Spotify AB",
+        fromEmail: "no-reply@spotify.com",
+      }),
+    ];
+
+    const suggestions = computeReconciliationSuggestions(bbva, invoices);
+    expect(suggestions).toHaveLength(0);
+  });
+
+  it("does NOT suggest 1:N matches using invoices issued AFTER the BBVA payment (e.g. future Dimaco invoices)", () => {
+    const bbva = [
+      makeBbva({
+        id: "b-dimaco-oct6",
+        amount: -246.97,
+        date: Date.UTC(2026, 9, 6, 12, 0, 0),
+        description: "ADEUDO A SU CARGO DIMACO TRADING S.L.",
+        supplierName: "DIMACO TRADING S.L.",
+      }),
+    ];
+    const invoices = [
+      makeInvoice({
+        id: "d-sep30",
+        totalEur: 10.29,
+        invoiceDateMs: Date.UTC(2026, 8, 30, 12, 0, 0),
+        supplierName: "Dimaco Trading SL",
+        fromName: "Dimaco Trading SL",
+        fromEmail: "facturas@dimaco.es",
+      }),
+      makeInvoice({
+        id: "d-oct07",
+        totalEur: 11.62,
+        invoiceDateMs: Date.UTC(2026, 9, 7, 12, 0, 0),
+        supplierName: "Dimaco Trading SL",
+        fromName: "Dimaco Trading SL",
+        fromEmail: "facturas@dimaco.es",
+      }),
+      makeInvoice({
+        id: "d-oct14",
+        totalEur: 11.74,
+        invoiceDateMs: Date.UTC(2026, 9, 14, 12, 0, 0),
+        supplierName: "Dimaco Trading SL",
+        fromName: "Dimaco Trading SL",
+        fromEmail: "facturas@dimaco.es",
+      }),
+      makeInvoice({
+        id: "d-oct21",
+        totalEur: 94.14,
+        invoiceDateMs: Date.UTC(2026, 9, 21, 12, 0, 0),
+        supplierName: "Dimaco Trading SL",
+        fromName: "Dimaco Trading SL",
+        fromEmail: "facturas@dimaco.es",
+      }),
+      makeInvoice({
+        id: "d-oct22",
+        totalEur: 60.5,
+        invoiceDateMs: Date.UTC(2026, 9, 22, 12, 0, 0),
+        supplierName: "Dimaco Trading SL",
+        fromName: "Dimaco Trading SL",
+        fromEmail: "facturas@dimaco.es",
+      }),
+      makeInvoice({
+        id: "d-nov11",
+        totalEur: 58.69,
+        invoiceDateMs: Date.UTC(2026, 10, 11, 12, 0, 0),
+        supplierName: "Dimaco Trading SL",
+        fromName: "Dimaco Trading SL",
+        fromEmail: "facturas@dimaco.es",
+      }),
+    ];
+
+    const suggestions = computeReconciliationSuggestions(bbva, invoices);
+    expect(suggestions).toHaveLength(0);
   });
 });
 

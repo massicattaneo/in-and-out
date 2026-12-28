@@ -1,3 +1,4 @@
+import { ObjectId, type Db } from "mongodb";
 import { describe, expect, it } from "vitest";
 import {
   buildInvoiceDedupeKeys,
@@ -7,6 +8,8 @@ import {
   convertImageBufferToA4Pdf,
   isSignatureOrNoiseImage,
   scoreEmailForInvoice,
+  syncEmailInvoices,
+  uploadSupplierInvoiceManual,
   type NormalizedEmailAttachment,
   type ParsedSyncEmail,
 } from "./emailInvoiceSync.js";
@@ -175,5 +178,162 @@ describe("emailInvoiceSync", () => {
     expect(matches).toHaveLength(1);
     expect(matches[0]?.bbvaId).toBe("bbva-exact");
     expect(matches[0]?.score).toBeGreaterThanOrEqual(95);
+  });
+
+  it("saves manual uploads to GridFS and inserts raw MongoDB docs without AI data (Phase 1)", async () => {
+    const invoiceDocs: Array<Record<string, unknown>> = [];
+    const storedPdfs = new Map<string, Buffer>();
+    const fakeDb = {
+      collection(name: string) {
+        if (name !== "supplier_invoices") throw new Error(`Unexpected collection: ${name}`);
+        return {
+          findOne: async (filter: Record<string, unknown>) => {
+            if (filter._id instanceof ObjectId) {
+              return invoiceDocs.find((d) => String(d._id) === filter._id!.toString()) ?? null;
+            }
+            return null;
+          },
+          find: (filter: Record<string, unknown>) => ({
+            toArray: async () => {
+              const or = (filter.$or as Array<Record<string, unknown>> | undefined) ?? [];
+              const shaClause = or.find((c) => typeof c.sha256 === "string");
+              if (!shaClause) return [];
+              return invoiceDocs.filter(
+                (d) => d.status !== "discarded" && d.sha256 === shaClause.sha256,
+              );
+            },
+          }),
+          insertOne: async (doc: Record<string, unknown>) => {
+            const _id = new ObjectId();
+            invoiceDocs.push({ _id, ...doc });
+            return { insertedId: _id };
+          },
+        };
+      },
+    } as unknown as Db;
+
+    const storePdf = async (_db: Db, buf: Buffer) => {
+      const id = new ObjectId();
+      storedPdfs.set(id.toHexString(), buf);
+      return id;
+    };
+
+    const pdfBytes = Buffer.from("%PDF-1.4\nfake-invoice-content");
+    const first = await uploadSupplierInvoiceManual(fakeDb, {
+      fileBuffer: pdfBytes,
+      fileName: "Orange 1226.pdf",
+      mimeType: "application/pdf",
+      defaultDateMs: Date.UTC(2026, 11, 5),
+      storePdf,
+    });
+    expect(first.isOk()).toBe(true);
+    if (!first.isOk()) return;
+
+    expect(first.value.fileId).toBeTruthy();
+    expect(first.value.extractionStatus).toBe("needs_manual_data");
+    expect(first.value.totalEur).toBeNull();
+    expect(first.value.supplierName).toBeNull();
+    expect(storedPdfs.size).toBe(1);
+
+    // Re-uploading the exact same file skips storage and returns existing doc
+    const dup = await uploadSupplierInvoiceManual(fakeDb, {
+      fileBuffer: pdfBytes,
+      fileName: "Orange 1226.pdf",
+      mimeType: "application/pdf",
+      defaultDateMs: Date.UTC(2026, 11, 5),
+      storePdf,
+    });
+    expect(dup.isOk()).toBe(true);
+    expect(storedPdfs.size).toBe(1);
+    expect(invoiceDocs).toHaveLength(1);
+  });
+
+  it("syncs email attachments to GridFS + raw MongoDB first and returns importedInvoiceIds for Phase 2 AI", async () => {
+    const invoiceDocs: Array<Record<string, unknown>> = [];
+    const runDocs: Array<Record<string, unknown>> = [];
+    const storedPdfs = new Map<string, Buffer>();
+
+    const fakeDb = {
+      collection(name: string) {
+        if (name === "email_sync_runs") {
+          return {
+            insertOne: async (doc: Record<string, unknown>) => {
+              const _id = new ObjectId();
+              runDocs.push({ _id, ...doc });
+              return { insertedId: _id };
+            },
+          };
+        }
+        if (name === "supplier_invoices") {
+          return {
+            find: () => ({ toArray: async () => [] }),
+            findOne: async (filter: Record<string, unknown>) => {
+              if (typeof filter.sha256 === "string") {
+                return invoiceDocs.find((d) => d.sha256 === filter.sha256) ?? null;
+              }
+              return null;
+            },
+            insertOne: async (doc: Record<string, unknown>) => {
+              const _id = new ObjectId();
+              invoiceDocs.push({ _id, ...doc });
+              return { insertedId: _id };
+            },
+          };
+        }
+        throw new Error(`Unexpected collection: ${name}`);
+      },
+    } as unknown as Db;
+
+    const result = await syncEmailInvoices(
+      fakeDb,
+      { fromMs: Date.UTC(2026, 9, 1), toMs: Date.UTC(2026, 11, 31), mailboxes: ["facturas"] },
+      {
+        facturas: { host: "imap.test", port: 993, secure: true, user: "f@test.es", pass: "x" },
+        geminiModel: "gemini-3.5-flash-lite",
+      },
+      {
+        imapFetcher: async () => [
+          makeEmail({
+            uid: 101,
+            dateMs: Date.UTC(2026, 10, 10),
+            attachments: [
+              {
+                filename: "factura-nov.pdf",
+                contentType: "application/pdf",
+                contentDisposition: "attachment",
+                size: 1200,
+                content: Buffer.from("%PDF-1.4\nnov"),
+              },
+              {
+                filename: "factura-extra.pdf",
+                contentType: "application/pdf",
+                contentDisposition: "attachment",
+                size: 1200,
+                content: Buffer.from("%PDF-1.4\nextra"),
+              },
+            ],
+          }),
+        ],
+        storePdf: async (_db, buf) => {
+          const id = new ObjectId();
+          storedPdfs.set(id.toHexString(), buf);
+          return id;
+        },
+      },
+    );
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    expect(result.value.totalImported).toBe(2);
+    expect(result.value.importedInvoiceIds).toHaveLength(2);
+    expect(storedPdfs.size).toBe(2);
+    expect(invoiceDocs).toHaveLength(2);
+    for (const doc of invoiceDocs) {
+      expect(doc.fileId).toBeInstanceOf(ObjectId);
+      expect(doc.extractionStatus).toBe("needs_manual_data");
+      expect(doc.totalEur).toBeNull();
+      expect(doc.supplierName).toBeNull();
+    }
   });
 });

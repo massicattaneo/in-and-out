@@ -6,9 +6,7 @@ import {
   supplierInvoiceVatLineSchema,
 } from "./adminFinanceBbva.js";
 
-// ---------------------------------------------------------------------------
-// Plan 2 — Supplier Invoices (Email IMAP extraction, GridFS, BBVA matching, Gestoría ZIP)
-// ---------------------------------------------------------------------------
+// Supplier Invoices (Email IMAP, GridFS storage, BBVA matching, Gestoría ZIP)
 
 export const SUPPLIER_INVOICE_MAILBOXES = ["facturas", "info", "manual"] as const;
 export const supplierInvoiceMailboxSchema = z.enum(SUPPLIER_INVOICE_MAILBOXES);
@@ -132,6 +130,7 @@ export const adminSyncEmailInvoicesResponseSchema = z.object({
   totalSkippedDuplicate: z.number().int().nonnegative(),
   totalDiscardedNoise: z.number().int().nonnegative(),
   totalMissingAttachment: z.number().int().nonnegative(),
+  importedInvoiceIds: z.array(z.string()).default([]),
 });
 export type AdminSyncEmailInvoicesResponse = z.infer<typeof adminSyncEmailInvoicesResponseSchema>;
 
@@ -203,9 +202,7 @@ export const adminGestoriaExportInputSchema = z
   });
 export type AdminGestoriaExportInput = z.infer<typeof adminGestoriaExportInputSchema>;
 
-// ---------------------------------------------------------------------------
 // M:N BBVA <-> Supplier Invoice Reconciliation
-// ---------------------------------------------------------------------------
 
 export const RECONCILIATION_SUGGESTION_KINDS = ["1_to_1", "1_to_n", "n_to_1"] as const;
 export const reconciliationSuggestionKindSchema = z.enum(RECONCILIATION_SUGGESTION_KINDS);
@@ -275,9 +272,7 @@ export const adminAutoReconcileResponseSchema = z.object({
 });
 export type AdminAutoReconcileResponse = z.infer<typeof adminAutoReconcileResponseSchema>;
 
-// ---------------------------------------------------------------------------
 // Annual Supplier Reconciliation Audit (Deterministic + Gemini AI)
-// ---------------------------------------------------------------------------
 
 export const adminSupplierAnnualAuditInputSchema = z.object({
   year: z.number().int().min(2020).max(2100),

@@ -44,6 +44,54 @@ function ReconciliationStatusBanners(props: { error: string | null; notice: stri
   );
 }
 
+function ReconciliationColumns(props: { state: ReturnType<typeof createReconciliationState> }) {
+  return (
+    <div class="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
+      <BbvaOutflowsPanel
+        entries={props.state.filteredBbva()}
+        pendingCount={props.state.pendingBbvaCount()}
+        reconciledCount={props.state.reconciledBbvaCount()}
+        totalCount={props.state.totalBbvaCount()}
+        loading={props.state.loading()}
+        busy={props.state.busy()}
+        filter={props.state.bbvaFilter()}
+        search={props.state.bbvaSearch()}
+        selectedBbvaIds={props.state.selectedBbvaIds()}
+        invoicesById={props.state.invoicesById()}
+        onFilterChange={(filter) => props.state.setBbvaFilter(filter)}
+        onSearchChange={(query) => props.state.setBbvaSearch(query)}
+        onFocusSingle={(entryId) => props.state.focusSingleBbva(entryId)}
+        onToggleSelect={(entryId) => props.state.toggleBbvaSelection(entryId)}
+        onUnlinkPair={(bbvaId, invoiceId) => void props.state.unlinkPair(bbvaId, invoiceId)}
+        onMarkNotRequired={(entryId) => void props.state.markEntryNotRequired(entryId)}
+        onRequireInvoice={(entryId) => void props.state.requireInvoiceForEntry(entryId)}
+        onAcceptDifference={(entryId) => void props.state.acceptEntryDifference(entryId)}
+        onRevertDifference={(entryId) => void props.state.revertEntryDifference(entryId)}
+      />
+
+      <SupplierInvoicesPanel
+        rankedInvoices={props.state.rankedInvoices()}
+        allInvoices={props.state.activeInvoices()}
+        focusedBbva={props.state.focusedBbva()}
+        loading={props.state.loading()}
+        busy={props.state.busy()}
+        extractingId={props.state.extractingId()}
+        filter={props.state.invoiceFilter()}
+        search={props.state.invoiceSearch()}
+        selectedInvoiceIds={props.state.selectedInvoiceIds()}
+        bbvaById={props.state.bbvaById()}
+        onFilterChange={(filter) => props.state.setInvoiceFilter(filter)}
+        onSearchChange={(query) => props.state.setInvoiceSearch(query)}
+        onToggleSelect={(invoiceId) => props.state.toggleInvoiceSelection(invoiceId)}
+        onQuickLink={(bbvaId, invoiceId) => void props.state.linkSelection([bbvaId], [invoiceId])}
+        onUnlinkPair={(bbvaId, invoiceId) => void props.state.unlinkPair(bbvaId, invoiceId)}
+        onExtractWithAi={(invoiceId) => void props.state.extractWithAi(invoiceId)}
+        onInspectInvoice={(invoiceId) => props.state.setInspectingInvoiceId(invoiceId)}
+      />
+    </div>
+  );
+}
+
 export function FinanceReconciliationPage(props: FinanceReconciliationPageProps) {
   const periodState = useFinancePeriod();
   const [auditOpen, setAuditOpen] = createSignal(false);
@@ -65,6 +113,7 @@ export function FinanceReconciliationPage(props: FinanceReconciliationPageProps)
           <ReconciliationHeaderActions
             showCsvImport={state.showCsvImport()}
             syncingEmails={state.syncingEmails()}
+            recalculatingRules={state.recalculatingRules()}
             uploading={state.uploading()}
             uploadStatus={state.uploadStatus()}
             exportingZip={state.exportingZip()}
@@ -75,6 +124,7 @@ export function FinanceReconciliationPage(props: FinanceReconciliationPageProps)
             loading={state.loading()}
             onToggleCsvImport={() => state.toggleCsvImport()}
             onSyncEmails={() => void state.syncEmails()}
+            onRecalculateRules={() => void state.recalculateRules()}
             onUploadInvoices={(files) => void state.uploadInvoices(files)}
             onAutoReconcile={() => void state.autoReconcile()}
             onOpenAudit={() => setAuditOpen(true)}
@@ -137,49 +187,7 @@ export function FinanceReconciliationPage(props: FinanceReconciliationPageProps)
           />
         </Show>
 
-        <div class="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
-          <BbvaOutflowsPanel
-            entries={state.filteredBbva()}
-            pendingCount={state.pendingBbvaCount()}
-            reconciledCount={state.reconciledBbvaCount()}
-            totalCount={state.totalBbvaCount()}
-            loading={state.loading()}
-            busy={state.busy()}
-            filter={state.bbvaFilter()}
-            search={state.bbvaSearch()}
-            selectedBbvaIds={state.selectedBbvaIds()}
-            invoicesById={state.invoicesById()}
-            onFilterChange={(filter) => state.setBbvaFilter(filter)}
-            onSearchChange={(query) => state.setBbvaSearch(query)}
-            onFocusSingle={(entryId) => state.focusSingleBbva(entryId)}
-            onToggleSelect={(entryId) => state.toggleBbvaSelection(entryId)}
-            onUnlinkPair={(bbvaId, invoiceId) => void state.unlinkPair(bbvaId, invoiceId)}
-            onMarkNotRequired={(entryId) => void state.markEntryNotRequired(entryId)}
-            onRequireInvoice={(entryId) => void state.requireInvoiceForEntry(entryId)}
-            onAcceptDifference={(entryId) => void state.acceptEntryDifference(entryId)}
-            onRevertDifference={(entryId) => void state.revertEntryDifference(entryId)}
-          />
-
-          <SupplierInvoicesPanel
-            rankedInvoices={state.rankedInvoices()}
-            allInvoices={state.activeInvoices()}
-            focusedBbva={state.focusedBbva()}
-            loading={state.loading()}
-            busy={state.busy()}
-            extractingId={state.extractingId()}
-            filter={state.invoiceFilter()}
-            search={state.invoiceSearch()}
-            selectedInvoiceIds={state.selectedInvoiceIds()}
-            bbvaById={state.bbvaById()}
-            onFilterChange={(filter) => state.setInvoiceFilter(filter)}
-            onSearchChange={(query) => state.setInvoiceSearch(query)}
-            onToggleSelect={(invoiceId) => state.toggleInvoiceSelection(invoiceId)}
-            onQuickLink={(bbvaId, invoiceId) => void state.linkSelection([bbvaId], [invoiceId])}
-            onUnlinkPair={(bbvaId, invoiceId) => void state.unlinkPair(bbvaId, invoiceId)}
-            onExtractWithAi={(invoiceId) => void state.extractWithAi(invoiceId)}
-            onInspectInvoice={(invoiceId) => state.setInspectingInvoiceId(invoiceId)}
-          />
-        </div>
+        <ReconciliationColumns state={state} />
       </FinanceShell>
 
       <InvoiceDetailDrawer

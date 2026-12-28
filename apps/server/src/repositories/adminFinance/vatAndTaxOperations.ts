@@ -21,6 +21,7 @@ import { BUILTIN_VAT_RULES } from "../vatCalculator.js";
 import {
   collectLinkedInvoiceIdsFromDocs,
   fetchUserVatRules,
+  fetchWorkerFullNames,
   normalizeBbvaDoc,
   normalizeVatRuleDoc,
 } from "./bbvaNormalization.js";
@@ -119,23 +120,28 @@ export function updateAdminBbvaEntryTax(
       if (Object.keys(updateDoc).length > 0) {
         await db.collection("bbva").updateOne(filter, updateDoc);
       }
-      const [updatedDoc, userRules] = await Promise.all([
+      const [updatedDoc, userRules, workerFullNames] = await Promise.all([
         db.collection<Record<string, unknown>>("bbva").findOne(filter),
         fetchUserVatRules(db),
+        fetchWorkerFullNames(db),
       ]);
       const linkedIds = updatedDoc ? collectLinkedInvoiceIdsFromDocs([updatedDoc]) : [];
       const linkedInvoicesById =
         linkedIds.length > 0 ? await loadLinkedSupplierInvoicesMap(db, linkedIds) : undefined;
-      return { updatedDoc, userRules, linkedInvoicesById };
+      return { updatedDoc, userRules, workerFullNames, linkedInvoicesById };
     })(),
     "Failed to update BBVA entry tax classification",
-  ).andThen(({ updatedDoc, userRules, linkedInvoicesById }) => {
+  ).andThen(({ updatedDoc, userRules, workerFullNames, linkedInvoicesById }) => {
     if (!updatedDoc) {
       return errAsync<AdminBbvaEntry, ApiError>(
         apiError({ code: "NOT_FOUND", service: "adminFinance", message: "BBVA entry not found" }),
       );
     }
-    const normalized = normalizeBbvaDoc(updatedDoc, userRules, linkedInvoicesById);
+    const normalized = normalizeBbvaDoc(updatedDoc, {
+      userRules,
+      linkedInvoicesById,
+      workerFullNames,
+    });
     if (!normalized) {
       return errAsync<AdminBbvaEntry, ApiError>(
         apiError({

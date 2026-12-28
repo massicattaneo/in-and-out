@@ -3,6 +3,7 @@ import { For, Show } from "solid-js";
 import { formatEuro } from "../../../components/trimestres/quarterUtils";
 import {
   formatShortDate,
+  isInvoicePendingAi,
   type InvoiceCandidateMatch,
   type InvoiceLinkFilter,
 } from "./reconciliationPresentation";
@@ -45,9 +46,7 @@ function SupplierInvoiceCard(props: SupplierInvoiceCardProps) {
   const invoice = () => props.candidate.invoice;
   const isStrongMatch = () => props.candidate.score >= 30;
   const canQuickLink = () => Boolean(props.focusedBbva && invoice().linkedBbvaIds.length === 0);
-  const needsAi = () =>
-    Boolean(invoice().fileId) &&
-    (invoice().totalEur === null || invoice().extractionStatus !== "parsed");
+  const needsAi = () => isInvoicePendingAi(invoice());
   const linkedPayments = () =>
     invoice().linkedBbvaIds.map((id) => ({ id, bbva: props.bbvaById.get(id) }));
 
@@ -186,6 +185,11 @@ export function SupplierInvoicesPanel(props: SupplierInvoicesPanelProps) {
         count: props.allInvoices.filter((invoice) => invoice.linkedBbvaIds.length === 0).length,
       },
       {
+        id: "pending_ai",
+        label: "Leer con IA",
+        count: props.allInvoices.filter(isInvoicePendingAi).length,
+      },
+      {
         id: "linked",
         label: "Vinculadas",
         count: props.allInvoices.filter((invoice) => invoice.linkedBbvaIds.length > 0).length,
@@ -193,21 +197,29 @@ export function SupplierInvoicesPanel(props: SupplierInvoicesPanelProps) {
       { id: "all", label: "Todas", count: props.allInvoices.length },
     ] as const;
 
+  const pillClass = (pillId: InvoiceLinkFilter, count: number) => {
+    if (props.filter === pillId) {
+      return pillId === "pending_ai"
+        ? "bg-indigo-600 text-white"
+        : "bg-stone-900 text-white";
+    }
+    if (pillId === "pending_ai" && count > 0) {
+      return "bg-indigo-50 text-indigo-700 hover:bg-indigo-100";
+    }
+    return "bg-stone-100 text-stone-600 hover:bg-stone-200";
+  };
+
   return (
     <section class="flex min-h-0 flex-col rounded-2xl border border-stone-200 bg-white p-4 shadow-xs lg:col-span-6">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-sm font-bold text-stone-900">2. Facturas</h2>
-        <div class="flex gap-1">
+        <div class="flex flex-wrap gap-1">
           <For each={filterPills()}>
             {(pill) => (
               <button
                 type="button"
                 onClick={() => props.onFilterChange(pill.id)}
-                class={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                  props.filter === pill.id
-                    ? "bg-stone-900 text-white"
-                    : "bg-stone-100 text-stone-600 hover:bg-stone-200"
-                }`}
+                class={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${pillClass(pill.id, pill.count)}`}
               >
                 {pill.label} ({pill.count})
               </button>

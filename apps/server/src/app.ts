@@ -127,6 +127,7 @@ function registerCoreMiddlewareAndSystemRoutes(
     logger: runtime.logger,
     corsOrigins: runtime.corsOrigins,
     wafConfig: options.waf,
+    desktopSessionTokens: runtime.desktopSessionTokens,
   });
 
   app.get("/health", (c) => c.json({ ok: true, service: "in-and-out-server" }));

@@ -1,11 +1,7 @@
 import type { ApiError, SupplierInvoice } from "@in-and-out/domain";
 import { ObjectId, type Collection, type Db } from "mongodb";
 import type { ResultAsync } from "neverthrow";
-import {
-  extractSupplierInvoiceData,
-  type ExtractedSupplierInvoice,
-  type InvoiceAiConfig,
-} from "../supplierInvoiceParser.js";
+import type { StoreInvoicePdfFn } from "./emailIngestion.js";
 import { findDuplicateInvoiceDoc } from "./invoiceDeduplication.js";
 import { normalizeSupplierInvoiceDoc } from "./invoiceNormalization.js";
 import {
@@ -18,11 +14,10 @@ import {
 } from "./invoiceStorage.js";
 
 interface PreparedUploadPdf {
-  pdfBuffer: Buffer;
   finalFileName: string;
   hash: string;
   fileId: ObjectId;
-  extracted: ExtractedSupplierInvoice;
+  quarterKey: string;
 }
 
 async function normalizeUploadBuffer(args: {
@@ -41,45 +36,6 @@ async function normalizeUploadBuffer(args: {
   return { pdfBuffer, finalFileName, hash: sha256Buffer(pdfBuffer) };
 }
 
-function pickExtractedOrExisting(extractedVal: unknown, existingVal: unknown): unknown {
-  return extractedVal ?? existingVal ?? null;
-}
-
-function buildAttachUpdateFields(
-  prepared: PreparedUploadPdf,
-  existing: Record<string, unknown>,
-  now: number,
-): Record<string, unknown> {
-  const { extracted } = prepared;
-  const effectiveDate =
-    extracted.invoiceDateMs ??
-    (typeof existing.emailDateMs === "number" ? existing.emailDateMs : now);
-  const existingVatLines = Array.isArray(existing.vatLines) ? existing.vatLines : [];
-
-  return {
-    fileId: prepared.fileId,
-    fileName: prepared.finalFileName,
-    mimeType: "application/pdf",
-    sha256: prepared.hash,
-    pageCount: extracted.pageCount,
-    status: "pending_review",
-    extractionStatus: extracted.extractionStatus,
-    invoiceDateMs: pickExtractedOrExisting(extracted.invoiceDateMs, existing.invoiceDateMs),
-    invoiceNumber: pickExtractedOrExisting(extracted.invoiceNumber, existing.invoiceNumber),
-    supplierName: pickExtractedOrExisting(extracted.supplierName, existing.supplierName),
-    supplierNif: pickExtractedOrExisting(extracted.supplierNif, existing.supplierNif),
-    baseEur: pickExtractedOrExisting(extracted.baseEur, existing.baseEur),
-    vatRate: pickExtractedOrExisting(extracted.vatRate, existing.vatRate),
-    vatEur: pickExtractedOrExisting(extracted.vatEur, existing.vatEur),
-    irpfEur: pickExtractedOrExisting(extracted.irpfEur, existing.irpfEur),
-    totalEur: pickExtractedOrExisting(extracted.totalEur, existing.totalEur),
-    vatProfile: extracted.vatProfile,
-    vatLines: extracted.vatLines.length > 0 ? extracted.vatLines : existingVatLines,
-    quarterKey: computeQuarterKeyFromMs(effectiveDate),
-    updatedAt: now,
-  };
-}
-
 async function tryAttachToExistingInvoice(params: {
   invoicesCol: Collection<Record<string, unknown>>;
   attachToInvoiceId?: string;
@@ -95,7 +51,17 @@ async function tryAttachToExistingInvoice(params: {
 
   await invoicesCol.updateOne(
     { _id: oid },
-    { $set: buildAttachUpdateFields(prepared, existing, now) },
+    {
+      $set: {
+        fileId: prepared.fileId,
+        fileName: prepared.finalFileName,
+        mimeType: "application/pdf",
+        sha256: prepared.hash,
+        status: "pending_review",
+        extractionStatus: "needs_manual_data",
+        updatedAt: now,
+      },
+    },
   );
   const updated = await invoicesCol.findOne({ _id: oid });
   return updated ? normalizeSupplierInvoiceDoc(updated) : null;
@@ -108,37 +74,37 @@ async function insertManualInvoiceRecord(params: {
   now: number;
 }): Promise<SupplierInvoice> {
   const { invoicesCol, prepared, defaultDateMs, now } = params;
-  const { extracted } = prepared;
-  const effectiveDateMs = extracted.invoiceDateMs ?? defaultDateMs ?? now;
+  const emailDateMs = defaultDateMs ?? now;
 
   const inserted = await invoicesCol.insertOne({
     mailbox: "manual",
     imapUid: null,
     messageId: null,
-    emailDateMs: defaultDateMs ?? now,
-    fromName: extracted.supplierName ?? "Subida manual",
+    emailDateMs,
+    fromName: "Subida manual",
     fromEmail: "",
     subject: prepared.finalFileName,
     fileId: prepared.fileId,
     fileName: prepared.finalFileName,
     mimeType: "application/pdf",
     sha256: prepared.hash,
-    pageCount: extracted.pageCount,
+    pageCount: null,
     status: "pending_review",
-    extractionStatus: extracted.extractionStatus,
-    invoiceDateMs: extracted.invoiceDateMs ?? defaultDateMs ?? null,
-    invoiceNumber: extracted.invoiceNumber,
-    supplierName: extracted.supplierName,
-    supplierNif: extracted.supplierNif,
-    baseEur: extracted.baseEur,
-    vatRate: extracted.vatRate,
-    vatEur: extracted.vatEur,
-    irpfEur: extracted.irpfEur,
-    totalEur: extracted.totalEur,
-    vatProfile: extracted.vatProfile,
-    vatLines: extracted.vatLines,
+    extractionStatus: "needs_manual_data",
+    invoiceDateMs: null,
+    invoiceNumber: null,
+    supplierName: null,
+    supplierNif: null,
+    baseEur: null,
+    vatRate: null,
+    vatEur: null,
+    irpfEur: null,
+    totalEur: null,
+    vatProfile: "standard_21",
+    vatLines: [],
     linkedBbvaId: null,
-    quarterKey: computeQuarterKeyFromMs(effectiveDateMs),
+    linkedBbvaIds: [],
+    quarterKey: prepared.quarterKey,
     notes: null,
     filterScore: 100,
     createdAt: now,
@@ -154,20 +120,16 @@ async function insertManualInvoiceRecord(params: {
 async function resolveExistingManualDuplicate(
   invoicesCol: Collection<Record<string, unknown>>,
   attachToInvoiceId: string | undefined,
-  candidate: {
-    sha256: string;
-    supplierNif?: string | null;
-    invoiceNumber?: string | null;
-    totalEur?: number | null;
-  },
+  sha256: string,
 ): Promise<SupplierInvoice | null> {
   if (attachToInvoiceId) return null;
-  const existing = await findDuplicateInvoiceDoc(invoicesCol, candidate);
+  const existing = await findDuplicateInvoiceDoc(invoicesCol, { sha256 });
   return existing ? normalizeSupplierInvoiceDoc(existing) : null;
 }
 
 /**
- * Manual upload of a PDF or image invoice with automatic Gemini extraction and deduplication.
+ * Phase 1 manual upload: saves the PDF to MongoDB GridFS and inserts a raw record without AI
+ * fiscal data so AI scanning runs in Phase 2 and can always be retried on error.
  */
 export function uploadSupplierInvoiceManual(
   db: Db,
@@ -177,7 +139,7 @@ export function uploadSupplierInvoiceManual(
     mimeType: string;
     attachToInvoiceId?: string;
     defaultDateMs?: number;
-    aiConfig?: InvoiceAiConfig;
+    storePdf?: StoreInvoicePdfFn;
   },
 ): ResultAsync<SupplierInvoice, ApiError> {
   return fromMongoPromise(
@@ -186,32 +148,25 @@ export function uploadSupplierInvoiceManual(
       const { pdfBuffer, finalFileName, hash } = await normalizeUploadBuffer(args);
       const now = Date.now();
 
-      const dupByHash = await resolveExistingManualDuplicate(invoicesCol, args.attachToInvoiceId, {
-        sha256: hash,
-      });
-      if (dupByHash) return dupByHash;
-
-      const extracted = await extractSupplierInvoiceData(pdfBuffer, {
-        mimeType: "application/pdf",
-        aiConfig: args.aiConfig,
-      });
-      const dupByFields = await resolveExistingManualDuplicate(
+      const dupByHash = await resolveExistingManualDuplicate(
         invoicesCol,
         args.attachToInvoiceId,
-        {
-          sha256: hash,
-          supplierNif: extracted.supplierNif,
-          invoiceNumber: extracted.invoiceNumber,
-          totalEur: extracted.totalEur,
-        },
+        hash,
       );
-      if (dupByFields) return dupByFields;
+      if (dupByHash) return dupByHash;
 
-      const fileId = await storePdfInGridFs(db, pdfBuffer, finalFileName, {
+      const storePdf = args.storePdf ?? storePdfInGridFs;
+      const fileId = await storePdf(db, pdfBuffer, finalFileName, {
         mailbox: "manual",
         sha256: hash,
       });
-      const prepared: PreparedUploadPdf = { pdfBuffer, finalFileName, hash, fileId, extracted };
+
+      const prepared: PreparedUploadPdf = {
+        finalFileName,
+        hash,
+        fileId,
+        quarterKey: computeQuarterKeyFromMs(args.defaultDateMs ?? now),
+      };
       const attached = await tryAttachToExistingInvoice({
         invoicesCol,
         attachToInvoiceId: args.attachToInvoiceId,

@@ -3,6 +3,7 @@ import type { Db } from "mongodb";
 import type { ResultAsync } from "neverthrow";
 import { fromMongoPromise } from "../../trpc/helpers.js";
 import type { FinanceCashRow, FinanceCenterInfo } from "../adminFinance.js";
+import { fetchWorkerFullNames } from "../adminFinance/bbvaNormalization.js";
 import { loadLinkedSupplierInvoicesMap } from "../emailInvoiceSync.js";
 import type { LinkedSupplierInvoiceTax } from "../vatCalculator.js";
 import {
@@ -26,6 +27,7 @@ interface RawAnnualReportDocuments {
   clientDocs: Record<string, unknown>[];
   ruleDocs: Record<string, unknown>[];
   settingsDocs: Record<string, unknown>[];
+  workerFullNames: string[];
   linkedInvoicesById: Map<string, LinkedSupplierInvoiceTax>;
   bbvaAmountsById: Map<string, number>;
 }
@@ -37,36 +39,45 @@ async function fetchAnnualReportDocuments(db: Db, year: number): Promise<RawAnnu
   const prevEndMs = prevYearEndMs + ONE_DAY_MS;
   const quarterKeys = [`${year}-Q1`, `${year}-Q2`, `${year}-Q3`, `${year}-Q4`];
 
-  const [centerDocs, bbvaDocs, cashYearDocs, cashPrevDocs, clientDocs, ruleDocs, settingsDocs] =
-    await Promise.all([
-      db.collection<Record<string, unknown>>("centers").find({}).toArray(),
-      db
-        .collection<Record<string, unknown>>("bbva")
-        .find({ date: { $gte: yearStartMs, $lte: yearEndMs } })
-        .sort({ date: 1 })
-        .toArray(),
-      db
-        .collection<Record<string, unknown>>("cash")
-        .find({ date: { $gte: yearStartMs - ONE_DAY_MS, $lte: yearEndMs + ONE_DAY_MS } })
-        .sort({ date: 1 })
-        .toArray(),
-      db
-        .collection<Record<string, unknown>>("cash")
-        .find({ date: { $gte: prevStartMs, $lte: prevEndMs } })
-        .toArray(),
-      db
-        .collection<Record<string, unknown>>("users")
-        .find(
-          { created: { $gte: yearStartMs, $lte: yearEndMs } },
-          { projection: { created: 1, user: 1 } },
-        )
-        .toArray(),
-      db.collection<Record<string, unknown>>("vat_rules").find({}).sort({ priority: 1 }).toArray(),
-      db
-        .collection<Record<string, unknown>>("quarter_tax_settings")
-        .find({ quarterKey: { $in: quarterKeys } })
-        .toArray(),
-    ]);
+  const [
+    centerDocs,
+    bbvaDocs,
+    cashYearDocs,
+    cashPrevDocs,
+    clientDocs,
+    ruleDocs,
+    settingsDocs,
+    workerFullNames,
+  ] = await Promise.all([
+    db.collection<Record<string, unknown>>("centers").find({}).toArray(),
+    db
+      .collection<Record<string, unknown>>("bbva")
+      .find({ date: { $gte: yearStartMs, $lte: yearEndMs } })
+      .sort({ date: 1 })
+      .toArray(),
+    db
+      .collection<Record<string, unknown>>("cash")
+      .find({ date: { $gte: yearStartMs - ONE_DAY_MS, $lte: yearEndMs + ONE_DAY_MS } })
+      .sort({ date: 1 })
+      .toArray(),
+    db
+      .collection<Record<string, unknown>>("cash")
+      .find({ date: { $gte: prevStartMs, $lte: prevEndMs } })
+      .toArray(),
+    db
+      .collection<Record<string, unknown>>("users")
+      .find(
+        { created: { $gte: yearStartMs, $lte: yearEndMs } },
+        { projection: { created: 1, user: 1 } },
+      )
+      .toArray(),
+    db.collection<Record<string, unknown>>("vat_rules").find({}).sort({ priority: 1 }).toArray(),
+    db
+      .collection<Record<string, unknown>>("quarter_tax_settings")
+      .find({ quarterKey: { $in: quarterKeys } })
+      .toArray(),
+    fetchWorkerFullNames(db),
+  ]);
 
   const { linkedInvoiceIds, bbvaAmountsById } = collectBbvaLinkedInvoiceIndex(bbvaDocs);
   const linkedInvoicesById = await loadLinkedSupplierInvoicesMap(db, linkedInvoiceIds);
@@ -79,6 +90,7 @@ async function fetchAnnualReportDocuments(db: Db, year: number): Promise<RawAnnu
     clientDocs,
     ruleDocs,
     settingsDocs,
+    workerFullNames,
     linkedInvoicesById,
     bbvaAmountsById,
   };
@@ -95,7 +107,12 @@ function assembleAnnualReportFromDocuments(
     .filter((center): center is FinanceCenterInfo => center !== null);
   const bbvaYear = raw.bbvaDocs
     .map((doc) =>
-      normalizeBbvaDocument(doc, userRules, raw.linkedInvoicesById, raw.bbvaAmountsById),
+      normalizeBbvaDocument(doc, {
+        userRules,
+        linkedInvoicesById: raw.linkedInvoicesById,
+        bbvaAmountsById: raw.bbvaAmountsById,
+        workerFullNames: raw.workerFullNames,
+      }),
     )
     .filter((entry): entry is AdminBbvaEntry => entry !== null);
   const cashYear = raw.cashYearDocs

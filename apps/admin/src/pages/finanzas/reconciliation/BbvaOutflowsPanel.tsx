@@ -200,11 +200,7 @@ function BbvaOutflowCard(props: BbvaOutflowCardProps) {
             </div>
           </Show>
 
-          <Show
-            when={
-              props.entry.invoiceMatchStatus === "not_required" && props.entry.invoiceNotRequired
-            }
-          >
+          <Show when={props.entry.invoiceMatchStatus === "not_required"}>
             <div class="mt-1.5">
               <button
                 type="button"

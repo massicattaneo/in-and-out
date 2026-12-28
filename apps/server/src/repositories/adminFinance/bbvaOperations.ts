@@ -42,24 +42,30 @@ export function listAdminBbvaEntries(
 ): ResultAsync<AdminBbvaListResponse, ApiError> {
   return fromMongoPromise(
     (async () => {
-      const [docs, userRules] = await Promise.all([
+      const [docs, userRules, workerFullNames] = await Promise.all([
         db
           .collection<Record<string, unknown>>("bbva")
           .find({ date: { $gte: input.fromMs, $lte: input.toMs } })
           .sort({ date: 1 })
           .toArray(),
         fetchUserVatRules(db),
+        fetchWorkerFullNames(db),
       ]);
       const linkedIds = collectLinkedInvoiceIdsFromDocs(docs);
       const linkedInvoicesById = await loadLinkedSupplierInvoicesMap(db, linkedIds);
       const bbvaAmountsById = buildBbvaAmountsMap(docs);
-      return { docs, userRules, linkedInvoicesById, bbvaAmountsById };
+      return { docs, userRules, workerFullNames, linkedInvoicesById, bbvaAmountsById };
     })(),
     "Failed to list BBVA entries",
-  ).map(({ docs, userRules, linkedInvoicesById, bbvaAmountsById }) => {
+  ).map(({ docs, userRules, workerFullNames, linkedInvoicesById, bbvaAmountsById }) => {
     const items: AdminBbvaEntry[] = [];
     for (const doc of docs) {
-      const parsed = normalizeBbvaDoc(doc, userRules, linkedInvoicesById, bbvaAmountsById);
+      const parsed = normalizeBbvaDoc(doc, {
+        userRules,
+        linkedInvoicesById,
+        bbvaAmountsById,
+        workerFullNames,
+      });
       if (parsed) items.push(parsed);
     }
     return adminBbvaListResponseSchema.parse({ items });

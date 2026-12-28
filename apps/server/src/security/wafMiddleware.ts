@@ -9,6 +9,8 @@ import {
 import type { Context, Hono, Next } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
+import { resolveDesktopSessionFromRequest } from "../auth/desktopSessionCookie.js";
+import type { DesktopSessionTokenService } from "../auth/desktopSessionToken.js";
 
 export interface RegisterWafMiddlewareOptions {
   logger: ReturnType<typeof getPinoLogger>;
@@ -16,6 +18,8 @@ export interface RegisterWafMiddlewareOptions {
   wafConfig?: Partial<WafConfig>;
   /** Skip rate-limiting on internal health probe paths while keeping header/method checks. */
   skipRateLimitPaths?: readonly string[];
+  /** Used to verify signed admin session tokens so authenticated admin batch workflows bypass burst rate limits. */
+  desktopSessionTokens?: DesktopSessionTokenService;
 }
 
 type WafEngineInstance = ReturnType<typeof createWafEngine>;
@@ -104,6 +108,7 @@ export function registerWafMiddleware(app: Hono, options: RegisterWafMiddlewareO
       logger: options.logger,
       bodyLimits,
       skipRatePaths,
+      desktopSessionTokens: options.desktopSessionTokens,
     }),
   );
 
@@ -148,6 +153,21 @@ function buildOversizedPayloadResponse(
   return c.json({ error: "Payload too large", ruleId: "payload-too-large" }, 413);
 }
 
+function isVerifiedAdminRateLimitBypass(
+  c: Context,
+  pathname: string,
+  desktopSessionTokens?: DesktopSessionTokenService,
+): boolean {
+  if (!desktopSessionTokens) return false;
+  const isAdminPath =
+    pathname.startsWith("/api/admin/") ||
+    pathname === "/trpc-admin" ||
+    pathname.startsWith("/trpc-admin/");
+  if (!isAdminPath) return false;
+  const session = resolveDesktopSessionFromRequest(c.req.raw.headers, desktopSessionTokens, "admin");
+  return session?.kind === "admin";
+}
+
 async function inspectRequestWithWaf(params: {
   c: Context;
   next: Next;
@@ -155,8 +175,9 @@ async function inspectRequestWithWaf(params: {
   logger: WafLogger;
   bodyLimits: WafBodyLimits;
   skipRatePaths: ReadonlySet<string>;
+  desktopSessionTokens?: DesktopSessionTokenService;
 }): Promise<Response | void> {
-  const { c, next, engine, logger, bodyLimits, skipRatePaths } = params;
+  const { c, next, engine, logger, bodyLimits, skipRatePaths, desktopSessionTokens } = params;
   const reqUrl = new URL(c.req.url);
   const ip = extractClientIp(
     c.req.raw.headers,
@@ -177,6 +198,10 @@ async function inspectRequestWithWaf(params: {
     return jsonBodyResult.response;
   }
 
+  const skipRateLimit =
+    skipRatePaths.has(c.req.path) ||
+    isVerifiedAdminRateLimitBypass(c, reqUrl.pathname, desktopSessionTokens);
+
   const verdict = engine.evaluate({
     ip,
     method,
@@ -188,7 +213,7 @@ async function inspectRequestWithWaf(params: {
       ? { maxBodyBytesOverride: effectiveMaxBodyBytes }
       : {}),
     body: jsonBodyResult.parsedBody,
-    skipRateLimit: skipRatePaths.has(c.req.path),
+    skipRateLimit,
   });
 
   applyRateLimitHeaders(c, verdict);

@@ -110,14 +110,14 @@ export const BUILTIN_VAT_RULES: readonly AdminVatRule[] = [
     isBuiltin: true,
     priority: 540,
   },
-  // Supermarkets, fashion, medical/pharmacy, leisure & personal card spending (non-deductible IVA by default)
+  // Fashion, medical/pharmacy, leisure & personal card spending (non-deductible IVA by default)
   {
     id: "builtin-personal-non-deductible",
     pattern:
-      "SUPERMERCAD|GRANDES SUPERFICIES|MODA[.,]\\s*CALZADO|MEDICINA[.,]\\s*FAR|OPTICA |ESPECTACULOS, MUSEOS Y DEPORTES|DEPORTES Y JUGUETES|PRIVALIA|RYANAIR|COLEGIOELPINAR|STIKETS|TUTETE|BIOPARC",
+      "MODA[.,]\\s*CALZADO|MEDICINA[.,]\\s*FAR|OPTICA |ESPECTACULOS, MUSEOS Y DEPORTES|DEPORTES Y JUGUETES|PRIVALIA|RYANAIR|COLEGIOELPINAR|STIKETS|TUTETE|BIOPARC",
     vatProfile: "non_deductible",
     expenseCategory: "viajes_personal",
-    label: "Supermercados, farmacia, moda y ocio (IVA no deducible por defecto)",
+    label: "Farmacia, moda y ocio (IVA no deducible por defecto)",
     isBuiltin: true,
     priority: 570,
   },

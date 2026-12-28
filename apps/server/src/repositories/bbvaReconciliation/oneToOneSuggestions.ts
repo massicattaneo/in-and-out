@@ -11,6 +11,10 @@ import {
 import { AMOUNT_TOLERANCE_CLOSE, AMOUNT_TOLERANCE_EXACT, DAY_MS } from "./subsetSearch.js";
 import { hasInvoiceNumberInBbva, hasSupplierOverlap } from "./supplierMatching.js";
 
+const MAX_ONE_TO_ONE_INVOICE_NUM_DAYS = 180;
+const MAX_ONE_TO_ONE_STANDARD_DAYS = 45;
+const MAX_ONE_TO_ONE_RECURRING_DAYS = 20;
+
 export interface RankedSuggestion extends ReconciliationSuggestion {
   avgDateDiffDays: number;
 }
@@ -26,6 +30,8 @@ interface OneToOneCandidateParams {
   target: number;
   inv: SupplierInvoice;
   openInvoices: readonly SupplierInvoice[];
+  allBbva: readonly AdminBbvaEntry[];
+  allInvoices: readonly SupplierInvoice[];
   learnedPatterns: readonly LearnedReconciliationPattern[];
 }
 
@@ -42,11 +48,48 @@ function scoreDateProximity(diffDays: number): ScoreContribution | null {
   return null;
 }
 
+function isRecurringExactAmount(
+  targetEur: number,
+  allBbva: readonly AdminBbvaEntry[],
+  allInvoices: readonly SupplierInvoice[],
+): boolean {
+  let bbvaHits = 0;
+  for (const entry of allBbva) {
+    if (entry.amount >= 0) continue;
+    if (Math.abs(Math.abs(entry.amount) - targetEur) <= AMOUNT_TOLERANCE_EXACT) {
+      bbvaHits += 1;
+      if (bbvaHits >= 2) return true;
+    }
+  }
+  let invHits = 0;
+  for (const inv of allInvoices) {
+    if (inv.status === "discarded" || typeof inv.totalEur !== "number") continue;
+    if (Math.abs(inv.totalEur - targetEur) <= AMOUNT_TOLERANCE_EXACT) {
+      invHits += 1;
+      if (invHits >= 2) return true;
+    }
+  }
+  return false;
+}
+
+function resolveMaxOneToOneDateGapDays(params: {
+  invoiceNumMatch: boolean;
+  target: number;
+  allBbva: readonly AdminBbvaEntry[];
+  allInvoices: readonly SupplierInvoice[];
+}): number {
+  if (params.invoiceNumMatch) return MAX_ONE_TO_ONE_INVOICE_NUM_DAYS;
+  if (isRecurringExactAmount(params.target, params.allBbva, params.allInvoices)) {
+    return MAX_ONE_TO_ONE_RECURRING_DAYS;
+  }
+  return MAX_ONE_TO_ONE_STANDARD_DAYS;
+}
+
 function scoreIdentityMatches(
   bbva: AdminBbvaEntry,
   bbvaLabel: string,
   inv: SupplierInvoice,
-): { hasIdentityMatch: boolean; points: number; reasons: string[] } {
+): { hasIdentityMatch: boolean; invoiceNumMatch: boolean; points: number; reasons: string[] } {
   const invLabel = `${inv.supplierName ?? ""} ${inv.fromName}`;
   const supplierMatch = hasSupplierOverlap(bbvaLabel, invLabel, inv.fromEmail);
   const invoiceNumMatch = hasInvoiceNumberInBbva(bbva.description, inv.invoiceNumber);
@@ -61,7 +104,7 @@ function scoreIdentityMatches(
     points += 35;
     reasons.push("Proveedor coincide");
   }
-  return { hasIdentityMatch: supplierMatch || invoiceNumMatch, points, reasons };
+  return { hasIdentityMatch: supplierMatch || invoiceNumMatch, invoiceNumMatch, points, reasons };
 }
 
 function countNearbySameAmountInvoices(
@@ -137,7 +180,7 @@ function buildStandardOneToOneReasons(params: {
   return reasons.join(" · ");
 }
 
-function evaluateStandardOneToOne(params: {
+interface StandardOneToOneParams {
   bbva: AdminBbvaEntry;
   bbvaLabel: string;
   target: number;
@@ -147,10 +190,37 @@ function evaluateStandardOneToOne(params: {
   diffDays: number;
   matchedAlias: boolean;
   openInvoices: readonly SupplierInvoice[];
-}): RankedSuggestion | null {
-  const { bbva, bbvaLabel, target, inv, invTotal, diffEur, diffDays, matchedAlias, openInvoices } =
-    params;
+  allBbva: readonly AdminBbvaEntry[];
+  allInvoices: readonly SupplierInvoice[];
+}
+
+function computeStandardOneToOneScore(params: {
+  identityPoints: number;
+  hasIdentity: boolean;
+  hasLearnedBonus: boolean;
+  amountPoints: number;
+  datePoints: number;
+}): number {
+  return (
+    params.identityPoints +
+    (params.hasLearnedBonus ? 35 : 0) +
+    params.amountPoints +
+    (params.hasIdentity ? 0 : 15) +
+    params.datePoints
+  );
+}
+
+function evaluateStandardOneToOne(params: StandardOneToOneParams): RankedSuggestion | null {
+  const { bbva, bbvaLabel, target, inv, invTotal, diffEur, diffDays, matchedAlias } = params;
   const identity = scoreIdentityMatches(bbva, bbvaLabel, inv);
+  const maxDateGapDays = resolveMaxOneToOneDateGapDays({
+    invoiceNumMatch: identity.invoiceNumMatch,
+    target,
+    allBbva: params.allBbva,
+    allInvoices: params.allInvoices,
+  });
+  if (diffDays > maxDateGapDays) return null;
+
   const hasIdentity = identity.hasIdentityMatch || matchedAlias;
   const amountScore = scoreAmountMatch(diffEur, hasIdentity);
   if (!amountScore) return null;
@@ -161,18 +231,23 @@ function evaluateStandardOneToOne(params: {
       target,
       diffEur,
       diffDays,
-      nearbySameAmountCount: countNearbySameAmountInvoices(bbva.date, invTotal, openInvoices),
+      nearbySameAmountCount: countNearbySameAmountInvoices(
+        bbva.date,
+        invTotal,
+        params.openInvoices,
+      ),
     });
   if (!anonymousAllowed) return null;
 
   const hasLearnedBonus = !identity.hasIdentityMatch && matchedAlias;
   const dateScore = scoreDateProximity(diffDays);
-  const score =
-    identity.points +
-    (hasLearnedBonus ? 35 : 0) +
-    amountScore.points +
-    (hasIdentity ? 0 : 15) +
-    (dateScore?.points ?? 0);
+  const score = computeStandardOneToOneScore({
+    identityPoints: identity.points,
+    hasIdentity,
+    hasLearnedBonus,
+    amountPoints: amountScore.points,
+    datePoints: dateScore?.points ?? 0,
+  });
   if (score < 70) return null;
 
   return {
@@ -195,11 +270,12 @@ function evaluateStandardOneToOne(params: {
 }
 
 function evaluateOneToOneCandidate(params: OneToOneCandidateParams): RankedSuggestion | null {
-  const { bbva, bbvaLabel, target, inv, openInvoices, learnedPatterns } = params;
+  const { bbva, bbvaLabel, target, inv, openInvoices, allBbva, allInvoices, learnedPatterns } =
+    params;
   const invTotal = roundCurrency(inv.totalEur!);
   const invDate = inv.invoiceDateMs ?? inv.emailDateMs;
   const diffDays = Math.abs(bbva.date - invDate) / DAY_MS;
-  if (diffDays > 365) return null;
+  if (diffDays > MAX_ONE_TO_ONE_INVOICE_NUM_DAYS) return null;
 
   const diffEur = roundCurrency(Math.abs(target - invTotal));
   const learned = findMatchingLearnedPattern(bbva, inv, learnedPatterns);
@@ -227,30 +303,38 @@ function evaluateOneToOneCandidate(params: OneToOneCandidateParams): RankedSugge
     diffDays,
     matchedAlias: learned.matchedAlias,
     openInvoices,
+    allBbva,
+    allInvoices,
   });
 }
 
-export function collectOneToOneSuggestions(
-  openBbva: readonly AdminBbvaEntry[],
-  openInvoices: readonly SupplierInvoice[],
-  learnedPatterns: readonly LearnedReconciliationPattern[],
-  pushSuggestion: (suggestion: RankedSuggestion) => void,
-): void {
-  for (const bbva of openBbva) {
+export interface CollectOneToOneParams {
+  openBbva: readonly AdminBbvaEntry[];
+  openInvoices: readonly SupplierInvoice[];
+  allBbva: readonly AdminBbvaEntry[];
+  allInvoices: readonly SupplierInvoice[];
+  learnedPatterns: readonly LearnedReconciliationPattern[];
+  pushSuggestion: (suggestion: RankedSuggestion) => void;
+}
+
+export function collectOneToOneSuggestions(params: CollectOneToOneParams): void {
+  for (const bbva of params.openBbva) {
     if (bbva.linkedInvoiceIds.length > 0) continue;
     const target = roundCurrency(Math.abs(bbva.amount));
     const bbvaLabel = `${bbva.supplierName} ${bbva.description}`;
 
-    for (const inv of openInvoices) {
+    for (const inv of params.openInvoices) {
       const suggestion = evaluateOneToOneCandidate({
         bbva,
         bbvaLabel,
         target,
         inv,
-        openInvoices,
-        learnedPatterns,
+        openInvoices: params.openInvoices,
+        allBbva: params.allBbva,
+        allInvoices: params.allInvoices,
+        learnedPatterns: params.learnedPatterns,
       });
-      if (suggestion) pushSuggestion(suggestion);
+      if (suggestion) params.pushSuggestion(suggestion);
     }
   }
 }

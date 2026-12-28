@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyBbvaEntry, parseBbvaCsvBuffer } from "./bbvaParser.js";
+import { classifyBbvaEntry, parseBbvaCsvBuffer, resolveEffectiveBbvaType } from "./bbvaParser.js";
 
 describe("bbvaParser", () => {
   it("classifies all 11 BBVA entry types and applies date shifts", () => {
@@ -234,5 +234,75 @@ describe("bbvaParser", () => {
       amount: 600,
       user: null,
     });
+  });
+
+  it("matches single-name workers (Laura -> Laura lopez, Maria -> María Luque) without false positives and upgrades legacy wire-payment rows on read", () => {
+    const workerFullNames = [
+      "Laura",
+      "Maria",
+      "Lista de espera",
+      "Practicas",
+      "Fernandez Fernandez Virginia",
+      "Godoy Garrido Ana",
+      "Vela Sanchez Carmen Maria",
+    ];
+
+    expect(
+      resolveEffectiveBbvaType({
+        rawType: "wire-payment",
+        amount: -1341.84,
+        description: "TRANSFERENCIAS,Laura lopez",
+        workerFullNames,
+      }),
+    ).toBe("salary-payment");
+
+    expect(
+      resolveEffectiveBbvaType({
+        rawType: "wire-payment",
+        amount: -1341.11,
+        description: "TRANSFERENCIAS,María Luque",
+        workerFullNames,
+      }),
+    ).toBe("salary-payment");
+
+    expect(
+      resolveEffectiveBbvaType({
+        rawType: "wire-payment",
+        amount: -1309.58,
+        description: "TRANSFERENCIAS,VIRGINIA FERNANDEZ",
+        workerFullNames,
+      }),
+    ).toBe("salary-payment");
+
+    // Manual override must be respected
+    expect(
+      resolveEffectiveBbvaType({
+        rawType: "wire-payment",
+        amount: -1309.58,
+        description: "TRANSFERENCIAS,VIRGINIA FERNANDEZ",
+        manualType: true,
+        workerFullNames,
+      }),
+    ).toBe("wire-payment");
+
+    // 3-word aesthetics supplier containing "MARIA" must NOT match single-word worker "Maria"
+    expect(
+      resolveEffectiveBbvaType({
+        rawType: "wire-payment",
+        amount: -420,
+        description: "TRANSFERENCIAS,MARIA DEL CARMEN NEBRO",
+        workerFullNames,
+      }),
+    ).toBe("wire-payment");
+
+    // Company/rent transfers must stay wire-payment
+    expect(
+      resolveEffectiveBbvaType({
+        rawType: "wire-payment",
+        amount: -500,
+        description: "TRANSFERENCIAS,HIDIME BELLEZA SL.",
+        workerFullNames,
+      }),
+    ).toBe("wire-payment");
   });
 });
