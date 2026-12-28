@@ -82,14 +82,22 @@ function ActiveCenterBanner(props: { center: PublicCenter }) {
   };
 
   return (
-    <div class="relative min-h-72 overflow-hidden lg:col-span-6">
-      <img
-        src={getCenterImage(props.center.id)}
-        alt={getCenterDisplayName(props.center)}
-        loading="lazy"
-        decoding="async"
-        class="h-full w-full object-cover transition-transform duration-500"
-      />
+    <div class="relative aspect-video overflow-hidden lg:col-span-6 lg:aspect-auto lg:min-h-72">
+      <picture class="block h-full w-full">
+        <source
+          srcset={getCenterImage(props.center.id).replace(/\.jpg$/i, ".webp")}
+          type="image/webp"
+        />
+        <img
+          src={getCenterImage(props.center.id)}
+          alt={getCenterDisplayName(props.center)}
+          width="1344"
+          height="756"
+          loading="lazy"
+          decoding="async"
+          class="h-full w-full object-cover transition-transform duration-500"
+        />
+      </picture>
       <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
       <div class="absolute right-6 bottom-6 left-6 flex items-end justify-between gap-4 text-white">
         <div>

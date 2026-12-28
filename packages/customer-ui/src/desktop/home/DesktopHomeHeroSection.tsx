@@ -21,8 +21,8 @@ function HeroCentersStrip() {
   return (
     <Suspense>
       <Show when={centers().length > 0}>
-        <div class="relative z-10 border-t border-white/15 bg-black/45 backdrop-blur-md">
-          <div class="mx-auto grid max-w-[1440px] grid-cols-1 divide-y divide-white/10 px-2 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-6 xl:px-8">
+        <div class="relative z-10 border-t border-[#1c2e16]/10 bg-white/70 backdrop-blur-md">
+          <div class="mx-auto grid max-w-[1440px] grid-cols-1 divide-y divide-[#1c2e16]/10 px-2 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-6 xl:px-8">
             <For each={centers()}>
               {(center) => {
                 const todayHours = () => getCenterTodayHours(center, locale());
@@ -33,10 +33,10 @@ function HeroCentersStrip() {
                   <a
                     href={getCenterSectionHref(center.id, locale())}
                     onClick={() => selectCenter(center.id, { syncUrl: true })}
-                    class="group flex items-center justify-between gap-4 py-4 transition-colors hover:bg-white/5 sm:px-6 first:sm:pl-0 last:sm:pr-0"
+                    class="group flex items-center justify-between gap-4 py-4 transition-colors hover:bg-[#56ab29]/8 sm:px-6 first:sm:pl-0 last:sm:pr-0"
                   >
                     <div>
-                      <div class="flex items-center gap-2 text-xs font-bold tracking-wide text-white uppercase group-hover:text-[#d3ff00]">
+                      <div class="flex items-center gap-2 text-xs font-bold tracking-wide text-[#142010] uppercase group-hover:text-[#3f861d]">
                         <span
                           class={`h-1.5 w-1.5 rounded-full ${
                             openToday() === false ? "bg-stone-400" : "bg-[#56ab29]"
@@ -44,22 +44,22 @@ function HeroCentersStrip() {
                         />
                         <span>{center.label}</span>
                       </div>
-                      <div class="mt-0.5 text-xs text-stone-300">{center.address}</div>
+                      <div class="mt-0.5 text-xs text-stone-600">{center.address}</div>
                     </div>
                     <div class="shrink-0 text-right">
-                      <div class="text-[11px] text-stone-400">
+                      <div class="text-[11px] text-stone-500">
                         {todayHours() ? t(COPY.hero.todayHoursLabel) : t(COPY.centers.phone)}
                       </div>
                       <div
                         class={`font-display text-base leading-tight font-bold tabular-nums ${
-                          openToday() === false ? "text-stone-300" : "text-[#d3ff00]"
+                          openToday() === false ? "text-stone-400" : "text-[#3f861d]"
                         }`}
                       >
                         {todayHours() ?? center.phone}
                       </div>
                       <Show when={nextOpening()}>
                         {(label) => (
-                          <div class="text-[10px] leading-tight text-stone-400">{label()}</div>
+                          <div class="text-[10px] leading-tight text-stone-500">{label()}</div>
                         )}
                       </Show>
                     </div>
@@ -79,30 +79,20 @@ export function DesktopHomeHeroSection(props: DesktopHomeHeroSectionProps) {
   const { locale, t } = useLocale();
 
   return (
-    <section class="relative flex min-h-[calc(100dvh-4.5rem)] flex-col justify-between overflow-hidden bg-[#111111] text-white">
-      {/* Full-bleed background portrait */}
+    <section class="relative flex min-h-[calc(100dvh-4.5rem)] flex-col justify-between overflow-hidden bg-[#dcecd5] text-[#142010]">
+      {/* Full-bleed background portrait — no overlay */}
       <picture>
         <source srcset="/assets/images/hero-beauty.webp" type="image/webp" />
         <img
           src="/assets/images/hero-beauty.jpg"
           alt="In&Out Belleza Málaga — Rostro y piel luminosa"
-          width="1376"
-          height="768"
+          width="1344"
+          height="756"
           fetchpriority="high"
           decoding="sync"
           class="animate-hero-zoom pointer-events-none absolute inset-0 h-full w-full object-cover object-[75%_20%]"
         />
       </picture>
-
-      {/* Editorial gradient scrims for crisp contrast */}
-      <div
-        class="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#111111]/92 via-[#111111]/55 to-transparent"
-        aria-hidden="true"
-      />
-      <div
-        class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111111]/85 via-transparent to-[#111111]/25"
-        aria-hidden="true"
-      />
 
       {/* Subtle oversized brand manzana watermark on left */}
       <picture>
@@ -114,7 +104,7 @@ export function DesktopHomeHeroSection(props: DesktopHomeHeroSectionProps) {
           width="451"
           height="519"
           decoding="async"
-          class="pointer-events-none absolute top-1/2 -left-16 h-[440px] w-[440px] -translate-y-1/2 object-contain opacity-[0.09] blur-[1px] select-none"
+          class="pointer-events-none absolute top-1/2 -left-16 h-[440px] w-[440px] -translate-y-1/2 object-contain opacity-[0.06] blur-[1px] select-none"
         />
       </picture>
 
@@ -122,7 +112,7 @@ export function DesktopHomeHeroSection(props: DesktopHomeHeroSectionProps) {
       <div class="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 items-center px-2 py-16 sm:px-6 xl:px-8">
         <div class="max-w-2xl">
           <div class="flex items-center gap-4">
-            <div class="animate-float flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 p-2.5 shadow-lg backdrop-blur-md">
+            <div class="animate-float flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#56ab29]/20 bg-white/75 p-2.5 shadow-sm backdrop-blur-md">
               <picture class="h-full w-full">
                 <source srcset="/assets/images/manzana.webp" type="image/webp" />
                 <img
@@ -131,14 +121,14 @@ export function DesktopHomeHeroSection(props: DesktopHomeHeroSectionProps) {
                   width="451"
                   height="519"
                   decoding="async"
-                  class="h-full w-full object-contain drop-shadow-[0_4px_12px_rgba(86,171,41,0.45)]"
+                  class="h-full w-full object-contain drop-shadow-[0_4px_10px_rgba(86,171,41,0.3)]"
                 />
               </picture>
             </div>
 
             <a
               href={getCommentsBasePath(locale())}
-              class="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-black/40 px-4 py-2 text-xs font-semibold text-stone-100 backdrop-blur-md transition-colors hover:border-[#d3ff00]/50 hover:text-white"
+              class="inline-flex items-center gap-2.5 rounded-full border border-[#56ab29]/25 bg-white/75 px-4 py-2 text-xs font-semibold text-[#1b2e14] shadow-2xs backdrop-blur-md transition-colors hover:border-[#56ab29]/60 hover:bg-white"
             >
               <span class="relative flex h-2 w-2">
                 <span class="animate-pulse-ring absolute inline-flex h-full w-full rounded-full bg-[#56ab29]" />
@@ -148,23 +138,27 @@ export function DesktopHomeHeroSection(props: DesktopHomeHeroSectionProps) {
             </a>
           </div>
 
-          <h1 class="font-display mt-7 text-5xl leading-[0.94] font-bold tracking-tight text-white uppercase sm:text-6xl xl:text-7xl">
+          <h1 class="font-display mt-7 text-5xl leading-[0.94] font-bold tracking-tight text-[#142010] uppercase [text-shadow:0_1px_0_rgba(255,255,255,0.92),0_-1px_0_rgba(255,255,255,0.92),1px_0_0_rgba(255,255,255,0.92),-1px_0_0_rgba(255,255,255,0.92),0_2px_14px_rgba(255,255,255,0.95)] sm:text-6xl lg:[text-shadow:none] xl:text-7xl">
             {t(COPY.hero.headlineLine1)}
             <br />
-            <span class="text-[#d3ff00]">{t(COPY.hero.headlineLine2)}</span>
+            <span class="text-[#2d6912] lg:text-[#3f861d]">{t(COPY.hero.headlineLine2)}</span>
           </h1>
 
-          <p class="mt-6 max-w-xl text-base leading-relaxed text-stone-200 md:text-lg">
+          <p class="mt-6 max-w-xl text-base leading-relaxed font-medium text-[#111c0d] [text-shadow:0_1px_0_rgba(255,255,255,0.95),0_-1px_0_rgba(255,255,255,0.95),1px_0_0_rgba(255,255,255,0.95),-1px_0_0_rgba(255,255,255,0.95),0_1px_10px_rgba(255,255,255,0.95)] md:text-lg lg:font-normal lg:text-[#283823] lg:[text-shadow:none]">
             {t(COPY.hero.subtitle)}
           </p>
 
           <div class="mt-9 flex flex-wrap items-center gap-4">
-            <Button variant="brand" class="px-7 py-3 text-sm" onClick={() => props.onBookClick()}>
+            <Button
+              variant="brand"
+              class="px-7 py-3 text-sm shadow-md shadow-[#56ab29]/25"
+              onClick={() => props.onBookClick()}
+            >
               {t(COPY.hero.ctaPrimary)}
             </Button>
             <a
               href={getTreatmentsBasePath(locale())}
-              class="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/30 bg-white/10 px-6 py-3 text-sm font-medium text-white backdrop-blur-md transition-colors hover:bg-white/20"
+              class="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#1c2e16]/20 bg-white/75 px-6 py-3 text-sm font-medium text-[#142010] backdrop-blur-md transition-colors hover:border-[#56ab29]/45 hover:bg-white"
             >
               {t(COPY.hero.ctaSecondary)}
             </a>

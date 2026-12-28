@@ -2,9 +2,10 @@ import type { PublicCenter, PublicCenterClosure } from "@in-and-out/domain";
 import type { Locale, LocalizedText } from "./i18n";
 
 const CENTER_IMAGES: Record<string, string> = {
-  salitre: "/assets/images/hero-salon.jpg",
-  buenaventura: "/assets/images/treatment-facial.jpg",
-  portanueva: "/assets/images/treatment-body.jpg",
+  salitre: "/assets/images/center-salitre.jpg",
+  buenaventura: "/assets/images/center-buenaventura.jpg",
+  portanueva: "/assets/images/center-portanueva.jpg",
+  puertanueva: "/assets/images/center-portanueva.jpg",
 };
 
 const DEFAULT_CENTER_IMAGE = "/assets/images/hero-salon.jpg";
