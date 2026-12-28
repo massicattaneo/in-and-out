@@ -6,6 +6,8 @@ import type { ReminderWorker } from "./centerResolution.js";
 export interface ReminderClient {
   name: string;
   email: string;
+  emailBounced: boolean;
+  bookReminderDisabled: boolean;
 }
 
 export type RawBookingDocument = WithId<Record<string, unknown>>;
@@ -116,15 +118,26 @@ async function loadClientsById(
 
   const rawClients = await db
     .collection<Record<string, unknown>>("users")
-    .find({ $or: orClauses }, { projection: { _id: 1, name: 1, email: 1 } })
+    .find(
+      { $or: orClauses },
+      {
+        projection: { _id: 1, name: 1, email: 1, emailBounced: 1, "notifications.bookReminder": 1 },
+      },
+    )
     .toArray();
 
   for (const client of rawClients) {
     const cid = asIdString(client._id);
     if (!cid) continue;
+    const notifications =
+      client.notifications && typeof client.notifications === "object"
+        ? (client.notifications as Record<string, unknown>)
+        : null;
     clientsById.set(cid, {
       name: asCleanString(client.name),
       email: asCleanString(client.email).toLowerCase(),
+      emailBounced: client.emailBounced === true,
+      bookReminderDisabled: notifications?.bookReminder === "none",
     });
   }
 

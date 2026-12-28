@@ -27,6 +27,10 @@ export type ClientEmailTemplateInput =
       clientEmail?: string | null;
     }
   | {
+      action: "atRiskEmail";
+      clientName?: string | null;
+    }
+  | {
       action: "customEmail";
       clientName?: string | null;
       subject: string;
@@ -157,6 +161,39 @@ function renderPrivacyEmail(
   };
 }
 
+function renderAtRiskEmail(greeting: string): RenderedClientEmail {
+  const subject = "¡Te echamos de menos en In&Out Belleza!";
+  const bookingUrl = "https://inandoutbelleza.es/es/reservar";
+  const bodyHtml = `
+        <p style="margin:0 0 14px;font-size:15px;line-height:1.6;">${escapeClientEmailHtml(greeting)},</p>
+        <p style="margin:0 0 14px;font-size:14px;color:#333333;line-height:1.6;">
+          Hace tiempo que no te vemos por nuestros centros <strong>In&amp;Out Belleza</strong> y queríamos
+          saludarte y recordarte que estamos aquí para cuidar de ti cuando lo necesites.
+        </p>
+        <p style="margin:0 0 20px;font-size:14px;color:#333333;line-height:1.6;">
+          Si te apetece dedicarte un momento, puedes reservar tu próxima cita online en solo unos segundos
+          o llamarnos cuando prefieras.
+        </p>
+        <div style="text-align:center;margin:24px 0;">
+          <a href="${bookingUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#56ab29;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 24px;border-radius:12px;">
+            Reservar mi próxima cita
+          </a>
+        </div>
+        <p style="margin:0;font-size:12px;color:#7d7d7d;line-height:1.5;">
+          ¡Será un placer volver a verte muy pronto!<br />
+          El equipo de In&amp;Out Belleza
+        </p>
+      `;
+
+  const text = `${greeting},\n\nHace tiempo que no te vemos por nuestros centros In&Out Belleza y queríamos saludarte y recordarte que estamos aquí para cuidar de ti cuando lo necesites.\n\nReserva tu próxima cita online aquí:\n${bookingUrl}\n\n¡Será un placer volver a verte muy pronto!`;
+
+  return {
+    subject,
+    html: wrapBrandedClientEmailLayout("¡Te echamos de menos!", bodyHtml),
+    text,
+  };
+}
+
 function renderCustomEmail(
   input: Extract<ClientEmailTemplateInput, { action: "customEmail" }>,
 ): RenderedClientEmail {
@@ -239,7 +276,7 @@ function renderDayBillEmail(
   };
 }
 
-/** Renders one of the 4 branded client communication templates (`googleReview`, `privacyEmail`, `customEmail`, `dayBill`). */
+/** Renders one of the branded client communication templates (`googleReview`, `privacyEmail`, `atRiskEmail`, `customEmail`, `dayBill`). */
 export function renderClientCommunicationTemplate(
   input: ClientEmailTemplateInput,
 ): RenderedClientEmail {
@@ -250,6 +287,8 @@ export function renderClientCommunicationTemplate(
       return renderGoogleReviewEmail(input, greeting);
     case "privacyEmail":
       return renderPrivacyEmail(input, greeting);
+    case "atRiskEmail":
+      return renderAtRiskEmail(greeting);
     case "customEmail":
       return renderCustomEmail(input);
     case "dayBill":

@@ -184,11 +184,28 @@ function ClientCommunicationsWorkspace(props: ClientCommunicationsWorkspaceProps
   );
 }
 
+function resolveLoadedTemplateKey(
+  requestedTemplate: string,
+  currentKey: string,
+  loadedCenters: readonly DesktopCommunicationCenterOption[],
+): string {
+  if (requestedTemplate === "googleReview") {
+    const firstCenter = loadedCenters[0];
+    return firstCenter ? `googleReview:${firstCenter.id}` : currentKey;
+  }
+  if (requestedTemplate) return requestedTemplate;
+  const firstCenter = loadedCenters[0];
+  if (firstCenter && currentKey === "privacyEmail") return `googleReview:${firstCenter.id}`;
+  return currentKey;
+}
+
 /** Client email communications history & composer (`/clientes/:id/comunicaciones`). */
 export function ClientCommunicationsPage(props: ClientCommunicationsPageProps) {
   const params = useParams<{ id?: string }>();
-  const [searchParams] = useSearchParams<{ q?: string }>();
+  const [searchParams] = useSearchParams<{ q?: string; template?: string }>();
   const clientId = () => decodeURIComponent(params.id ?? "").trim();
+  const requestedTemplate = () =>
+    typeof searchParams.template === "string" ? searchParams.template.trim() : "";
   const querySuffix = () => {
     const q = typeof searchParams.q === "string" ? searchParams.q : "";
     return q ? `?q=${encodeURIComponent(q)}` : "";
@@ -196,7 +213,7 @@ export function ClientCommunicationsPage(props: ClientCommunicationsPageProps) {
 
   const [editClientOpen, setEditClientOpen] = createSignal(false);
   const [selectedHistoryId, setSelectedHistoryId] = createSignal<string | null>(null);
-  const [templateKey, setTemplateKey] = createSignal<string>("privacyEmail");
+  const [templateKey, setTemplateKey] = createSignal<string>(requestedTemplate() || "privacyEmail");
   const [customSubject, setCustomSubject] = createSignal("");
   const [customHtml, setCustomHtml] = createSignal("");
 
@@ -205,10 +222,7 @@ export function ClientCommunicationsPage(props: ClientCommunicationsPageProps) {
     onLoadStart: () => sender.clearSendSuccess(),
     onLoaded: (loadedCenters) => {
       setSelectedHistoryId(null);
-      const firstCenter = loadedCenters[0];
-      if (firstCenter && templateKey() === "privacyEmail") {
-        setTemplateKey(`googleReview:${firstCenter.id}`);
-      }
+      setTemplateKey(resolveLoadedTemplateKey(requestedTemplate(), templateKey(), loadedCenters));
     },
   });
 

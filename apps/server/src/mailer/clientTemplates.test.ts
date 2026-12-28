@@ -55,6 +55,18 @@ describe("renderClientCommunicationTemplate", () => {
     expect(res.text).toContain("RGPD");
   });
 
+  it("renders atRiskEmail re-engagement template with greeting and booking CTA", () => {
+    const res = renderClientCommunicationTemplate({
+      action: "atRiskEmail",
+      clientName: "Lucía",
+    });
+
+    expect(res.subject).toContain("echamos de menos");
+    expect(res.html).toContain("Hola Lucía,");
+    expect(res.html).toContain("https://inandoutbelleza.es/es/reservar");
+    expect(res.text).toContain("https://inandoutbelleza.es/es/reservar");
+  });
+
   it("renders customEmail template with sanitized body inside branded layout", () => {
     const res = renderClientCommunicationTemplate({
       action: "customEmail",

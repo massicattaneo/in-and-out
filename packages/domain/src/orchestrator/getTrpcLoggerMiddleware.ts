@@ -114,6 +114,9 @@ function formatStepTimings(stats: StepTiming[]) {
 
 async function logProcedureOutcome(params: ProcedureOutcomeParams) {
   if (params.res.ok) {
+    if (!params.ctx.logger.isLevelEnabled("info")) {
+      return;
+    }
     params.ctx.logger.info({
       requestId: params.ctx.requestId,
       path: params.path,

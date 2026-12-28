@@ -295,6 +295,47 @@ describe("reviews repository", () => {
     expect("bookingId" in reviews[0]!).toBe(false);
   });
 
+  it("stores and exposes only the first name when user or stored review has a full name (e.g. Google OAuth)", async () => {
+    const nowMs = 1785000000000;
+    const googleCustomer: AuthSessionUser = {
+      ...CUSTOMER,
+      name: "Massimiliano Cattaneo",
+      surname: null,
+    };
+    const { db, reviews } = createReviewsFakeDb({
+      reviews: [
+        {
+          _id: "r-legacy-full",
+          name: "Massimiliano Cattaneo",
+          rate: 5,
+          description: "muy buena",
+          created: nowMs - 1000,
+          userId: "google-u1",
+          lang: "es",
+        },
+      ],
+    });
+
+    const submitted = await submitCustomerReview(
+      db,
+      googleCustomer,
+      {
+        rate: 5,
+        description: "Excelente trato!",
+        lang: "es",
+      },
+      nowMs,
+    );
+    expect(submitted.isOk()).toBe(true);
+    if (submitted.isOk()) {
+      expect(submitted.value.name).toBe("Massimiliano");
+    }
+    expect(reviews[1]?.name).toBe("Massimiliano");
+
+    const listed = await listPublicReviews(db, { offset: 0, limit: 10 });
+    expect(listed.items.map((item) => item.name)).toEqual(["Massimiliano", "Massimiliano"]);
+  });
+
   it("resolves treatment descriptions and center for admin-created bookings in pending feedback", async () => {
     const startMs = Date.UTC(2026, 11, 10, 9, 0, 0);
     const endMs = startMs + 60 * 60_000;

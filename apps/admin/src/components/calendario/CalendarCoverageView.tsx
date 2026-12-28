@@ -11,9 +11,9 @@ export interface CalendarCoverageViewProps {
 }
 
 const TIMELINE_START = 9;
-const TIMELINE_END = 21;
+const TIMELINE_END = 20;
 const TIMELINE_SPAN = TIMELINE_END - TIMELINE_START;
-const HOUR_MARKS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] as const;
+const HOUR_MARKS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] as const;
 
 function CoverageWorkerRow(props: {
   center: AdminSettingsCenterSummary;
@@ -91,12 +91,16 @@ function CenterCoverageSection(props: {
       </div>
 
       <div class="overflow-x-auto p-4">
-        <div class="min-w-[680px] space-y-2">
+        <div class="min-w-[720px] space-y-2">
           <div class="grid grid-cols-[130px_1fr] items-center gap-3">
             <div class="text-[10px] font-semibold text-stone-400 uppercase">Empleada</div>
-            <div class="grid grid-cols-12 text-center font-mono text-[10px] text-stone-400">
+            <div class="grid grid-cols-11 text-center font-mono text-[10px] text-stone-400">
               <For each={HOUR_MARKS}>
-                {(h) => <div class="border-l border-stone-100">{String(h).padStart(2, "0")}h</div>}
+                {(h) => (
+                  <div class="border-l border-stone-100 whitespace-nowrap">
+                    {h}h-{h + 1}h
+                  </div>
+                )}
               </For>
             </div>
           </div>
@@ -126,7 +130,7 @@ function CenterCoverageSection(props: {
 
           <div class="grid grid-cols-[130px_1fr] items-center gap-3 border-t border-stone-100 pt-2">
             <div class="text-[10px] font-semibold text-stone-500 uppercase">Personas / hora</div>
-            <div class="grid grid-cols-12 gap-1 text-center font-mono text-[11px] font-bold">
+            <div class="grid grid-cols-11 gap-1 text-center font-mono text-[11px] font-bold">
               <For each={HOUR_MARKS}>
                 {(h) => {
                   const count = () => countAtHour(h);
@@ -168,7 +172,7 @@ export function CalendarCoverageView(props: CalendarCoverageViewProps) {
     <div class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-stone-200 bg-white px-4 py-3 shadow-2xs">
         <span class="text-xs font-semibold text-stone-600 uppercase">
-          Cobertura horaria (09:00 – 21:00)
+          Cobertura horaria (09:00 – 20:00)
         </span>
         <div class="flex flex-wrap gap-1">
           <For each={WEEKDAYS}>

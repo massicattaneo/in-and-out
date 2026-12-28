@@ -1,117 +1,15 @@
-import {
-  assertNever,
-  type DesktopClientDetail,
-  type DesktopClientWorkspaceResponse,
-} from "@in-and-out/domain";
+import type { DesktopClientDetail, DesktopClientWorkspaceResponse } from "@in-and-out/domain";
 import { For, Show } from "solid-js";
 import {
   formatClientPhone,
   formatCompactSpanishDate,
   formatUpcomingBookingWindow,
 } from "./clientDetailFormatting";
+import { ClientVisitStatsRow, RequestReviewBadge } from "./ClientProfileBadges";
 
-type ClientStats = NonNullable<DesktopClientDetail["stats"]>;
 type ClientBooking = DesktopClientWorkspaceResponse["bookings"][number];
 
-function resolveClientTierBadge(tier: ClientStats["tier"]) {
-  switch (tier) {
-    case "vip":
-      return {
-        label: "Clienta VIP",
-        cls: "bg-stone-900 text-amber-300 border-stone-900",
-      };
-    case "frequent":
-      return {
-        label: "Frecuente",
-        cls: "bg-[#f2f9ee] text-[#2d5717] border-[#56ab29]/30",
-      };
-    case "regular":
-      return {
-        label: "Habitual",
-        cls: "bg-stone-100 text-stone-700 border-stone-200",
-      };
-    case "new":
-      return {
-        label: "Nueva",
-        cls: "bg-sky-50 text-sky-700 border-sky-200",
-      };
-    case null:
-      return null;
-    default:
-      return assertNever(tier, "ClientDetailPanel.tierMeta");
-  }
-}
-
-function ClientVisitStatsRow(props: { stats: ClientStats }) {
-  const tierMeta = () => resolveClientTierBadge(props.stats.tier);
-
-  return (
-    <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-stone-100 pt-2 text-[11px] text-stone-600">
-      <Show when={tierMeta()}>
-        {(meta) => (
-          <span
-            class={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${meta().cls}`}
-          >
-            {meta().label}
-          </span>
-        )}
-      </Show>
-      <Show when={props.stats.atRisk}>
-        <span
-          title="Clienta habitual que lleva más de 60 días sin venir"
-          class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800"
-        >
-          Hace tiempo sin venir
-        </span>
-      </Show>
-      <span>
-        <strong class="font-medium text-stone-700">Visitas:</strong> {props.stats.visitsCountYear}{" "}
-        año · {props.stats.visitsCount} total
-      </span>
-      <Show when={props.stats.avgDaysBetweenVisits !== null}>
-        <span>
-          <strong class="font-medium text-stone-700">Cadencia:</strong> cada{" "}
-          {String(props.stats.avgDaysBetweenVisits).replace(".", ",")} días
-        </span>
-      </Show>
-      <Show when={props.stats.firstVisited}>
-        <span>
-          <strong class="font-medium text-stone-700">Primera visita:</strong>{" "}
-          {formatCompactSpanishDate(props.stats.firstVisited)}
-        </span>
-      </Show>
-      <Show when={props.stats.favoriteCenterLabel}>
-        <span>
-          <strong class="font-medium text-stone-700">Centro habitual:</strong>{" "}
-          {props.stats.favoriteCenterLabel}
-        </span>
-      </Show>
-      <Show when={props.stats.favoriteWorkerName}>
-        <span>
-          <strong class="font-medium text-stone-700">Esteticista:</strong>{" "}
-          {props.stats.favoriteWorkerName}
-          <Show
-            when={
-              props.stats.lastWorkerName &&
-              props.stats.lastWorkerName !== props.stats.favoriteWorkerName
-            }
-          >
-            {" "}
-            (última: {props.stats.lastWorkerName})
-          </Show>
-        </span>
-      </Show>
-      <Show when={props.stats.favoriteTreatmentTitle}>
-        <span class="max-w-xs truncate" title={props.stats.favoriteTreatmentTitle ?? undefined}>
-          <strong class="font-medium text-stone-700">Favorito:</strong>{" "}
-          {props.stats.favoriteTreatmentTitle}
-        </span>
-      </Show>
-    </div>
-  );
-}
-
-export function ClientProfileCard(props: { detail: DesktopClientDetail }) {
+export function ClientProfileCard(props: { detail: DesktopClientDetail; isWorker?: boolean }) {
   return (
     <section
       aria-label="Información básica del cliente"
@@ -173,6 +71,16 @@ export function ClientProfileCard(props: { detail: DesktopClientDetail }) {
                 >
                   {props.detail.email}
                 </a>
+                <Show when={props.detail.emailBounced}>
+                  <span
+                    title={
+                      props.detail.emailBounceReason ?? "Correo rebotado (destinatario no válido)"
+                    }
+                    class="inline-flex shrink-0 items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700"
+                  >
+                    Email no válida
+                  </span>
+                </Show>
               </Show>
             </span>
           </div>
@@ -206,7 +114,35 @@ export function ClientProfileCard(props: { detail: DesktopClientDetail }) {
         </Show>
       </div>
 
-      <Show when={props.detail.stats}>{(st) => <ClientVisitStatsRow stats={st()} />}</Show>
+      <Show
+        when={props.detail.stats}
+        fallback={
+          <Show when={props.detail.canRequestReview}>
+            <div class="mt-2 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-2 text-[11px]">
+              <RequestReviewBadge
+                clientId={props.detail.id}
+                clientEmail={props.detail.email}
+                emailBounced={props.detail.emailBounced}
+                reviewCenterId={props.detail.reviewCenterId}
+                isWorker={props.isWorker}
+              />
+            </div>
+          </Show>
+        }
+      >
+        {(st) => (
+          <ClientVisitStatsRow
+            stats={st()}
+            clientId={props.detail.id}
+            clientEmail={props.detail.email}
+            wantsNewsletter={props.detail.wantsNewsletter}
+            emailBounced={props.detail.emailBounced}
+            canRequestReview={props.detail.canRequestReview}
+            reviewCenterId={props.detail.reviewCenterId}
+            isWorker={props.isWorker}
+          />
+        )}
+      </Show>
     </section>
   );
 }

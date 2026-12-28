@@ -1,5 +1,6 @@
 import {
   isBasicEmail,
+  isVipClient,
   type NewsletterAudienceEstimateOutput,
   type NewsletterAudienceFilter,
 } from "@in-and-out/domain";
@@ -92,6 +93,7 @@ async function loadAudienceSources(
       .find(
         {
           deleted: { $ne: true },
+          emailBounced: { $ne: true },
           "notifications.promotions": { $ne: "none" },
         },
         {
@@ -236,7 +238,7 @@ function matchesAudienceSegment(
           engagement.favoriteCenterIndex === filter.centerIndex)
       );
     case "vip":
-      return engagement.visitsCountYear >= 5 || engagement.totalSpentYear >= 400;
+      return isVipClient(engagement.visitsCountYear, engagement.totalSpentYear);
     case "at_risk":
       return (
         engagement.visitsCountYear >= 2 &&

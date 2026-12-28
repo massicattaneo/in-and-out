@@ -1,5 +1,11 @@
-import { desktopClientDetailSchema, type DesktopClientDetail } from "@in-and-out/domain";
-import type { Db } from "mongodb";
+import {
+  desktopClientDetailSchema,
+  FREQUENT_ANNUAL_MIN_VISITS,
+  FREQUENT_ANNUAL_SPEND_EUR,
+  isVipClient,
+  type DesktopClientDetail,
+} from "@in-and-out/domain";
+import { ObjectId, type Db } from "mongodb";
 import {
   asIdString,
   asNonNegativeInt,
@@ -12,6 +18,7 @@ import {
 } from "./clientRecordParsing.js";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const RECENT_REVIEW_WINDOW_MS = 14 * MS_PER_DAY;
 
 interface RawClientStats {
   firstVisited?: unknown;
@@ -34,8 +41,13 @@ function computeLoyaltyTier(
   visitsCountYear: number,
   totalSpentYear: number,
 ): ClientLoyaltyTier {
-  if (visitsCountYear >= 5 || totalSpentYear >= 400) return "vip";
-  if (visitsCountYear >= 3 || totalSpentYear >= 200) return "frequent";
+  if (isVipClient(visitsCountYear, totalSpentYear)) return "vip";
+  if (
+    visitsCountYear >= FREQUENT_ANNUAL_MIN_VISITS ||
+    totalSpentYear >= FREQUENT_ANNUAL_SPEND_EUR
+  ) {
+    return "frequent";
+  }
   if (visitsCount >= 2) return "regular";
   if (visitsCount === 1) return "new";
   return null;
@@ -171,10 +183,118 @@ function extractValidRawStats(doc: Record<string, unknown>): RawClientStats | nu
   return typeof stats.updatedAt === "number" && stats.updatedAt > 0 ? stats : null;
 }
 
+function buildClientOrIdFilter(field: "clientId" | "userId", id: string): Record<string, unknown> {
+  if (ObjectId.isValid(id)) {
+    return { $or: [{ [field]: id }, { [field]: new ObjectId(id) }] };
+  }
+  return { [field]: id };
+}
+
+async function safeFindOne(
+  db: Db,
+  collectionName: string,
+  filter: Record<string, unknown>,
+): Promise<unknown> {
+  try {
+    return await db.collection(collectionName).findOne(filter, { projection: { _id: 1 } });
+  } catch {
+    return null;
+  }
+}
+
+async function computeCanRequestReview(params: {
+  db: Db;
+  clientId: string;
+  lastVisitedMs: number | null;
+  nowMs: number;
+}): Promise<boolean> {
+  const twoWeeksAgoMs = params.nowMs - RECENT_REVIEW_WINDOW_MS;
+  const hasRecentLastVisit =
+    params.lastVisitedMs !== null &&
+    params.lastVisitedMs >= twoWeeksAgoMs &&
+    params.lastVisitedMs <= params.nowMs;
+
+  const clientIdFilter = buildClientOrIdFilter("clientId", params.clientId);
+  const userIdFilter = buildClientOrIdFilter("userId", params.clientId);
+
+  const [recentBooking, existingReview, existingReviewComm] = await Promise.all([
+    hasRecentLastVisit
+      ? Promise.resolve({ _id: "from-last-visited" })
+      : safeFindOne(params.db, "bookings", {
+          ...clientIdFilter,
+          processId: { $ne: 96 },
+          start: { $gte: twoWeeksAgoMs, $lte: params.nowMs },
+        }),
+    safeFindOne(params.db, "reviews", userIdFilter),
+    safeFindOne(params.db, "communications", { ...clientIdFilter, action: "googleReview" }),
+  ]);
+
+  return Boolean(recentBooking) && !existingReview && !existingReviewComm;
+}
+
+function resolveReviewCenterId(
+  rawCenters: readonly Record<string, unknown>[],
+  lastVisitedCenterIndex: number | undefined,
+  favoriteCenterIndex: number | undefined,
+  userSource: string,
+): string | null {
+  for (const idx of [lastVisitedCenterIndex, favoriteCenterIndex]) {
+    if (idx === undefined) continue;
+    const match = rawCenters.find((c) => c.index === idx);
+    const matchedId = match ? asOptionalNonEmptyString(match.id) : null;
+    if (matchedId) return matchedId;
+  }
+  const byUser = rawCenters.find((c) => c.id === userSource);
+  return byUser ? asOptionalNonEmptyString(byUser.id) : null;
+}
+
+function assembleDesktopClientDetail(params: {
+  id: string;
+  doc: Record<string, unknown>;
+  rawCenters: readonly Record<string, unknown>[];
+  lastVisitedCenterIndex: number | undefined;
+  favCenterIdx: number | undefined;
+  lastVisitedMs: number | null;
+  statsSummary: DesktopClientDetail["stats"];
+  canRequestReview: boolean;
+}): DesktopClientDetail {
+  const { id, doc, rawCenters, lastVisitedCenterIndex, favCenterIdx, lastVisitedMs } = params;
+  const notifications = isObjectRecord(doc.notifications) ? doc.notifications : null;
+  const userSource = asStringOrEmpty(doc.user);
+
+  return desktopClientDetailSchema.parse({
+    id,
+    name: asStringOrEmpty(doc.name),
+    surname: asStringOrEmpty(doc.surname),
+    tel: asStringOrEmpty(doc.tel),
+    email: asStringOrEmpty(doc.email),
+    emailBounced: doc.emailBounced === true,
+    emailBounceReason: asOptionalNonEmptyString(doc.emailBounceReason),
+    user: userSource,
+    notes: asStringOrEmpty(doc.notes),
+    wantsNewsletter: notifications?.promotions !== "none",
+    inactive: doc.deleted === true || doc.isSmartInactive === true,
+    created: asOptionalTimestamp(doc.created),
+    lastVisited: lastVisitedMs,
+    lastVisitedCenterLabel: resolveLastVisitedCenterLabel(
+      rawCenters,
+      lastVisitedCenterIndex,
+      userSource,
+    ),
+    lastActionOnline: asOptionalTimestamp(doc.lastActionOnline),
+    canRequestReview: params.canRequestReview,
+    reviewCenterId: params.canRequestReview
+      ? resolveReviewCenterId(rawCenters, lastVisitedCenterIndex, favCenterIdx, userSource)
+      : null,
+    ...(params.statsSummary ? { stats: params.statsSummary } : {}),
+  });
+}
+
 /** Fetches a single client's basic profile details for `/clientes/:id`. */
 export async function fetchDesktopClientById(
   db: Db,
   clientId: string,
+  nowMs = Date.now(),
 ): Promise<DesktopClientDetail | null> {
   const trimmed = clientId.trim();
   if (!trimmed) return null;
@@ -190,35 +310,28 @@ export async function fetchDesktopClientById(
   if (!id) return null;
 
   const rawCenters = rawCenterDocs as Record<string, unknown>[];
-  const notifications = isObjectRecord(doc.notifications) ? doc.notifications : null;
-  const userSource = asStringOrEmpty(doc.user);
   const lastVisitedCenterIndex =
     typeof doc.lastVisitedCenterIndex === "number" ? doc.lastVisitedCenterIndex : undefined;
   const lastVisitedMs = asOptionalTimestamp(doc.lastVisited);
   const rawStats = extractValidRawStats(doc);
+  const favCenterIdx =
+    typeof rawStats?.favoriteCenterIndex === "number" ? rawStats.favoriteCenterIndex : undefined;
 
-  const statsSummary = rawStats
-    ? await buildClientStatsSummary({ db, rawStats, rawCenters, lastVisitedMs })
-    : undefined;
+  const [statsSummary, canRequestReview] = await Promise.all([
+    rawStats
+      ? buildClientStatsSummary({ db, rawStats, rawCenters, lastVisitedMs })
+      : Promise.resolve(undefined),
+    computeCanRequestReview({ db, clientId: id, lastVisitedMs, nowMs }),
+  ]);
 
-  return desktopClientDetailSchema.parse({
+  return assembleDesktopClientDetail({
     id,
-    name: asStringOrEmpty(doc.name),
-    surname: asStringOrEmpty(doc.surname),
-    tel: asStringOrEmpty(doc.tel),
-    email: asStringOrEmpty(doc.email),
-    user: userSource,
-    notes: asStringOrEmpty(doc.notes),
-    wantsNewsletter: notifications?.promotions !== "none",
-    inactive: doc.deleted === true || doc.isSmartInactive === true,
-    created: asOptionalTimestamp(doc.created),
-    lastVisited: lastVisitedMs,
-    lastVisitedCenterLabel: resolveLastVisitedCenterLabel(
-      rawCenters,
-      lastVisitedCenterIndex,
-      userSource,
-    ),
-    lastActionOnline: asOptionalTimestamp(doc.lastActionOnline),
-    ...(statsSummary ? { stats: statsSummary } : {}),
+    doc,
+    rawCenters,
+    lastVisitedCenterIndex,
+    favCenterIdx,
+    lastVisitedMs,
+    statsSummary,
+    canRequestReview,
   });
 }

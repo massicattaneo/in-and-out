@@ -210,7 +210,7 @@ export function ReviewComposerModal(props: ReviewComposerModalProps) {
                 comment={comment()}
                 errorMsg={errorMsg()}
                 submitting={submitting()}
-                authorName={auth.user()?.name}
+                authorName={auth.user()?.name?.trim().split(/\s+/)[0] || undefined}
                 hasSkipAction={Boolean(props.onSkip)}
                 onHoverRatingChange={setHoverRating}
                 onSelectRating={(star) => {

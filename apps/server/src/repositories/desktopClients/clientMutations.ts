@@ -16,6 +16,7 @@ import { buildDesktopClientIdFilter, isObjectRecord } from "./clientRecordParsin
 function buildUpdatedNotifications(
   existingDoc: Record<string, unknown>,
   wantsNewsletter: boolean,
+  restoreBookReminder: boolean,
 ): Record<string, unknown> {
   const existingNotifications = isObjectRecord(existingDoc.notifications)
     ? existingDoc.notifications
@@ -25,10 +26,16 @@ function buildUpdatedNotifications(
       ? "push"
       : "email"
     : "none";
+  const currentBookReminder =
+    typeof existingNotifications.bookReminder === "string"
+      ? existingNotifications.bookReminder
+      : "email";
+  const nextBookReminder =
+    restoreBookReminder && currentBookReminder === "none" ? "email" : currentBookReminder;
 
   return {
-    bookReminder: existingNotifications.bookReminder === "push" ? "push" : "email",
     ...existingNotifications,
+    bookReminder: nextBookReminder,
     promotions: nextPromotions,
   };
 }
@@ -45,21 +52,32 @@ export async function updateDesktopClient(
   const existing = await db.collection("users").findOne(filter);
   if (!existing) return null;
 
+  const doc = existing as Record<string, unknown>;
+  const existingEmail = typeof doc.email === "string" ? doc.email.trim().toLowerCase() : "";
+  const nextEmail = input.email.trim().toLowerCase();
+  const emailChanged = nextEmail !== existingEmail;
+  const restoreBookReminder = emailChanged && doc.emailBounced === true && Boolean(nextEmail);
   const nextNotifications = buildUpdatedNotifications(
-    existing as Record<string, unknown>,
+    doc,
     input.wantsNewsletter,
+    restoreBookReminder,
   );
 
-  await db.collection("users").updateOne(filter, {
+  const updateOp: Record<string, unknown> = {
     $set: {
       name: input.name.trim(),
       surname: input.surname.trim(),
       tel: input.tel.trim(),
-      email: input.email.trim().toLowerCase(),
+      email: nextEmail,
       notes: input.notes.trim(),
       notifications: nextNotifications,
     },
-  });
+  };
+  if (emailChanged) {
+    updateOp.$unset = { emailBounced: "", emailBouncedAt: "", emailBounceReason: "" };
+  }
+
+  await db.collection("users").updateOne(filter, updateOp);
 
   return fetchDesktopClientById(db, trimmed);
 }

@@ -4,6 +4,7 @@ import { legacyCenterIdSchema } from "./primitives.js";
 export const desktopCommunicationActionSchema = z.enum([
   "googleReview",
   "privacyEmail",
+  "atRiskEmail",
   "customEmail",
   "dayBill",
 ]);
@@ -16,6 +17,9 @@ export const desktopCommunicationDraftSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("privacyEmail"),
+  }),
+  z.object({
+    action: z.literal("atRiskEmail"),
   }),
   z.object({
     action: z.literal("customEmail"),

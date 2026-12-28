@@ -127,6 +127,10 @@ function isWaitingListBooking(
   return worker?.isWaitingList === true || embeddedWorker?.isWaitingList === true;
 }
 
+function isClientReminderBlocked(client: ReminderClient | undefined): boolean {
+  return client?.emailBounced === true || client?.bookReminderDisabled === true;
+}
+
 function resolveEligibleRecipient(
   raw: Record<string, unknown>,
   clientsById: ReadonlyMap<string, ReminderClient>,
@@ -134,10 +138,9 @@ function resolveEligibleRecipient(
 ): { email: string; clientName: string } | null {
   const clientId = asIdString(raw.clientId);
   const client = clientId ? clientsById.get(clientId) : undefined;
-  const fallbackEmail = asCleanString(raw.email).toLowerCase();
-  const email = (client?.email || fallbackEmail).trim().toLowerCase();
+  if (isClientReminderBlocked(client)) return null;
+  const email = (client?.email || asCleanString(raw.email)).trim().toLowerCase();
 
-  if (!clientId && !email) return null;
   if (!isBasicEmail(email)) return null;
   if (allowlist.size > 0 && !allowlist.has(email)) return null;
 

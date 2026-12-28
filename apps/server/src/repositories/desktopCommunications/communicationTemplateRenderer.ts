@@ -78,6 +78,22 @@ function resolvePrivacyEmailDraft(recipient: ClientRecipientFields): ResolvedDra
   };
 }
 
+function resolveAtRiskEmailDraft(recipient: ClientRecipientFields): ResolvedDraftTemplate {
+  const rendered = renderClientCommunicationTemplate({
+    action: "atRiskEmail",
+    clientName: recipient.clientName,
+  });
+  return {
+    ok: true,
+    rendered,
+    storedPayload: {
+      email: recipient.clientEmail,
+      name: recipient.clientName,
+      subject: rendered.subject,
+    },
+  };
+}
+
 function resolveCustomEmailDraft(
   recipient: ClientRecipientFields,
   draft: Extract<DesktopCommunicationDraft, { action: "customEmail" }>,
@@ -116,6 +132,8 @@ export async function resolveDraftTemplate(
       return resolveGoogleReviewDraft(db, recipient, draft.centerId);
     case "privacyEmail":
       return resolvePrivacyEmailDraft(recipient);
+    case "atRiskEmail":
+      return resolveAtRiskEmailDraft(recipient);
     case "customEmail":
       return resolveCustomEmailDraft(recipient, draft);
   }
@@ -145,6 +163,11 @@ export function renderHistoricalCommunicationDoc(
         action: "privacyEmail",
         clientName,
         clientEmail,
+      });
+    case "atRiskEmail":
+      return renderClientCommunicationTemplate({
+        action: "atRiskEmail",
+        clientName,
       });
     case "customEmail":
       return renderClientCommunicationTemplate({

@@ -230,4 +230,66 @@ describe("DesktopCommentsPage", () => {
       .element(screen.getByText(/Experiencia maravillosa desde la recepción hasta la cabina/i))
       .toBeVisible();
   });
+
+  it("displays only the first name in comments and review composer when user name contains surname", async () => {
+    const googleUser: AuthSessionUser = {
+      ...VERIFIED_USER,
+      name: "Massimiliano Cattaneo",
+      surname: null,
+    };
+    const pageWithFullName: ReviewsPage = {
+      ...PAGE_1,
+      items: [
+        {
+          id: "rev-google-1",
+          name: "Massimiliano Cattaneo",
+          rate: 5,
+          description: "muy buena",
+          created: 1785200000000,
+          lang: "es",
+        },
+      ],
+      total: 1,
+      ratedCount: 1,
+      nextOffset: null,
+    };
+
+    const history = createMemoryHistory();
+    history.set({ value: "/es/comentarios" });
+
+    const screen = render(() => (
+      <MemoryRouter
+        history={history}
+        root={(routeProps) => (
+          <DesktopShell
+            initialLocale="es"
+            initialAuth={{
+              authenticated: true,
+              user: googleUser,
+              providers: { google: true, apple: false, facebook: false },
+            }}
+            initialCenters={[]}
+            initialTreatments={[]}
+            initialMostRequested={[]}
+            initialBonuses={[]}
+          >
+            {routeProps.children}
+          </DesktopShell>
+        )}
+      >
+        <Route
+          path="/es/comentarios"
+          component={() => <DesktopCommentsPage initialReviewsPage={pageWithFullName} />}
+        />
+      </MemoryRouter>
+    ));
+
+    await expect.element(screen.getByText("Massimiliano", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("Massimiliano Cattaneo")).not.toBeInTheDocument();
+
+    await screen.getByRole("button", { name: /Dejar un comentario/i }).click();
+    const dialog = screen.getByRole("dialog", { name: /Deja tu comentario/i });
+    await expect.element(dialog.getByText("Massimiliano", { exact: true })).toBeVisible();
+    await expect.element(dialog.getByText("Massimiliano Cattaneo")).not.toBeInTheDocument();
+  });
 });

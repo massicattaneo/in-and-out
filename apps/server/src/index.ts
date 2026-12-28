@@ -10,7 +10,9 @@ async function bootstrap() {
       port: env.port,
     },
     (info) => {
-      console.info(`Server listening on http://localhost:${info.port}`);
+      if (process.env.NODE_ENV !== "production") {
+        console.info(`Server listening on http://localhost:${info.port}`);
+      }
     },
   );
 

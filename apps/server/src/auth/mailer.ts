@@ -47,10 +47,12 @@ export function createAuthMailer(options: CreateAuthMailerOptions = {}): AuthMai
           options.onDevLog(payload);
           return;
         }
-        console.info(
-          `[auth-mailer] (dev fallback) To: ${payload.to} | Subject: ${payload.subject}`,
-        );
-        console.info(`[auth-mailer] Text:\n${payload.text}`);
+        if (process.env.NODE_ENV !== "production") {
+          console.info(
+            `[auth-mailer] (dev fallback) To: ${payload.to} | Subject: ${payload.subject}`,
+          );
+          console.info(`[auth-mailer] Text:\n${payload.text}`);
+        }
       },
     };
   }

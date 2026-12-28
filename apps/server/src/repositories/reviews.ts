@@ -27,12 +27,18 @@ function normalizeReviewLang(raw: unknown): string {
   return trimmed || "es";
 }
 
+function formatPublicReviewerName(raw: unknown): string {
+  if (typeof raw !== "string") return "Cliente";
+  const firstName = raw.trim().split(/\s+/)[0] ?? "";
+  return firstName || "Cliente";
+}
+
 function mapReviewDoc(doc: Document): PublicReview | null {
   const id = doc._id ? String(doc._id) : "";
   const description = typeof doc.description === "string" ? doc.description.trim() : "";
   if (!id || !description) return null;
 
-  const name = typeof doc.name === "string" && doc.name.trim() ? doc.name.trim() : "Cliente";
+  const name = formatPublicReviewerName(doc.name);
   const created =
     typeof doc.created === "number" && Number.isFinite(doc.created) ? doc.created : Date.now();
 
@@ -210,7 +216,7 @@ async function insertCustomerReviewRecord(params: {
 }): Promise<PublicReview> {
   const { db, customer, input, resolvedBookingId, nowMs } = params;
   const lang = input.lang ?? customer.preferredLocale ?? "es";
-  const displayName = customer.name.trim() || "Cliente";
+  const displayName = formatPublicReviewerName(customer.name);
   const description = input.description.trim();
   const userId = customer.legacyUserId ?? customer.id;
 

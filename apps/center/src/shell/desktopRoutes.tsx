@@ -26,11 +26,7 @@ export function renderDesktopRoutes(params: DesktopRoutesParams) {
   const isWorker = () => params.authState()?.user?.kind === "worker";
 
   const HomeShell = () => (
-    <HomePage
-      desktopClient={params.desktopClient()}
-      user={params.authState()?.user ?? null}
-      onPendingCountChange={params.onPendingCountChange}
-    />
+    <HomePage desktopClient={params.desktopClient()} user={params.authState()?.user ?? null} />
   );
   const AppointmentsShell = () => (
     <AppointmentsPage desktopClient={params.desktopClient()} isWorker={isWorker()} />

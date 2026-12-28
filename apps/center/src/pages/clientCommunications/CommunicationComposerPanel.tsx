@@ -51,6 +51,7 @@ export function CommunicationComposerPanel(props: CommunicationComposerPanelProp
                 </option>
               )}
             </For>
+            <option value="atRiskEmail">Clienta en riesgo (Te echamos de menos)</option>
             <option value="privacyEmail">Informativa privacidad</option>
             <option value="customEmail">Comunicación personalizada</option>
           </select>

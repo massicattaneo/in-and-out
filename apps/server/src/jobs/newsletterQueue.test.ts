@@ -99,7 +99,7 @@ describe("resolveNewsletterAudience & processNewsletterQueue", () => {
           notifications: { promotions: "email" },
           lastVisited: NOW - 10 * DAY,
           lastVisitedCenterIndex: 0,
-          stats: { visitsCountYear: 6, totalSpentYear: 500, favoriteCenterIndex: 0 },
+          stats: { visitsCountYear: 12, totalSpentYear: 650, favoriteCenterIndex: 0 },
         },
         {
           email: "risk@example.com",
@@ -107,7 +107,7 @@ describe("resolveNewsletterAudience & processNewsletterQueue", () => {
           notifications: { promotions: "email" },
           lastVisited: NOW - 90 * DAY,
           lastVisitedCenterIndex: 1,
-          stats: { visitsCountYear: 3, totalSpentYear: 180, favoriteCenterIndex: 1 },
+          stats: { visitsCountYear: 6, totalSpentYear: 350, favoriteCenterIndex: 1 },
         },
         {
           email: "unsub@example.com",

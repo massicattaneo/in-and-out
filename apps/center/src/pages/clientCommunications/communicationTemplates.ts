@@ -9,6 +9,7 @@ import { formatShortSpanishDate, getMadridDateTimeParts } from "../cashDateUtils
 export type TemplateSelection =
   | { kind: "googleReview"; centerId: LegacyCenterId; centerLabel: string }
   | { kind: "privacyEmail" }
+  | { kind: "atRiskEmail" }
   | { kind: "customEmail" };
 
 export function resolveTemplateSelection(
@@ -21,6 +22,9 @@ export function resolveTemplateSelection(
     if (center) {
       return { kind: "googleReview", centerId: center.id, centerLabel: center.label };
     }
+  }
+  if (templateKey === "atRiskEmail") {
+    return { kind: "atRiskEmail" };
   }
   if (templateKey === "customEmail") {
     return { kind: "customEmail" };
@@ -39,6 +43,9 @@ export function buildCommunicationDraft(
   if (selection.kind === "privacyEmail") {
     return { action: "privacyEmail" };
   }
+  if (selection.kind === "atRiskEmail") {
+    return { action: "atRiskEmail" };
+  }
   const subject = customSubject.trim();
   const html = customHtml.trim();
   if (!subject || !html) return null;
@@ -51,6 +58,7 @@ export function formatTemplateDisplayName(
 ): string {
   if (selection.kind === "googleReview") return `Valoración centro "${selection.centerLabel}"`;
   if (selection.kind === "privacyEmail") return "Informativa privacidad";
+  if (selection.kind === "atRiskEmail") return "Clienta en riesgo (Te echamos de menos)";
   return `Comunicación personalizada ("${customSubject.trim()}")`;
 }
 
@@ -66,6 +74,8 @@ export function getActionBadgeLabel(action: DesktopCommunicationAction): string 
       return "Valoración";
     case "privacyEmail":
       return "Privacidad";
+    case "atRiskEmail":
+      return "Reactivación";
     case "customEmail":
       return "Personalizado";
     case "dayBill":
@@ -79,6 +89,8 @@ export function getActionBadgeClass(action: DesktopCommunicationAction): string 
       return "bg-[#d3edc4] text-[#36671b]";
     case "privacyEmail":
       return "bg-sky-100 text-sky-800";
+    case "atRiskEmail":
+      return "bg-amber-100 text-amber-900";
     case "dayBill":
       return "bg-amber-100 text-amber-900";
     case "customEmail":

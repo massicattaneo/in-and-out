@@ -60,6 +60,7 @@ function ClientDetailLoadError(props: ClientDetailLoadErrorProps) {
 
 interface ClientDetailWorkspaceContentProps {
   detail: DesktopClientDetail;
+  isWorker?: boolean;
   record: ClientWorkspaceState;
   actions: ClientActionsController;
   cartItems: readonly DesktopCatalogFinderItem[];
@@ -78,7 +79,7 @@ function ClientDetailWorkspaceContent(props: ClientDetailWorkspaceContentProps) 
   return (
     <div class="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
       <div class="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5">
-        <ClientProfileCard detail={props.detail} />
+        <ClientProfileCard detail={props.detail} isWorker={props.isWorker} />
         <ClientUpcomingBookingsBanner bookings={props.record.sections.futureBookings()} />
         <ClientCartPanel
           items={props.cartItems}
@@ -203,6 +204,7 @@ export function ClientDetailPanel(props: ClientDetailPanelProps) {
             {(detail) => (
               <ClientDetailWorkspaceContent
                 detail={detail()}
+                isWorker={props.isWorker}
                 record={record}
                 actions={actions}
                 cartItems={cartItems()}

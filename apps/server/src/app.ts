@@ -89,6 +89,7 @@ const ROBOTS_TXT_BODY = [
 
 function resolveAppRuntime(options: CreateAppOptions) {
   const corsOrigins = options.corsOrigins ?? DEFAULT_CORS_ORIGINS;
+  const isProduction = options.isProduction ?? process.env.NODE_ENV === "production";
   return {
     corsOrigins,
     webOrigin: options.webOrigin ?? corsOrigins[0] ?? "http://localhost:3000",
@@ -99,8 +100,8 @@ function resolveAppRuntime(options: CreateAppOptions) {
     billTokens: options.billTokens ?? createBillTokenService(options.authSecret),
     desktopSessionTokens:
       options.desktopSessionTokens ?? createDesktopSessionTokenService(options.authSecret),
-    isProduction: options.isProduction ?? process.env.NODE_ENV === "production",
-    logger: getPinoLogger({ prettier: true }),
+    isProduction,
+    logger: getPinoLogger({ prettier: true, isProduction }),
   };
 }
 

@@ -30,7 +30,9 @@ async function createWebServer() {
 
   const server = http.createServer(listener);
   server.listen(port, () => {
-    console.info(`Web SSR server listening on http://localhost:${port}`);
+    if (!isProduction) {
+      console.info(`Web SSR server listening on http://localhost:${port}`);
+    }
   });
 }
 

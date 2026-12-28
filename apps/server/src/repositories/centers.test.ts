@@ -267,7 +267,7 @@ describe("centers repository", () => {
     expect(result[1]?.closures).toBeUndefined();
   });
 
-  it("uses only the current week without merging previous weeks, applying current-week exceptions and worker closures", async () => {
+  it("computes the widest boundaries across all weeks of the active calendar while ignoring exceptions and worker closures", async () => {
     const now = madridLocalToUtcMs("2026-12-30", 12);
     const db = createFakeDb({
       centers: [
@@ -294,15 +294,15 @@ describe("centers repository", () => {
           from: madridLocalToUtcMs("2026-12-21", 0),
           to: madridLocalToUtcMs("2027-01-10", 23.99),
           exceptions: [
-            // Previous week exception (must be ignored)
+            // Widening exception (must be ignored)
             {
               timestamp: madridLocalToUtcMs("2026-12-23", 12),
               workerIndex: 18,
               centerIndex: 2,
-              from: 9,
-              to: 21,
+              from: 8,
+              to: 22,
             },
-            // Current week Thursday exception: Patricia closes at 17:30 instead of 19:00
+            // Narrowing exception on current week Thursday (must be ignored)
             {
               timestamp: madridLocalToUtcMs("2026-12-31", 12),
               workerIndex: 18,
@@ -312,7 +312,7 @@ describe("centers repository", () => {
             },
           ],
           weeks: [
-            // Week 0 (previous week: 2026-12-21..27, closes at 20:00 — must NOT be merged)
+            // Week 0: closes at 20:00 on Mon/Tue/Wed/Thu
             {
               created: now,
               days: [
@@ -325,23 +325,23 @@ describe("centers repository", () => {
                 [],
               ],
             },
-            // Week 1 (current week: 2026-12-28..2027-01-03, closes at 19:00)
+            // Week 1: opens earlier at 09:30 on Wed, closes at 18:30 on Mon/Thu
             {
               created: now,
               days: [
                 [],
                 [
                   { centerIndex: 2, workerIndex: 5, from: 10, to: 16, created: now },
-                  { centerIndex: 2, workerIndex: 18, from: 11, to: 19, created: now },
+                  { centerIndex: 2, workerIndex: 18, from: 11, to: 18.5, created: now },
                 ],
                 [],
                 [
-                  { centerIndex: 2, workerIndex: 5, from: 10, to: 16, created: now },
+                  { centerIndex: 2, workerIndex: 5, from: 9.5, to: 16, created: now },
                   { centerIndex: 2, workerIndex: 18, from: 11, to: 19, created: now },
                 ],
                 [
                   { centerIndex: 2, workerIndex: 5, from: 10, to: 16, created: now },
-                  { centerIndex: 2, workerIndex: 18, from: 11, to: 19, created: now },
+                  { centerIndex: 2, workerIndex: 18, from: 11, to: 18.5, created: now },
                 ],
                 [],
                 [],
@@ -351,7 +351,7 @@ describe("centers repository", () => {
         },
       ],
       closures: [
-        // Patricia on accepted holiday on Monday 2026-12-28 -> center closes at 16:00 (Eila only)
+        // Worker holiday on Monday 2026-12-28 (must be ignored for center opening hours)
         {
           _id: "641f447ae6e56816dae57609",
           type: "holiday",
@@ -368,9 +368,10 @@ describe("centers repository", () => {
     const result = await listPublicCenters(db, now);
 
     expect(result[0]?.weeklyHours).toEqual([
-      { dayOfWeek: 1, open: "10:00", close: "16:00" },
-      { dayOfWeek: 3, open: "10:00", close: "19:00" },
-      { dayOfWeek: 4, open: "10:00", close: "17:30" },
+      { dayOfWeek: 1, open: "10:00", close: "20:00" },
+      { dayOfWeek: 2, open: "10:00", close: "20:00" },
+      { dayOfWeek: 3, open: "09:30", close: "20:00" },
+      { dayOfWeek: 4, open: "10:00", close: "20:00" },
     ]);
   });
 

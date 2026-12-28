@@ -22,6 +22,8 @@ export function ReviewCard(props: ReviewCardProps) {
       : t(COPY.commentsPage.originalLangBadgeEs);
   };
 
+  const displayName = () => props.review.name.trim().split(/\s+/)[0] || "Cliente";
+
   return (
     <article class="flex h-full flex-col justify-between rounded-3xl border border-black/8 bg-white p-6 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#56ab29]/45 hover:shadow-md">
       <div>
@@ -64,9 +66,9 @@ export function ReviewCard(props: ReviewCardProps) {
             class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#e6f4dd] font-bold text-[#36671b] uppercase"
             aria-hidden="true"
           >
-            {props.review.name.trim().slice(0, 1) || "C"}
+            {displayName().slice(0, 1) || "C"}
           </span>
-          <span class="font-semibold text-[#111111]">{props.review.name}</span>
+          <span class="font-semibold text-[#111111]">{displayName()}</span>
         </div>
 
         <time

@@ -1,4 +1,8 @@
-import type { AdminStatisticsOverviewResponse, LegacyUserDoc } from "@in-and-out/domain";
+import {
+  isVipClient,
+  type AdminStatisticsOverviewResponse,
+  type LegacyUserDoc,
+} from "@in-and-out/domain";
 import type { ClientVisitAccumulator } from "./bookingsAggregation.js";
 import { DAY_MS, round1, round2 } from "./periodMetrics.js";
 
@@ -15,6 +19,7 @@ export interface ClientsSummaryParams {
   priorHistoryClients: Set<string>;
   clientSpendInPeriod: Map<string, number>;
   userById: Map<string, LegacyUserDoc>;
+  periodDays: number;
   nowMs: number;
 }
 
@@ -35,6 +40,7 @@ function classifyPeriodClientSegments(
   clientPeriodVisits: Map<string, ClientVisitAccumulator>,
   priorHistoryClients: Set<string>,
   clientSpendInPeriod: Map<string, number>,
+  periodDays: number,
 ): PeriodSegmentCounts {
   let returningCount = 0;
   let vipCount = 0;
@@ -46,7 +52,7 @@ function classifyPeriodClientSegments(
     const isReturning = visitStats.visits >= 2 || priorHistoryClients.has(clientId);
     if (isReturning) returningCount += 1;
 
-    if (visitStats.visits >= 5 || spent >= 400) {
+    if (isVipClient(visitStats.visits, spent, periodDays)) {
       vipCount += 1;
     } else if (isReturning) {
       recurrentCount += 1;
@@ -81,7 +87,7 @@ function buildAtRiskClients(
   }
   atRiskClients.sort(
     (a, b) =>
-      b.historicalVisits - a.historicalVisits || a.daysSinceLastVisit - b.daysSinceLastVisit,
+      a.daysSinceLastVisit - b.daysSinceLastVisit || b.historicalVisits - a.historicalVisits,
   );
   return atRiskClients;
 }
@@ -164,6 +170,7 @@ export function buildClientsSummary(
     params.clientPeriodVisits,
     params.priorHistoryClients,
     params.clientSpendInPeriod,
+    params.periodDays,
   );
   const atRiskClients = buildAtRiskClients(
     params.clientHistoricalVisits,

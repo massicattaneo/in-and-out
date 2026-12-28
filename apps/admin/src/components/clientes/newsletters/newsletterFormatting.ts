@@ -22,7 +22,7 @@ export interface NewsletterDraftFields {
 export const NEWSLETTER_SEGMENT_OPTIONS: ReadonlyArray<NewsletterSegmentOption> = [
   { id: "all", label: "Todas las suscritas", desc: "Clientas y suscriptoras web activas" },
   { id: "center", label: "Por centro", desc: "Clientas habituales de un centro concreto" },
-  { id: "vip", label: "Clientas VIP", desc: "5+ visitas o ≥400 € en el último año" },
+  { id: "vip", label: "Clientas VIP", desc: "≥1.000 € o 12+ visitas con ≥600 € en el último año" },
   { id: "at_risk", label: "En riesgo de fuga", desc: "Habituales sin venir 60–180 días" },
 ];
 

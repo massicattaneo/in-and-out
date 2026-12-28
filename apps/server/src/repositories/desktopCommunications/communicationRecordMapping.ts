@@ -63,6 +63,8 @@ export function defaultSubjectForCommunication(
     }
     case "privacyEmail":
       return "Información sobre protección de datos y privacidad";
+    case "atRiskEmail":
+      return "¡Te echamos de menos en In&Out Belleza!";
     case "dayBill": {
       const billNumber = asCleanString(payload.billNumber);
       return billNumber ? `Tu factura ${billNumber} · In&Out Belleza` : "Factura · In&Out Belleza";

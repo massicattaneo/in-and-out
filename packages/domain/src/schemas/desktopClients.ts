@@ -12,6 +12,8 @@ export const desktopClientSummarySchema = z.object({
   surname: z.string(),
   tel: z.string(),
   email: z.string(),
+  emailBounced: z.boolean().optional(),
+  emailBounceReason: z.string().nullable().optional(),
   user: z.string(),
 });
 export type DesktopClientSummary = z.infer<typeof desktopClientSummarySchema>;
@@ -93,6 +95,8 @@ export const desktopClientDetailSchema = z.object({
   surname: z.string(),
   tel: z.string(),
   email: z.string(),
+  emailBounced: z.boolean().optional(),
+  emailBounceReason: z.string().nullable().optional(),
   user: z.string(),
   notes: z.string(),
   wantsNewsletter: z.boolean(),
@@ -101,9 +105,51 @@ export const desktopClientDetailSchema = z.object({
   lastVisited: z.number().nullable(),
   lastVisitedCenterLabel: z.string().nullable(),
   lastActionOnline: z.number().nullable(),
+  canRequestReview: z.boolean().optional(),
+  reviewCenterId: z.string().nullable().optional(),
   stats: desktopClientStatsSummarySchema.optional(),
 });
 export type DesktopClientDetail = z.infer<typeof desktopClientDetailSchema>;
+
+export const DESKTOP_AT_RISK_RANGES = ["all", "60-90", "90-120", "120-150", "150-180"] as const;
+export const desktopAtRiskRangeSchema = z.enum(DESKTOP_AT_RISK_RANGES);
+export type DesktopAtRiskRange = z.infer<typeof desktopAtRiskRangeSchema>;
+
+export const desktopAtRiskClientsInputSchema = z.object({
+  range: desktopAtRiskRangeSchema.optional().default("all"),
+});
+export type DesktopAtRiskClientsInput = z.infer<typeof desktopAtRiskClientsInputSchema>;
+
+export const desktopAtRiskRangeCountsSchema = z.object({
+  all: z.number().int().nonnegative(),
+  "60-90": z.number().int().nonnegative(),
+  "90-120": z.number().int().nonnegative(),
+  "120-150": z.number().int().nonnegative(),
+  "150-180": z.number().int().nonnegative(),
+});
+export type DesktopAtRiskRangeCounts = z.infer<typeof desktopAtRiskRangeCountsSchema>;
+
+export const desktopAtRiskClientSchema = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  surname: z.string(),
+  tel: z.string(),
+  email: z.string(),
+  emailBounced: z.boolean().optional(),
+  wantsNewsletter: z.boolean().optional(),
+  visitsCountYear: z.number().int().nonnegative(),
+  lastVisitMs: z.number(),
+  daysSinceLastVisit: z.number().int().nonnegative(),
+  centerLabel: z.string().nullable(),
+});
+export type DesktopAtRiskClient = z.infer<typeof desktopAtRiskClientSchema>;
+
+export const desktopAtRiskClientsResponseSchema = z.object({
+  total: z.number().int().nonnegative(),
+  counts: desktopAtRiskRangeCountsSchema,
+  items: z.array(desktopAtRiskClientSchema),
+});
+export type DesktopAtRiskClientsResponse = z.infer<typeof desktopAtRiskClientsResponseSchema>;
 
 export const desktopTodayCenterBadgeSchema = z.object({
   id: z.string().min(1),

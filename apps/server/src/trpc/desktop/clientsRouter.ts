@@ -1,5 +1,6 @@
 import {
   apiError,
+  desktopAtRiskClientsInputSchema,
   desktopClientCreateInputSchema,
   desktopClientDeleteInputSchema,
   desktopClientDetailInputSchema,
@@ -12,6 +13,7 @@ import { fetchDesktopClientWorkspace } from "../../repositories/desktopClientWor
 import {
   createDesktopClient,
   deleteDesktopClient,
+  fetchDesktopAtRiskClients,
   fetchDesktopClientById,
   fetchDesktopClientsPage,
   updateDesktopClient,
@@ -22,6 +24,23 @@ import { desktopClientBillingProcedures } from "./clientBillingProcedures.js";
 import { desktopClientWorkspaceProcedures } from "./clientWorkspaceProcedures.js";
 
 export const desktopClientsRouter = router({
+  atRisk: desktopCenterProcedure
+    .input(desktopAtRiskClientsInputSchema.optional())
+    .query(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "atRiskClients",
+            execute: ({ mongodb, desktopUser }) =>
+              fromMongoPromise(
+                fetchDesktopAtRiskClients(mongodb, desktopUser, { range: input?.range }),
+                "Failed to load at-risk clients",
+              ),
+          })
+          .run()
+          .map(({ atRiskClients }) => atRiskClients),
+      );
+    }),
   list: desktopCenterProcedure
     .input(desktopClientsPageInputSchema.optional())
     .query(({ ctx, input }) => {

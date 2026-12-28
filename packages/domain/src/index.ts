@@ -72,6 +72,7 @@ export * from "./orchestrator/getTrpcLoggerMiddleware.js";
 export * from "./orchestrator/unwrapOrThrowTRPC.js";
 export * from "./pricing/bonusPricing.js";
 export * from "./pricing/cartPricing.js";
+export * from "./pricing/clientLoyalty.js";
 export * from "./pricing/productVisibility.js";
 export * from "./pricing/vatMath.js";
 export * from "./scheduling/adminAvailability.js";

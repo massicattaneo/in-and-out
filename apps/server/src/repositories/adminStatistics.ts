@@ -1,5 +1,6 @@
 import {
   adminStatisticsOverviewResponseSchema,
+  diffCalendarDays,
   type AdminStatisticsOverviewInput,
   type AdminStatisticsOverviewResponse,
 } from "@in-and-out/domain";
@@ -57,6 +58,7 @@ function assembleOverviewResponse(params: {
     priorHistoryClients: bookings.priorHistoryClients,
     clientSpendInPeriod: cash.clientSpendInPeriod,
     userById: snapshot.userById,
+    periodDays: Math.max(1, diffCalendarDays(timeframe.fromDate, timeframe.toDate) + 1),
     nowMs: timeframe.nowMs,
   });
   const { categories, topTreatments } = buildCategoryAndTreatmentRankings(

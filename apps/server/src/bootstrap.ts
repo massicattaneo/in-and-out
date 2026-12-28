@@ -14,6 +14,7 @@ import {
   type JobLogger,
   type ScheduledMadridJob,
 } from "./jobs/dailyScheduler.js";
+import { runEmailBounceCheck } from "./jobs/emailBounceCheck.js";
 import { runMongoFtpBackup } from "./jobs/mongoFtpBackup.js";
 import { ensureNewsletterCampaignIndexes, processNewsletterQueue } from "./jobs/newsletterQueue.js";
 import {
@@ -93,7 +94,7 @@ function resolveServerEnv(options: BootstrapServerOptions): ServerEnv {
   };
 }
 
-function ensureStartupIndexes(db: Db): void {
+function ensureStartupIndexes(db: Db, isProduction: boolean): void {
   const indexTasks: Array<[string, () => Promise<unknown>]> = [
     ["bookings-logs", () => ensureDesktopBookingsIndexes(db)],
     ["worktime", () => ensureWorktimeIndexes(db)],
@@ -105,7 +106,9 @@ function ensureStartupIndexes(db: Db): void {
   // Best-effort and non-blocking: startup must not wait for (or fail on) index builds.
   for (const [label, ensureIndex] of indexTasks) {
     void ensureIndex().catch((error: unknown) => {
-      console.warn(`Failed to ensure ${label} indexes:`, error);
+      if (!isProduction) {
+        console.warn(`Failed to ensure ${label} indexes:`, error);
+      }
     });
   }
 }
@@ -182,6 +185,13 @@ function buildBookingAndPaymentJobs(deps: SchedulerDependencies): ScheduledMadri
           logger,
           devAllowlistEmails: isProduction ? undefined : env.bookingReminderDevAllowlist,
         }),
+    },
+    {
+      kind: "daily",
+      name: "email-bounce-check",
+      hour: env.emailBounceCheckHour,
+      minute: env.emailBounceCheckMinute,
+      run: () => runEmailBounceCheck({ db, infoMailbox: env.emailInvoices.info, logger }),
     },
     {
       kind: "interval",
@@ -267,7 +277,7 @@ function buildMaintenanceAndNewsletterJobs(deps: SchedulerDependencies): Schedul
 function createConfiguredScheduler(
   deps: Omit<SchedulerDependencies, "logger">,
 ): DailyMadridScheduler {
-  const logger = getPinoLogger({ prettier: true });
+  const logger = getPinoLogger({ prettier: true, isProduction: deps.isProduction });
   const fullDeps: SchedulerDependencies = { ...deps, logger };
   const jobs: ScheduledMadridJob[] = [
     ...buildBookingAndPaymentJobs(fullDeps),
@@ -281,11 +291,11 @@ export async function createConfiguredServer(
   options: BootstrapServerOptions = {},
 ): Promise<BootstrappedServer> {
   const env = resolveServerEnv(options);
+  const isProduction = process.env.NODE_ENV === "production";
   const { client, db } = await connectMongo(env.mongoUri, env.mongoDbName);
-  ensureStartupIndexes(db);
+  ensureStartupIndexes(db, isProduction);
 
   const services = createServerServices(db, env);
-  const isProduction = process.env.NODE_ENV === "production";
   const app = createApp({
     auth: services.auth,
     authProviders: resolveAuthProviders(services.oauth),

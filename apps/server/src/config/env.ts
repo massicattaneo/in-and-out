@@ -92,6 +92,8 @@ export interface ServerEnv {
   sessionCleanupHour: number;
   sessionCleanupMinute: number;
   sessionCleanupRetentionDays: number;
+  emailBounceCheckHour: number;
+  emailBounceCheckMinute: number;
   newsletterCronHour: number;
   newsletterCronMinute: number;
   newsletterDailyLimit: number;
@@ -265,6 +267,8 @@ function loadCronScheduleEnv(env: NodeJS.ProcessEnv) {
     sessionCleanupHour: parseBoundedInt(env.SESSION_CLEANUP_HOUR, 3, 0, 23),
     sessionCleanupMinute: parseBoundedInt(env.SESSION_CLEANUP_MINUTE, 0, 0, 59),
     sessionCleanupRetentionDays: parseBoundedInt(env.SESSION_CLEANUP_RETENTION_DAYS, 365, 1),
+    emailBounceCheckHour: parseBoundedInt(env.EMAIL_BOUNCE_CHECK_HOUR, 3, 0, 23),
+    emailBounceCheckMinute: parseBoundedInt(env.EMAIL_BOUNCE_CHECK_MINUTE, 0, 0, 59),
     newsletterCronHour: parseBoundedInt(env.NEWSLETTER_CRON_HOUR, 8, 0, 23),
     newsletterCronMinute: parseBoundedInt(env.NEWSLETTER_CRON_MINUTE, 0, 0, 59),
     newsletterDailyLimit: parseBoundedInt(env.NEWSLETTER_DAILY_LIMIT, 285, 1, 10_000),

@@ -188,7 +188,7 @@ export const communicationDataSchema = z
 export const communicationDocSchema = z.object({
   _id: mongoIdSchema,
   type: z.enum(["email"]),
-  action: z.enum(["customEmail", "dayBill", "googleReview", "privacyEmail"]),
+  action: z.enum(["atRiskEmail", "customEmail", "dayBill", "googleReview", "privacyEmail"]),
   data: communicationDataSchema,
   clientId: mongoIdSchema,
   date: z.number(),

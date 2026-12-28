@@ -1,4 +1,8 @@
-import type { AdminStatisticsOverviewResponse } from "@in-and-out/domain";
+import {
+  computeVipThresholdsForPeriod,
+  diffCalendarDays,
+  type AdminStatisticsOverviewResponse,
+} from "@in-and-out/domain";
 import { For, Show } from "solid-js";
 import {
   formatEur,
@@ -21,7 +25,7 @@ const SEGMENT_STYLES: Record<
   vip: {
     bar: "bg-[#111111]",
     badge: "bg-stone-900 text-white",
-    desc: "5+ visitas o ≥400 € en el periodo",
+    desc: "≥1.000 € o 12+ visitas con ≥600 €",
   },
   recurrent: {
     bar: "bg-[#56ab29]",
@@ -88,7 +92,16 @@ function RetentionKpiGrid(props: { clients: ClientsStats }) {
   );
 }
 
-function PortfolioSegmentationSection(props: { segments: ClientsStats["segments"] }) {
+function formatVipThresholdDesc(fromDate: string, toDate: string): string {
+  const periodDays = Math.max(1, diffCalendarDays(fromDate, toDate) + 1);
+  const { spendOnlyEur, minVisits, spendWithVisitsEur } = computeVipThresholdsForPeriod(periodDays);
+  return `≥${formatInt(spendOnlyEur)} € o ${minVisits}+ visitas con ≥${formatInt(spendWithVisitsEur)} €`;
+}
+
+function PortfolioSegmentationSection(props: {
+  segments: ClientsStats["segments"];
+  vipDesc: string;
+}) {
   return (
     <section class="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-2xs">
       <h2 class="text-sm font-semibold text-stone-950">Segmentación de Cartera</h2>
@@ -123,7 +136,9 @@ function PortfolioSegmentationSection(props: { segments: ClientsStats["segments"
                 <span class="text-xs font-semibold text-stone-500">{formatPct(seg.sharePct)}</span>
               </div>
               <div class="mt-2 text-xl font-bold text-stone-950">{formatInt(seg.count)}</div>
-              <div class="mt-0.5 text-[11px] text-stone-500">{SEGMENT_STYLES[seg.id].desc}</div>
+              <div class="mt-0.5 text-[11px] text-stone-500">
+                {seg.id === "vip" ? props.vipDesc : SEGMENT_STYLES[seg.id].desc}
+              </div>
             </div>
           )}
         </For>
@@ -258,7 +273,10 @@ export function ClientsRetentionTab(props: ClientsRetentionTabProps) {
   return (
     <div class="space-y-5">
       <RetentionKpiGrid clients={props.data.clients} />
-      <PortfolioSegmentationSection segments={props.data.clients.segments} />
+      <PortfolioSegmentationSection
+        segments={props.data.clients.segments}
+        vipDesc={formatVipThresholdDesc(props.data.period.fromDate, props.data.period.toDate)}
+      />
       <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <TopClientsCard topClients={props.data.clients.topClients} />
         <AtRiskClientsCard atRiskClients={props.data.clients.atRiskClients} />

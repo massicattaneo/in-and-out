@@ -194,6 +194,13 @@ describe("runBookingReminders", () => {
       users: [
         { _id: "u1", name: "María", email: "maria@example.com" },
         { _id: "u2", name: "SinEmail", email: "not-an-email" },
+        { _id: "u3", name: "Rebotada", email: "bad@gamil.com", emailBounced: true },
+        {
+          _id: "u4",
+          name: "SinRecordatorio",
+          email: "noreminder@example.com",
+          notifications: { bookReminder: "none" },
+        },
       ],
       bookings: [
         {
@@ -243,6 +250,24 @@ describe("runBookingReminders", () => {
           processId: 97,
           reminderSent: "none",
         },
+        {
+          _id: "b-bounced-email",
+          start: tomorrow10,
+          end: tomorrow11,
+          workerId: "laura",
+          clientId: "u3",
+          processId: 97,
+          reminderSent: "none",
+        },
+        {
+          _id: "b-disabled-reminder",
+          start: tomorrow10,
+          end: tomorrow11,
+          workerId: "laura",
+          clientId: "u4",
+          processId: 97,
+          reminderSent: "none",
+        },
       ],
     });
 
@@ -255,10 +280,10 @@ describe("runBookingReminders", () => {
     });
 
     expect(result.targetDate).toBe("2026-06-11");
-    expect(result.scanned).toBe(5);
+    expect(result.scanned).toBe(7);
     expect(result.eligible).toBe(1);
     expect(result.sent).toBe(1);
-    expect(result.skipped).toBe(4);
+    expect(result.skipped).toBe(6);
     expect(result.failed).toBe(0);
 
     expect(sentPayloads).toHaveLength(1);

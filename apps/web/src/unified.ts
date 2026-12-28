@@ -86,9 +86,11 @@ async function startUnifiedServer() {
     : http.createServer(listener);
 
   server.listen(resolvedPort, () => {
-    console.info(
-      `Unified server (API + Web SSR + Center + Worker + Admin) listening on ${localOrigin}`,
-    );
+    if (!isProduction) {
+      console.info(
+        `Unified server (API + Web SSR + Center + Worker + Admin) listening on ${localOrigin}`,
+      );
+    }
   });
 
   const shutdown = async () => {

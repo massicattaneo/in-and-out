@@ -50,15 +50,22 @@ export interface WorkerScheduleColumnProps {
   ) => void;
 }
 
+const WAITING_LIST_CLOCK_SVG =
+  "<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48' fill='none' stroke='rgba(15,23,42,0.1)' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='6.5'/><path d='M12 8.5v3.5l2.5 1.5'/><circle cx='36' cy='36' r='6.5'/><path d='M36 32.5v3.5l2.5 1.5'/></svg>";
+
+const WAITING_LIST_PATTERN_IMAGE = `url("data:image/svg+xml,${encodeURIComponent(WAITING_LIST_CLOCK_SVG)}")`;
+
 function resolveSlotBackgroundColor(params: {
   disabled: boolean;
   isSelected: boolean;
   isAvailableForDrag: boolean;
+  isWaitingList: boolean;
   centerColor: string | undefined;
 }): string {
   if (params.disabled) return "#ffffff";
   if (params.isSelected) return "#aaaaaa";
   if (params.isAvailableForDrag) return "#fef08a";
+  if (params.isWaitingList) return "transparent";
   return params.centerColor ? `${params.centerColor}88` : "#f5f5f4";
 }
 
@@ -89,8 +96,18 @@ function WorkerSlotTrack(props: {
   ) => void;
   onDragEndAll?: () => void;
 }) {
+  const trackStyle = () =>
+    props.worker.isWaitingList
+      ? {
+          "background-color": props.centerColor ? `${props.centerColor}88` : "#f5f5f4",
+          "background-image": WAITING_LIST_PATTERN_IMAGE,
+          "background-size": "48px 48px",
+        }
+      : undefined;
+
   return (
     <div
+      style={trackStyle()}
       onPointerLeave={() => {
         if (!props.isWorker) props.selection.setHoverHour(null);
       }}
@@ -126,6 +143,7 @@ function WorkerSlotTrack(props: {
                 props.dragBookingType &&
                 props.availableSlotKeys.has(`${props.worker.index}:${slot.decimalHour}`),
               ),
+              isWaitingList: props.worker.isWaitingList,
               centerColor: props.centerColor,
             });
 
@@ -236,11 +254,33 @@ export function WorkerScheduleColumn(props: WorkerScheduleColumnProps) {
         title={props.isWorker ? "" : "Haz clic para modificar el horario"}
         onClick={() => props.onExceptionClick?.(props.worker, shift())}
         style={{ height: `${WORKER_HEADER_HEIGHT}px` }}
-        class={`flex w-full items-center justify-between gap-1 bg-[#56ab29] px-1.5 text-left text-xs font-semibold text-white ${
-          props.isWorker ? "cursor-default" : "cursor-pointer hover:bg-[#4b9823]"
+        class={`flex w-full items-center justify-between gap-1 px-1.5 text-left text-xs font-semibold text-white ${
+          props.worker.isWaitingList
+            ? props.isWorker
+              ? "cursor-default bg-slate-600"
+              : "cursor-pointer bg-slate-600 hover:bg-slate-700"
+            : props.isWorker
+              ? "cursor-default bg-[#56ab29]"
+              : "cursor-pointer bg-[#56ab29] hover:bg-[#4b9823]"
         }`}
       >
-        <span class="truncate">{props.worker.label}</span>
+        <span class="flex min-w-0 items-center gap-1">
+          <Show when={props.worker.isWaitingList}>
+            <svg
+              viewBox="0 0 20 20"
+              class="h-3.5 w-3.5 shrink-0 opacity-85"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                fill-rule="evenodd"
+                d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm.75-13a.75.75 0 0 0-1.5 0v5c0 .414.336.75.75.75h4a.75.75 0 0 0 0-1.5h-3.25V5Z"
+                clip-rule="evenodd"
+              />
+            </svg>
+          </Show>
+          <span class="truncate">{props.worker.label}</span>
+        </span>
         <Show when={shift()?.hasException}>
           <svg
             viewBox="0 0 24 24"

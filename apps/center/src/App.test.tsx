@@ -229,6 +229,64 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
       },
     },
     clients: {
+      atRisk: {
+        query: vi.fn(async (input?: { range?: string }) => {
+          const allItems = [
+            {
+              id: "cli-1",
+              name: "Lucia",
+              surname: "Garcia",
+              tel: "600123456",
+              email: "lucia@example.com",
+              wantsNewsletter: true,
+              visitsCountYear: 4,
+              lastVisitMs: Date.now() - 85 * 24 * 60 * 60 * 1000,
+              daysSinceLastVisit: 85,
+              centerLabel: "Salitre",
+            },
+            {
+              id: "cli-2",
+              name: "Elena",
+              surname: "Lopez",
+              tel: "600999888",
+              email: "",
+              wantsNewsletter: true,
+              visitsCountYear: 3,
+              lastVisitMs: Date.now() - 105 * 24 * 60 * 60 * 1000,
+              daysSinceLastVisit: 105,
+              centerLabel: "Salitre",
+            },
+            {
+              id: "cli-3",
+              name: "Marta",
+              surname: "Diaz",
+              tel: "600777666",
+              email: "marta@example.com",
+              wantsNewsletter: false,
+              visitsCountYear: 5,
+              lastVisitMs: Date.now() - 130 * 24 * 60 * 60 * 1000,
+              daysSinceLastVisit: 130,
+              centerLabel: "Salitre",
+            },
+          ];
+          const range = input?.range ?? "all";
+          const items =
+            range === "60-90"
+              ? [allItems[0]!]
+              : range === "90-120"
+                ? [allItems[1]!]
+                : range === "120-150"
+                  ? [allItems[2]!]
+                  : range === "all"
+                    ? allItems
+                    : [];
+          return {
+            total: items.length,
+            counts: { all: 3, "60-90": 1, "90-120": 1, "120-150": 1, "150-180": 0 },
+            items,
+          };
+        }),
+      },
       list: {
         query: vi.fn(async (input?: { offset?: number; limit?: number; search?: string }) => {
           const offset = input?.offset ?? 0;
@@ -713,6 +771,12 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
                     html: "<html><body><p>Privacidad RGPD</p></body></html>",
                   };
                 }
+                if (input.draft?.action === "atRiskEmail") {
+                  return {
+                    subject: "¡Te echamos de menos en In&Out Belleza!",
+                    html: "<html><body><p>Hace tiempo que no te vemos</p></body></html>",
+                  };
+                }
                 return {
                   subject: "¿Qué tal tu experiencia en In&Out Salitre?",
                   html: "<html><body><p>Valoración Salitre</p></body></html>",
@@ -727,7 +791,7 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
               }: {
                 clientId: string;
                 draft: {
-                  action: "googleReview" | "privacyEmail" | "customEmail";
+                  action: "googleReview" | "privacyEmail" | "atRiskEmail" | "customEmail";
                   subject?: string;
                 };
               }) => ({
@@ -742,7 +806,9 @@ function createMockDesktopClient(initialMe: DesktopAuthMeResponse): DesktopApiCl
                   subject:
                     draft.action === "privacyEmail"
                       ? "Información sobre protección de datos y privacidad · In&Out Belleza"
-                      : (draft.subject ?? "¿Qué tal tu experiencia en In&Out Salitre?"),
+                      : draft.action === "atRiskEmail"
+                        ? "¡Te echamos de menos en In&Out Belleza!"
+                        : (draft.subject ?? "¿Qué tal tu experiencia en In&Out Salitre?"),
                   centerLabel: draft.action === "googleReview" ? "Salitre" : null,
                   billNumber: null,
                   url: null,
@@ -2466,7 +2532,7 @@ describe("DesktopApp", () => {
       .not.toBeInTheDocument();
   });
 
-  it("renders Center HomePage with pending shipments, center-only today & yesterday cash, and centers directory", async () => {
+  it("renders Center HomePage with centers directory above at-risk clients and without shipments or cash cards", async () => {
     await page.viewport(1280, 800);
     const desktopClient = createMockDesktopClient({
       authenticated: true,
@@ -2478,33 +2544,75 @@ describe("DesktopApp", () => {
     // Greeting
     await expect.element(screen.getByRole("heading", { name: "Hola, Salitre" })).toBeVisible();
 
-    // Pending shipments section
-    const shipments = screen.getByRole("region", { name: "Envíos pendientes" });
-    await expect.element(shipments).toBeVisible();
-    await expect.element(shipments.getByText("Lucia Garcia")).toBeVisible();
-    await expect.element(shipments.getByText("Sérum Vitamina C")).toBeVisible();
-    await expect
-      .element(shipments.getByRole("link", { name: /Gestionar en Pedidos/i }))
-      .toBeVisible();
-
-    // Center-only cash section (today + yesterday)
-    const cashSection = screen.getByRole("region", { name: "Resumen de caja del centro" });
-    await expect.element(cashSection).toBeVisible();
-    await expect.element(cashSection.getByRole("heading", { name: "Caja de hoy" })).toBeVisible();
-    await expect.element(cashSection.getByRole("heading", { name: "Caja de ayer" })).toBeVisible();
-    expect(desktopClient.cash.day.query).toHaveBeenCalledTimes(2);
-    await expect.element(cashSection.getByText("115,00 €").first()).toBeVisible();
-    await expect
-      .element(cashSection.getByRole("button", { name: /Ocultar importes/i }))
-      .not.toBeInTheDocument();
-
-    // Centers directory section
+    // Centers directory section (positioned above at-risk clients)
     const directory = screen.getByRole("region", { name: "Directorio de centros" });
     await expect.element(directory).toBeVisible();
     await expect.element(directory.getByText("Calle Salitre 11, 29002 Málaga")).toBeVisible();
     await expect.element(directory.getByRole("link", { name: "952 00 11 22" })).toBeVisible();
     await expect.element(directory.getByRole("link", { name: "600 11 22 33" })).toBeVisible();
     await expect.element(directory.getByRole("heading", { name: "Buenaventura" })).toBeVisible();
+
+    // At-risk clients section below centers directory, with clickable link and month-range tabs
+    const atRiskSection = screen.getByRole("region", {
+      name: "Clientas Habituales en Riesgo de Fuga",
+    });
+    await expect.element(atRiskSection).toBeVisible();
+    expect(
+      directory.element().compareDocumentPosition(atRiskSection.element()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    const atRiskClientLink = atRiskSection.getByRole("link", { name: "Lucia Garcia" });
+    await expect.element(atRiskClientLink).toBeVisible();
+    await expect.element(atRiskClientLink).toHaveAttribute("href", "/clientes/cli-1");
+    await expect.element(atRiskSection.getByText("Hace 85 d")).toBeVisible();
+    const contactLink = atRiskSection.getByRole("link", { name: "Redactar correo" });
+    await expect.element(contactLink).toBeVisible();
+    await expect
+      .element(contactLink)
+      .toHaveAttribute("href", "/clientes/cli-1/comunicaciones?template=atRiskEmail");
+    await expect
+      .element(atRiskSection.getByRole("tab", { name: /Todos/i }))
+      .not.toBeInTheDocument();
+
+    await atRiskSection.getByRole("tab", { name: /Hace 90–120 d/i }).click();
+    await expect.element(atRiskSection.getByRole("link", { name: "Elena Lopez" })).toBeVisible();
+    await expect.element(atRiskSection.getByText("Hace 105 d")).toBeVisible();
+    await expect.element(atRiskSection.getByText("Hace 85 d")).not.toBeInTheDocument();
+    // Elena has no email, so the contact button must not appear
+    await expect
+      .element(atRiskSection.getByRole("link", { name: "Redactar correo" }))
+      .not.toBeInTheDocument();
+
+    // Marta opted out of newsletter, so Redactar correo is disabled with a tooltip
+    await atRiskSection.getByRole("tab", { name: /Hace 120–150 d/i }).click();
+    await expect.element(atRiskSection.getByRole("link", { name: "Marta Diaz" })).toBeVisible();
+    const disabledContactBtn = atRiskSection.getByRole("button", { name: "Redactar correo" });
+    await expect.element(disabledContactBtn).toBeDisabled();
+    await expect
+      .element(disabledContactBtn)
+      .toHaveAttribute(
+        "title",
+        "Newsletter: No — esta clienta no desea recibir correos promocionales",
+      );
+
+    // Clicking back to 60–90 d and clicking Redactar correo prefills atRiskEmail in communications page
+    await atRiskSection.getByRole("tab", { name: /Hace 60–90 d/i }).click();
+    await atRiskSection.getByRole("link", { name: "Redactar correo" }).click();
+    await expect
+      .element(screen.getByRole("heading", { name: "Comunicaciones del cliente" }))
+      .toBeVisible();
+    await expect.element(screen.getByLabelText("Plantilla de correo")).toHaveValue("atRiskEmail");
+    await expect.element(screen.getByText("¡Te echamos de menos en In&Out Belleza!")).toBeVisible();
+
+    // Shipments and center cash cards are not rendered on HomePage
+    await expect
+      .element(screen.getByRole("region", { name: "Envíos pendientes" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("region", { name: "Resumen de caja del centro" }))
+      .not.toBeInTheDocument();
+    expect(desktopClient.cash.day.query).not.toHaveBeenCalled();
   });
 
   it("renders simplified HomePage for worker accounts without orders or cash queries", async () => {
@@ -2524,9 +2632,13 @@ describe("DesktopApp", () => {
       .element(screen.getByRole("region", { name: "Envíos pendientes" }))
       .not.toBeInTheDocument();
     await expect
+      .element(screen.getByRole("region", { name: "Clientas Habituales en Riesgo de Fuga" }))
+      .not.toBeInTheDocument();
+    await expect
       .element(screen.getByRole("region", { name: "Resumen de caja del centro" }))
       .not.toBeInTheDocument();
     expect(desktopClient.orders.pendingProducts.query).not.toHaveBeenCalled();
     expect(desktopClient.cash.day.query).not.toHaveBeenCalled();
+    expect(desktopClient.clients.atRisk.query).not.toHaveBeenCalled();
   });
 });
