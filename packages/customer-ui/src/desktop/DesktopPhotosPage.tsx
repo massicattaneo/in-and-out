@@ -11,6 +11,7 @@ import {
 import { GalleryLightbox } from "./GalleryLightbox";
 import { useGalleryPhotos } from "./galleryPhotosStore";
 import { COPY, useLocale } from "./i18n";
+import { PageHeroBanner } from "./PageHeroBanner";
 import { SeoHead } from "./seo";
 import { getBookingBasePath, getLocaleBasePath, getPhotosBasePath } from "./treatmentHelpers";
 
@@ -29,33 +30,24 @@ function PhotosHeroSection(props: PhotosHeroSectionProps) {
   const { locale, t } = useLocale();
 
   return (
-    <section class="relative overflow-hidden bg-[#111111] py-16 text-white sm:py-20">
-      <div
-        class="pointer-events-none absolute -top-24 -right-24 h-96 w-96 rounded-full bg-[#56ab29]/20 blur-3xl"
-        aria-hidden="true"
-      />
-      <div
-        class="pointer-events-none absolute -bottom-24 left-1/4 h-72 w-72 rounded-full bg-[#d3ff00]/10 blur-3xl"
-        aria-hidden="true"
-      />
-
+    <PageHeroBanner class="py-16 sm:py-20">
       <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
-        <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-stone-400">
-          <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-[#3b5233]">
+          <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-[#142010]">
             {t(COPY.gallery.breadcrumbHome)}
           </a>
           <span aria-hidden="true">/</span>
-          <span class="text-stone-200">{t(COPY.gallery.pageTitle)}</span>
+          <span class="font-semibold text-[#2d6912]">{t(COPY.gallery.pageTitle)}</span>
         </nav>
 
         <div class="mt-6 max-w-3xl">
-          <span class="inline-block rounded-full border border-[#d3ff00]/30 bg-[#d3ff00]/10 px-3.5 py-1 text-xs font-semibold tracking-wider text-[#d3ff00] uppercase">
+          <span class="inline-block rounded-full border border-[#56ab29]/25 bg-white/75 px-3.5 py-1 text-xs font-semibold tracking-wider text-[#2d6912] uppercase backdrop-blur-md">
             {t(COPY.gallery.eyebrow)}
           </span>
-          <h1 class="font-display mt-4 text-4xl leading-none font-bold tracking-tight uppercase sm:text-5xl md:text-6xl">
+          <h1 class="font-display mt-4 text-4xl leading-none font-bold tracking-tight text-[#142010] uppercase sm:text-5xl md:text-6xl">
             {t(COPY.gallery.pageTitle)}
           </h1>
-          <p class="mt-4 text-sm leading-relaxed text-stone-300 md:text-base">
+          <p class="mt-4 text-sm leading-relaxed text-[#283823] md:text-base">
             {t(COPY.gallery.pageSubtitle)}
           </p>
         </div>
@@ -74,8 +66,8 @@ function PhotosHeroSection(props: PhotosHeroSectionProps) {
               onClick={() => props.onSelectCategory("all")}
               class={`cursor-pointer rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
                 props.selectedCategory === "all"
-                  ? "bg-[#d3ff00] text-[#111111]"
-                  : "border border-white/15 bg-white/8 text-stone-200 hover:border-white/35 hover:bg-white/15"
+                  ? "bg-[#142010] text-white shadow-xs"
+                  : "border border-[#1c2e16]/15 bg-white/70 text-[#283823] backdrop-blur-md hover:border-[#56ab29]/45 hover:bg-white"
               }`}
             >
               {t(COPY.gallery.allFilter)} ({props.totalCount})
@@ -90,8 +82,8 @@ function PhotosHeroSection(props: PhotosHeroSectionProps) {
                   onClick={() => props.onSelectCategory(cat.id)}
                   class={`cursor-pointer rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
                     props.selectedCategory === cat.id
-                      ? "bg-[#d3ff00] text-[#111111]"
-                      : "border border-white/15 bg-white/8 text-stone-200 hover:border-white/35 hover:bg-white/15"
+                      ? "bg-[#142010] text-white shadow-xs"
+                      : "border border-[#1c2e16]/15 bg-white/70 text-[#283823] backdrop-blur-md hover:border-[#56ab29]/45 hover:bg-white"
                   }`}
                 >
                   {t(cat.label)} ({props.categoryCounts[cat.id]})
@@ -101,7 +93,7 @@ function PhotosHeroSection(props: PhotosHeroSectionProps) {
           </div>
         </Suspense>
       </div>
-    </section>
+    </PageHeroBanner>
   );
 }
 

@@ -9,6 +9,7 @@ import {
   getLocalizedBeautyPartyTitle,
 } from "./beautyPartyHelpers";
 import { COPY, useLocale } from "./i18n";
+import { PageHeroBanner } from "./PageHeroBanner";
 import { SeoHead } from "./seo";
 import { formatTreatmentDescription, getGiftBasePath, getLocaleBasePath } from "./treatmentHelpers";
 
@@ -20,51 +21,39 @@ function BeautyPartiesHero(props: { partyCount: number }) {
   const { locale, t } = useLocale();
 
   return (
-    <section
-      data-seasonal-host="banner"
-      class="relative overflow-hidden bg-[#111111] py-14 text-white md:py-16"
-    >
-      <div
-        class="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[#feaeff]/18 blur-3xl"
-        aria-hidden="true"
-      />
-      <div
-        class="pointer-events-none absolute -bottom-24 left-1/4 h-64 w-64 rounded-full bg-[#56ab29]/20 blur-3xl"
-        aria-hidden="true"
-      />
-
+    <PageHeroBanner seasonalHost class="py-14 md:py-16">
       <div class="relative mx-auto max-w-7xl px-2 sm:px-6 xl:px-8">
-        <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-stone-400">
-          <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-[#3b5233]">
+          <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-[#142010]">
             {t(COPY.categories.homeBreadcrumb)}
           </a>
           <span aria-hidden="true">/</span>
-          <span class="text-[#d3ff00]">Beauty Parties</span>
+          <span class="font-semibold text-[#2d6912]">Beauty Parties</span>
         </nav>
 
         <div class="mt-5 flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div>
-            <p class="text-xs font-semibold tracking-[0.2em] text-[#feaeff] uppercase">
+            <p class="text-xs font-semibold tracking-[0.2em] text-[#2d6912] uppercase">
               {t(COPY.partiesPage.eyebrow)}
             </p>
-            <h1 class="font-display mt-2 text-4xl font-bold tracking-tight uppercase md:text-5xl">
+            <h1 class="font-display mt-2 text-4xl font-bold tracking-tight text-[#142010] uppercase md:text-5xl">
               {t(COPY.partiesPage.title)}
             </h1>
-            <p class="mt-3 max-w-2xl text-sm leading-relaxed text-stone-300 md:text-base">
+            <p class="mt-3 max-w-2xl text-sm leading-relaxed text-[#283823] md:text-base">
               {t(COPY.partiesPage.subtitle)}
             </p>
           </div>
 
           <div class="flex flex-wrap items-center gap-2 self-start md:self-auto">
             <Show when={props.partyCount > 0}>
-              <div class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/8 px-4 py-2 text-xs font-semibold text-white">
+              <div class="inline-flex items-center gap-2 rounded-full border border-[#1c2e16]/12 bg-white/75 px-4 py-2 text-xs font-semibold text-[#142010] shadow-2xs backdrop-blur-md">
                 <span class="h-2 w-2 rounded-full bg-[#56ab29]" aria-hidden="true" />
                 <span class="tabular-nums">
                   {props.partyCount} {t(COPY.partiesPage.availableBadge)}
                 </span>
               </div>
             </Show>
-            <div class="inline-flex items-center rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-medium text-stone-300">
+            <div class="inline-flex items-center rounded-full border border-[#1c2e16]/12 bg-white/55 px-4 py-2 text-xs font-medium text-[#283823] backdrop-blur-md">
               {t(COPY.partiesPage.studiosBadge)}
             </div>
           </div>
@@ -73,17 +62,17 @@ function BeautyPartiesHero(props: { partyCount: number }) {
         <div class="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <For each={COPY.partiesPage.highlights}>
             {(item) => (
-              <div class="rounded-2xl border border-white/10 bg-white/5 px-4 py-3.5">
-                <div class="text-xs font-bold tracking-wider text-[#d3ff00] uppercase">
+              <div class="rounded-2xl border border-[#1c2e16]/10 bg-white/65 px-4 py-3.5 backdrop-blur-md">
+                <div class="text-xs font-bold tracking-wider text-[#2d6912] uppercase">
                   {t(item.title)}
                 </div>
-                <p class="mt-1 text-xs leading-relaxed text-stone-300">{t(item.desc)}</p>
+                <p class="mt-1 text-xs leading-relaxed text-[#283823]">{t(item.desc)}</p>
               </div>
             )}
           </For>
         </div>
       </div>
-    </section>
+    </PageHeroBanner>
   );
 }
 

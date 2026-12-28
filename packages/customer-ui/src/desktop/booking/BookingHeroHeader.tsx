@@ -1,5 +1,6 @@
 import { For, Show } from "solid-js";
 import { COPY, useLocale } from "../i18n";
+import { PageHeroBanner } from "../PageHeroBanner";
 import { getLocaleBasePath } from "../treatmentHelpers";
 
 export interface BookingHeroHeaderProps {
@@ -28,30 +29,34 @@ function MobileStepSegmentBar(props: {
   const step1Done = () => props.selectedCount > 0 && props.mobileStep === 2;
 
   return (
-    <div class="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/12 bg-white/6 p-1 lg:hidden">
+    <div class="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#1c2e16]/12 bg-white/65 p-1 backdrop-blur-md lg:hidden">
       <button
         type="button"
         onClick={() => props.onSelectMobileStep(1)}
         class={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all ${
           props.mobileStep === 1
             ? "bg-[#56ab29] text-white shadow-sm"
-            : "text-stone-300 hover:text-white"
+            : "text-[#283823] hover:bg-white/70 hover:text-[#142010]"
         }`}
       >
         <span
           class={`inline-flex h-4.5 w-4.5 items-center justify-center rounded-full text-[10px] font-bold ${
             step1Done()
-              ? "bg-[#d3ff00] text-[#111111]"
+              ? "bg-[#142010] text-white"
               : props.mobileStep === 1
                 ? "bg-white/25 text-white"
-                : "bg-white/15 text-stone-300"
+                : "bg-[#1c2e16]/10 text-[#283823]"
           }`}
         >
           {step1Done() ? "✓" : "1"}
         </span>
         <span>{locale() === "en" ? "Services" : "Servicios"}</span>
         <Show when={props.selectedCount > 0}>
-          <span class="rounded-full bg-black/25 px-1.5 py-0.25 text-[10px] font-bold tabular-nums">
+          <span
+            class={`rounded-full px-1.5 py-0.25 text-[10px] font-bold tabular-nums ${
+              props.mobileStep === 1 ? "bg-black/20 text-white" : "bg-[#1c2e16]/10 text-[#142010]"
+            }`}
+          >
             {props.selectedCount}
           </span>
         </Show>
@@ -63,16 +68,16 @@ function MobileStepSegmentBar(props: {
         class={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
           props.mobileStep === 2
             ? "bg-[#56ab29] text-white shadow-sm"
-            : "text-stone-300 hover:text-white"
+            : "text-[#283823] hover:bg-white/70 hover:text-[#142010]"
         }`}
       >
         <span
           class={`inline-flex h-4.5 w-4.5 items-center justify-center rounded-full text-[10px] font-bold ${
             props.hasSelectedSlot
-              ? "bg-[#d3ff00] text-[#111111]"
+              ? "bg-[#142010] text-white"
               : props.mobileStep === 2
                 ? "bg-white/25 text-white"
-                : "bg-white/15 text-stone-300"
+                : "bg-[#1c2e16]/10 text-[#283823]"
           }`}
         >
           {props.hasSelectedSlot ? "✓" : "2"}
@@ -99,12 +104,12 @@ function DesktopStepProgressBar(props: {
             <button
               type="button"
               onClick={() => props.onSelectDesktopStep(step.num, step.id)}
-              class={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              class={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold backdrop-blur-md transition-colors ${
                 isDone()
-                  ? "border-[#56ab29]/50 bg-[#56ab29]/20 text-[#d3edc4] hover:bg-[#56ab29]/30"
+                  ? "border-[#56ab29]/45 bg-[#56ab29]/15 text-[#1c400c] hover:bg-[#56ab29]/22"
                   : isCurrent()
-                    ? "border-[#d3ff00]/60 bg-white/10 text-white hover:bg-white/15"
-                    : "border-white/10 bg-white/4 text-stone-400 hover:text-stone-200"
+                    ? "border-[#142010]/20 bg-white/85 text-[#142010] shadow-2xs hover:bg-white"
+                    : "border-[#1c2e16]/12 bg-white/45 text-[#495f42] hover:bg-white/70 hover:text-[#142010]"
               }`}
             >
               <span
@@ -112,8 +117,8 @@ function DesktopStepProgressBar(props: {
                   isDone()
                     ? "bg-[#56ab29] text-white"
                     : isCurrent()
-                      ? "bg-[#d3ff00] text-[#111111]"
-                      : "bg-white/15 text-stone-300"
+                      ? "bg-[#142010] text-white"
+                      : "bg-[#1c2e16]/12 text-[#3b5233]"
                 }`}
               >
                 {isDone() ? "✓" : step.num}
@@ -131,34 +136,25 @@ export function BookingHeroHeader(props: BookingHeroHeaderProps) {
   const { locale, t } = useLocale();
 
   return (
-    <section class="relative overflow-hidden bg-[#111111] py-4 text-white lg:py-9">
-      <div
-        class="pointer-events-none absolute -top-24 -right-20 h-80 w-80 rounded-full bg-[#56ab29]/22 blur-3xl"
-        aria-hidden="true"
-      />
-      <div
-        class="pointer-events-none absolute -bottom-24 left-1/4 h-64 w-64 rounded-full bg-[#feaeff]/12 blur-3xl"
-        aria-hidden="true"
-      />
-
+    <PageHeroBanner class="py-4 lg:py-9">
       <div class="relative mx-auto max-w-7xl px-3 sm:px-6 xl:px-8">
         <nav
           aria-label="Breadcrumb"
-          class="hidden items-center gap-2 text-xs text-stone-400 lg:flex"
+          class="hidden items-center gap-2 text-xs text-[#3b5233] lg:flex"
         >
-          <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
+          <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-[#142010]">
             {t(COPY.categories.homeBreadcrumb)}
           </a>
           <span aria-hidden="true">/</span>
-          <span class="text-[#d3ff00]">{t(COPY.nav.booking)}</span>
+          <span class="font-semibold text-[#2d6912]">{t(COPY.nav.booking)}</span>
         </nav>
 
         <div class="flex flex-col justify-between gap-3 lg:mt-3 lg:flex-row lg:items-end lg:gap-4">
           <div>
-            <h1 class="font-display text-xl font-bold tracking-tight uppercase sm:text-2xl md:text-4xl">
+            <h1 class="font-display text-xl font-bold tracking-tight text-[#142010] uppercase sm:text-2xl md:text-4xl">
               {t(COPY.booking.title)}
             </h1>
-            <p class="mt-1.5 hidden max-w-2xl text-xs leading-relaxed text-stone-300 lg:block lg:text-sm">
+            <p class="mt-1.5 hidden max-w-2xl text-xs leading-relaxed text-[#283823] lg:block lg:text-sm">
               {t(COPY.booking.subtitle)}
             </p>
           </div>
@@ -178,6 +174,6 @@ export function BookingHeroHeader(props: BookingHeroHeaderProps) {
           />
         </div>
       </div>
-    </section>
+    </PageHeroBanner>
   );
 }

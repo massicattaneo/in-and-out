@@ -1,4 +1,5 @@
 import { COPY, useLocale } from "../i18n";
+import { PageHeroBanner } from "../PageHeroBanner";
 import { getLocaleBasePath } from "../treatmentHelpers";
 import type { GiftBuilderState } from "./createGiftBuilderState";
 
@@ -17,9 +18,9 @@ interface MobileStepTabProps {
 
 function MobileStepTab(props: MobileStepTabProps) {
   const badgeClass = () => {
-    if (props.isDone) return "bg-[#d3ff00] text-[#111111]";
+    if (props.isDone) return "bg-[#142010] text-white";
     if (props.isActive) return "bg-white/25 text-white";
-    return "bg-white/15 text-stone-300";
+    return "bg-[#1c2e16]/12 text-[#283823]";
   };
 
   return (
@@ -28,7 +29,9 @@ function MobileStepTab(props: MobileStepTabProps) {
       disabled={props.disabled}
       onClick={() => props.onSelect()}
       class={`flex cursor-pointer items-center justify-center gap-1 rounded-xl px-2 py-2 text-[11px] font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
-        props.isActive ? "bg-[#56ab29] text-white shadow-sm" : "text-stone-300 hover:text-white"
+        props.isActive
+          ? "bg-[#56ab29] text-white shadow-sm"
+          : "text-[#283823] hover:bg-white/70 hover:text-[#142010]"
       }`}
     >
       <span
@@ -48,7 +51,7 @@ function GiftMobileStepBar(props: GiftHeroBannerProps) {
   const hasRecipient = () => props.state.giftDraft().name.trim().length > 0;
 
   return (
-    <div class="grid grid-cols-3 gap-1 rounded-2xl border border-white/12 bg-white/6 p-1 lg:hidden">
+    <div class="grid grid-cols-3 gap-1 rounded-2xl border border-[#1c2e16]/12 bg-white/65 p-1 backdrop-blur-md lg:hidden">
       <MobileStepTab
         stepIndex={0}
         label={locale() === "en" ? "Gift" : "Regalo"}
@@ -83,37 +86,28 @@ export function GiftHeroBanner(props: GiftHeroBannerProps) {
   const { locale, t } = useLocale();
 
   return (
-    <section class="relative overflow-hidden bg-[#111111] py-4 text-white lg:py-16">
-      <div
-        class="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[#56ab29]/20 blur-3xl"
-        aria-hidden="true"
-      />
-      <div
-        class="pointer-events-none absolute -bottom-24 left-1/4 h-64 w-64 rounded-full bg-[#feaeff]/12 blur-3xl"
-        aria-hidden="true"
-      />
-
+    <PageHeroBanner class="py-4 lg:py-16">
       <div class="relative mx-auto max-w-7xl px-3 sm:px-6 xl:px-8">
         <nav
           aria-label="Breadcrumb"
-          class="hidden items-center gap-2 text-xs text-stone-400 lg:flex"
+          class="hidden items-center gap-2 text-xs text-[#3b5233] lg:flex"
         >
-          <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-white">
+          <a href={getLocaleBasePath(locale())} class="transition-colors hover:text-[#142010]">
             {t(COPY.categories.homeBreadcrumb)}
           </a>
           <span aria-hidden="true">/</span>
-          <span class="text-[#d3ff00]">{t(COPY.nav.gift)}</span>
+          <span class="font-semibold text-[#2d6912]">{t(COPY.nav.gift)}</span>
         </nav>
 
         <div class="flex flex-col justify-between gap-3 lg:mt-5 lg:flex-row lg:items-end lg:gap-6">
           <div class="max-w-2xl">
-            <span class="hidden rounded-full border border-[#feaeff]/30 bg-[#feaeff]/10 px-3.5 py-1 text-xs font-semibold tracking-wider text-[#feaeff] uppercase lg:inline-block">
+            <span class="hidden rounded-full border border-[#56ab29]/25 bg-white/75 px-3.5 py-1 text-xs font-semibold tracking-wider text-[#2d6912] uppercase backdrop-blur-md lg:inline-block">
               {t(COPY.giftPage.heroBadge)}
             </span>
-            <h1 class="font-display text-xl font-bold tracking-tight uppercase sm:text-2xl lg:mt-4 lg:text-5xl">
+            <h1 class="font-display text-xl font-bold tracking-tight text-[#142010] uppercase sm:text-2xl lg:mt-4 lg:text-5xl">
               {t(COPY.giftPage.heroTitle)}
             </h1>
-            <p class="mt-3 hidden text-sm leading-relaxed text-stone-300 lg:block lg:text-base">
+            <p class="mt-3 hidden text-sm leading-relaxed text-[#283823] lg:block lg:text-base">
               {t(COPY.giftPage.heroSubtitle)}
             </p>
           </div>
@@ -121,18 +115,18 @@ export function GiftHeroBanner(props: GiftHeroBannerProps) {
           <GiftMobileStepBar state={props.state} />
 
           <div class="hidden flex-wrap gap-2 lg:flex">
-            <span class="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-stone-200">
+            <span class="rounded-full border border-[#1c2e16]/12 bg-white/70 px-3.5 py-1.5 text-xs font-medium text-[#142010] backdrop-blur-md">
               ✓ {t(COPY.giftPage.pillPdf)}
             </span>
-            <span class="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-stone-200">
+            <span class="rounded-full border border-[#1c2e16]/12 bg-white/70 px-3.5 py-1.5 text-xs font-medium text-[#142010] backdrop-blur-md">
               ✓ {t(COPY.giftPage.pillQr)}
             </span>
-            <span class="rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-medium text-stone-200">
+            <span class="rounded-full border border-[#1c2e16]/12 bg-white/70 px-3.5 py-1.5 text-xs font-medium text-[#142010] backdrop-blur-md">
               ✓ {t(COPY.giftPage.pillValid)}
             </span>
           </div>
         </div>
       </div>
-    </section>
+    </PageHeroBanner>
   );
 }
