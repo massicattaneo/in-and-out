@@ -58,6 +58,7 @@ function assembleOverviewResponse(params: {
     priorHistoryClients: bookings.priorHistoryClients,
     clientSpendInPeriod: cash.clientSpendInPeriod,
     userById: snapshot.userById,
+    clientsWithUpcomingBookings: snapshot.clientsWithUpcomingBookings,
     periodDays: Math.max(1, diffCalendarDays(timeframe.fromDate, timeframe.toDate) + 1),
     nowMs: timeframe.nowMs,
   });

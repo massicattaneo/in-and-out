@@ -6,6 +6,7 @@ import {
   type DesktopClientDetail,
 } from "@in-and-out/domain";
 import { ObjectId, type Db } from "mongodb";
+import { hasClientUpcomingBooking } from "../upcomingBookingClients.js";
 import {
   asIdString,
   asNonNegativeInt,
@@ -53,9 +54,14 @@ function computeLoyaltyTier(
   return null;
 }
 
-function isClientAtRisk(visitsCountYear: number, lastVisitedMs: number | null): boolean {
-  if (visitsCountYear < 2 || lastVisitedMs === null) return false;
-  const daysSinceLastVisit = (Date.now() - lastVisitedMs) / MS_PER_DAY;
+function isClientAtRisk(
+  visitsCountYear: number,
+  lastVisitedMs: number | null,
+  nowMs: number,
+  hasUpcomingBooking: boolean,
+): boolean {
+  if (hasUpcomingBooking || visitsCountYear < 2 || lastVisitedMs === null) return false;
+  const daysSinceLastVisit = (nowMs - lastVisitedMs) / MS_PER_DAY;
   return daysSinceLastVisit >= 60 && daysSinceLastVisit <= 180;
 }
 
@@ -145,8 +151,10 @@ async function buildClientStatsSummary(params: {
   rawStats: RawClientStats;
   rawCenters: readonly Record<string, unknown>[];
   lastVisitedMs: number | null;
+  nowMs: number;
+  hasUpcomingBooking: boolean;
 }): Promise<DesktopClientDetail["stats"]> {
-  const { db, rawStats, rawCenters, lastVisitedMs } = params;
+  const { db, rawStats, rawCenters, lastVisitedMs, nowMs, hasUpcomingBooking } = params;
   const visitsCount = asNonNegativeInt(rawStats.visitsCount);
   const visitsCountYear = asNonNegativeInt(rawStats.visitsCountYear);
   const totalSpentYear = asOptionalFiniteNumber(rawStats.totalSpentYear) ?? 0;
@@ -165,7 +173,7 @@ async function buildClientStatsSummary(params: {
 
   return {
     tier: computeLoyaltyTier(visitsCount, visitsCountYear, totalSpentYear),
-    atRisk: isClientAtRisk(visitsCountYear, lastVisitedMs),
+    atRisk: isClientAtRisk(visitsCountYear, lastVisitedMs, nowMs, hasUpcomingBooking),
     firstVisited: asOptionalTimestamp(rawStats.firstVisited),
     visitsCount,
     visitsCountYear,
@@ -317,12 +325,21 @@ export async function fetchDesktopClientById(
   const favCenterIdx =
     typeof rawStats?.favoriteCenterIndex === "number" ? rawStats.favoriteCenterIndex : undefined;
 
-  const [statsSummary, canRequestReview] = await Promise.all([
-    rawStats
-      ? buildClientStatsSummary({ db, rawStats, rawCenters, lastVisitedMs })
-      : Promise.resolve(undefined),
+  const [hasUpcomingBooking, canRequestReview] = await Promise.all([
+    rawStats ? hasClientUpcomingBooking(db, id, nowMs) : Promise.resolve(false),
     computeCanRequestReview({ db, clientId: id, lastVisitedMs, nowMs }),
   ]);
+
+  const statsSummary = rawStats
+    ? await buildClientStatsSummary({
+        db,
+        rawStats,
+        rawCenters,
+        lastVisitedMs,
+        nowMs,
+        hasUpcomingBooking,
+      })
+    : undefined;
 
   return assembleDesktopClientDetail({
     id,

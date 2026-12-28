@@ -8,6 +8,7 @@ const NOW = Date.UTC(2026, 11, 28, 12, 0, 0);
 function createFakeDb(seed: {
   user: Record<string, unknown>;
   recentBooking?: Record<string, unknown> | null;
+  upcomingBookings?: Record<string, unknown>[];
   existingReview?: Record<string, unknown> | null;
   existingReviewComm?: Record<string, unknown> | null;
 }): Db {
@@ -27,7 +28,13 @@ function createFakeDb(seed: {
         };
       }
       if (name === "bookings") {
-        return { findOne: async () => seed.recentBooking ?? null };
+        return {
+          findOne: async () => seed.recentBooking ?? null,
+          find: () => ({ toArray: async () => seed.upcomingBookings ?? [] }),
+        };
+      }
+      if (name === "workers") {
+        return { find: () => ({ toArray: async () => [] }) };
       }
       if (name === "reviews") {
         return { findOne: async () => seed.existingReview ?? null };
@@ -91,5 +98,30 @@ describe("fetchDesktopClientById canRequestReview", () => {
     const detail = await fetchDesktopClientById(db, "u1", NOW);
     expect(detail?.canRequestReview).toBe(false);
     expect(detail?.reviewCenterId).toBeNull();
+  });
+
+  it("clears stats.atRisk when a client who has not visited in 90 days already has a future booking", async () => {
+    const staleUser = {
+      ...baseUser,
+      lastVisited: NOW - 90 * DAY_MS,
+      stats: { visitsCount: 5, visitsCountYear: 4, updatedAt: NOW - DAY_MS },
+    };
+
+    const withoutFuture = await fetchDesktopClientById(
+      createFakeDb({ user: staleUser }),
+      "u1",
+      NOW,
+    );
+    expect(withoutFuture?.stats?.atRisk).toBe(true);
+
+    const withFuture = await fetchDesktopClientById(
+      createFakeDb({
+        user: staleUser,
+        upcomingBookings: [{ _id: "b-next", clientId: "u1", start: NOW + 7 * DAY_MS }],
+      }),
+      "u1",
+      NOW,
+    );
+    expect(withFuture?.stats?.atRisk).toBe(false);
   });
 });

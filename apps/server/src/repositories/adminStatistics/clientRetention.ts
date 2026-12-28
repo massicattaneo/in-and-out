@@ -19,6 +19,7 @@ export interface ClientsSummaryParams {
   priorHistoryClients: Set<string>;
   clientSpendInPeriod: Map<string, number>;
   userById: Map<string, LegacyUserDoc>;
+  clientsWithUpcomingBookings?: ReadonlySet<string>;
   periodDays: number;
   nowMs: number;
 }
@@ -68,9 +69,11 @@ function buildAtRiskClients(
   clientHistoricalVisits: Map<string, ClientVisitAccumulator>,
   userById: Map<string, LegacyUserDoc>,
   nowMs: number,
+  clientsWithUpcomingBookings?: ReadonlySet<string>,
 ): AdminStatisticsOverviewResponse["clients"]["atRiskClients"] {
   const atRiskClients: AdminStatisticsOverviewResponse["clients"]["atRiskClients"] = [];
   for (const [clientId, history] of clientHistoricalVisits.entries()) {
+    if (clientsWithUpcomingBookings?.has(clientId)) continue;
     if (history.visits < AT_RISK_MIN_VISITS) continue;
     const daysSince = Math.floor((nowMs - history.lastVisitMs) / DAY_MS);
     if (daysSince < AT_RISK_MIN_DAYS || daysSince > AT_RISK_MAX_DAYS) continue;
@@ -176,6 +179,7 @@ export function buildClientsSummary(
     params.clientHistoricalVisits,
     params.userById,
     params.nowMs,
+    params.clientsWithUpcomingBookings,
   );
   const topClients = buildTopClients(
     params.clientPeriodVisits,

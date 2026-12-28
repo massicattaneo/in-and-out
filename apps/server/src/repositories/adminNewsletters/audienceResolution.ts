@@ -5,6 +5,7 @@ import {
   type NewsletterAudienceFilter,
 } from "@in-and-out/domain";
 import type { Db } from "mongodb";
+import { fetchClientsWithUpcomingBookings } from "../upcomingBookingClients.js";
 import type { BrevoConfig, NewsletterRecipient } from "./campaignTypes.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -65,6 +66,7 @@ interface AudienceSources {
   rawSubscribers: RawSubscriberRecord[];
   rawRecentBookings: RawBookingRecord[];
   rawRecentCash: RawCashRecord[];
+  clientsWithUpcomingBookings: ReadonlySet<string>;
 }
 
 interface PartitionedSubscribers {
@@ -79,6 +81,16 @@ function normalizeValidEmail(raw: unknown): string | null {
   return email;
 }
 
+const USER_AUDIENCE_PROJECTION = {
+  _id: 1,
+  email: 1,
+  name: 1,
+  lang: 1,
+  lastVisited: 1,
+  lastVisitedCenterIndex: 1,
+  stats: 1,
+} as const;
+
 async function loadAudienceSources(
   db: Db,
   filter: NewsletterAudienceFilter,
@@ -86,45 +98,21 @@ async function loadAudienceSources(
 ): Promise<AudienceSources> {
   const needLiveMetrics = filter.segment === "vip" || filter.segment === "at_risk";
   const yearCutoffMs = nowMs - 365 * DAY_MS;
-
-  const [rawUsers, rawSubscribers, rawRecentBookings, rawRecentCash] = await Promise.all([
-    db
-      .collection("users")
-      .find(
-        {
-          deleted: { $ne: true },
-          emailBounced: { $ne: true },
-          "notifications.promotions": { $ne: "none" },
-        },
-        {
-          projection: {
-            _id: 1,
-            email: 1,
-            name: 1,
-            lang: 1,
-            lastVisited: 1,
-            lastVisitedCenterIndex: 1,
-            stats: 1,
-          },
-        },
-      )
-      .toArray(),
-    db
-      .collection("newsletter_subscribers")
-      .find({}, { projection: { email: 1, status: 1, locale: 1 } })
-      .toArray(),
-    needLiveMetrics
-      ? db
-          .collection("bookings")
-          .find(
-            {
-              start: { $gte: yearCutoffMs, $lte: nowMs },
-              processId: { $ne: 96 },
-            },
-            { projection: { clientId: 1, start: 1 } },
-          )
-          .toArray()
-      : Promise.resolve([]),
+  const userFilter = {
+    deleted: { $ne: true },
+    emailBounced: { $ne: true },
+    "notifications.promotions": { $ne: "none" },
+  };
+  const bookingsPromise = needLiveMetrics
+    ? db
+        .collection("bookings")
+        .find(
+          { start: { $gte: yearCutoffMs, $lte: nowMs }, processId: { $ne: 96 } },
+          { projection: { clientId: 1, start: 1 } },
+        )
+        .toArray()
+    : Promise.resolve([]);
+  const cashPromise =
     filter.segment === "vip"
       ? db
           .collection("cash")
@@ -133,10 +121,31 @@ async function loadAudienceSources(
             { projection: { clientId: 1, amount: 1 } },
           )
           .toArray()
-      : Promise.resolve([]),
-  ]);
+      : Promise.resolve([]);
+  const upcomingPromise =
+    filter.segment === "at_risk"
+      ? fetchClientsWithUpcomingBookings(db, nowMs)
+      : Promise.resolve(new Set<string>());
 
-  return { rawUsers, rawSubscribers, rawRecentBookings, rawRecentCash };
+  const [rawUsers, rawSubscribers, rawRecentBookings, rawRecentCash, clientsWithUpcomingBookings] =
+    await Promise.all([
+      db.collection("users").find(userFilter, { projection: USER_AUDIENCE_PROJECTION }).toArray(),
+      db
+        .collection("newsletter_subscribers")
+        .find({}, { projection: { email: 1, status: 1, locale: 1 } })
+        .toArray(),
+      bookingsPromise,
+      cashPromise,
+      upcomingPromise,
+    ]);
+
+  return {
+    rawUsers,
+    rawSubscribers,
+    rawRecentBookings,
+    rawRecentCash,
+    clientsWithUpcomingBookings,
+  };
 }
 
 function aggregateBookingVisits(rawRecentBookings: RawBookingRecord[]): {
@@ -262,12 +271,22 @@ function collectMatchingUserRecipients(params: {
   liveMetrics: LiveClientMetrics;
   filter: NewsletterAudienceFilter;
   atRiskWindow: AtRiskWindow;
+  clientsWithUpcomingBookings: ReadonlySet<string>;
 }): Map<string, NewsletterRecipient> {
   const byEmail = new Map<string, NewsletterRecipient>();
 
   for (const user of params.rawUsers) {
     const email = normalizeValidEmail(user.email);
     if (!email || params.explicitlyUnsubscribed.has(email)) continue;
+
+    const userId = user._id ? String(user._id).trim() : "";
+    if (
+      params.filter.segment === "at_risk" &&
+      userId &&
+      params.clientsWithUpcomingBookings.has(userId)
+    ) {
+      continue;
+    }
 
     const engagement = extractUserEngagement(user, params.liveMetrics);
     if (!matchesAudienceSegment(engagement, params.filter, params.atRiskWindow)) continue;
@@ -317,6 +336,7 @@ export async function resolveNewsletterAudience(
       minMs: nowMs - 180 * DAY_MS,
       maxMs: nowMs - 60 * DAY_MS,
     },
+    clientsWithUpcomingBookings: sources.clientsWithUpcomingBookings,
   });
 
   // Include standalone web newsletter subscribers only for the "all" segment.

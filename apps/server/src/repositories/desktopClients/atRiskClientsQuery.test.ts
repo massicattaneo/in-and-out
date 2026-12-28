@@ -76,7 +76,13 @@ function matchesSimpleFilter(
   return true;
 }
 
-function createFakeDb(users: Record<string, unknown>[]): Db {
+function createFakeDb(
+  users: Record<string, unknown>[],
+  options: {
+    bookings?: Record<string, unknown>[];
+    workers?: Record<string, unknown>[];
+  } = {},
+): Db {
   return {
     collection(name: string) {
       if (name === "centers") {
@@ -84,6 +90,16 @@ function createFakeDb(users: Record<string, unknown>[]): Db {
           find: () => ({
             sort: () => ({ toArray: async () => CENTERS }),
           }),
+        };
+      }
+      if (name === "bookings") {
+        return {
+          find: () => ({ toArray: async () => options.bookings ?? [] }),
+        };
+      }
+      if (name === "workers") {
+        return {
+          find: () => ({ toArray: async () => options.workers ?? [] }),
         };
       }
       if (name === "users") {
@@ -239,5 +255,35 @@ describe("fetchDesktopAtRiskClients", () => {
     expect(range90To120.total).toBe(1);
     expect(range90To120.counts.all).toBe(2);
     expect(range90To120.items.map((item) => item.id)).toEqual(["cli-salitre-1"]);
+  });
+
+  it("excludes clients with a confirmed future booking while ignoring waiting-list and day-note bookings", async () => {
+    const db = createFakeDb(sampleUsers, {
+      workers: [{ id: "waiting-col", index: 99, isWaitingList: true }],
+      bookings: [
+        // Confirmed future booking for cli-buena-1 -> must be excluded from at-risk
+        { _id: "b-future", clientId: "cli-buena-1", start: NOW + 5 * DAY_MS, workerId: "laura" },
+        // Waiting-list future booking for cli-salitre-1 -> must still count as at-risk
+        {
+          _id: "b-wait",
+          clientId: "cli-salitre-1",
+          start: NOW + 3 * DAY_MS,
+          workerId: "waiting-col",
+        },
+        // Day note for cli-salitre-1 -> must still count as at-risk
+        {
+          _id: "b-note",
+          clientId: "cli-salitre-1",
+          start: NOW + 2 * DAY_MS,
+          processId: 96,
+          workerId: "laura",
+        },
+      ],
+    });
+
+    const res = await fetchDesktopAtRiskClients(db, ADMIN_USER, { nowMs: NOW });
+    expect(res.total).toBe(1);
+    expect(res.counts.all).toBe(1);
+    expect(res.items.map((item) => item.id)).toEqual(["cli-salitre-1"]);
   });
 });

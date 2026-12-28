@@ -15,6 +15,7 @@ import {
   type WorkerDoc,
 } from "@in-and-out/domain";
 import type { Db } from "mongodb";
+import { fetchClientsWithUpcomingBookings } from "../upcomingBookingClients.js";
 import {
   createCalendarCenterResolver,
   type CalendarCenterResolver,
@@ -37,6 +38,7 @@ export interface OverviewSnapshot {
   newClientsCount: number;
   rawBookings: unknown[];
   rawCash: unknown[];
+  clientsWithUpcomingBookings: ReadonlySet<string>;
 }
 
 function parseCenters(rawCenters: unknown[]) {
@@ -186,7 +188,10 @@ export async function loadOverviewSnapshot(
   db: Db,
   timeframe: StatisticsTimeframe,
 ): Promise<OverviewSnapshot> {
-  const raw = await fetchRawOverviewCollections(db, timeframe);
+  const [raw, clientsWithUpcomingBookings] = await Promise.all([
+    fetchRawOverviewCollections(db, timeframe),
+    fetchClientsWithUpcomingBookings(db, timeframe.nowMs),
+  ]);
   const { centers, centerById, centerByIndex } = parseCenters(raw.rawCenters);
   const { workers, workerById, workerByIndex } = parseWorkers(raw.rawWorkers);
   const { treatments, treatmentById } = parseTreatments(raw.rawTreatments);
@@ -213,5 +218,6 @@ export async function loadOverviewSnapshot(
     newClientsCount,
     rawBookings: raw.rawBookings,
     rawCash: raw.rawCash,
+    clientsWithUpcomingBookings,
   };
 }

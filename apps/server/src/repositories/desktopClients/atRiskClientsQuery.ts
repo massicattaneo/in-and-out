@@ -10,6 +10,7 @@ import {
 import type { Db } from "mongodb";
 import { fetchActivePhysicalCenters } from "../centers.js";
 import { resolveDesktopAllowedCenters } from "../desktopAuth.js";
+import { fetchClientsWithUpcomingBookings } from "../upcomingBookingClients.js";
 import {
   asIdString,
   asNonNegativeInt,
@@ -135,6 +136,7 @@ function partitionAtRiskClients(
     range: DesktopAtRiskRange;
     limit: number;
     centers: readonly CenterDoc[];
+    upcomingClientIds: ReadonlySet<string>;
   },
 ): { counts: DesktopAtRiskRangeCounts; items: DesktopAtRiskClient[] } {
   const centerByIndex = new Map(params.centers.map((c) => [c.index, c]));
@@ -155,7 +157,7 @@ function partitionAtRiskClients(
       centerByIndex,
       centerById,
     );
-    if (!mapped) continue;
+    if (!mapped || params.upcomingClientIds.has(mapped.id)) continue;
     const bucket = classifyAtRiskBucket(mapped.daysSinceLastVisit);
     if (!bucket) continue;
     counts.all += 1;
@@ -184,29 +186,38 @@ export async function fetchDesktopAtRiskClients(
   const allowedCenterIds = resolveDesktopAllowedCenters(desktopUser);
   const filter = buildAtRiskFilter({ allowedCenterIds, centers, nowMs });
 
-  const rawDocs = await db
-    .collection("users")
-    .find(filter, {
-      projection: {
-        _id: 1,
-        name: 1,
-        surname: 1,
-        tel: 1,
-        email: 1,
-        emailBounced: 1,
-        "notifications.promotions": 1,
-        user: 1,
-        lastVisited: 1,
-        lastVisitedCenterIndex: 1,
-        "stats.visitsCountYear": 1,
-        "stats.favoriteCenterIndex": 1,
-      },
-    })
-    .sort({ lastVisited: -1, "stats.visitsCountYear": -1, _id: 1 })
-    .limit(MAX_SCAN_DOCS)
-    .toArray();
+  const [rawDocs, upcomingClientIds] = await Promise.all([
+    db
+      .collection("users")
+      .find(filter, {
+        projection: {
+          _id: 1,
+          name: 1,
+          surname: 1,
+          tel: 1,
+          email: 1,
+          emailBounced: 1,
+          "notifications.promotions": 1,
+          user: 1,
+          lastVisited: 1,
+          lastVisitedCenterIndex: 1,
+          "stats.visitsCountYear": 1,
+          "stats.favoriteCenterIndex": 1,
+        },
+      })
+      .sort({ lastVisited: -1, "stats.visitsCountYear": -1, _id: 1 })
+      .limit(MAX_SCAN_DOCS)
+      .toArray(),
+    fetchClientsWithUpcomingBookings(db, nowMs),
+  ]);
 
-  const { counts, items } = partitionAtRiskClients(rawDocs, { nowMs, range, limit, centers });
+  const { counts, items } = partitionAtRiskClients(rawDocs, {
+    nowMs,
+    range,
+    limit,
+    centers,
+    upcomingClientIds,
+  });
   return desktopAtRiskClientsResponseSchema.parse({
     total: counts[range],
     counts,
