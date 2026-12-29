@@ -62,12 +62,13 @@ const ALL_CLIENTS = new Map<string, AdminMergeClientCandidate>([
 
 function createMockAdminClient() {
   const findDuplicateClients = vi.fn(
-    async (): Promise<AdminFindDuplicateClientsOutput> => ({
+    async (input?: { mode?: "all" | "email_only" }): Promise<AdminFindDuplicateClientsOutput> => ({
+      mode: input?.mode ?? "all",
       totalGroups: 1,
       groups: [
         {
-          reason: "name",
-          matchKey: "laura gomez",
+          reason: input?.mode === "email_only" ? "email" : "name",
+          matchKey: input?.mode === "email_only" ? "laura@example.es" : "laura gomez",
           clients: [CLIENT_MAIN, CLIENT_DUP_1, CLIENT_DUP_2],
         },
       ],
@@ -167,9 +168,13 @@ describe("FusionarClientesPage (N -> 1 & active sessions)", () => {
     const mocks = createMockAdminClient();
     const screen = render(() => <FusionarClientesPage adminClient={mocks.adminClient} />);
 
-    // Step 1: Scan duplicates -> detects 3-ficha group with 2 active online sessions
+    // Step 1: Primary dark button scans email_only; secondary white button scans email + phone + name
     await screen.getByRole("button", { name: "Buscar posibles duplicados" }).click();
-    expect(mocks.findDuplicateClients).toHaveBeenCalledTimes(1);
+    expect(mocks.findDuplicateClients).toHaveBeenCalledWith({ mode: "email_only" });
+    await expect.element(screen.getByText("laura@example.es", { exact: true })).toBeVisible();
+
+    await screen.getByRole("button", { name: "Buscar también por teléfono y nombre" }).click();
+    expect(mocks.findDuplicateClients).toHaveBeenLastCalledWith({ mode: "all" });
     await expect.element(screen.getByText("laura gomez", { exact: true })).toBeVisible();
     await expect.element(screen.getByText("2 sesión online activa")).toBeVisible();
 

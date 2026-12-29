@@ -58,7 +58,7 @@ async function loadValidatedMergeGroup(db: Db, input: AdminClientMergeIdsInput) 
   const usersCol = db.collection<Record<string, unknown>>("users");
   const maintainDoc = await usersCol.findOne(buildUserLookupFilter(maintainId));
   if (!maintainDoc) throw new Error(`Cliente principal no encontrado: ${maintainId}`);
-  if (maintainDoc.deleted === true) {
+  if (maintainDoc.deleted === true || maintainDoc.deleted === "true") {
     throw new Error("El cliente principal ya está eliminado y no puede recibir una fusión.");
   }
 
@@ -70,7 +70,7 @@ async function loadValidatedMergeGroup(db: Db, input: AdminClientMergeIdsInput) 
   for (const rawMergeId of uniqueMergeIds) {
     const doc = await usersCol.findOne(buildUserLookupFilter(rawMergeId));
     if (!doc) throw new Error(`Cliente duplicado no encontrado: ${rawMergeId}`);
-    if (doc.deleted === true) {
+    if (doc.deleted === true || doc.deleted === "true") {
       throw new Error(`El cliente duplicado ${rawMergeId} ya fue eliminado o fusionado.`);
     }
     const resolvedId = asIdString(doc._id);

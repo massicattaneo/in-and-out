@@ -1,6 +1,7 @@
 import {
   adminBookingLogsSearchInputSchema,
   adminClientMergeIdsInputSchema,
+  adminFindDuplicateClientsInputSchema,
   adminFtpImagesCleanupInputSchema,
   adminMongoHistoryAuditInputSchema,
   adminMongoHistoryCleanupInputSchema,
@@ -206,21 +207,23 @@ export const adminSettingsRouter = router({
           .map(({ clients }) => clients),
       ),
     ),
-  findDuplicateClients: desktopAdminProcedure.mutation(({ ctx }) =>
-    unwrapOrThrowTRPC(
-      ctx.orchestrator
-        .step({
-          name: "duplicates",
-          execute: ({ mongodb }) =>
-            fromMongoPromise(
-              findDuplicateClients(mongodb),
-              "No se pudieron detectar clientes duplicados",
-            ),
-        })
-        .run()
-        .map(({ duplicates }) => duplicates),
+  findDuplicateClients: desktopAdminProcedure
+    .input(adminFindDuplicateClientsInputSchema.optional())
+    .mutation(({ ctx, input }) =>
+      unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "duplicates",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                findDuplicateClients(mongodb, input),
+                "No se pudieron detectar clientes duplicados",
+              ),
+          })
+          .run()
+          .map(({ duplicates }) => duplicates),
+      ),
     ),
-  ),
   previewClientMerge: desktopAdminProcedure
     .input(adminClientMergeIdsInputSchema)
     .query(({ ctx, input }) =>

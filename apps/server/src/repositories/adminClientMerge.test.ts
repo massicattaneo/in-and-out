@@ -27,6 +27,9 @@ function matchesCondition(docValue: unknown, cond: unknown): boolean {
   if (cond && typeof cond === "object" && !(cond instanceof ObjectId) && !(cond instanceof Date) && !Array.isArray(cond)) {
     const obj = cond as Record<string, unknown>;
     if ("$ne" in obj) return !valueEquals(docValue, obj.$ne);
+    if ("$nin" in obj && Array.isArray(obj.$nin)) {
+      return !obj.$nin.some((candidate) => valueEquals(docValue, candidate));
+    }
     if ("$gt" in obj) {
       const a = docValue instanceof Date ? docValue.getTime() : Number(docValue);
       const b = obj.$gt instanceof Date ? obj.$gt.getTime() : Number(obj.$gt);
@@ -380,7 +383,8 @@ describe("adminClientMerge repository (N -> 1 & active online sessions)", () => 
       ],
     });
 
-    const dupes = await findDuplicateClients(db, 40, nowMs);
+    const dupes = await findDuplicateClients(db, { mode: "all", maxGroups: 40, nowMs });
+    expect(dupes.mode).toBe("all");
     expect(dupes.totalGroups).toBe(1);
     // Client with active online session is promoted to index 0 (suggested Principal)!
     expect(dupes.groups[0]?.clients.map((c) => c.id)).toEqual([
@@ -406,9 +410,48 @@ describe("adminClientMerge repository (N -> 1 & active online sessions)", () => 
       ],
     });
 
-    const dupes = await findDuplicateClients(db, 40, nowMs);
+    const dupes = await findDuplicateClients(db, { mode: "all", maxGroups: 40, nowMs });
     expect(dupes.totalGroups).toBe(0);
     expect(dupes.groups).toEqual([]);
+  });
+
+  it("supports email_only mode matching strictly active email => email and excluding deleted, _email, and isSmartInactive clients", async () => {
+    const activeEmail1 = new ObjectId();
+    const activeEmail2 = new ObjectId();
+    const deletedWithUnderscore = new ObjectId();
+    const stringDeleted = new ObjectId();
+    const smartInactiveGhost = new ObjectId();
+    const samePhoneOnly1 = new ObjectId();
+    const samePhoneOnly2 = new ObjectId();
+
+    const { db } = createFakeMergeDb({
+      users: [
+        { _id: activeEmail1, name: "Marta", surname: "Sol", email: "marta@test.es", tel: "611111111" },
+        { _id: activeEmail2, name: "Marta S", surname: "Sol", email: "MARTA@test.es", tel: "622222222" },
+        { _id: deletedWithUnderscore, name: "Marta Old", surname: "Sol", email: "marta@test.es", _email: "marta@test.es" },
+        { _id: stringDeleted, name: "Marta Legacy", surname: "Sol", email: "marta@test.es", deleted: "true" },
+        { _id: smartInactiveGhost, name: "", surname: "", email: "marta@test.es", isSmartInactive: true },
+        { _id: samePhoneOnly1, name: "Lucía", surname: "Vega", email: "lucia1@test.es", tel: "655999888" },
+        { _id: samePhoneOnly2, name: "Lucía", surname: "Vega", email: "lucia2@test.es", tel: "655999888" },
+      ],
+    });
+
+    const emailOnly = await findDuplicateClients(db, { mode: "email_only", nowMs });
+    expect(emailOnly.mode).toBe("email_only");
+    expect(emailOnly.totalGroups).toBe(1);
+    expect(emailOnly.groups[0]).toMatchObject({ reason: "email", matchKey: "marta@test.es" });
+    // Excludes deletedWithUnderscore (_email), stringDeleted (deleted: "true"), and smartInactiveGhost (isSmartInactive: true)
+    expect(emailOnly.groups[0]?.clients.map((c) => c.id).sort()).toEqual(
+      [activeEmail1.toHexString(), activeEmail2.toHexString()].sort(),
+    );
+
+    // Search also excludes isSmartInactive ghosts
+    const searched = await searchMergeClients(db, "marta@test.es", 20, nowMs);
+    expect(searched.map((c) => c.id)).not.toContain(smartInactiveGhost.toHexString());
+
+    // Meanwhile 'all' mode also detects the same-phone pair Lucía Vega
+    const allMode = await findDuplicateClients(db, { mode: "all", nowMs });
+    expect(allMode.totalGroups).toBe(2);
   });
 
   it("rejects self-merge, missing clients, and deleted clients", async () => {

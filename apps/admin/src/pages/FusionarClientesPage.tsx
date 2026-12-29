@@ -3,6 +3,7 @@ import type {
   AdminClientMergeExecuteOutput,
   AdminClientMergePreviewOutput,
   AdminDuplicateClientGroup,
+  AdminDuplicateScanMode,
   AdminMergeClientCandidate,
 } from "@in-and-out/domain";
 import { createMemo, createSignal, Show } from "solid-js";
@@ -61,7 +62,8 @@ function createFusionarClientesState(getAdminClient: () => AdminApiClient) {
   const [confirmOpen, setConfirmOpen] = createSignal(false);
   const [result, setResult] = createSignal<AdminClientMergeExecuteOutput | null>(null);
   const [error, setError] = createSignal<string | null>(null);
-  const [scanningDupes, setScanningDupes] = createSignal(false);
+  const [scanningMode, setScanningMode] = createSignal<AdminDuplicateScanMode | null>(null);
+  const [activeScanMode, setActiveScanMode] = createSignal<AdminDuplicateScanMode | null>(null);
   const [duplicateGroups, setDuplicateGroups] = createSignal<AdminDuplicateClientGroup[] | null>(
     null,
   );
@@ -116,17 +118,18 @@ function createFusionarClientesState(getAdminClient: () => AdminApiClient) {
     applySelection(candidate, nextMerges);
   };
 
-  const scanDuplicates = async () => {
-    if (scanningDupes()) return;
-    setScanningDupes(true);
+  const scanDuplicates = async (mode: AdminDuplicateScanMode) => {
+    if (scanningMode() !== null) return;
+    setScanningMode(mode);
     setError(null);
     try {
-      const data = await getAdminClient().settings.findDuplicateClients.mutate();
+      const data = await getAdminClient().settings.findDuplicateClients.mutate({ mode });
+      setActiveScanMode(data.mode);
       setDuplicateGroups(data.groups);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudieron buscar duplicados.");
     } finally {
-      setScanningDupes(false);
+      setScanningMode(null);
     }
   };
 
@@ -172,7 +175,8 @@ function createFusionarClientesState(getAdminClient: () => AdminApiClient) {
     setConfirmOpen,
     result,
     error,
-    scanningDupes,
+    scanningMode,
+    activeScanMode,
     duplicateGroups,
     applySelection,
     promoteDuplicateToPrimary,
@@ -198,8 +202,9 @@ export function FusionarClientesPage(props: FusionarClientesPageProps) {
 
           <DuplicateClientsPanel
             groups={state.duplicateGroups()}
-            scanning={state.scanningDupes()}
-            onScan={() => void state.scanDuplicates()}
+            activeMode={state.activeScanMode()}
+            scanningMode={state.scanningMode()}
+            onScan={(mode) => void state.scanDuplicates(mode)}
             onPickGroup={(first, rest) => state.applySelection(first, rest)}
           />
 

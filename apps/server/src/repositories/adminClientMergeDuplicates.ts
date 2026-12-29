@@ -1,11 +1,13 @@
 import type {
   AdminDuplicateClientGroup,
+  AdminDuplicateScanMode,
   AdminFindDuplicateClientsOutput,
   AdminMergeClientCandidate,
 } from "@in-and-out/domain";
 import { ObjectId, type Db } from "mongodb";
 import {
   asIdString,
+  asTrimmedString,
   getClientActivityScore,
   normalizeDuplicateEmailKey,
   normalizeFullNameKey,
@@ -92,16 +94,33 @@ function collectGroupsFromBuckets(params: {
   }
 }
 
+function hasArchivedUnderscoreEmail(doc: Record<string, unknown>): boolean {
+  return asTrimmedString(doc._email) !== "";
+}
+
+function isDeletedOrInactiveClientDoc(doc: Record<string, unknown>): boolean {
+  return doc.deleted === true || doc.deleted === "true" || doc.isSmartInactive === true;
+}
+
 export function groupDuplicateClientDocs(
   docs: readonly Record<string, unknown>[],
   maxGroups: number,
   sessionByClientId: ReadonlyMap<string, ClientOnlineSessionSummary> = new Map(),
+  mode: AdminDuplicateScanMode = "all",
 ): AdminDuplicateClientGroup[] {
   const byEmail = new Map<string, Record<string, unknown>[]>();
   const byPhone = new Map<string, Record<string, unknown>[]>();
   const byName = new Map<string, Record<string, unknown>[]>();
 
   for (const doc of docs) {
+    if (isDeletedOrInactiveClientDoc(doc)) continue;
+    if (mode === "email_only") {
+      if (hasArchivedUnderscoreEmail(doc)) continue;
+      appendBucket(byEmail, normalizeDuplicateEmailKey(doc.email), doc);
+      continue;
+    }
+
+    if (hasArchivedUnderscoreEmail(doc) && !normalizeDuplicateEmailKey(doc.email)) continue;
     appendBucket(byEmail, normalizeDuplicateEmailKey(doc.email), doc);
     appendBucket(byPhone, normalizePhoneKey(doc.tel), doc);
     appendBucket(byName, normalizeFullNameKey(doc.name, doc.surname), doc);
@@ -109,6 +128,20 @@ export function groupDuplicateClientDocs(
 
   const seenSets = new Set<string>();
   const groups: AdminDuplicateClientGroup[] = [];
+  if (mode === "email_only") {
+    collectGroupsFromBuckets({
+      buckets: byEmail,
+      reason: "email",
+      seenSets,
+      groups,
+      maxGroups,
+      sessionByClientId,
+    });
+    return groups.sort(
+      (a, b) => b.clients.length - a.clients.length || a.matchKey.localeCompare(b.matchKey),
+    );
+  }
+
   for (const [buckets, reason] of [
     [byEmail, "email"],
     [byPhone, "phone"],
@@ -159,7 +192,7 @@ export async function searchMergeClients(
 
   if (ObjectId.isValid(trimmed) && trimmed.length === 24) {
     const exact = await usersCol.findOne(
-      { ...buildUserLookupFilter(trimmed), deleted: { $ne: true } },
+      { ...buildUserLookupFilter(trimmed), deleted: { $nin: [true, "true"] }, isSmartInactive: { $ne: true } },
       { projection: CLIENT_CANDIDATE_PROJECTION },
     );
     if (exact) {
@@ -170,7 +203,8 @@ export async function searchMergeClients(
 
   const words = trimmed.split(/\s+/).filter(Boolean).slice(0, 6);
   const filter: Record<string, unknown> = {
-    deleted: { $ne: true },
+    deleted: { $nin: [true, "true"] },
+    isSmartInactive: { $ne: true },
     $and: words.map((word) => {
       const rx = buildAccentRegex(word);
       return { $or: [{ name: rx }, { surname: rx }, { tel: rx }, { email: rx }] };
@@ -187,18 +221,30 @@ export async function searchMergeClients(
   return docs.map((d) => toMergeClientCandidate(d, sessions.get(asIdString(d._id))));
 }
 
+export interface FindDuplicateClientsOptions {
+  mode?: AdminDuplicateScanMode;
+  maxGroups?: number;
+  nowMs?: number;
+}
+
 /** Scans active clients to suggest likely duplicate groups, prioritizing active online sessions first. */
 export async function findDuplicateClients(
   db: Db,
-  maxGroups = 40,
-  nowMs = Date.now(),
+  options: FindDuplicateClientsOptions = {},
 ): Promise<AdminFindDuplicateClientsOutput> {
+  const mode: AdminDuplicateScanMode = options.mode ?? "all";
+  const maxGroups = options.maxGroups ?? (mode === "email_only" ? 200 : 40);
+  const nowMs = options.nowMs ?? Date.now();
+
   const docs = await db
     .collection<Record<string, unknown>>("users")
-    .find({ deleted: { $ne: true } }, { projection: CLIENT_CANDIDATE_PROJECTION })
+    .find(
+      { deleted: { $nin: [true, "true"] }, isSmartInactive: { $ne: true } },
+      { projection: CLIENT_CANDIDATE_PROJECTION },
+    )
     .toArray();
 
   const sessions = await loadActiveOnlineSessionSummaries(db, docs, nowMs);
-  const groups = groupDuplicateClientDocs(docs, maxGroups, sessions);
-  return { groups, totalGroups: groups.length };
+  const groups = groupDuplicateClientDocs(docs, maxGroups, sessions, mode);
+  return { mode, groups, totalGroups: groups.length };
 }

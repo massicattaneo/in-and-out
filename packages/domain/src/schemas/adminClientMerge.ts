@@ -32,8 +32,20 @@ export const adminDuplicateClientGroupSchema = z.object({
 });
 export type AdminDuplicateClientGroup = z.infer<typeof adminDuplicateClientGroupSchema>;
 
+/** Mode for scanning duplicate clients (`email_only` matches active email => email excluding `_email`). */
+export const adminDuplicateScanModeSchema = z.enum(["all", "email_only"]);
+export type AdminDuplicateScanMode = z.infer<typeof adminDuplicateScanModeSchema>;
+
+/** Input for the on-demand duplicate client scanner (`settings.findDuplicateClients`). */
+export const adminFindDuplicateClientsInputSchema = z.object({
+  mode: adminDuplicateScanModeSchema.default("all"),
+  maxGroups: z.number().int().min(1).max(500).optional(),
+});
+export type AdminFindDuplicateClientsInput = z.infer<typeof adminFindDuplicateClientsInputSchema>;
+
 /** Output of the on-demand duplicate client scanner (`settings.findDuplicateClients`). */
 export const adminFindDuplicateClientsOutputSchema = z.object({
+  mode: adminDuplicateScanModeSchema,
   groups: z.array(adminDuplicateClientGroupSchema),
   totalGroups: z.number().int().nonnegative(),
 });
