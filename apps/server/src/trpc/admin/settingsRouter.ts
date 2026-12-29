@@ -1,13 +1,21 @@
 import {
   adminBookingLogsSearchInputSchema,
+  adminClientMergeIdsInputSchema,
   adminFtpImagesCleanupInputSchema,
   adminMongoHistoryAuditInputSchema,
   adminMongoHistoryCleanupInputSchema,
   adminMongoMediaCleanupInputSchema,
+  adminSearchMergeClientsInputSchema,
   unwrapOrThrowTRPC,
   updateAdminSettingsInputSchema,
 } from "@in-and-out/domain";
 import { searchAdminBookingLogs } from "../../repositories/adminBookingLogs.js";
+import {
+  executeClientMerge,
+  findDuplicateClients,
+  previewClientMerge,
+  searchMergeClients,
+} from "../../repositories/adminClientMerge.js";
 import { getAdminSettings, updateAdminSettings } from "../../repositories/adminSettings.js";
 import { auditUnusedFtpImages, cleanupUnusedFtpImages } from "../../repositories/ftpMediaCleanup.js";
 import { buildGalleryFtpDeleteConfig } from "../../repositories/galleryPhotos.js";
@@ -179,6 +187,72 @@ export const adminSettingsRouter = router({
           })
           .run()
           .map(({ logs }) => logs),
+      ),
+    ),
+  searchMergeClients: desktopAdminProcedure
+    .input(adminSearchMergeClientsInputSchema)
+    .query(({ ctx, input }) =>
+      unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "clients",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                searchMergeClients(mongodb, input.query, input.limit),
+                "No se pudieron buscar clientes para fusionar",
+              ),
+          })
+          .run()
+          .map(({ clients }) => clients),
+      ),
+    ),
+  findDuplicateClients: desktopAdminProcedure.mutation(({ ctx }) =>
+    unwrapOrThrowTRPC(
+      ctx.orchestrator
+        .step({
+          name: "duplicates",
+          execute: ({ mongodb }) =>
+            fromMongoPromise(
+              findDuplicateClients(mongodb),
+              "No se pudieron detectar clientes duplicados",
+            ),
+        })
+        .run()
+        .map(({ duplicates }) => duplicates),
+    ),
+  ),
+  previewClientMerge: desktopAdminProcedure
+    .input(adminClientMergeIdsInputSchema)
+    .query(({ ctx, input }) =>
+      unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "preview",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                previewClientMerge(mongodb, input),
+                "No se pudo previsualizar la fusión de clientes",
+              ),
+          })
+          .run()
+          .map(({ preview }) => preview),
+      ),
+    ),
+  executeClientMerge: desktopAdminProcedure
+    .input(adminClientMergeIdsInputSchema)
+    .mutation(({ ctx, input }) =>
+      unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "result",
+            execute: ({ mongodb }) =>
+              fromMongoPromise(
+                executeClientMerge(mongodb, input),
+                "No se pudo ejecutar la fusión de clientes",
+              ),
+          })
+          .run()
+          .map(({ result }) => result),
       ),
     ),
 });

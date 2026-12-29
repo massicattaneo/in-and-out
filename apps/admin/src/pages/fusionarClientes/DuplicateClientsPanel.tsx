@@ -1,0 +1,117 @@
+import type { AdminDuplicateClientGroup, AdminMergeClientCandidate } from "@in-and-out/domain";
+import { For, Show } from "solid-js";
+
+export interface DuplicateClientsPanelProps {
+  groups: readonly AdminDuplicateClientGroup[] | null;
+  scanning: boolean;
+  onScan: () => void;
+  onPickGroup: (maintain: AdminMergeClientCandidate, merges: AdminMergeClientCandidate[]) => void;
+}
+
+const REASON_LABELS: Record<AdminDuplicateClientGroup["reason"], { label: string; cls: string }> = {
+  email: { label: "Mismo email", cls: "border-rose-200 bg-rose-50 text-rose-800" },
+  phone: { label: "Mismo teléfono", cls: "border-amber-200 bg-amber-50 text-amber-800" },
+  name: { label: "Mismo nombre", cls: "border-sky-200 bg-sky-50 text-sky-800" },
+};
+
+function labelOf(c: AdminMergeClientCandidate): string {
+  return [c.name, c.surname].filter(Boolean).join(" ") || c.email || c.id;
+}
+
+export function DuplicateClientsPanel(props: DuplicateClientsPanelProps) {
+  return (
+    <section class="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 class="text-sm font-semibold text-stone-900">Detector de posibles duplicados</h2>
+          <p class="mt-0.5 text-xs text-stone-500">
+            Detecta grupos de 2 o más fichas con el mismo email, teléfono o nombre y prioriza como
+            principal la última sesión online activa.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={props.scanning}
+          onClick={() => props.onScan()}
+          class="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-xl border border-stone-300 bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-stone-800 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {props.scanning ? "Buscando duplicados..." : "Buscar posibles duplicados"}
+        </button>
+      </div>
+
+      <Show when={props.groups}>
+        {(groups) => (
+          <div class="mt-3 border-t border-stone-100 pt-3">
+            <Show
+              when={groups().length > 0}
+              fallback={
+                <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs font-medium text-emerald-900">
+                  No se detectaron clientes duplicados por email, teléfono o nombre exacto.
+                </div>
+              }
+            >
+              <div class="max-h-72 divide-y divide-stone-100 overflow-y-auto rounded-xl border border-stone-200 bg-stone-50/50">
+                <For each={groups()}>
+                  {(group) => {
+                    const badge = REASON_LABELS[group.reason];
+                    const first = group.clients[0];
+                    const rest = group.clients.slice(1);
+                    const totalSessions = group.clients.reduce(
+                      (sum, c) => sum + c.activeOnlineSessionsCount,
+                      0,
+                    );
+                    return (
+                      <div class="flex flex-col gap-2 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                        <div class="min-w-0 space-y-0.5">
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            <span
+                              class={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${badge.cls}`}
+                            >
+                              {badge.label}
+                            </span>
+                            <span class="font-mono text-[11px] font-medium text-stone-700">
+                              {group.matchKey}
+                            </span>
+                            <span class="text-[11px] text-stone-400">
+                              ({group.clients.length} fichas)
+                            </span>
+                            <Show when={totalSessions > 0}>
+                              <span class="rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                                {totalSessions} sesión online activa
+                              </span>
+                            </Show>
+                          </div>
+                          <div class="truncate text-xs text-stone-600">
+                            {group.clients
+                              .map((c) => {
+                                const sess =
+                                  c.activeOnlineSessionsCount > 0 ? " · online" : "";
+                                return `${labelOf(c)} (${c.visitsCount}v${sess})`;
+                              })
+                              .join(" · ")}
+                          </div>
+                        </div>
+
+                        <Show when={first && rest.length > 0}>
+                          <button
+                            type="button"
+                            onClick={() => props.onPickGroup(first!, rest)}
+                            class="shrink-0 cursor-pointer rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-stone-800 hover:bg-stone-100"
+                          >
+                            {group.clients.length > 2
+                              ? `Cargar grupo (${group.clients.length}→1)`
+                              : "Cargar par"}
+                          </button>
+                        </Show>
+                      </div>
+                    );
+                  }}
+                </For>
+              </div>
+            </Show>
+          </div>
+        )}
+      </Show>
+    </section>
+  );
+}

@@ -41,6 +41,7 @@ export * from "./formatting/strings.js";
 export * from "./locale.js";
 export * from "./schemas/auth.js";
 export * from "./schemas/adminCatalog.js";
+export * from "./schemas/adminClientMerge.js";
 export * from "./schemas/adminClients.js";
 export * from "./schemas/adminClosures.js";
 export * from "./schemas/adminDashboard.js";

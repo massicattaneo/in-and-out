@@ -14,6 +14,7 @@ import { EmpleadosPage } from "../pages/EmpleadosPage";
 import { EquiposPage } from "../pages/EquiposPage";
 import { EstadisticasPage } from "../pages/EstadisticasPage";
 import { FotosPage } from "../pages/FotosPage";
+import { FusionarClientesPage } from "../pages/FusionarClientesPage";
 import { HomePage } from "../pages/HomePage";
 import { LogsCitasPage } from "../pages/LogsCitasPage";
 import { MantenimientoPage } from "../pages/MantenimientoPage";
@@ -95,6 +96,7 @@ function createCatalogAndOperationsShells(deps: AdminRouteDependencies) {
     ),
     AjustesShell: () => <AjustesPage adminClient={deps.adminClient()} />,
     MantenimientoShell: () => <MantenimientoPage adminClient={deps.adminClient()} />,
+    FusionarClientesShell: () => <FusionarClientesPage adminClient={deps.adminClient()} />,
     LogsCitasShell: () => <LogsCitasPage adminClient={deps.adminClient()} />,
     SesionesShell: () => <SesionesPage adminClient={deps.adminClient()} />,
   };
@@ -139,6 +141,7 @@ export function renderAdminRoutes(deps: AdminRouteDependencies) {
       <Route path="/novedades" component={pages.NovedadesShell} />
       <Route path="/ajustes" component={pages.AjustesShell} />
       <Route path="/mantenimiento" component={pages.MantenimientoShell} />
+      <Route path="/fusionar-clientes" component={pages.FusionarClientesShell} />
       <Route path="/logs-citas" component={pages.LogsCitasShell} />
       <Route path="/sesiones" component={pages.SesionesShell} />
       <Route path="*" component={() => <Navigate href="/" />} />
