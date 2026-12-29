@@ -243,3 +243,92 @@ export const updateAdminCalendarWorkerOrderInputSchema = z.object({
 export type UpdateAdminCalendarWorkerOrderInput = z.infer<
   typeof updateAdminCalendarWorkerOrderInputSchema
 >;
+
+/** Single unused image file detected on the legacy FTP media host. */
+export const adminFtpUnusedImageItemSchema = z.object({
+  mediaPath: z.string().min(1),
+  remotePath: z.string().min(1),
+  folder: z.string().min(1),
+  sizeBytes: z.number().int().nonnegative(),
+  modifiedAt: z.string().nullable(),
+});
+export type AdminFtpUnusedImageItem = z.infer<typeof adminFtpUnusedImageItemSchema>;
+
+/** Per-folder summary of FTP or MongoDB image audit results. */
+export const adminFtpFolderSummarySchema = z.object({
+  folder: z.string().min(1),
+  totalCount: z.number().int().nonnegative(),
+  referencedBytes: z.number().int().nonnegative(),
+  unusedCount: z.number().int().nonnegative(),
+  unusedBytes: z.number().int().nonnegative(),
+});
+export type AdminFtpFolderSummary = z.infer<typeof adminFtpFolderSummarySchema>;
+
+/** Dry-run audit output listing FTP images not referenced by any active MongoDB record. */
+export const adminFtpImagesAuditOutputSchema = z.object({
+  ftpConfigured: z.boolean(),
+  photosRemoteRoot: z.string(),
+  scannedFolders: z.array(z.string()),
+  totalFtpImages: z.number().int().nonnegative(),
+  referencedCount: z.number().int().nonnegative(),
+  referencedTotalBytes: z.number().int().nonnegative(),
+  unusedCount: z.number().int().nonnegative(),
+  unusedTotalBytes: z.number().int().nonnegative(),
+  folderBreakdown: z.array(adminFtpFolderSummarySchema),
+  unusedFiles: z.array(adminFtpUnusedImageItemSchema),
+  warnings: z.array(z.string()),
+});
+export type AdminFtpImagesAuditOutput = z.infer<typeof adminFtpImagesAuditOutputSchema>;
+
+/** Input payload for deleting confirmed unused FTP images (`settings.cleanupUnusedFtpImages`). */
+export const adminFtpImagesCleanupInputSchema = z.object({
+  mediaPaths: z.array(z.string().trim().min(1)).min(1).max(10_000),
+});
+export type AdminFtpImagesCleanupInput = z.infer<typeof adminFtpImagesCleanupInputSchema>;
+
+/** Output summary after deleting confirmed unused FTP images. */
+export const adminFtpImagesCleanupOutputSchema = z.object({
+  deletedCount: z.number().int().nonnegative(),
+  skippedReferencedCount: z.number().int().nonnegative(),
+  skippedInvalidCount: z.number().int().nonnegative(),
+  errors: z.array(z.string()),
+});
+export type AdminFtpImagesCleanupOutput = z.infer<typeof adminFtpImagesCleanupOutputSchema>;
+
+/** Single orphaned image document stored in MongoDB `media_assets`. */
+export const adminMongoUnusedMediaItemSchema = z.object({
+  path: z.string().min(1),
+  folder: z.string().min(1),
+  contentType: z.string(),
+  sizeBytes: z.number().int().nonnegative(),
+  createdAt: z.string().nullable(),
+});
+export type AdminMongoUnusedMediaItem = z.infer<typeof adminMongoUnusedMediaItemSchema>;
+
+/** Dry-run audit output listing `media_assets` documents not referenced by any active MongoDB record. */
+export const adminMongoMediaAuditOutputSchema = z.object({
+  totalAssets: z.number().int().nonnegative(),
+  referencedCount: z.number().int().nonnegative(),
+  referencedTotalBytes: z.number().int().nonnegative(),
+  recentProtectedCount: z.number().int().nonnegative(),
+  unusedCount: z.number().int().nonnegative(),
+  unusedTotalBytes: z.number().int().nonnegative(),
+  folderBreakdown: z.array(adminFtpFolderSummarySchema),
+  unusedAssets: z.array(adminMongoUnusedMediaItemSchema),
+});
+export type AdminMongoMediaAuditOutput = z.infer<typeof adminMongoMediaAuditOutputSchema>;
+
+/** Input payload for deleting confirmed unused `media_assets` documents (`settings.cleanupUnusedMongoMedia`). */
+export const adminMongoMediaCleanupInputSchema = z.object({
+  paths: z.array(z.string().trim().min(1)).min(1).max(10_000),
+});
+export type AdminMongoMediaCleanupInput = z.infer<typeof adminMongoMediaCleanupInputSchema>;
+
+/** Output summary after deleting confirmed unused `media_assets` documents. */
+export const adminMongoMediaCleanupOutputSchema = z.object({
+  deletedCount: z.number().int().nonnegative(),
+  deletedBytes: z.number().int().nonnegative(),
+  skippedReferencedCount: z.number().int().nonnegative(),
+  skippedRecentCount: z.number().int().nonnegative(),
+});
+export type AdminMongoMediaCleanupOutput = z.infer<typeof adminMongoMediaCleanupOutputSchema>;

@@ -8,6 +8,9 @@ import {
   OnlineShippingSection,
 } from "./ajustes/AjustesFormSections";
 import { createAjustesState } from "./ajustes/createAjustesState";
+import { FtpImagesCleanupSection } from "./ajustes/FtpImagesCleanupSection";
+import { MongoMediaCleanupSection } from "./ajustes/MongoMediaCleanupSection";
+import { MongoStorageStatsSection } from "./ajustes/MongoStorageStatsSection";
 import { SeasonalAnimationsSection } from "./ajustes/SeasonalAnimationsSection";
 
 export interface AjustesPageProps {
@@ -96,6 +99,12 @@ export function AjustesPage(props: AjustesPageProps) {
               </form>
             )}
           </Show>
+
+          <MongoStorageStatsSection adminClient={props.adminClient} />
+
+          <MongoMediaCleanupSection adminClient={props.adminClient} />
+
+          <FtpImagesCleanupSection adminClient={props.adminClient} />
         </div>
       </div>
 
