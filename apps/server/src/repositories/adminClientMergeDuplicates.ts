@@ -7,7 +7,7 @@ import { ObjectId, type Db } from "mongodb";
 import {
   asIdString,
   getClientActivityScore,
-  normalizeEmailKey,
+  normalizeDuplicateEmailKey,
   normalizeFullNameKey,
   normalizePhoneKey,
   toMergeClientCandidate,
@@ -102,7 +102,7 @@ export function groupDuplicateClientDocs(
   const byName = new Map<string, Record<string, unknown>[]>();
 
   for (const doc of docs) {
-    appendBucket(byEmail, normalizeEmailKey(doc.email), doc);
+    appendBucket(byEmail, normalizeDuplicateEmailKey(doc.email), doc);
     appendBucket(byPhone, normalizePhoneKey(doc.tel), doc);
     appendBucket(byName, normalizeFullNameKey(doc.name, doc.surname), doc);
   }

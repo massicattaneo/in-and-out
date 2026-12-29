@@ -9,6 +9,7 @@ import {
 import {
   mergeClientDocuments,
   mergeMultipleClientDocuments,
+  normalizeDuplicateEmailKey,
   normalizeFullNameKey,
   normalizePhoneKey,
 } from "./adminClientMergeFields.js";
@@ -207,17 +208,27 @@ describe("adminClientMergeFields", () => {
     expect(merged.mergedFromIds).toEqual([dupOldId.toHexString(), dupNewId.toHexString()]);
   });
 
-  it("deduplicates identical notes and normalizes phones/names cleanly", () => {
+  it("deduplicates identical notes, ignores placeholder emails/phones/names, and prefers real email over '-'", () => {
     const merged = mergeClientDocuments(
       { _id: "dup-1", notes: "Alergia látex", _email: "Backup@Test.ES" },
-      { _id: "main-1", notes: "  Alergia látex  ", email: "" },
+      { _id: "main-1", notes: "  Alergia látex  ", email: "-" },
     );
     expect(merged.notes).toBe("Alergia látex");
     expect(merged.email).toBe("backup@test.es");
 
+    expect(normalizeDuplicateEmailKey("-")).toBe("");
+    expect(normalizeDuplicateEmailKey("....")).toBe("");
+    expect(normalizeDuplicateEmailKey("no@no.com")).toBe("");
+    expect(normalizeDuplicateEmailKey("Valid@Example.ES")).toBe("valid@example.es");
+
     expect(normalizePhoneKey("+34 612-345-678")).toBe("612345678");
     expect(normalizePhoneKey("000000000")).toBe("");
+    expect(normalizePhoneKey("600000000")).toBe("");
+    expect(normalizePhoneKey("666666666")).toBe("");
+    expect(normalizePhoneKey("123456789")).toBe("");
+
     expect(normalizeFullNameKey("María", "Pérez")).toBe("maria perez");
+    expect(normalizeFullNameKey("Manolo", "-")).toBe("");
   });
 });
 
@@ -381,6 +392,23 @@ describe("adminClientMerge repository (N -> 1 & active online sessions)", () => 
 
     const found = await searchMergeClients(db, "elena diaz", 20, nowMs);
     expect(found).toHaveLength(3);
+  });
+
+  it("never groups distinct clients that share placeholder emails ('-'), placeholder phones ('600000000'), or placeholder surnames", async () => {
+    const { db } = createFakeMergeDb({
+      users: [
+        { _id: new ObjectId(), name: "Manolo", surname: "Sánchez", email: "-", tel: "-" },
+        { _id: new ObjectId(), name: "Pepe", surname: "Muñoz", email: "-", tel: "-" },
+        { _id: new ObjectId(), name: "Luis", surname: "Sánchez", email: "....", tel: "600000000" },
+        { _id: new ObjectId(), name: "Josefa", surname: "Sánchez", email: "no@no.com", tel: "600000000" },
+        { _id: new ObjectId(), name: "Ana", surname: "-", email: "", tel: "666666666" },
+        { _id: new ObjectId(), name: "Ana", surname: "-", email: "", tel: "666666666" },
+      ],
+    });
+
+    const dupes = await findDuplicateClients(db, 40, nowMs);
+    expect(dupes.totalGroups).toBe(0);
+    expect(dupes.groups).toEqual([]);
   });
 
   it("rejects self-merge, missing clients, and deleted clients", async () => {

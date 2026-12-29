@@ -42,7 +42,7 @@ export type AdminFindDuplicateClientsOutput = z.infer<typeof adminFindDuplicateC
 /** Target primary client ID and one or more duplicate client IDs to merge into it (N -> 1). */
 export const adminClientMergeIdsInputSchema = z.object({
   maintainId: z.string().trim().min(1),
-  mergeIds: z.array(z.string().trim().min(1)).min(1).max(25),
+  mergeIds: z.array(z.string().trim().min(1)).min(1).max(100),
 });
 export type AdminClientMergeIdsInput = z.infer<typeof adminClientMergeIdsInputSchema>;
 

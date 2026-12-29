@@ -45,28 +45,62 @@ export function asPositiveNumber(raw: unknown): number | null {
   return typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : null;
 }
 
+const VALID_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const PLACEHOLDER_EMAILS = new Set([
+  "no@no.com",
+  "no@no.es",
+  "sin@email.com",
+  "sin@correo.com",
+  "none@none.com",
+  "a@a.com",
+  "test@test.com",
+]);
+
+const PLACEHOLDER_NAME_WORDS = new Set(["-", ".", "x", "xx", "xxx", "n/a", "na", "sin", "cliente"]);
+
+export function isValidEmailAddress(raw: unknown): boolean {
+  const normalized = asTrimmedString(raw).toLowerCase();
+  if (!normalized || PLACEHOLDER_EMAILS.has(normalized)) return false;
+  return VALID_EMAIL_REGEX.test(normalized);
+}
+
 export function normalizeEmailKey(raw: unknown): string {
   return asTrimmedString(raw).toLowerCase();
+}
+
+/** Returns a normalized email only when it is a real email address (ignoring "-", ".", etc.). */
+export function normalizeDuplicateEmailKey(raw: unknown): string {
+  const normalized = normalizeEmailKey(raw);
+  return isValidEmailAddress(normalized) ? normalized : "";
 }
 
 export function normalizePhoneKey(raw: unknown): string {
   const digits = asTrimmedString(raw).replace(/\D/g, "");
   if (digits.length < 7) return "";
-  if (/^0+$/.test(digits) || /^9{7,}$/.test(digits)) return "";
-  return digits.startsWith("34") && digits.length === 11 ? digits.slice(2) : digits;
+  const normalized = digits.startsWith("34") && digits.length === 11 ? digits.slice(2) : digits;
+  if (/^(\d)\1{6,}$/.test(normalized)) return "";
+  if (/^[6789]0{7,}$/.test(normalized)) return "";
+  if (normalized === "1234567" || normalized === "12345678" || normalized === "123456789") {
+    return "";
+  }
+  return normalized;
 }
 
 export function normalizeFullNameKey(name: unknown, surname: unknown): string {
-  const n = asTrimmedString(name)
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-  const s = asTrimmedString(surname)
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
+  const fold = (value: unknown) =>
+    asTrimmedString(value)
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  const n = fold(name);
+  const s = fold(surname);
   if (!n || !s) return "";
-  return `${n} ${s}`.replace(/\s+/g, " ").trim();
+  if (PLACEHOLDER_NAME_WORDS.has(n) || PLACEHOLDER_NAME_WORDS.has(s)) return "";
+  if (!/[a-z]{2,}/.test(n) || !/[a-z]{2,}/.test(s)) return "";
+  return `${n} ${s}`;
 }
 
 export function getClientActivityScore(doc: Record<string, unknown>): number {
@@ -174,12 +208,12 @@ function applySingleField(merged: Record<string, unknown>, key: string, value: u
 
 function resolveFirstEmail(docsInPriorityOrder: readonly Record<string, unknown>[]): string {
   for (const doc of docsInPriorityOrder) {
-    const email = normalizeEmailKey(doc.email);
-    if (email) return email;
+    const valid = normalizeDuplicateEmailKey(doc.email);
+    if (valid) return valid;
   }
   for (const doc of docsInPriorityOrder) {
-    const backup = normalizeEmailKey(doc._email);
-    if (backup) return backup;
+    const validBackup = normalizeDuplicateEmailKey(doc._email);
+    if (validBackup) return validBackup;
   }
   return "";
 }
@@ -269,12 +303,15 @@ export function buildMergeWarnings(params: {
   activeSessionsRevoked: number;
 }): string[] {
   const warnings: string[] = [];
+  const mainEmail = normalizeDuplicateEmailKey(params.maintain.email);
   const otherEmails = new Set(
-    params.merges.map((m) => m.email).filter((e) => Boolean(e) && e !== params.maintain.email),
+    params.merges
+      .map((m) => normalizeDuplicateEmailKey(m.email))
+      .filter((e) => Boolean(e) && e !== mainEmail),
   );
-  if (params.maintain.email && otherEmails.size > 0) {
+  if (mainEmail && otherEmails.size > 0) {
     warnings.push(
-      `Correos distintos detectados (${[...otherEmails].join(", ")}): se conservará ${params.maintain.email}.`,
+      `Correos distintos detectados (${[...otherEmails].join(", ")}): se conservará ${mainEmail}.`,
     );
   }
 
