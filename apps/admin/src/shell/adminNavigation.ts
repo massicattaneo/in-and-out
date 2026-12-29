@@ -86,6 +86,8 @@ export const ADMIN_NAV_GROUPS: ReadonlyArray<AdminNavGroup> = [
     label: "Sistema",
     items: [
       { href: "/ajustes", label: "Ajustes" },
+      { href: "/mantenimiento", label: "Mantenimiento" },
+      { href: "/logs-citas", label: "Logs de Citas" },
       { href: "/sesiones", label: "Sesiones" },
     ],
   },

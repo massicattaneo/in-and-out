@@ -1,6 +1,4 @@
 import {
-  adminFtpImagesCleanupInputSchema,
-  adminMongoMediaCleanupInputSchema,
   cloneAdminCalendarInputSchema,
   createAdminCalendarInputSchema,
   createAdminEquipmentInputSchema,
@@ -14,7 +12,6 @@ import {
   updateAdminCenterInputSchema,
   updateAdminEquipmentInputSchema,
   updateAdminProcessInputSchema,
-  updateAdminSettingsInputSchema,
 } from "@in-and-out/domain";
 import {
   cloneAdminCalendar,
@@ -37,118 +34,10 @@ import {
   softDeleteAdminProcess,
   updateAdminProcess,
 } from "../../repositories/adminProcesses.js";
-import { getAdminSettings, updateAdminSettings } from "../../repositories/adminSettings.js";
-import { auditUnusedFtpImages, cleanupUnusedFtpImages } from "../../repositories/ftpMediaCleanup.js";
-import { buildGalleryFtpDeleteConfig } from "../../repositories/galleryPhotos.js";
-import {
-  auditUnusedMongoMediaAssets,
-  cleanupUnusedMongoMediaAssets,
-} from "../../repositories/mongoMediaCleanup.js";
-import { getMongoStorageStats } from "../../repositories/mongoStorageStats.js";
 import { fromMongoPromise } from "../helpers.js";
 import { desktopAdminProcedure, router } from "../trpc.js";
 
-export const adminSettingsRouter = router({
-  get: desktopAdminProcedure.query(({ ctx }) => {
-    return unwrapOrThrowTRPC(
-      ctx.orchestrator
-        .step({
-          name: "settings",
-          execute: ({ mongodb }) =>
-            fromMongoPromise(getAdminSettings(mongodb), "Failed to load admin settings"),
-        })
-        .run()
-        .map(({ settings }) => settings),
-    );
-  }),
-  update: desktopAdminProcedure.input(updateAdminSettingsInputSchema).mutation(({ ctx, input }) => {
-    return unwrapOrThrowTRPC(
-      ctx.orchestrator
-        .step({
-          name: "settings",
-          execute: ({ mongodb }) => updateAdminSettings(mongodb, input),
-        })
-        .run()
-        .map(({ settings }) => settings),
-    );
-  }),
-  auditUnusedFtpImages: desktopAdminProcedure.mutation(({ ctx }) =>
-    unwrapOrThrowTRPC(
-      ctx.orchestrator
-        .step({
-          name: "audit",
-          execute: ({ mongodb }) =>
-            fromMongoPromise(
-              auditUnusedFtpImages(mongodb, buildGalleryFtpDeleteConfig(ctx.ftpBackup)),
-              "No se pudo analizar las imágenes del FTP",
-            ),
-        })
-        .run()
-        .map(({ audit }) => audit),
-    ),
-  ),
-  cleanupUnusedFtpImages: desktopAdminProcedure
-    .input(adminFtpImagesCleanupInputSchema)
-    .mutation(({ ctx, input }) =>
-      unwrapOrThrowTRPC(
-        ctx.orchestrator
-          .step({
-            name: "cleanup",
-            execute: ({ mongodb }) =>
-              fromMongoPromise(
-                cleanupUnusedFtpImages(mongodb, buildGalleryFtpDeleteConfig(ctx.ftpBackup), input.mediaPaths),
-                "No se pudieron eliminar las imágenes del FTP",
-              ),
-          })
-          .run()
-          .map(({ cleanup }) => cleanup),
-      ),
-    ),
-  auditUnusedMongoMedia: desktopAdminProcedure.mutation(({ ctx }) =>
-    unwrapOrThrowTRPC(
-      ctx.orchestrator
-        .step({
-          name: "audit",
-          execute: ({ mongodb }) =>
-            fromMongoPromise(auditUnusedMongoMediaAssets(mongodb), "No se pudieron analizar las imágenes de MongoDB"),
-        })
-        .run()
-        .map(({ audit }) => audit),
-    ),
-  ),
-  cleanupUnusedMongoMedia: desktopAdminProcedure
-    .input(adminMongoMediaCleanupInputSchema)
-    .mutation(({ ctx, input }) =>
-      unwrapOrThrowTRPC(
-        ctx.orchestrator
-          .step({
-            name: "cleanup",
-            execute: ({ mongodb }) =>
-              fromMongoPromise(
-                cleanupUnusedMongoMediaAssets(mongodb, input.paths),
-                "No se pudieron eliminar las imágenes de MongoDB",
-              ),
-          })
-          .run()
-          .map(({ cleanup }) => cleanup),
-      ),
-    ),
-  getMongoStorageStats: desktopAdminProcedure.mutation(({ ctx }) =>
-    unwrapOrThrowTRPC(
-      ctx.orchestrator
-        .step({
-          name: "stats",
-          execute: ({ mongodb }) =>
-            fromMongoPromise(
-              getMongoStorageStats(mongodb),
-              "No se pudieron obtener las estadísticas de uso de MongoDB",
-            ),
-        })
-        .run()
-        .map(({ stats }) => stats),
-    ),
-  ),
-});
+export { adminSettingsRouter } from "./settingsRouter.js";
 
 export const adminCentersRouter = router({
   list: desktopAdminProcedure.query(({ ctx }) => {

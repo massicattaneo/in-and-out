@@ -294,6 +294,15 @@ export async function ensureDesktopBookingsIndexes(db: Db): Promise<void> {
       { previousStart: 1, timestamp: -1 },
       { name: "previous_start_timestamp", background: true, sparse: true },
     ),
+    logs.createIndex({ timestamp: -1 }, { name: "timestamp_desc", background: true }),
+    logs.createIndex(
+      { "event._id": 1, timestamp: -1 },
+      { name: "event_id_timestamp", background: true },
+    ),
+    logs.createIndex(
+      { "event.clientId": 1, timestamp: -1 },
+      { name: "event_client_timestamp", background: true, sparse: true },
+    ),
   ]);
 }
 

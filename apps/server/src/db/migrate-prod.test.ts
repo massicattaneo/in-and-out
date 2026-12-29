@@ -2,9 +2,14 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import JSZip from "jszip";
-import { BSON, ObjectId, type Document } from "mongodb";
+import { BSON, ObjectId, type Db, type Document } from "mongodb";
 import { describe, expect, it, vi } from "vitest";
 import type { CollectionLike } from "./import-prod.js";
+import {
+  DEPRECATED_LEGACY_COLLECTIONS,
+  dropDeprecatedProdCollections,
+  listCopyableCollections,
+} from "./migrateProd/collectionSync.js";
 import {
   assertSafeMigrationConfig,
   parseMigrateProdArgs,
@@ -188,5 +193,44 @@ describe("migrate-prod helpers", () => {
     } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
+  });
+
+  it("excludes deprecated legacy collections from pull/push sync and drops them on non-dry-run push", async () => {
+    expect(DEPRECATED_LEGACY_COLLECTIONS).toEqual([
+      "booking-history",
+      "favourites",
+      "uploads",
+      "newsletter",
+    ]);
+
+    const dropped: string[] = [];
+    const fakeDb = {
+      listCollections: () => ({
+        toArray: async () => [
+          { name: "bookings" },
+          { name: "booking-history" },
+          { name: "favourites" },
+          { name: "uploads" },
+          { name: "newsletter" },
+          { name: "sessions" },
+          { name: "users" },
+        ],
+      }),
+      collection: (name: string) => ({
+        drop: async () => {
+          dropped.push(name);
+          return true;
+        },
+      }),
+    } as unknown as Db;
+
+    const copyable = await listCopyableCollections(fakeDb, { exclude: [] });
+    expect(copyable).toEqual(["bookings", "users"]);
+
+    await dropDeprecatedProdCollections(fakeDb, true);
+    expect(dropped).toEqual([]);
+
+    await dropDeprecatedProdCollections(fakeDb, false);
+    expect(dropped).toEqual(["booking-history", "favourites", "uploads", "newsletter"]);
   });
 });

@@ -6,7 +6,20 @@ import { copyCollectionDocs, type CollectionImportResult } from "../import-prod.
 import { connectMongo } from "../mongo.js";
 import type { BackupStepResult } from "./migrationTypes.js";
 
-const INTERNAL_EXCLUDED_COLLECTIONS = new Set(["sessions", "bruteforce-store"]);
+/** Legacy collections that are no longer used and should be excluded from sync and dropped on push. */
+export const DEPRECATED_LEGACY_COLLECTIONS = [
+  "booking-history",
+  "favourites",
+  "uploads",
+  "newsletter",
+] as const;
+
+const DEPRECATED_LEGACY_SET = new Set<string>(DEPRECATED_LEGACY_COLLECTIONS);
+const INTERNAL_EXCLUDED_COLLECTIONS = new Set([
+  "sessions",
+  "bruteforce-store",
+  ...DEPRECATED_LEGACY_COLLECTIONS,
+]);
 
 export function formatBackupTimestamp(nowMs: number): string {
   const d = new Date(nowMs);
@@ -14,7 +27,7 @@ export function formatBackupTimestamp(nowMs: number): string {
   return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}-${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
 }
 
-async function listCopyableCollections(
+export async function listCopyableCollections(
   db: Db,
   options: { collections?: string[]; exclude: string[] },
 ): Promise<string[]> {
@@ -157,6 +170,25 @@ export async function runPullStep(params: {
   }
 }
 
+export async function dropDeprecatedProdCollections(prodDb: Db, dryRun: boolean): Promise<void> {
+  const prodListed = await prodDb.listCollections({}, { nameOnly: true }).toArray();
+  const existingDeprecated = prodListed
+    .map((c) => c.name)
+    .filter((name) => DEPRECATED_LEGACY_SET.has(name));
+
+  for (const deprecatedName of existingDeprecated) {
+    if (dryRun) {
+      console.info(`[4/4 push] DRY RUN: would drop deprecated legacy collection: ${deprecatedName}`);
+      continue;
+    }
+    await prodDb
+      .collection(deprecatedName)
+      .drop()
+      .catch(() => {});
+    console.info(`[4/4 push] Dropped deprecated legacy collection: ${deprecatedName}`);
+  }
+}
+
 /** Step 4: Pushes the migrated local collections back to production and verifies counts. */
 export async function runPushStep(params: {
   localUri: string;
@@ -199,6 +231,10 @@ export async function runPushStep(params: {
           `${prefix} ${name}: ${result.insertedCount}/${result.sourceCount} docs pushed (${result.durationMs}ms)`,
         );
       }
+    }
+
+    if (!params.collections) {
+      await dropDeprecatedProdCollections(prod.db, params.dryRun);
     }
 
     return results;

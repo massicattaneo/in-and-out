@@ -35,7 +35,9 @@ export const LEGACY_PROD_COLLECTIONS = [
   "bookings-logs",
 ] as const;
 
-const INTERNAL_EXCLUDED_COLLECTIONS = new Set(["sessions", "bruteforce-store"]);
+const INTERNAL_EXCLUDED_COLLECTIONS = new Set([
+  "sessions", "bruteforce-store", "booking-history", "favourites", "uploads", "newsletter",
+]);
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]", "mongo"]);
 
 export interface ImportCliOptions {
