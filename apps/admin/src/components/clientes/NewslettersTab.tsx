@@ -9,11 +9,15 @@ import type { NewsletterCenterOption } from "./newsletters/newsletterFormatting"
 export interface NewslettersTabProps {
   adminClient: AdminApiClient;
   centers: ReadonlyArray<NewsletterCenterOption>;
+  defaultTestEmail?: string;
 }
 
 export function NewslettersTab(props: NewslettersTabProps) {
   const { draft, status, loadCampaigns, sendTest, schedule, cancel, dispatchBatch } =
-    createNewsletterCampaignState(() => props.adminClient);
+    createNewsletterCampaignState(
+      () => props.adminClient,
+      () => props.defaultTestEmail,
+    );
 
   return (
     <div class="space-y-6">

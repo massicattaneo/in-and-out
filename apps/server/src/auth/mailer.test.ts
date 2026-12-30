@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  applyDevEmailRedirect,
   buildBookingReminderEmailMessage,
   buildOtpEmailMessage,
   buildResetPasswordEmailMessage,
@@ -60,10 +61,51 @@ describe("auth mailer", () => {
     expect(payload.html).toContain("Higiene Facial &amp; Masaje");
     expect(payload.html).toContain("952 000 111");
     expect(payload.html).toContain("https://inandoutbelleza.es/es/mi-cuenta");
+    expect(payload.html).toContain("https://inandoutbelleza.es/es/newsletter");
+    expect(payload.html).toContain("Darse de baja de la newsletter");
+    expect(payload.html).toContain("HIDIME BELLEZA S.L.");
+    expect(payload.html).toContain("951 131 460");
+    expect(payload.html).toContain("951 387 919");
+    expect(payload.html).toContain("951 394 352");
     expect(payload.text).toContain("10:30 - 11:30");
     expect(payload.text).toContain("https://inandoutbelleza.es/es/mi-cuenta");
     expect(payload.attachments).toHaveLength(1);
     expect(payload.attachments?.[0]?.filename).toBe("Cita.ics");
     expect(String(payload.attachments?.[0]?.content)).toContain("UID:bk-42");
+  });
+
+  it("redirects outgoing emails to devRedirectTo outside production and never redirects in production", async () => {
+    const onDevLog = vi.fn();
+    const mailer = createAuthMailer({
+      devRedirectTo: "dev-inbox@example.com",
+      onDevLog,
+    });
+
+    await mailer.sendEmail({
+      to: "real-client@example.com",
+      subject: "Tu cita",
+      text: "Hola",
+      html: "<p>Hola</p>",
+    });
+
+    expect(onDevLog).toHaveBeenCalledTimes(1);
+    expect(onDevLog.mock.calls[0]?.[0]).toMatchObject({
+      to: "dev-inbox@example.com",
+      subject: "[DEV -> real-client@example.com] Tu cita",
+      headers: { "X-InOut-Original-To": "real-client@example.com" },
+    });
+
+    const prodPayload = applyDevEmailRedirect(
+      {
+        to: "real-client@example.com",
+        subject: "Tu cita",
+        text: "Hola",
+        html: "<p>Hola</p>",
+      },
+      "dev-inbox@example.com",
+      "production",
+    );
+    expect(prodPayload.to).toBe("real-client@example.com");
+    expect(prodPayload.subject).toBe("Tu cita");
   });
 });

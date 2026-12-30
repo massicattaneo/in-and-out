@@ -61,6 +61,7 @@ export interface ServerEnv {
   smtpUser?: string;
   smtpPass?: string;
   smtpFrom: string;
+  smtpDevRedirectTo?: string;
   careersEmail: string;
   webmasterEmail: string;
   sabadellApiKey?: string;
@@ -217,6 +218,8 @@ function loadSmtpAndContactEnv(env: NodeJS.ProcessEnv) {
     smtpUser: optionalEnv(env.SMTP_USER),
     smtpPass: optionalEnv(env.SMTP_PASS),
     smtpFrom: optionalEnv(env.SMTP_FROM) ?? "In&Out Belleza <no-reply@inandoutbelleza.es>",
+    smtpDevRedirectTo:
+      env.NODE_ENV === "production" ? undefined : optionalEnv(env.SMTP_DEV_REDIRECT_TO),
     careersEmail: optionalEnv(env.CAREERS_EMAIL) ?? "info@inandoutbelleza.es",
     webmasterEmail: optionalEnv(env.WEBMASTER_EMAIL) ?? "massi.cattaneo.it@gmail.com",
   };

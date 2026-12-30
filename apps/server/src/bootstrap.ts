@@ -136,6 +136,7 @@ function createServerServices(db: Db, env: ServerEnv): ServerServices {
     user: env.smtpUser,
     pass: env.smtpPass,
     from: env.smtpFrom,
+    devRedirectTo: env.smtpDevRedirectTo,
   });
   const oauth = resolveOAuthCredentials(env);
   const trustedOrigins = Array.from(new Set([...env.corsOrigins, env.webOrigin, env.authBaseUrl]));

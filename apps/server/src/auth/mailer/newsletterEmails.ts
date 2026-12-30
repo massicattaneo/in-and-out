@@ -34,6 +34,7 @@ export function buildNewsletterConfirmEmailMessage(params: {
              Confirmar suscripción
            </a>
          </div>`,
+    { locale: params.locale },
   );
 
   return {
@@ -78,6 +79,7 @@ export function buildNewsletterUnsubscribeEmailMessage(params: {
              Confirmar baja
            </a>
          </div>`,
+    { locale: params.locale },
   );
 
   return {
@@ -122,6 +124,7 @@ export function buildNewsletterWelcomeEmailMessage(params: {
          <p style="margin:20px 0 0;font-size:12px;color:#7d7d7d;line-height:1.5;">
            ¿Prefieres no recibir más promociones? <a href="${safeUnsubscribeUrl}" style="color:#36671b;text-decoration:underline;">Date de baja aquí</a>.
          </p>`,
+    { locale: params.locale },
   );
 
   return {

@@ -15,6 +15,7 @@ export type ClientesTabId = "estadisticas" | "cartera" | "newsletters";
 export interface ClientesPageProps {
   adminClient: AdminApiClient;
   routeTab?: ClientesTabId;
+  defaultTestEmail?: string;
 }
 
 const SECTION_META: Record<ClientesTabId, { title: string; subtitle: string }> = {
@@ -319,7 +320,11 @@ export function ClientesPage(props: ClientesPageProps) {
         </Show>
 
         <Show when={activeTab() === "newsletters"}>
-          <NewslettersTab adminClient={props.adminClient} centers={centerOptions()} />
+          <NewslettersTab
+            adminClient={props.adminClient}
+            centers={centerOptions()}
+            defaultTestEmail={props.defaultTestEmail}
+          />
         </Show>
       </div>
     </section>

@@ -90,6 +90,7 @@ export function buildBookingConfirmationEmailMessage(params: {
         <div style="margin-top:4px;font-size:13px;color:#555555;">${escapeHtml(params.centerLabel)} · ${escapeHtml(params.centerAddress)}</div>
       </div>
     `,
+    { locale: params.locale === "en" ? "en" : "es" },
   );
 
   return {
@@ -111,6 +112,8 @@ interface BookingReminderRenderContext {
   centerAddress: string;
   phoneLine: string;
   manageUrl?: string;
+  webOrigin?: string;
+  locale?: "es" | "en";
 }
 
 function buildBookingReminderText(context: BookingReminderRenderContext): string {
@@ -152,6 +155,7 @@ function buildBookingReminderHtml(context: BookingReminderRenderContext): string
       <p style="margin:0 0 18px;font-size:14px;color:#333333;line-height:1.6;">No olvides anularla si no puedes acudir.</p>
       ${manageButtonHtml}
     `,
+    { webOrigin: context.webOrigin, locale: context.locale },
   );
 }
 
@@ -197,6 +201,8 @@ export function buildBookingReminderEmailMessage(params: {
     centerAddress: params.centerAddress,
     phoneLine,
     manageUrl,
+    webOrigin: params.webOrigin,
+    locale: params.locale === "en" ? "en" : "es",
   };
 
   return {

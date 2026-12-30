@@ -6,6 +6,7 @@ import {
   createNewsletterCampaign,
   NEWSLETTER_CAMPAIGNS_COLLECTION,
   resolveNewsletterAudience,
+  sendTestNewsletterEmail,
   type NewsletterCampaignDoc,
 } from "../repositories/adminNewsletters.js";
 import { madridLocalToUtcMs } from "../repositories/booking.js";
@@ -224,5 +225,38 @@ describe("resolveNewsletterAudience & processNewsletterQueue", () => {
     ]?.[0] as unknown as NewsletterCampaignDoc;
     expect(storedAfterDay2.status).toBe("sent");
     expect(storedAfterDay2.sentCount).toBe(3);
+  });
+
+  it("sends test newsletter emails strictly via SMTP mailer", async () => {
+    const sent: SendEmailPayload[] = [];
+    const mailer: AuthMailer = {
+      isConfigured: true,
+      async sendEmail(payload) {
+        sent.push(payload);
+      },
+    };
+    const tokens = createNewsletterTokenService("test-secret-key-for-newsletter");
+
+    const res = await sendTestNewsletterEmail(
+      {
+        toEmail: "qa@example.com",
+        subject: "Nueva web",
+        headline: "Bienvenida",
+        body: "Estrenamos nueva web.",
+        imageUrl: "",
+        ctaLabel: "",
+        ctaUrl: "",
+      },
+      {
+        mailer,
+        newsletterTokens: tokens,
+        webOrigin: "https://inandoutbelleza.es",
+      },
+    );
+
+    expect(res).toEqual({ sent: true, provider: "smtp" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.to).toBe("qa@example.com");
+    expect(sent[0]?.subject).toBe("[PRUEBA] Nueva web");
   });
 });

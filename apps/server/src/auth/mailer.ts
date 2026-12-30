@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import type { AuthMailer, CreateAuthMailerOptions } from "./mailer/contracts.js";
+import type { AuthMailer, CreateAuthMailerOptions, SendEmailPayload } from "./mailer/contracts.js";
 
 export type {
   AuthMailer,
@@ -34,15 +34,36 @@ export {
   buildWorkerHolidayStatusEmailMessage,
 } from "./mailer/workerEmails.js";
 
+/** Redirects an outgoing email to a single dev inbox outside production while preserving the original recipient in the subject and header. */
+export function applyDevEmailRedirect(
+  payload: SendEmailPayload,
+  devRedirectTo?: string,
+  nodeEnv: string | undefined = process.env.NODE_ENV,
+): SendEmailPayload {
+  const target = devRedirectTo?.trim();
+  if (!target || nodeEnv === "production") return payload;
+  return {
+    ...payload,
+    to: target,
+    subject: `[DEV -> ${payload.to}] ${payload.subject}`,
+    headers: {
+      ...payload.headers,
+      "X-InOut-Original-To": payload.to,
+    },
+  };
+}
+
 /** Creates an SMTP mailer via Nodemailer, falling back to structured dev logging when SMTP is unconfigured. */
 export function createAuthMailer(options: CreateAuthMailerOptions = {}): AuthMailer {
   const host = options.host?.trim();
   const from = options.from?.trim() || "In&Out Belleza <no-reply@inandoutbelleza.es>";
+  const devRedirectTo = options.devRedirectTo?.trim();
 
   if (!host) {
     return {
       isConfigured: false,
-      async sendEmail(payload) {
+      async sendEmail(rawPayload) {
+        const payload = applyDevEmailRedirect(rawPayload, devRedirectTo);
         if (options.onDevLog) {
           options.onDevLog(payload);
           return;
@@ -73,7 +94,13 @@ export function createAuthMailer(options: CreateAuthMailerOptions = {}): AuthMai
 
   return {
     isConfigured: true,
-    async sendEmail(payload) {
+    async sendEmail(rawPayload) {
+      const payload = applyDevEmailRedirect(rawPayload, devRedirectTo);
+      if (payload.to !== rawPayload.to) {
+        console.info(
+          `[auth-mailer] (dev redirect) Original To: ${rawPayload.to} -> ${payload.to} | Subject: ${payload.subject}`,
+        );
+      }
       await transporter.sendMail({
         from,
         to: payload.to,

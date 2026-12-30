@@ -44,6 +44,13 @@ type LogError = {
   httpStatus?: number;
 };
 
+function formatOriginalError(error: unknown): unknown {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return error;
+}
+
 function formatLogError(props: LogError) {
   const err = isApiError(props.cause) ? props.cause : null;
   const zodIssues = props.cause instanceof ZodError ? props.cause.issues : undefined;
@@ -56,7 +63,7 @@ function formatLogError(props: LogError) {
     msg: props?.message,
     status: props?.httpStatus,
     meta: err?.meta,
-    originalMessage: err?.originalError,
+    originalMessage: formatOriginalError(err?.originalError),
     zodIssues,
   };
 }

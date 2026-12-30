@@ -299,6 +299,13 @@ describe("EstadisticasPage", () => {
     await screen.getByRole("button", { name: /Clientes/i }).click();
     await expect.element(screen.getByRole("menuitem", { name: "Fidelización" })).toBeVisible();
     await expect.element(screen.getByRole("menuitem", { name: "Cartera y Stats" })).toBeVisible();
+    await expect
+      .element(screen.getByRole("menuitem", { name: "Newsletters" }))
+      .not.toBeInTheDocument();
+
+    await screen.getByRole("button", { name: /Marketing/i }).click();
+    await expect.element(screen.getByRole("menuitem", { name: "Promociones" })).toBeVisible();
+    await expect.element(screen.getByRole("menuitem", { name: "Novedades" })).toBeVisible();
     await expect.element(screen.getByRole("menuitem", { name: "Newsletters" })).toBeVisible();
   });
 

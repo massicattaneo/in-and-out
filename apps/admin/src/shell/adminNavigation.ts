@@ -46,7 +46,6 @@ export const ADMIN_NAV_GROUPS: ReadonlyArray<AdminNavGroup> = [
     items: [
       { href: "/clientes/fidelizacion", label: "Fidelización" },
       { href: "/clientes/cartera", label: "Cartera y Stats" },
-      { href: "/clientes/newsletters", label: "Newsletters" },
     ],
   },
   {
@@ -80,6 +79,7 @@ export const ADMIN_NAV_GROUPS: ReadonlyArray<AdminNavGroup> = [
     items: [
       { href: "/promociones", label: "Promociones" },
       { href: "/novedades", label: "Novedades" },
+      { href: "/newsletters", label: "Newsletters" },
     ],
   },
   {

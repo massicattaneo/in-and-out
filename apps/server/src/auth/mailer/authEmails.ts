@@ -141,6 +141,7 @@ export function buildAccountDeletedEmailMessage(params: {
       : `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;">Hola${greetingName ? ` <strong>${escapeHtml(greetingName)}</strong>` : ""},</p>
          <p style="margin:0 0 14px;font-size:14px;color:#555555;line-height:1.6;">Te confirmamos que tu cuenta en <strong>In&amp;Out Belleza Málaga</strong>, tus datos personales de perfil, sesiones activas y suscripción a la newsletter han sido eliminados o anonimizados de forma permanente.</p>
          <p style="margin:0;font-size:13px;color:#7d7d7d;line-height:1.5;">Siempre que desees volver a visitarnos podrás crear una nueva cuenta en cualquier momento.</p>`,
+    { locale: params.locale },
   );
 
   return {

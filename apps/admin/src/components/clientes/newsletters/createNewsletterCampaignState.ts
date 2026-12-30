@@ -57,12 +57,12 @@ function createNewsletterContentSignals() {
   };
 }
 
-function createNewsletterDraftState() {
+function createNewsletterDraftState(initialTestEmail = "") {
   const content = createNewsletterContentSignals();
   const [sendFromDate, setSendFromDate] = createSignal(todayIsoDate());
   const [segment, setSegment] = createSignal<NewsletterAudienceSegment>("all");
   const [centerIndex, setCenterIndex] = createSignal<number>(0);
-  const [testEmail, setTestEmail] = createSignal("");
+  const [testEmail, setTestEmail] = createSignal(initialTestEmail);
 
   const bodyParagraphs = createMemo(() => extractBodyParagraphs(content.body()));
   const canSubmit = createMemo(() =>
@@ -261,13 +261,28 @@ async function dispatchBatchNow(ctx: NewsletterActionContext): Promise<void> {
   }
 }
 
-export function createNewsletterCampaignState(getAdminClient: () => AdminApiClient) {
-  const draft = createNewsletterDraftState();
+export function createNewsletterCampaignState(
+  getAdminClient: () => AdminApiClient,
+  getDefaultTestEmail?: () => string | undefined,
+) {
+  const initialEmail = getDefaultTestEmail?.()?.trim() ?? "";
+  const draft = createNewsletterDraftState(initialEmail);
   const status = createNewsletterStatusState();
   const ctx: NewsletterActionContext = { getAdminClient, draft, status };
+  let testEmailPrefilled = Boolean(initialEmail);
 
   onMount(() => {
     void fetchCampaigns(ctx);
+  });
+
+  createEffect(() => {
+    if (testEmailPrefilled) return;
+    const candidate = getDefaultTestEmail?.()?.trim();
+    if (!candidate) return;
+    testEmailPrefilled = true;
+    if (!draft.testEmail().trim()) {
+      draft.setTestEmail(candidate);
+    }
   });
 
   createEffect(() => {

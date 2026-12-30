@@ -1,5 +1,6 @@
 import { stripTrailingSlashes, type SendTestNewsletterInput } from "@in-and-out/domain";
 import type { AuthMailer, SendEmailPayload } from "../../auth/mailer.js";
+import { renderCustomerEmailFooterRows } from "../../auth/mailer/emailLayout.js";
 import type { NewsletterTokenService } from "../../newsletter/tokens.js";
 import type { BrevoConfig } from "./campaignTypes.js";
 
@@ -88,6 +89,7 @@ function renderCampaignHtml(params: {
   safeCtaUrl: string | null;
   ctaLabel: string;
   unsubscribePageUrl: string;
+  webOrigin: string;
 }): string {
   const greetingBlock = params.greeting
     ? `<p style="margin:0 0 14px;font-size:15px;color:#333333;">${escapeHtml(params.greeting)}</p>`
@@ -102,7 +104,7 @@ function renderCampaignHtml(params: {
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e5e5e2;">
             <tr>
               <td style="background:#141414;padding:20px 28px;color:#ffffff;">
-                <div style="font-size:16px;font-weight:700;letter-spacing:0.04em;">IN&amp;OUT BELLEZA</div>
+                <div style="font-size:16px;font-weight:700;letter-spacing:0.04em;">IN<span style="color:#56ab29;">&amp;</span>OUT BELLEZA</div>
                 <div style="font-size:12px;color:#a8a29e;margin-top:2px;">Málaga</div>
               </td>
             </tr>
@@ -116,10 +118,15 @@ function renderCampaignHtml(params: {
               </td>
             </tr>
             <tr>
-              <td style="background:#fafaf9;border-top:1px solid #e7e5e4;padding:18px 28px;font-size:12px;color:#78716c;line-height:1.5;">
+              <td style="background:#fafaf9;border-top:1px solid #e7e5e4;padding:16px 28px;font-size:12px;color:#57534e;line-height:1.5;text-align:center;">
                 ${renderUnsubscribeFooter(params.unsubscribePageUrl, params.locale)}
               </td>
             </tr>
+            ${renderCustomerEmailFooterRows({
+              webOrigin: params.webOrigin,
+              locale: params.locale,
+              unsubscribeUrl: params.unsubscribePageUrl,
+            })}
           </table>
         </td>
       </tr>
@@ -204,6 +211,7 @@ export function buildNewsletterCampaignEmailMessage(
     safeCtaUrl,
     ctaLabel,
     unsubscribePageUrl,
+    webOrigin: cleanWeb,
   });
   const text = buildPlainTextBody({
     headline: params.headline,
@@ -253,7 +261,16 @@ async function sendViaBrevo(
 
   if (!res.ok) {
     const bodyText = await res.text().catch(() => "");
-    throw new Error(`Brevo API error ${res.status}: ${bodyText.slice(0, 200)}`);
+    let detail = bodyText.slice(0, 260);
+    try {
+      const parsed = JSON.parse(bodyText) as { message?: unknown };
+      if (typeof parsed?.message === "string" && parsed.message.trim()) {
+        detail = parsed.message.trim();
+      }
+    } catch {
+      // Keep raw response excerpt when body is not JSON.
+    }
+    throw new Error(`Brevo API error ${res.status}: ${detail}`);
   }
 }
 
@@ -279,16 +296,20 @@ export async function dispatchNewsletterEmail(params: {
   return "smtp";
 }
 
+/** Sends a single test newsletter email strictly via SMTP (`AuthMailer`), reserving Brevo for bulk campaigns. */
 export async function sendTestNewsletterEmail(
   input: SendTestNewsletterInput,
   options: {
-    brevo?: BrevoConfig;
     mailer?: AuthMailer;
     newsletterTokens?: NewsletterTokenService;
     webOrigin: string;
     apiOrigin?: string;
   },
-): Promise<{ sent: true; provider: "brevo" | "smtp" }> {
+): Promise<{ sent: true; provider: "smtp" }> {
+  if (!options.mailer) {
+    throw new Error("No SMTP mailer configured for test newsletter");
+  }
+
   const payload = buildNewsletterCampaignEmailMessage({
     toEmail: input.toEmail,
     recipientName: "Prueba",
@@ -304,11 +325,7 @@ export async function sendTestNewsletterEmail(
     newsletterTokens: options.newsletterTokens,
   });
 
-  const provider = await dispatchNewsletterEmail({
-    payload,
-    brevo: options.brevo,
-    mailer: options.mailer,
-  });
+  await options.mailer.sendEmail(payload);
 
-  return { sent: true, provider };
+  return { sent: true, provider: "smtp" };
 }

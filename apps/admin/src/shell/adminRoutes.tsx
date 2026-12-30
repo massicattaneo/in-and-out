@@ -50,7 +50,9 @@ function createFinancePageShells(deps: AdminRouteDependencies) {
 
 function createClientShells(deps: AdminRouteDependencies) {
   return {
-    ClientesShell: () => <ClientesPage adminClient={deps.adminClient()} />,
+    ClientesShell: () => (
+      <ClientesPage adminClient={deps.adminClient()} defaultTestEmail={deps.user()?.otp[0]} />
+    ),
     ClientesFidelizacionShell: () => (
       <ClientesPage adminClient={deps.adminClient()} routeTab="estadisticas" />
     ),
@@ -58,7 +60,11 @@ function createClientShells(deps: AdminRouteDependencies) {
       <ClientesPage adminClient={deps.adminClient()} routeTab="cartera" />
     ),
     ClientesNewslettersShell: () => (
-      <ClientesPage adminClient={deps.adminClient()} routeTab="newsletters" />
+      <ClientesPage
+        adminClient={deps.adminClient()}
+        routeTab="newsletters"
+        defaultTestEmail={deps.user()?.otp[0]}
+      />
     ),
   };
 }
@@ -125,7 +131,7 @@ export function renderAdminRoutes(deps: AdminRouteDependencies) {
       <Route path="/clientes" component={pages.ClientesShell} />
       <Route path="/clientes/fidelizacion" component={pages.ClientesFidelizacionShell} />
       <Route path="/clientes/cartera" component={pages.ClientesCarteraShell} />
-      <Route path="/clientes/newsletters" component={pages.ClientesNewslettersShell} />
+      <Route path="/clientes/newsletters" component={() => <Navigate href="/newsletters" />} />
       <Route path="/empleados" component={pages.EmpleadosShell} />
       <Route path="/cierres" component={pages.CierresShell} />
       <Route path="/calendario" component={pages.CalendarioShell} />
@@ -139,6 +145,7 @@ export function renderAdminRoutes(deps: AdminRouteDependencies) {
       <Route path="/fotos" component={pages.FotosShell} />
       <Route path="/promociones" component={pages.PromocionesShell} />
       <Route path="/novedades" component={pages.NovedadesShell} />
+      <Route path="/newsletters" component={pages.ClientesNewslettersShell} />
       <Route path="/ajustes" component={pages.AjustesShell} />
       <Route path="/mantenimiento" component={pages.MantenimientoShell} />
       <Route path="/fusionar-clientes" component={pages.FusionarClientesShell} />

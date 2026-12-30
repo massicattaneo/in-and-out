@@ -27,5 +27,7 @@ export interface CreateAuthMailerOptions {
   user?: string;
   pass?: string;
   from?: string;
+  /** When set outside production, redirects every outgoing email to this inbox and tags the subject with the original recipient. */
+  devRedirectTo?: string;
   onDevLog?: (payload: SendEmailPayload) => void;
 }

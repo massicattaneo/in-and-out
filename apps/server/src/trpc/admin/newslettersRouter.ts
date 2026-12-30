@@ -1,10 +1,12 @@
 import {
+  apiError,
   cancelNewsletterCampaignInputSchema,
   createNewsletterCampaignInputSchema,
   newsletterAudienceFilterSchema,
   sendTestNewsletterInputSchema,
   unwrapOrThrowTRPC,
 } from "@in-and-out/domain";
+import { ResultAsync } from "neverthrow";
 import { processNewsletterQueue } from "../../jobs/newsletterQueue.js";
 import {
   cancelNewsletterCampaign,
@@ -79,15 +81,23 @@ export const adminNewslettersRouter = router({
           .step({
             name: "sendTest",
             execute: () =>
-              fromMongoPromise(
+              ResultAsync.fromPromise(
                 sendTestNewsletterEmail(input, {
-                  brevo: ctx.brevo,
                   mailer: ctx.mailer,
                   newsletterTokens: ctx.newsletterTokens,
                   webOrigin: ctx.webOrigin ?? "https://inandoutbelleza.es",
                   apiOrigin: ctx.apiOrigin,
                 }),
-                "Failed to send test newsletter email",
+                (error) =>
+                  apiError({
+                    code: "INTERNAL_SERVER_ERROR",
+                    service: "newsletter-mailer",
+                    message:
+                      error instanceof Error && error.message
+                        ? error.message
+                        : "Failed to send test newsletter email",
+                    originalError: error,
+                  }),
               ),
           })
           .run()
