@@ -2,12 +2,14 @@ import { createApiClient } from "@in-and-out/api-client";
 import { renderSeoHeadTags, type SeoCollector } from "@in-and-out/customer-ui/desktop/seo";
 import { parsePreferredLocaleCookie } from "@in-and-out/domain/locale";
 import { generateHydrationScript, renderToStringAsync } from "solid-js/web";
+import { renderGoogleAnalyticsHeadTags, resolveGaMeasurementId } from "./analytics/googleAnalytics";
 import { App } from "./app";
 
 export interface RenderOptions {
   headers?: Headers;
   apiBaseUrl?: string;
   clientApiBaseUrl?: string;
+  gaMeasurementId?: string;
   fetchImpl?: typeof fetch;
 }
 
@@ -53,7 +55,11 @@ function parseServerRequestUrl(url?: string): { routeUrl: string; siteOrigin: st
   };
 }
 
-function buildRenderHead(seoCollector: SeoCollector, clientApiBaseUrl?: string): string {
+function buildRenderHead(
+  seoCollector: SeoCollector,
+  clientApiBaseUrl?: string,
+  explicitGaMeasurementId?: string,
+): string {
   const seoHead = seoCollector.current
     ? renderSeoHeadTags(seoCollector.current, seoCollector.siteOrigin)
     : "";
@@ -61,8 +67,13 @@ function buildRenderHead(seoCollector: SeoCollector, clientApiBaseUrl?: string):
     clientApiBaseUrl !== undefined
       ? `<script>window.__INOUT_API_BASE__=${JSON.stringify(clientApiBaseUrl).replace(/</g, "\\u003c")};</script>`
       : "";
+  const shouldInjectGa =
+    explicitGaMeasurementId !== undefined || process.env.NODE_ENV === "production";
+  const gaHead = shouldInjectGa
+    ? renderGoogleAnalyticsHeadTags(resolveGaMeasurementId(explicitGaMeasurementId))
+    : "";
   const hydration = generateHydrationScript();
-  return [seoHead, apiBaseScript, hydration].filter(Boolean).join("\n    ");
+  return [seoHead, gaHead, apiBaseScript, hydration].filter(Boolean).join("\n    ");
 }
 
 export async function render(
@@ -93,6 +104,6 @@ export async function render(
       seoCollector={seoCollector}
     />
   ));
-  const head = buildRenderHead(seoCollector, options?.clientApiBaseUrl);
+  const head = buildRenderHead(seoCollector, options?.clientApiBaseUrl, options?.gaMeasurementId);
   return { head, html };
 }

@@ -95,8 +95,9 @@ function deliverDesktopOtpEmail(params: {
 }): ResultAsync<DesktopRequestOtpResponse, ApiError> {
   const { adminUser, otp, webmasterEmail, isProduction, mailer } = params;
   const to = isProduction ? adminUser.otp.join(", ") : webmasterEmail;
-  if (!isProduction) {
-    console.info(`[desktop-auth] OTP for ${adminUser.subject}: ${otp}`);
+  // Log admin and center OTPs in both dev and prod for quick recovery; never log worker OTPs.
+  if (adminUser.kind === "admin" || adminUser.kind === "center") {
+    console.info(`[desktop-auth] ${adminUser.name}: ${otp}`);
   }
 
   if (!mailer) {

@@ -1,6 +1,6 @@
 import { getPinoLogger } from "@in-and-out/domain";
 import type { Db } from "mongodb";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
 import { createDesktopSessionTokenService } from "../auth/desktopSessionToken.js";
 import type { AuthMailer, SendEmailPayload } from "../auth/mailer.js";
@@ -895,7 +895,8 @@ describe("desktopRouter", () => {
       }),
     ).rejects.toThrow("Desktop authentication required");
 
-    // Request OTP in dev mode -> routes to webmasterEmail
+    // Request OTP in dev mode -> routes to webmasterEmail and logs center OTP
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
     const requested = await anonCaller.auth.requestOtp({ userId: "salitre" });
     expect(requested).toEqual({ sent: true, userId: "salitre" });
     expect(sentEmails).toHaveLength(1);
@@ -904,6 +905,7 @@ describe("desktopRouter", () => {
     const otpMatch = sentEmails[0]?.text.match(/\b(\d{6})\b/);
     expect(otpMatch?.[1]).toBeTruthy();
     const validOtp = otpMatch![1]!;
+    expect(infoSpy).toHaveBeenCalledWith(`[desktop-auth] Salitre: ${validOtp}`);
 
     // Wrong OTP fails
     await expect(anonCaller.auth.verifyOtp({ userId: "salitre", code: "000000" })).rejects.toThrow(
@@ -932,15 +934,26 @@ describe("desktopRouter", () => {
       "Invalid or expired OTP code",
     );
 
-    // Production mode routes OTP to adminUser.otp
-    const prodCaller = createDesktopCaller(db, {
-      mailer,
-      desktopSessionTokens: tokenService,
-      authSecret: "desktop-test-secret",
-      isProduction: true,
-    });
-    await prodCaller.auth.requestOtp({ userId: "641f447ae6e56816dae57001" });
-    expect(sentEmails[1]?.to).toBe("elena@inandoutbelleza.es");
+    // Production mode routes OTP to adminUser.otp: center OTP is logged, worker OTP is NOT logged
+    try {
+      infoSpy.mockClear();
+      const prodCaller = createDesktopCaller(db, {
+        mailer,
+        desktopSessionTokens: tokenService,
+        authSecret: "desktop-test-secret",
+        isProduction: true,
+      });
+      await prodCaller.auth.requestOtp({ userId: "salitre" });
+      const prodCenterOtp = sentEmails[1]?.text.match(/\b(\d{6})\b/)?.[1];
+      expect(infoSpy).toHaveBeenCalledWith(`[desktop-auth] Salitre: ${prodCenterOtp}`);
+
+      infoSpy.mockClear();
+      await prodCaller.auth.requestOtp({ userId: "641f447ae6e56816dae57001" });
+      expect(sentEmails[2]?.to).toBe("elena@inandoutbelleza.es");
+      expect(infoSpy).not.toHaveBeenCalled();
+    } finally {
+      infoSpy.mockRestore();
+    }
 
     // Authenticated desktop caller can access centers, workers, clients, and revoke on logout
     const staffCaller = createDesktopCaller(db, {

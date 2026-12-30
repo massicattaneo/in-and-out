@@ -12,6 +12,11 @@ import { Navigate, Route, Router, useLocation } from "@solidjs/router";
 import { createEffect, lazy, onCleanup, Show, Suspense } from "solid-js";
 import { isServer } from "solid-js/web";
 import { useAiModeState } from "./ai/useAiModeState";
+import {
+  ensureGoogleAnalyticsLoaded,
+  resolveGaMeasurementId,
+  trackGoogleAnalyticsPageView,
+} from "./analytics/googleAnalytics";
 import { syncSeasonalOverlay, teardownSeasonalOverlay } from "./seasonal/scheduleSeasonalOverlay";
 
 const AiModeOverlay = lazy(() =>
@@ -161,6 +166,33 @@ function extractCenterFromUrl(url?: string): string | null {
   return center?.trim() ? center.trim() : null;
 }
 
+function GoogleAnalyticsRouteEffect() {
+  if (!isServer) {
+    const location = useLocation();
+    const measurementId = resolveGaMeasurementId();
+    let initialized = false;
+    let lastTrackedPath = "";
+
+    createEffect(() => {
+      const currentPath = `${location.pathname}${location.search}`;
+      if (!initialized) {
+        initialized = true;
+        lastTrackedPath = currentPath;
+        ensureGoogleAnalyticsLoaded(measurementId);
+        return;
+      }
+      if (currentPath === lastTrackedPath) return;
+      lastTrackedPath = currentPath;
+      // Delay slightly so Solid route SEO `<title>` updates before recording the SPA page_view.
+      queueMicrotask(() => {
+        trackGoogleAnalyticsPageView({ measurementId, path: currentPath });
+      });
+    });
+  }
+
+  return null;
+}
+
 function SeasonalHomepageEffect(props: { apiClient: ApiClient }) {
   if (!isServer) {
     const location = useLocation();
@@ -230,6 +262,7 @@ export function App(props: AppProps = {}) {
             aiModeOpen={aiOpen()}
             onAiModeToggle={toggleAiMode}
           >
+            <GoogleAnalyticsRouteEffect />
             <SeasonalHomepageEffect apiClient={apiClient} />
             <Suspense>{routeProps.children}</Suspense>
             <Show when={!isServer && aiMounted()}>
