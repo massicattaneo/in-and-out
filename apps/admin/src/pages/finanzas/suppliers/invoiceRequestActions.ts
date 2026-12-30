@@ -18,6 +18,8 @@ export interface InvoiceRequestModalTarget {
 export interface ComposerSignals {
   selectedBbvaIds: Accessor<string[]>;
   setSelectedBbvaIds: Setter<string[]>;
+  supplierName: Accessor<string>;
+  setSupplierName: Setter<string>;
   recipientEmail: Accessor<string>;
   setRecipientEmail: Setter<string>;
   recipientWhatsapp: Accessor<string>;
@@ -48,6 +50,7 @@ export function selectInitialGroupKey(
 
 export function createComposerSignals(): ComposerSignals {
   const [selectedBbvaIds, setSelectedBbvaIds] = createSignal<string[]>([]);
+  const [supplierName, setSupplierName] = createSignal("");
   const [recipientEmail, setRecipientEmail] = createSignal("");
   const [recipientWhatsapp, setRecipientWhatsapp] = createSignal("");
   const [isReminder, setIsReminder] = createSignal(false);
@@ -56,6 +59,8 @@ export function createComposerSignals(): ComposerSignals {
   return {
     selectedBbvaIds,
     setSelectedBbvaIds,
+    supplierName,
+    setSupplierName,
     recipientEmail,
     setRecipientEmail,
     recipientWhatsapp,
@@ -67,6 +72,15 @@ export function createComposerSignals(): ComposerSignals {
     bodyText,
     setBodyText,
   };
+}
+
+export function syncGreetingWithSupplierName(
+  bodyText: string,
+  prevName: string,
+  nextName: string,
+): string {
+  const prefix = `Hola equipo de ${prevName},`;
+  return bodyText.startsWith(prefix) ? `Hola equipo de ${nextName},${bodyText.slice(prefix.length)}` : bodyText;
 }
 
 export function populateComposerForGroup(params: {
@@ -89,6 +103,7 @@ export function populateComposerForGroup(params: {
   });
 
   composer.setSelectedBbvaIds(effectiveIds);
+  composer.setSupplierName(group.supplierName);
   composer.setRecipientEmail(group.billingEmail ?? "");
   composer.setRecipientWhatsapp(group.whatsapp ?? group.phone ?? "");
   composer.setIsReminder(reminder);
@@ -134,7 +149,7 @@ export async function runEnrichActiveGroupFromInvoices(params: {
       await adminClient.finance.suppliers.enrichFromInvoices.mutate({
         id: group.supplierId ?? undefined,
         supplierKey: group.supplierKey,
-        supplierName: group.supplierName,
+        supplierName: composer.supplierName().trim() || group.supplierName,
         supplierNif: group.supplierNif,
         aliases: group.bbvaItems.slice(0, 4).map((b) => b.description),
       });
@@ -160,22 +175,44 @@ export async function runEnrichActiveGroupFromInvoices(params: {
   }
 }
 
+function buildInitialSupplierAliases(
+  group: MissingInvoiceSupplierGroup,
+  trimmedName: string,
+): string[] | undefined {
+  if (group.supplierId) return undefined;
+  return Array.from(
+    new Set(
+      [trimmedName, group.supplierName, ...group.bbvaItems.map((b) => b.description)]
+        .map((a) => a.trim())
+        .filter(Boolean),
+    ),
+  ).slice(0, 10);
+}
+
 export async function runSaveActiveGroupContact(params: {
   adminClient: AdminApiClient;
   group: MissingInvoiceSupplierGroup;
   composer: ComposerSignals;
   setGroups: Setter<MissingInvoiceSupplierGroup[]>;
+  setActiveKey: Setter<string | null>;
   onChanged: () => void;
   setNotice: (msg: string | null) => void;
   setError: (msg: string | null) => void;
 }): Promise<void> {
-  const { adminClient, group, composer, setGroups, onChanged, setNotice, setError } = params;
+  const { adminClient, group, composer, setGroups, setActiveKey, onChanged, setNotice, setError } =
+    params;
+  const trimmedName = composer.supplierName().trim();
+  if (!trimmedName) {
+    setError("El nombre del proveedor no puede estar vacío.");
+    return;
+  }
   try {
     const saved = await adminClient.finance.suppliers.upsert.mutate({
       id: group.supplierId ?? undefined,
       supplierKey: group.supplierKey,
-      name: group.supplierName,
+      name: trimmedName,
       nif: group.supplierNif,
+      aliases: buildInitialSupplierAliases(group, trimmedName),
       billingEmail: composer.recipientEmail().trim() || null,
       whatsapp: composer.recipientWhatsapp().trim() || null,
     });
@@ -185,6 +222,8 @@ export async function runSaveActiveGroupContact(params: {
           ? {
               ...item,
               supplierId: saved.id,
+              supplierKey: saved.supplierKey,
+              supplierName: saved.name,
               billingEmail: saved.billingEmail,
               whatsapp: saved.whatsapp,
               phone: saved.phone,
@@ -193,12 +232,14 @@ export async function runSaveActiveGroupContact(params: {
           : item,
       ),
     );
+    if (saved.supplierKey !== group.supplierKey) setActiveKey(saved.supplierKey);
+    composer.setSupplierName(saved.name);
     composer.setRecipientEmail(saved.billingEmail ?? "");
     composer.setRecipientWhatsapp(saved.whatsapp ?? saved.phone ?? "");
     onChanged();
-    setNotice("Contacto guardado en el directorio de proveedores.");
+    setNotice("Datos del proveedor guardados.");
   } catch (err) {
-    setError(err instanceof Error ? err.message : "No se pudo guardar el contacto del proveedor.");
+    setError(err instanceof Error ? err.message : "No se pudieron guardar los datos del proveedor.");
   }
 }
 
@@ -267,7 +308,7 @@ export async function runSendSingleRequest(params: {
     await adminClient.finance.suppliers.sendRequest.mutate({
       supplierKey: group.supplierKey,
       supplierId: group.supplierId,
-      supplierName: group.supplierName,
+      supplierName: composer.supplierName().trim() || group.supplierName,
       supplierNif: group.supplierNif,
       channel,
       recipient,

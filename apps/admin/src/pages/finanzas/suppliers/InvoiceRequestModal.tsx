@@ -144,6 +144,7 @@ export function InvoiceRequestModal(props: InvoiceRequestModalProps) {
                           enriching={state.enriching()}
                           savingContact={state.savingContact()}
                           selectedBbvaIds={state.selectedBbvaIds()}
+                          supplierName={state.supplierName()}
                           recipientEmail={state.recipientEmail()}
                           recipientWhatsapp={state.recipientWhatsapp()}
                           isReminder={state.isReminder()}
@@ -152,6 +153,7 @@ export function InvoiceRequestModal(props: InvoiceRequestModalProps) {
                           hasNextGroup={hasNextGroup()}
                           pendingManualChannel={state.pendingManualChannel()}
                           onToggleBbvaItem={state.toggleBbvaItem}
+                          onSupplierNameChange={state.updateSupplierName}
                           onRecipientEmailChange={state.setRecipientEmail}
                           onRecipientWhatsappChange={state.setRecipientWhatsapp}
                           onSaveContact={() => void state.saveActiveContact()}

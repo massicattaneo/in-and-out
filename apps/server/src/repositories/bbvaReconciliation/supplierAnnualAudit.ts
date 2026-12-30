@@ -1,5 +1,6 @@
 import {
   adminSupplierAnnualAuditResponseSchema,
+  isOwnCompanyEmail,
   roundCurrency,
   type AdminBbvaEntry,
   type AdminSupplierAnnualAuditInput,
@@ -47,6 +48,15 @@ function resolveInvoiceBucketKey(invoice: SupplierInvoice): {
   return { key, name: displayName, nif };
 }
 
+function resolveInvoiceSearchLabels(invoice: SupplierInvoice, resolvedName: string): string[] {
+  const labels = [resolvedName];
+  if (!isOwnCompanyEmail(invoice.fromEmail)) {
+    if (invoice.fromName) labels.push(invoice.fromName);
+    if (invoice.fromEmail) labels.push(invoice.fromEmail);
+  }
+  return labels.filter(Boolean);
+}
+
 function seedBucketsFromInvoices(
   invoices: readonly SupplierInvoice[],
 ): { buckets: Map<string, SupplierBucket>; invoiceKeyById: Map<string, string> } {
@@ -68,7 +78,7 @@ function seedBucketsFromInvoices(
       supplierKey: resolved.key,
       supplierName: resolved.name,
       supplierNif: resolved.nif,
-      searchLabels: [resolved.name, inv.fromName, inv.fromEmail].filter(Boolean),
+      searchLabels: resolveInvoiceSearchLabels(inv, resolved.name),
       bbvaEntries: [],
       invoices: [inv],
     });
@@ -77,57 +87,94 @@ function seedBucketsFromInvoices(
   return { buckets, invoiceKeyById };
 }
 
-function findBucketKeyFromLearnedPatterns(
-  entry: AdminBbvaEntry,
-  buckets: ReadonlyMap<string, SupplierBucket>,
-  patterns: readonly LearnedReconciliationPattern[],
-): string | null {
-  const bbvaKey = normalizeBbvaPatternKey(entry.supplierName, entry.description);
-  if (!bbvaKey) return null;
+interface ResolvedBbvaBucketTarget {
+  key: string;
+  name: string;
+  nif: string | null;
+}
 
-  for (const pattern of patterns) {
-    if (pattern.bbvaKey !== bbvaKey) continue;
-    if (pattern.supplierNifKey && buckets.has(`nif:${pattern.supplierNifKey}`)) {
-      return `nif:${pattern.supplierNifKey}`;
-    }
-    if (pattern.supplierNameKey && buckets.has(`name:${pattern.supplierNameKey}`)) {
-      return `name:${pattern.supplierNameKey}`;
-    }
-    for (const bucket of buckets.values()) {
-      if (pattern.supplierNifKey && bucket.supplierNif === pattern.supplierNifKey) {
-        return bucket.supplierKey;
-      }
-    }
+function bucketToTarget(bucket: SupplierBucket): ResolvedBbvaBucketTarget {
+  return { key: bucket.supplierKey, name: bucket.supplierName, nif: bucket.supplierNif };
+}
+
+function findExistingBucketForPattern(
+  buckets: ReadonlyMap<string, SupplierBucket>,
+  pattern: LearnedReconciliationPattern,
+): SupplierBucket | null {
+  const direct =
+    (pattern.supplierNifKey ? buckets.get(`nif:${pattern.supplierNifKey}`) : undefined) ??
+    (pattern.supplierNameKey ? buckets.get(`name:${pattern.supplierNameKey}`) : undefined);
+  if (direct) return direct;
+  if (!pattern.supplierNifKey) return null;
+  for (const bucket of buckets.values()) {
+    if (bucket.supplierNif === pattern.supplierNifKey) return bucket;
   }
   return null;
 }
 
-function findBucketKeyForBbva(params: {
+function buildFallbackTargetFromPattern(
+  pattern: LearnedReconciliationPattern,
+  entry: AdminBbvaEntry,
+): ResolvedBbvaBucketTarget | null {
+  const key = pattern.supplierNifKey
+    ? `nif:${pattern.supplierNifKey}`
+    : pattern.supplierNameKey
+      ? `name:${pattern.supplierNameKey}`
+      : null;
+  if (!key) return null;
+  const name =
+    pattern.supplierDisplayName?.trim() ||
+    pattern.supplierNameKey ||
+    entry.supplierName.trim() ||
+    entry.description.slice(0, 48).trim();
+  return { key, name, nif: pattern.supplierNifKey };
+}
+
+function findTargetFromLearnedPatterns(
+  entry: AdminBbvaEntry,
+  buckets: ReadonlyMap<string, SupplierBucket>,
+  patterns: readonly LearnedReconciliationPattern[],
+): ResolvedBbvaBucketTarget | null {
+  const bbvaKey = normalizeBbvaPatternKey(entry.supplierName, entry.description);
+  if (!bbvaKey) return null;
+
+  let fallbackTarget: ResolvedBbvaBucketTarget | null = null;
+  for (const pattern of patterns) {
+    if (pattern.bbvaKey !== bbvaKey) continue;
+    const matchedBucket = findExistingBucketForPattern(buckets, pattern);
+    if (matchedBucket) return bucketToTarget(matchedBucket);
+    fallbackTarget ??= buildFallbackTargetFromPattern(pattern, entry);
+  }
+  return fallbackTarget;
+}
+
+function findBucketTargetForBbva(params: {
   entry: AdminBbvaEntry;
   buckets: ReadonlyMap<string, SupplierBucket>;
   invoiceKeyById: ReadonlyMap<string, string>;
   learnedPatterns: readonly LearnedReconciliationPattern[];
-}): string {
+}): ResolvedBbvaBucketTarget {
   const { entry, buckets, invoiceKeyById, learnedPatterns } = params;
   for (const invId of entry.linkedInvoiceIds) {
     const linkedKey = invoiceKeyById.get(invId);
-    if (linkedKey && buckets.has(linkedKey)) return linkedKey;
+    const linkedBucket = linkedKey ? buckets.get(linkedKey) : undefined;
+    if (linkedBucket) return bucketToTarget(linkedBucket);
   }
 
-  const learnedKey = findBucketKeyFromLearnedPatterns(entry, buckets, learnedPatterns);
-  if (learnedKey) return learnedKey;
+  const learnedTarget = findTargetFromLearnedPatterns(entry, buckets, learnedPatterns);
+  if (learnedTarget) return learnedTarget;
 
   const bbvaLabel = `${entry.supplierName} ${entry.description}`;
   for (const bucket of buckets.values()) {
-    if (bucket.invoices.length === 0) continue;
-    if (hasSupplierOverlap(bbvaLabel, bucket.searchLabels.join(" "), "")) {
-      return bucket.supplierKey;
+    if (bucket.invoices.length > 0 && hasSupplierOverlap(bbvaLabel, bucket.searchLabels.join(" "), "")) {
+      return bucketToTarget(bucket);
     }
   }
 
   const fallbackName = entry.supplierName.trim() || entry.description.slice(0, 48).trim();
   const normalized = normalizeBbvaPatternKey(entry.supplierName, entry.description);
-  return normalized ? `bbva:${normalized}` : `bbva:${fallbackName.toLowerCase()}`;
+  const key = normalized ? `bbva:${normalized}` : `bbva:${fallbackName.toLowerCase()}`;
+  return { key, name: fallbackName, nif: null };
 }
 
 function classifyBucketStatus(params: {
@@ -226,21 +273,21 @@ export function aggregateSupplierAnnualAudit(params: {
 
   for (const entry of params.bbvaOutflows) {
     if (entry.invoiceMatchStatus === "not_required") continue;
-    const key = findBucketKeyForBbva({
+    const target = findBucketTargetForBbva({
       entry,
       buckets,
       invoiceKeyById,
       learnedPatterns: params.learnedPatterns,
     });
-    const existing = buckets.get(key);
+    const existing = buckets.get(target.key);
     if (existing) {
       existing.bbvaEntries.push(entry);
     } else {
-      buckets.set(key, {
-        supplierKey: key,
-        supplierName: entry.supplierName.trim() || entry.description.slice(0, 48).trim(),
-        supplierNif: null,
-        searchLabels: [entry.supplierName, entry.description].filter(Boolean),
+      buckets.set(target.key, {
+        supplierKey: target.key,
+        supplierName: target.name,
+        supplierNif: target.nif,
+        searchLabels: [target.name, entry.supplierName, entry.description].filter(Boolean),
         bbvaEntries: [entry],
         invoices: [],
       });

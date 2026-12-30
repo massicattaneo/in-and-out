@@ -1,6 +1,7 @@
 import {
   adminEnrichSupplierFromInvoicesResponseSchema,
   apiError,
+  isOwnCompanyEmail,
   normalizeHttpUrl,
   normalizeSupplierEmail,
   normalizeSupplierPhone,
@@ -63,8 +64,10 @@ function invoiceMatchesSupplier(invoice: SupplierInvoice, ctx: SupplierSearchCon
   if (ctxNif && invNif) return ctxNif === invNif;
 
   const supplierLabels = [ctx.supplierName, ...ctx.aliases].join(" ");
-  const invoiceLabels = [invoice.supplierName ?? "", invoice.fromName].join(" ");
-  return hasSupplierOverlap(supplierLabels, invoiceLabels, invoice.fromEmail);
+  const externalFrom = isOwnCompanyEmail(invoice.fromEmail) ? "" : invoice.fromName;
+  const externalEmail = isOwnCompanyEmail(invoice.fromEmail) ? "" : invoice.fromEmail;
+  const invoiceLabels = [invoice.supplierName ?? "", externalFrom].join(" ");
+  return hasSupplierOverlap(supplierLabels, invoiceLabels, externalEmail);
 }
 
 function applyContactFieldsToBundle(

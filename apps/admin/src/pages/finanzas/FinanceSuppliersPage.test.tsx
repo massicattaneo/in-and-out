@@ -100,15 +100,20 @@ const SAMPLE_MISSING_GROUPS: AdminMissingInvoiceGroupsResponse = {
 };
 
 function createMockAdminClient() {
+  let savedSupplierName = SAMPLE_SUPPLIERS.items[0]!.name;
   const enrichFromInvoices = vi.fn().mockResolvedValue({
     supplier: SAMPLE_SUPPLIERS.items[0],
     foundFields: ["billingEmail"],
     scannedInvoicesCount: 2,
     scannedPdfsCount: 1,
   });
-  const upsert = vi.fn().mockResolvedValue({
-    ...SAMPLE_SUPPLIERS.items[0],
-    billingEmail: "nuevo@naturabisse.com",
+  const upsert = vi.fn().mockImplementation(async (input: { name: string; billingEmail?: string | null }) => {
+    savedSupplierName = input.name;
+    return {
+      ...SAMPLE_SUPPLIERS.items[0],
+      name: input.name,
+      billingEmail: input.billingEmail ?? "nuevo@naturabisse.com",
+    };
   });
   const sendRequest = vi.fn().mockResolvedValue({
     request: {
@@ -139,7 +144,14 @@ function createMockAdminClient() {
           mutate: vi.fn().mockResolvedValue({ createdCount: 1, updatedCount: 0, totalSuppliers: 2 }),
         },
         enrichFromInvoices: { mutate: enrichFromInvoices },
-        missingGroups: { query: vi.fn().mockResolvedValue(SAMPLE_MISSING_GROUPS) },
+        missingGroups: {
+          query: vi.fn().mockImplementation(async () => ({
+            ...SAMPLE_MISSING_GROUPS,
+            groups: SAMPLE_MISSING_GROUPS.groups.map((g, i) =>
+              i === 0 ? { ...g, supplierName: savedSupplierName } : g,
+            ),
+          })),
+        },
         sendRequest: { mutate: sendRequest },
         sendRequestsBatch: { mutate: vi.fn() },
         requestHistory: { query: vi.fn().mockResolvedValue({ items: [] }) },
@@ -175,8 +187,15 @@ describe("FinanceSuppliersPage & InvoiceRequestModal", () => {
     await screen.getByRole("button", { name: "Pedir" }).click();
     await expect.element(screen.getByText("Solicitar facturas faltantes")).toBeVisible();
 
-    await screen.getByRole("button", { name: "Guardar contacto" }).click();
+    const nameInput = screen.getByLabelText("Nombre del proveedor");
+    await nameInput.fill("Natura Bissé International S.A.");
+    await screen.getByRole("button", { name: "Guardar proveedor" }).click();
     await expect.poll(() => mocks.upsert.mock.calls.length).toBe(1);
+    expect(mocks.upsert.mock.calls[0]?.[0]).toMatchObject({
+      id: "sup-1",
+      name: "Natura Bissé International S.A.",
+    });
+    await expect.element(screen.getByText("Datos del proveedor guardados.")).toBeVisible();
 
     await screen.getByRole("button", { name: "Copiar texto" }).click();
     expect(mocks.sendRequest).not.toHaveBeenCalled();
@@ -185,6 +204,7 @@ describe("FinanceSuppliersPage & InvoiceRequestModal", () => {
     await expect.poll(() => mocks.sendRequest.mock.calls.length).toBe(1);
     expect(mocks.sendRequest.mock.calls[0]?.[0]).toMatchObject({
       supplierKey: "nif:A08556677",
+      supplierName: "Natura Bissé International S.A.",
       channel: "copied",
       bbvaEntryIds: ["bbva-1"],
     });
@@ -193,6 +213,7 @@ describe("FinanceSuppliersPage & InvoiceRequestModal", () => {
     await expect.poll(() => mocks.sendRequest.mock.calls.length).toBe(2);
     expect(mocks.sendRequest.mock.calls[1]?.[0]).toMatchObject({
       supplierKey: "nif:A08556677",
+      supplierName: "Natura Bissé International S.A.",
       channel: "email",
       recipient: "facturas@naturabisse.com",
       bbvaEntryIds: ["bbva-1"],

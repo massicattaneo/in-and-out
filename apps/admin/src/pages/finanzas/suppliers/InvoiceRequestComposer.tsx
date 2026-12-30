@@ -12,6 +12,7 @@ export interface InvoiceRequestComposerProps {
   enriching: boolean;
   savingContact: boolean;
   selectedBbvaIds: readonly string[];
+  supplierName: string;
   recipientEmail: string;
   recipientWhatsapp: string;
   isReminder: boolean;
@@ -20,6 +21,7 @@ export interface InvoiceRequestComposerProps {
   hasNextGroup: boolean;
   pendingManualChannel: "whatsapp" | "copied" | null;
   onToggleBbvaItem: (entryId: string) => void;
+  onSupplierNameChange: (value: string) => void;
   onRecipientEmailChange: (value: string) => void;
   onRecipientWhatsappChange: (value: string) => void;
   onSaveContact: () => void;
@@ -34,49 +36,67 @@ export interface InvoiceRequestComposerProps {
 }
 
 function ComposerContactFields(props: {
+  supplierName: string;
   recipientEmail: string;
   recipientWhatsapp: string;
   savingContact: boolean;
+  onSupplierNameChange: (v: string) => void;
   onRecipientEmailChange: (v: string) => void;
   onRecipientWhatsappChange: (v: string) => void;
   onSaveContact: () => void;
 }) {
   return (
-    <div class="grid grid-cols-1 items-end gap-2.5 sm:grid-cols-[1fr_1fr_auto]">
+    <div class="space-y-2.5">
       <div>
-        <label for="req-supplier-email" class="block text-[11px] font-semibold text-stone-600">
-          Email facturación
+        <label for="req-supplier-name" class="block text-[11px] font-semibold text-stone-600">
+          Nombre del proveedor
         </label>
         <input
-          id="req-supplier-email"
-          type="email"
-          placeholder="facturacion@proveedor.es"
-          value={props.recipientEmail}
-          onInput={(e) => props.onRecipientEmailChange(e.currentTarget.value)}
-          class="mt-1 w-full rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-900 focus:border-[#56ab29] focus:outline-none"
+          id="req-supplier-name"
+          type="text"
+          placeholder="Nombre fiscal o comercial del proveedor"
+          value={props.supplierName}
+          onInput={(e) => props.onSupplierNameChange(e.currentTarget.value)}
+          class="mt-1 w-full rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-900 focus:border-[#56ab29] focus:outline-none"
         />
       </div>
-      <div>
-        <label for="req-supplier-wa" class="block text-[11px] font-semibold text-stone-600">
-          WhatsApp / Teléfono
-        </label>
-        <input
-          id="req-supplier-wa"
-          type="tel"
-          placeholder="+34 612 345 678"
-          value={props.recipientWhatsapp}
-          onInput={(e) => props.onRecipientWhatsappChange(e.currentTarget.value)}
-          class="mt-1 w-full rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-900 focus:border-[#56ab29] focus:outline-none"
-        />
+
+      <div class="grid grid-cols-1 items-end gap-2.5 sm:grid-cols-[1fr_1fr_auto]">
+        <div>
+          <label for="req-supplier-email" class="block text-[11px] font-semibold text-stone-600">
+            Email facturación
+          </label>
+          <input
+            id="req-supplier-email"
+            type="email"
+            placeholder="facturacion@proveedor.es"
+            value={props.recipientEmail}
+            onInput={(e) => props.onRecipientEmailChange(e.currentTarget.value)}
+            class="mt-1 w-full rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-900 focus:border-[#56ab29] focus:outline-none"
+          />
+        </div>
+        <div>
+          <label for="req-supplier-wa" class="block text-[11px] font-semibold text-stone-600">
+            WhatsApp / Teléfono
+          </label>
+          <input
+            id="req-supplier-wa"
+            type="tel"
+            placeholder="+34 612 345 678"
+            value={props.recipientWhatsapp}
+            onInput={(e) => props.onRecipientWhatsappChange(e.currentTarget.value)}
+            class="mt-1 w-full rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-900 focus:border-[#56ab29] focus:outline-none"
+          />
+        </div>
+        <button
+          type="button"
+          disabled={props.savingContact || !props.supplierName.trim()}
+          onClick={() => props.onSaveContact()}
+          class="cursor-pointer rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 transition hover:bg-stone-50 disabled:opacity-50"
+        >
+          {props.savingContact ? "Guardando..." : "Guardar proveedor"}
+        </button>
       </div>
-      <button
-        type="button"
-        disabled={props.savingContact}
-        onClick={() => props.onSaveContact()}
-        class="cursor-pointer rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 transition hover:bg-stone-50 disabled:opacity-50"
-      >
-        {props.savingContact ? "Guardando..." : "Guardar contacto"}
-      </button>
     </div>
   );
 }
@@ -212,7 +232,9 @@ export function InvoiceRequestComposer(props: InvoiceRequestComposerProps) {
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div class="flex flex-wrap items-center gap-2">
-            <h3 class="text-sm font-bold text-stone-950">{props.group.supplierName}</h3>
+            <h3 class="text-sm font-bold text-stone-950">
+              {props.supplierName.trim() || props.group.supplierName}
+            </h3>
             <Show when={props.group.supplierNif}>
               {(nif) => <span class="text-[11px] text-stone-400">{nif()}</span>}
             </Show>
@@ -242,9 +264,11 @@ export function InvoiceRequestComposer(props: InvoiceRequestComposerProps) {
 
       <div class="mt-3 space-y-3">
         <ComposerContactFields
+          supplierName={props.supplierName}
           recipientEmail={props.recipientEmail}
           recipientWhatsapp={props.recipientWhatsapp}
           savingContact={props.savingContact}
+          onSupplierNameChange={props.onSupplierNameChange}
           onRecipientEmailChange={props.onRecipientEmailChange}
           onRecipientWhatsappChange={props.onRecipientWhatsappChange}
           onSaveContact={props.onSaveContact}

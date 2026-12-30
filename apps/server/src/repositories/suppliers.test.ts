@@ -186,6 +186,20 @@ describe("suppliers directory, AI web enrichment, and missing invoice requests",
     expect(autoRes.supplier.whatsapp).toBe("+34600111222");
     expect(autoRes.supplier.phone).toBe("+34 952 000 111");
     expect(autoRes.supplier.website).toBe("https://dimaco.es/");
+
+    const renamedRes = await upsertAdminSupplier(db, {
+      id: manualRes.value.id,
+      supplierKey: manualRes.value.supplierKey,
+      name: "Dimaco Trading S.L.",
+      nif: "B29001122",
+    });
+    expect(renamedRes.isOk()).toBe(true);
+    if (renamedRes.isOk()) {
+      expect(renamedRes.value.name).toBe("Dimaco Trading S.L.");
+      expect(renamedRes.value.manualLockedFields).toContain("name");
+      expect(renamedRes.value.aliases).toContain("Dimaco Estética S.L.");
+      expect(renamedRes.value.aliases).toContain("Dimaco Trading S.L.");
+    }
   });
 
   it("extracts contacts exclusively from the supplier's own invoices and PDFs", async () => {

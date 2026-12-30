@@ -664,4 +664,61 @@ describe("aggregateSupplierAnnualAudit", () => {
     expect(orange?.status).toBe("invoices_without_payment");
     expect(orange?.deltaEur).toBe(-366.1);
   });
+
+  it("ignores own-company forwarded fromName and uses learned patterns even when the supplier has no period invoices", () => {
+    const bbvaOutflows = [
+      makeBbva({
+        id: "b-rent-q4",
+        amount: -1351,
+        description: "TRANSFERENCIAS,ALQUILER LOCAL CALLE SALITRE",
+        supplierName: "",
+        invoiceMatchStatus: "unmatched",
+      }),
+    ];
+    const activeInvoices = [
+      makeInvoice({
+        id: "inv-nicolas",
+        supplierName: "Nicolas Gonzales",
+        supplierNif: "Y9080888L",
+        fromName: "In&Out Salitre",
+        fromEmail: "info@inandoutbelleza.com",
+        totalEur: 320,
+        linkedBbvaIds: [],
+      }),
+    ];
+
+    // Without learned patterns, own-company fromName ("In&Out Salitre") must NOT absorb the rent payment
+    const withoutPatterns = aggregateSupplierAnnualAudit({
+      bbvaOutflows,
+      activeInvoices,
+      learnedPatterns: [],
+    });
+    const nicolasWithout = withoutPatterns.find((i) => i.supplierNif === "Y9080888L");
+    expect(nicolasWithout?.bbvaCount).toBe(0);
+    expect(nicolasWithout?.unmatchedBbva).toHaveLength(0);
+
+    // With learned pattern from earlier months, the Q4 rent payment resolves to Emilio directly
+    const withPatterns = aggregateSupplierAnnualAudit({
+      bbvaOutflows,
+      activeInvoices,
+      learnedPatterns: [
+        {
+          bbvaKey: "alquiler local calle salitre",
+          supplierNifKey: "24850935X",
+          supplierNameKey: "emilio de la cruz cantero",
+          supplierDisplayName: "EMILIO DE LA CRUZ CANTERO",
+          acceptDifference: true,
+          acceptedDiffEur: 76,
+        },
+      ],
+    });
+    const emilio = withPatterns.find((i) => i.supplierKey === "nif:24850935X");
+    expect(emilio?.supplierName).toBe("EMILIO DE LA CRUZ CANTERO");
+    expect(emilio?.supplierNif).toBe("24850935X");
+    expect(emilio?.unmatchedBbva).toHaveLength(1);
+    expect(emilio?.unmatchedBbva[0]?.id).toBe("b-rent-q4");
+
+    const nicolasWith = withPatterns.find((i) => i.supplierNif === "Y9080888L");
+    expect(nicolasWith?.unmatchedBbva).toHaveLength(0);
+  });
 });

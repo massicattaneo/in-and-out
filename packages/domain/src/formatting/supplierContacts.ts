@@ -10,6 +10,14 @@ export const COMPANY_FISCAL_INFO = {
   defaultReplyTo: "facturas@inandoutbelleza.com",
 } as const;
 
+export function isOwnCompanyEmail(raw: string | null | undefined): boolean {
+  const email = raw?.trim().toLowerCase() ?? "";
+  const atIndex = email.lastIndexOf("@");
+  if (atIndex < 0) return false;
+  const domain = email.slice(atIndex + 1);
+  return OWN_HOST_RE.test(domain);
+}
+
 export function isUsableSupplierEmail(raw: string | null | undefined): boolean {
   const email = raw?.trim().toLowerCase() ?? "";
   if (!SIMPLE_EMAIL_RE.test(email)) return false;

@@ -1,6 +1,7 @@
 import {
   adminSupplierSchema,
   invoiceRequestRecordSchema,
+  isOwnCompanyEmail,
   normalizeHttpUrl,
   normalizeSupplierEmail,
   normalizeSupplierPhone,
@@ -322,7 +323,8 @@ export async function upsertSupplierFromInvoiceRecord(
     "supplierName" | "supplierNif" | "supplierEmail" | "supplierPhone" | "supplierWhatsapp" | "supplierWebsite" | "fromName" | "fromEmail"
   >,
 ): Promise<void> {
-  const name = invoice.supplierName?.trim() || invoice.fromName.trim();
+  const externalFromName = isOwnCompanyEmail(invoice.fromEmail) ? "" : invoice.fromName.trim();
+  const name = invoice.supplierName?.trim() || externalFromName;
   if (!name) return;
 
   const extractedEmail = normalizeSupplierEmail(invoice.supplierEmail);
@@ -335,7 +337,7 @@ export async function upsertSupplierFromInvoiceRecord(
   await upsertSupplierContactFromSource(db, {
     name,
     nif: invoice.supplierNif,
-    aliases: [invoice.fromName, invoice.supplierName ?? ""].filter(Boolean),
+    aliases: [externalFromName, invoice.supplierName ?? ""].filter(Boolean),
     billingEmail,
     phone: invoice.supplierPhone,
     whatsapp: invoice.supplierWhatsapp,

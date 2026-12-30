@@ -16,6 +16,7 @@ import {
   runSendBatchRequests,
   runSendSingleRequest,
   selectInitialGroupKey,
+  syncGreetingWithSupplierName,
   type ComposerSignals,
   type InvoiceRequestModalTarget,
 } from "./invoiceRequestActions";
@@ -152,7 +153,7 @@ function createDraftSelectionHelpers(
     composer.setSelectedBbvaIds(nextIds);
     composer.setIsReminder(nextReminder);
     const copy = buildMissingInvoiceRequestCopy({
-      supplierName: group.supplierName,
+      supplierName: composer.supplierName().trim() || group.supplierName,
       items: group.bbvaItems.filter((b) => nextIds.includes(b.id)),
       replyToEmail: core.replyToEmail(),
       isReminder: nextReminder,
@@ -162,6 +163,14 @@ function createDraftSelectionHelpers(
   };
 
   return {
+    updateSupplierName: (next: string) => {
+      const prev = composer.supplierName().trim() || activeGroup()?.supplierName || "";
+      composer.setSupplierName(next);
+      const nextTrimmed = next.trim();
+      if (prev && nextTrimmed && prev !== nextTrimmed) {
+        composer.setBodyText((body) => syncGreetingWithSupplierName(body, prev, nextTrimmed));
+      }
+    },
     selectGroup: (supplierKey: string) => {
       core.setBatchMode(false);
       core.setActiveKey(supplierKey);
@@ -225,6 +234,7 @@ function createContactActions(deps: ModalMutationDeps) {
       group,
       composer: deps.composer,
       setGroups: deps.core.setGroups,
+      setActiveKey: deps.core.setActiveKey,
       onChanged: deps.stateParams.onChanged,
       setNotice: deps.core.setNotice,
       setError: deps.core.setError,

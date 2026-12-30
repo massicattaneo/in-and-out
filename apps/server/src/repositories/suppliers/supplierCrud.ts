@@ -25,7 +25,10 @@ import { fromMongoPromise } from "../../trpc/helpers.js";
 import { listAdminBbvaEntries } from "../adminFinance.js";
 import { loadLearnedReconciliationPatterns } from "../bbvaReconciliation/learnedPatterns.js";
 import { aggregateSupplierAnnualAudit } from "../bbvaReconciliation/supplierAnnualAudit.js";
-import { hasSupplierOverlap } from "../bbvaReconciliation/supplierMatching.js";
+import {
+  hasSupplierOverlap,
+  normalizeSearchText,
+} from "../bbvaReconciliation/supplierMatching.js";
 import { listSupplierInvoices } from "../emailInvoiceSync.js";
 import { normalizeNifKey } from "../emailInvoiceSync/invoiceDeduplication.js";
 import { isInvoiceAiConfigured } from "../supplierInvoiceParser.js";
@@ -56,7 +59,14 @@ export function findMatchingSupplierForKey(
     if (byNif) return byNif;
   }
 
+  const normTarget = normalizeSearchText(params.supplierName);
   for (const supplier of suppliers) {
+    if (
+      normTarget &&
+      [supplier.name, ...supplier.aliases].some((alias) => normalizeSearchText(alias) === normTarget)
+    ) {
+      return supplier;
+    }
     const labels = [supplier.name, ...supplier.aliases].join(" ");
     if (hasSupplierOverlap(params.supplierName, labels, supplier.billingEmail ?? "")) {
       return supplier;

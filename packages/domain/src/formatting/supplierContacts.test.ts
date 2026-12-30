@@ -3,6 +3,7 @@ import {
   buildMissingInvoiceRequestCopy,
   buildWhatsappSendUrl,
   COMPANY_FISCAL_INFO,
+  isOwnCompanyEmail,
   normalizeHttpUrl,
   normalizeSupplierEmail,
   normalizeSupplierPhone,
@@ -21,6 +22,11 @@ describe("supplierContacts formatting helpers", () => {
     expect(normalizeSupplierEmail("info@inandoutbelleza.com")).toBeNull();
     expect(normalizeSupplierEmail("admin@hidime.com")).toBeNull();
     expect(normalizeSupplierEmail("not-an-email")).toBeNull();
+    expect(isOwnCompanyEmail("info@inandoutbelleza.com")).toBe(true);
+    expect(isOwnCompanyEmail("facturas@inandoutbelleza.es")).toBe(true);
+    expect(isOwnCompanyEmail("admin@hidime.com")).toBe(true);
+    expect(isOwnCompanyEmail("edlccantero@gmail.com")).toBe(false);
+    expect(isOwnCompanyEmail(null)).toBe(false);
   });
 
   it("normalizes phone and Spanish WhatsApp numbers and builds wa.me URLs", () => {

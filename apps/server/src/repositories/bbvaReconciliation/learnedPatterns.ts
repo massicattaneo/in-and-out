@@ -8,6 +8,7 @@ export interface LearnedReconciliationPattern {
   bbvaKey: string;
   supplierNifKey: string | null;
   supplierNameKey: string | null;
+  supplierDisplayName?: string | null;
   acceptDifference: boolean;
   acceptedDiffEur: number | null;
 }
@@ -72,22 +73,23 @@ function readLinkedInvoiceIds(doc: Record<string, unknown>): string[] {
   return normalizeLinkedIdArray(arr, single);
 }
 
+function readTrimmedString(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
 function buildPatternFromLinkedPair(
   bbvaDoc: Record<string, unknown>,
   invDoc: Record<string, unknown>,
 ): LearnedReconciliationPattern | null {
   const bbvaKey = normalizeBbvaPatternKey(
-    typeof bbvaDoc.supplierName === "string" ? bbvaDoc.supplierName : "",
-    typeof bbvaDoc.description === "string" ? bbvaDoc.description : "",
+    readTrimmedString(bbvaDoc.supplierName) ?? "",
+    readTrimmedString(bbvaDoc.description) ?? "",
   );
   if (!bbvaKey) return null;
 
-  const supplierNifKey = normalizeNifKey(
-    typeof invDoc.supplierNif === "string" ? invDoc.supplierNif : null,
-  );
-  const supplierNameKey = normalizeSupplierNameKey(
-    typeof invDoc.supplierName === "string" ? invDoc.supplierName : null,
-  );
+  const supplierNifKey = normalizeNifKey(readTrimmedString(invDoc.supplierNif));
+  const supplierDisplayName = readTrimmedString(invDoc.supplierName);
+  const supplierNameKey = normalizeSupplierNameKey(supplierDisplayName);
   if (!supplierNifKey && !supplierNameKey) return null;
 
   const acceptDifference = bbvaDoc.invoiceDifferenceAccepted === true;
@@ -98,7 +100,14 @@ function buildPatternFromLinkedPair(
       ? roundCurrency(bbvaAmt - invTotal)
       : null;
 
-  return { bbvaKey, supplierNifKey, supplierNameKey, acceptDifference, acceptedDiffEur };
+  return {
+    bbvaKey,
+    supplierNifKey,
+    supplierNameKey,
+    supplierDisplayName,
+    acceptDifference,
+    acceptedDiffEur,
+  };
 }
 
 function buildDeduplicatedPatterns(
