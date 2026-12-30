@@ -11,6 +11,7 @@ import { createDirtyTracker } from "../../components/shared/AdminSaveBar";
 
 interface SettingsDraftSnapshot {
   bookingOnlineEnabled: boolean;
+  aiModeEnabled: boolean;
   cashAdjustments: Record<string, number>;
   minDaysHolidayRequest: number;
   sendingCharge: number;
@@ -30,6 +31,7 @@ function formatErrorMessage(error: unknown, fallback: string): string {
 function buildSettingsUpdatePayload(snapshot: SettingsDraftSnapshot): SettingsDraftSnapshot {
   return {
     bookingOnlineEnabled: snapshot.bookingOnlineEnabled,
+    aiModeEnabled: snapshot.aiModeEnabled,
     cashAdjustments: snapshot.cashAdjustments,
     minDaysHolidayRequest: Math.max(0, Math.round(snapshot.minDaysHolidayRequest)),
     sendingCharge: Math.max(0, snapshot.sendingCharge),
@@ -40,6 +42,7 @@ function buildSettingsUpdatePayload(snapshot: SettingsDraftSnapshot): SettingsDr
 
 function createSettingsDraft() {
   const [bookingOnlineEnabled, setBookingOnlineEnabled] = createSignal(true);
+  const [aiModeEnabled, setAiModeEnabled] = createSignal(true);
   const [cashAdjustments, setCashAdjustments] = createSignal<Record<string, number>>({});
   const [minDaysHolidayRequest, setMinDaysHolidayRequest] = createSignal(0);
   const [sendingCharge, setSendingCharge] = createSignal(0);
@@ -50,6 +53,7 @@ function createSettingsDraft() {
 
   const readSnapshot = (): SettingsDraftSnapshot => ({
     bookingOnlineEnabled: bookingOnlineEnabled(),
+    aiModeEnabled: aiModeEnabled(),
     cashAdjustments: cashAdjustments(),
     minDaysHolidayRequest: minDaysHolidayRequest(),
     sendingCharge: sendingCharge(),
@@ -59,6 +63,7 @@ function createSettingsDraft() {
 
   const applyFromSettings = (loaded: AdminSettingsOutput) => {
     setBookingOnlineEnabled(loaded.bookingOnlineEnabled);
+    setAiModeEnabled(loaded.aiModeEnabled);
     setCashAdjustments({ ...loaded.cashAdjustments });
     setMinDaysHolidayRequest(loaded.minDaysHolidayRequest);
     setSendingCharge(loaded.sendingCharge);
@@ -69,6 +74,8 @@ function createSettingsDraft() {
   return {
     bookingOnlineEnabled,
     setBookingOnlineEnabled,
+    aiModeEnabled,
+    setAiModeEnabled,
     cashAdjustments,
     minDaysHolidayRequest,
     setMinDaysHolidayRequest,

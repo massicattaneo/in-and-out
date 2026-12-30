@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import type { Db } from "mongodb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isAiChatConfigured, registerAiChatRoutes } from "./aiChat.js";
 import { computeNextPacificMidnightMs, parseGeminiQuotaError } from "./aiChat/quotaCooldown.js";
@@ -604,6 +605,92 @@ describe("aiChat routes", () => {
       const parsed = parseGeminiQuotaError(res, '{"error":{"status":"RESOURCE_EXHAUSTED"}}', nowMs);
       expect(parsed).not.toBeNull();
       expect(new Date(parsed!.retryUntilMs).toISOString()).toBe("2026-12-29T03:30:02.000Z");
+    });
+  });
+
+  describe("Admin settings toggle", () => {
+    it("disables /api/ai/status and blocks /api/ai/chat when aiModeEnabled is false in settings, then re-enables when toggled back", async () => {
+      let settingsDoc: { aiModeEnabled?: boolean } | null = { aiModeEnabled: false };
+      const emptyCursor = {
+        sort: () => emptyCursor,
+        limit: () => emptyCursor,
+        project: () => emptyCursor,
+        toArray: async () => [],
+        next: async () => null,
+      };
+      const mockDb = {
+        collection: (name: string) => ({
+          findOne: async () => (name === "settings" ? settingsDoc : null),
+          find: () => emptyCursor,
+        }),
+      } as unknown as Db;
+
+      const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [{ text: JSON.stringify({ reply: "¡Hola! ¿En qué te puedo ayudar?" }) }],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+      const app = new Hono();
+      registerAiChatRoutes(app, {
+        db: mockDb,
+        aiChat: {
+          enabled: true,
+          provider: "gemini",
+          geminiApiKey: "secret-key",
+          geminiModel: "gemini-3.5-flash-lite",
+          ollamaModel: "qwen2.5:7b",
+        },
+        fetchImpl: fetchMock,
+      });
+
+      const disabledStatus = await app.request("/api/ai/status");
+      expect(disabledStatus.status).toBe(200);
+      expect(await disabledStatus.json()).toEqual({
+        enabled: false,
+        reason: "disabled_by_admin",
+      });
+
+      const blockedChat = await app.request("/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          locale: "es",
+          messages: [{ role: "user", content: "Hola" }],
+        }),
+      });
+      expect(blockedChat.status).toBe(503);
+      expect(await blockedChat.json()).toEqual({
+        error: "AI Mode está desactivado en este momento.",
+        code: "AI_DISABLED",
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      settingsDoc = { aiModeEnabled: true };
+
+      const enabledStatus = await app.request("/api/ai/status");
+      expect(enabledStatus.status).toBe(200);
+      expect(await enabledStatus.json()).toEqual({ enabled: true });
+
+      const allowedChat = await app.request("/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          locale: "es",
+          messages: [{ role: "user", content: "Hola" }],
+        }),
+      });
+      expect(allowedChat.status).toBe(200);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
     });
   });
 });

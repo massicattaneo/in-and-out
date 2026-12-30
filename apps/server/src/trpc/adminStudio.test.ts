@@ -314,12 +314,14 @@ describe("adminRouter settings & centers procedures", () => {
 
     const initial = await caller.settings.get();
     expect(initial.bookingOnlineEnabled).toBe(true);
+    expect(initial.aiModeEnabled).toBe(true);
     expect(initial.physicalCenters.map((c) => c.id)).toEqual(["salitre", "buenaventura"]);
     expect(initial.cashAdjustments).toEqual({ salitre: 120.5, buenaventura: 0 });
     expect(initial.minDaysHolidayRequest).toBe(15);
 
     const updated = await caller.settings.update({
       bookingOnlineEnabled: false,
+      aiModeEnabled: false,
       cashAdjustments: { salitre: 200, buenaventura: 75.25 },
       minDaysHolidayRequest: 21,
       sendingCharge: 6.5,
@@ -327,6 +329,7 @@ describe("adminRouter settings & centers procedures", () => {
     });
 
     expect(updated.bookingOnlineEnabled).toBe(false);
+    expect(updated.aiModeEnabled).toBe(false);
     expect(updated.cashAdjustments).toEqual({ salitre: 200, buenaventura: 75.25 });
     expect(updated.minDaysHolidayRequest).toBe(21);
     expect(updated.sendingCharge).toBe(6.5);

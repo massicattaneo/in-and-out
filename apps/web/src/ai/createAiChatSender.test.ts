@@ -6,6 +6,7 @@ import { createAiChatSender } from "./createAiChatSender";
 function createTestSender(
   initialMessages: AiChatMessage[] = [],
   onQuotaExceeded = vi.fn(),
+  onAiDisabled = vi.fn(),
 ) {
   return createRoot((dispose) => {
     const [messages, setMessages] = createSignal<AiChatMessage[]>(initialMessages);
@@ -18,8 +19,9 @@ function createTestSender(
       setMessages,
       onAfterSend,
       onQuotaExceeded,
+      onAiDisabled,
     });
-    return { messages, sender, onAfterSend, onQuotaExceeded, dispose };
+    return { messages, sender, onAfterSend, onQuotaExceeded, onAiDisabled, dispose };
   });
 }
 
@@ -145,6 +147,30 @@ describe("createAiChatSender retryMessage", () => {
       expect(onQuotaExceeded).toHaveBeenCalledTimes(2);
       expect(onQuotaExceeded).toHaveBeenLastCalledWith(disabledUntil);
       expect(messages().some((m) => m.error)).toBe(false);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("notifies onAiDisabled and shows error message when admin has disabled AI Mode", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: "AI Mode está desactivado en este momento.",
+          code: "AI_DISABLED",
+        }),
+        { status: 503, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { messages, sender, onAiDisabled, dispose } = createTestSender();
+    try {
+      await sender.sendMessage("Hola");
+      expect(onAiDisabled).toHaveBeenCalledTimes(1);
+      expect(messages()).toHaveLength(2);
+      expect(messages()[1]?.error).toBe(true);
+      expect(messages()[1]?.content).toBe("AI Mode está desactivado en este momento.");
     } finally {
       dispose();
     }

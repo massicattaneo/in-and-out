@@ -235,3 +235,9 @@ export function getQuotaExceededMessage(locale: AppLocale): string {
     ? "AI Mode has temporarily reached its usage limit and will be back automatically once the quota resets."
     : "AI Mode ha alcanzado temporalmente su límite de uso y volverá a estar disponible automáticamente cuando se restablezca.";
 }
+
+export function getAiDisabledMessage(locale: AppLocale): string {
+  return locale === "en"
+    ? "AI Mode is currently disabled."
+    : "AI Mode está desactivado en este momento.";
+}

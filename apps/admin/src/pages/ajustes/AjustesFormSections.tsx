@@ -38,6 +38,38 @@ export function BookingOnlineSection(props: BookingOnlineSectionProps) {
   );
 }
 
+export interface AiModeSectionProps {
+  enabled: boolean;
+  onToggle: (enabled: boolean) => void;
+}
+
+export function AiModeSection(props: AiModeSectionProps) {
+  return (
+    <section class="rounded-2xl border border-stone-200 bg-white p-5 shadow-2xs">
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <h2 class="text-sm font-semibold text-stone-900">AI Mode en la web</h2>
+          <p class="mt-0.5 text-xs text-stone-500">
+            Activa o desactiva el asistente AI Mode en la web de clientes.
+          </p>
+        </div>
+        <label class="inline-flex cursor-pointer items-center gap-2.5">
+          <input
+            id="settings-ai-mode"
+            type="checkbox"
+            checked={props.enabled}
+            onChange={(e) => props.onToggle(e.currentTarget.checked)}
+            class="h-4 w-4 rounded border-stone-300 accent-[#56ab29]"
+          />
+          <span class="text-xs font-semibold text-stone-800">
+            {props.enabled ? "Habilitado" : "Deshabilitado"}
+          </span>
+        </label>
+      </div>
+    </section>
+  );
+}
+
 export interface CashAdjustmentsSectionProps {
   physicalCenters: AdminSettingsOutput["physicalCenters"];
   cashAdjustments: Record<string, number>;

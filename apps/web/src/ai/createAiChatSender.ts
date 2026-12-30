@@ -1,6 +1,7 @@
 import type { Locale } from "@in-and-out/customer-ui/desktop/i18n";
 import { createSignal, type Accessor, type Setter } from "solid-js";
 import {
+  AiModeDisabledClientError,
   AiQuotaExceededClientError,
   requestAiChatReply,
   resolveAiChatErrorMessage,
@@ -16,6 +17,7 @@ export interface CreateAiChatSenderParams {
   setMessages: Setter<AiChatMessage[]>;
   onAfterSend: () => void;
   onQuotaExceeded?: (disabledUntil?: string) => void;
+  onAiDisabled?: () => void;
 }
 
 function createMessageId(prefix: "u" | "a"): string {
@@ -107,6 +109,7 @@ async function streamAssistantReply(params: {
   history: AiChatMessage[];
   setMessages: Setter<AiChatMessage[]>;
   onQuotaExceeded?: (disabledUntil?: string) => void;
+  onAiDisabled?: () => void;
 }): Promise<void> {
   const isEn = params.locale === "en";
   const assistant = createAssistantUpserter(createMessageId("a"), params.setMessages);
@@ -146,6 +149,9 @@ async function streamAssistantReply(params: {
       params.onQuotaExceeded(error.disabledUntil);
       return;
     }
+    if (error instanceof AiModeDisabledClientError) {
+      params.onAiDisabled?.();
+    }
     recordChatFailure({
       error,
       isEn,
@@ -170,6 +176,7 @@ export function createAiChatSender(params: CreateAiChatSenderParams) {
         history: nextHistory,
         setMessages: params.setMessages,
         onQuotaExceeded: params.onQuotaExceeded,
+        onAiDisabled: params.onAiDisabled,
       });
     } finally {
       setSending(false);

@@ -142,6 +142,7 @@ export const settingsDocSchema = z.object({
   freeChargeLimit: z.number(),
   sendingCharge: z.number(),
   bookingOnlineEnabled: z.boolean(),
+  aiModeEnabled: z.boolean().optional(),
   cashAdjustments: z.record(z.string(), z.number()),
   minDaysHolidayRequest: z.number(),
   seasonalAnimations: z.record(z.string(), z.boolean()).optional(),

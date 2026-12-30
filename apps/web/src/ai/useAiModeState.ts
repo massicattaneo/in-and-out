@@ -108,8 +108,64 @@ function registerAiModeMount(params: {
     const resumed = consumeAiOAuthResumeForApp();
     if (resumed && resumed.messages.length > 0) params.setAiMessages(resumed.messages);
     void params.refreshStatus(Boolean(resumed));
-    onCleanup(() => params.disposeScheduler());
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        void params.refreshStatus(false);
+      }
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+    }
+
+    onCleanup(() => {
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
+      }
+      params.disposeScheduler();
+    });
   });
+}
+
+function createAiModeActions(params: {
+  isAvailable: () => boolean;
+  isOpen: () => boolean;
+  setAvailable: (v: boolean) => void;
+  setOpen: (v: boolean) => void;
+  setMounted: (v: boolean) => void;
+  setQuotaLimitUntil: (v: string | null) => void;
+  setQuotaModalOpen: (v: boolean) => void;
+  scheduler: ReturnType<typeof createStatusRecheckScheduler>;
+}) {
+  return {
+    handleQuotaExceeded: (disabledUntilIso?: string) => {
+      params.setAvailable(false);
+      params.setQuotaLimitUntil(disabledUntilIso ?? null);
+      params.scheduler.schedule(disabledUntilIso);
+      if (params.isOpen()) params.setQuotaModalOpen(true);
+      else params.setMounted(false);
+    },
+    handleAiDisabled: () => {
+      params.setAvailable(false);
+      params.setQuotaLimitUntil(null);
+      params.setQuotaModalOpen(false);
+      params.scheduler.clear();
+      if (!params.isOpen()) params.setMounted(false);
+    },
+    dismissQuotaModal: () => {
+      params.setQuotaModalOpen(false);
+      params.setOpen(false);
+    },
+    toggleAiMode: () => {
+      if (!params.isAvailable()) return;
+      if (params.isOpen()) {
+        params.setOpen(false);
+        return;
+      }
+      params.setMounted(true);
+      params.setOpen(true);
+    },
+  };
 }
 
 export function useAiModeState(resolvedApiBaseUrl: string) {
@@ -132,28 +188,16 @@ export function useAiModeState(resolvedApiBaseUrl: string) {
     setQuotaModalOpen,
   });
 
-  const handleQuotaExceeded = (disabledUntilIso?: string) => {
-    setAiAvailable(false);
-    setQuotaLimitUntil(disabledUntilIso ?? null);
-    scheduler.schedule(disabledUntilIso);
-    if (aiOpen()) setQuotaModalOpen(true);
-    else setAiMounted(false);
-  };
-
-  const dismissQuotaModal = () => {
-    setQuotaModalOpen(false);
-    setAiOpen(false);
-  };
-
-  const toggleAiMode = () => {
-    if (!aiAvailable()) return;
-    if (aiOpen()) {
-      setAiOpen(false);
-      return;
-    }
-    setAiMounted(true);
-    setAiOpen(true);
-  };
+  const actions = createAiModeActions({
+    isAvailable: aiAvailable,
+    isOpen: aiOpen,
+    setAvailable: setAiAvailable,
+    setOpen: setAiOpen,
+    setMounted: setAiMounted,
+    setQuotaLimitUntil,
+    setQuotaModalOpen,
+    scheduler,
+  });
 
   registerAiModeMount({
     setAiMessages,
@@ -171,8 +215,6 @@ export function useAiModeState(resolvedApiBaseUrl: string) {
     setAiMessages,
     quotaLimitUntil,
     quotaModalOpen,
-    toggleAiMode,
-    handleQuotaExceeded,
-    dismissQuotaModal,
+    ...actions,
   };
 }

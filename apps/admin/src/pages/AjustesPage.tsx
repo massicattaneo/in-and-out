@@ -2,6 +2,7 @@ import type { AdminApiClient } from "@in-and-out/api-client";
 import { Show } from "solid-js";
 import { AdminSaveBar } from "../components/shared/AdminSaveBar";
 import {
+  AiModeSection,
   BookingOnlineSection,
   CashAdjustmentsSection,
   EmployeeHolidaySection,
@@ -25,7 +26,8 @@ export function AjustesPage(props: AjustesPageProps) {
             <div>
               <h1 class="text-xl font-bold tracking-tight text-stone-900">Ajustes Generales</h1>
               <p class="mt-0.5 text-xs text-stone-500">
-                Configuración global de reservas online, ajustes de caja, vacaciones y envíos.
+                Configuración global de reservas online, AI Mode, ajustes de caja, vacaciones y
+                envíos.
               </p>
             </div>
           </div>
@@ -68,6 +70,11 @@ export function AjustesPage(props: AjustesPageProps) {
                 <BookingOnlineSection
                   enabled={state.draft.bookingOnlineEnabled()}
                   onToggle={state.draft.setBookingOnlineEnabled}
+                />
+
+                <AiModeSection
+                  enabled={state.draft.aiModeEnabled()}
+                  onToggle={state.draft.setAiModeEnabled}
                 />
 
                 <CashAdjustmentsSection

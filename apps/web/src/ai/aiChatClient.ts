@@ -38,6 +38,15 @@ export class AiQuotaExceededClientError extends Error {
   }
 }
 
+export class AiModeDisabledClientError extends Error {
+  readonly code = "AI_DISABLED";
+
+  constructor(message: string) {
+    super(message);
+    this.name = "AiModeDisabledClientError";
+  }
+}
+
 export interface AiChatCompletion {
   cards: AiChatCard[];
   bookingProposal?: AiBookingProposal;
@@ -119,6 +128,9 @@ function applySseBlock(params: {
         : "El asistente IA no está disponible en este momento.");
     if (eventPayload.code === "QUOTA_EXCEEDED") {
       throw new AiQuotaExceededClientError(message, eventPayload.disabledUntil);
+    }
+    if (eventPayload.code === "AI_DISABLED") {
+      throw new AiModeDisabledClientError(message);
     }
     throw new Error(message);
   }
@@ -218,6 +230,9 @@ export async function requestAiChatReply(
     const message = errorPayload.error || getGenericErrorText(isEn);
     if (errorPayload.code === "QUOTA_EXCEEDED") {
       throw new AiQuotaExceededClientError(message, errorPayload.disabledUntil);
+    }
+    if (errorPayload.code === "AI_DISABLED") {
+      throw new AiModeDisabledClientError(message);
     }
     throw new Error(message);
   }

@@ -138,6 +138,7 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
   ];
   let adminSettings: AdminSettingsOutput = {
     bookingOnlineEnabled: true,
+    aiModeEnabled: true,
     cashAdjustments: { salitre: 100, buenaventura: 50 },
     minDaysHolidayRequest: 15,
     sendingCharge: 4.95,
@@ -1486,12 +1487,15 @@ describe("AdminApp", () => {
     }
     await screen.getByRole("link", { name: "Ajustes", exact: true }).click();
     await expect.element(screen.getByRole("heading", { name: "Ajustes Generales" })).toBeVisible();
+    await expect.element(screen.getByRole("heading", { name: "AI Mode en la web" })).toBeVisible();
 
+    await screen.getByLabelText("Habilitado").click();
+    await expect.element(screen.getByLabelText("Deshabilitado")).toBeVisible();
     await screen.getByLabelText("Días de antelación para pedir vacaciones").fill("20");
     await screen.getByRole("button", { name: "Guardar cambios" }).click();
 
     expect(adminClient.settings.update.mutate).toHaveBeenCalledWith(
-      expect.objectContaining({ minDaysHolidayRequest: 20 }),
+      expect.objectContaining({ aiModeEnabled: false, minDaysHolidayRequest: 20 }),
     );
     await expect.element(screen.getByText("Ajustes guardados correctamente.")).toBeVisible();
   });

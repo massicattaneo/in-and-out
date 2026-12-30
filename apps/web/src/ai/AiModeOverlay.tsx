@@ -28,6 +28,7 @@ export interface AiModeOverlayProps {
   onClose: () => void;
   onExited: () => void;
   onQuotaExceeded?: (disabledUntil?: string) => void;
+  onAiDisabled?: () => void;
   quotaModalOpen?: boolean;
   quotaLimitUntil?: string | null;
   onDismissQuotaModal?: () => void;
@@ -87,6 +88,7 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
     setMessages: ((value) => props.setMessages(value)) as Setter<AiChatMessage[]>,
     onAfterSend: () => inputRef?.focus({ preventScroll: true }),
     onQuotaExceeded: (disabledUntil) => props.onQuotaExceeded?.(disabledUntil),
+    onAiDisabled: () => props.onAiDisabled?.(),
   });
 
   const scrollToBottom = () => {

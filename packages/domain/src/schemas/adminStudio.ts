@@ -30,6 +30,7 @@ export type AdminSettingsCenterSummary = z.infer<typeof adminSettingsCenterSumma
 /** Admin studio settings payload (`settings` collection + active physical centers). */
 export const adminSettingsOutputSchema = z.object({
   bookingOnlineEnabled: z.boolean(),
+  aiModeEnabled: z.boolean(),
   cashAdjustments: z.record(z.string(), z.number()),
   minDaysHolidayRequest: z.number().int().min(0),
   sendingCharge: z.number().min(0),
@@ -42,6 +43,7 @@ export type AdminSettingsOutput = z.infer<typeof adminSettingsOutputSchema>;
 /** Input payload for updating global studio settings (`settings.update`). */
 export const updateAdminSettingsInputSchema = z.object({
   bookingOnlineEnabled: z.boolean(),
+  aiModeEnabled: z.boolean().optional(),
   cashAdjustments: z.record(z.string(), z.number().finite()),
   minDaysHolidayRequest: z.number().int().min(0).max(365),
   sendingCharge: z.number().finite().min(0).max(10000),

@@ -244,6 +244,7 @@ export function App(props: AppProps = {}) {
     quotaModalOpen,
     toggleAiMode,
     handleQuotaExceeded,
+    handleAiDisabled,
     dismissQuotaModal,
   } = useAiModeState(resolvedApiBaseUrl);
 
@@ -275,6 +276,7 @@ export function App(props: AppProps = {}) {
                   onClose={() => setAiOpen(false)}
                   onExited={() => setAiMounted(false)}
                   onQuotaExceeded={handleQuotaExceeded}
+                  onAiDisabled={handleAiDisabled}
                   quotaModalOpen={quotaModalOpen()}
                   quotaLimitUntil={quotaLimitUntil()}
                   onDismissQuotaModal={dismissQuotaModal}

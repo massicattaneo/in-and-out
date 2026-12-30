@@ -1,5 +1,6 @@
 import type { Context, Hono } from "hono";
 import type { AiChatEnvConfig } from "../config/env.js";
+import { isAiModeEnabledInSettings } from "../repositories/adminSettings.js";
 import { fetchBookingAvailability } from "../repositories/booking.js";
 import {
   buildCatalogContext,
@@ -10,6 +11,7 @@ import {
 import { createSseChatResponse, resolveChatEnrichment } from "./aiChat/chatStream.js";
 import {
   chatRequestSchema,
+  getAiDisabledMessage,
   getQuotaExceededMessage,
   getUnavailableMessage,
   type AiChatAvailabilityLoader,
@@ -76,6 +78,16 @@ function createIpRateLimiter(maxRequests: number, windowMs: number): (ip: string
     pruneExpiredBuckets(rateBuckets, cutoff);
     return true;
   };
+}
+
+async function resolveAiModeEnabled(options: RegisterAiChatRouteOptions): Promise<boolean> {
+  if (!options.db) return true;
+  try {
+    return await isAiModeEnabledInSettings(options.db);
+  } catch (err) {
+    options.logger?.error({ err }, "Failed to read AI Mode setting from database");
+    return true;
+  }
 }
 
 async function resolveSessionAuthenticated(
@@ -161,6 +173,31 @@ async function executeAiChatRequest(
   return c.json(payload, 200);
 }
 
+async function checkAiChatAvailabilityGate(
+  c: Context,
+  ctx: ChatPostHandlerContext,
+  locale: ReturnType<typeof chatRequestSchema.parse>["locale"],
+): Promise<Response | null> {
+  const aiModeEnabled = await resolveAiModeEnabled(ctx.options);
+  if (!aiModeEnabled) {
+    return c.json({ error: getAiDisabledMessage(locale), code: "AI_DISABLED" }, 503);
+  }
+
+  const activeCooldown = await ctx.cooldownStore.getActiveCooldown();
+  if (activeCooldown) {
+    return c.json(
+      {
+        error: getQuotaExceededMessage(locale),
+        code: "QUOTA_EXCEEDED",
+        disabledUntil: activeCooldown.disabledUntilIso,
+      },
+      503,
+    );
+  }
+
+  return null;
+}
+
 async function handleAiChatPost(c: Context, ctx: ChatPostHandlerContext): Promise<Response> {
   const aiChatConfig = ctx.options.aiChat;
   if (!isAiChatConfigured(aiChatConfig) || !aiChatConfig) {
@@ -189,17 +226,8 @@ async function handleAiChatPost(c: Context, ctx: ChatPostHandlerContext): Promis
     return c.json({ error: "Invalid chat request.", issues: parsed.error.issues }, 400);
   }
 
-  const activeCooldown = await ctx.cooldownStore.getActiveCooldown();
-  if (activeCooldown) {
-    return c.json(
-      {
-        error: getQuotaExceededMessage(parsed.data.locale),
-        code: "QUOTA_EXCEEDED",
-        disabledUntil: activeCooldown.disabledUntilIso,
-      },
-      503,
-    );
-  }
+  const gateResponse = await checkAiChatAvailabilityGate(c, ctx, parsed.data.locale);
+  if (gateResponse) return gateResponse;
 
   try {
     return await executeAiChatRequest(c, ctx, aiChatConfig, parsed.data);
@@ -245,6 +273,12 @@ export function registerAiChatRoutes(app: Hono, options: RegisterAiChatRouteOpti
   app.get("/api/ai/status", async (c) => {
     if (!isAiChatConfigured(options.aiChat)) {
       return c.json({ enabled: false }, 200, { "Cache-Control": "no-store" });
+    }
+    const aiModeEnabled = await resolveAiModeEnabled(options);
+    if (!aiModeEnabled) {
+      return c.json({ enabled: false, reason: "disabled_by_admin" }, 200, {
+        "Cache-Control": "no-store",
+      });
     }
     const activeCooldown = await cooldownStore.getActiveCooldown();
     if (activeCooldown) {

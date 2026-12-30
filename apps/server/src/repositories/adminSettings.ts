@@ -16,12 +16,26 @@ import { ResultAsync } from "neverthrow";
 
 const DEFAULT_SETTINGS = {
   bookingOnlineEnabled: true,
+  aiModeEnabled: true,
   cashAdjustments: {} as Record<string, number>,
   minDaysHolidayRequest: 15,
   sendingCharge: 0,
   freeChargeLimit: 0,
   seasonalAnimations: { ...DEFAULT_SEASONAL_ANIMATIONS } as Record<string, boolean>,
 };
+
+export async function isAiModeEnabledInSettings(db: Db): Promise<boolean> {
+  const raw = await db.collection("settings").findOne({}, { projection: { aiModeEnabled: 1 } });
+  if (
+    raw &&
+    typeof raw === "object" &&
+    "aiModeEnabled" in raw &&
+    typeof raw.aiModeEnabled === "boolean"
+  ) {
+    return raw.aiModeEnabled;
+  }
+  return DEFAULT_SETTINGS.aiModeEnabled;
+}
 
 export async function getActiveSeasonalAnimation(
   db: Db,
@@ -87,6 +101,7 @@ export async function getAdminSettings(db: Db): Promise<AdminSettingsOutput> {
 
   return {
     bookingOnlineEnabled: Boolean(base.bookingOnlineEnabled),
+    aiModeEnabled: base.aiModeEnabled ?? DEFAULT_SETTINGS.aiModeEnabled,
     cashAdjustments,
     minDaysHolidayRequest: Math.max(0, Math.round(base.minDaysHolidayRequest ?? 0)),
     sendingCharge: Number.isFinite(base.sendingCharge) ? base.sendingCharge : 0,
@@ -115,6 +130,11 @@ export function updateAdminSettings(
       sendingCharge: input.sendingCharge,
       freeChargeLimit: input.freeChargeLimit,
     };
+    if (input.aiModeEnabled !== undefined) {
+      payload.aiModeEnabled = input.aiModeEnabled;
+    } else if (!existing) {
+      payload.aiModeEnabled = DEFAULT_SETTINGS.aiModeEnabled;
+    }
     if (input.seasonalAnimations) {
       payload.seasonalAnimations = normalizeSeasonalAnimations(input.seasonalAnimations);
     }
