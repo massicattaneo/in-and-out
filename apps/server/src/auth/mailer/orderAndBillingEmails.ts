@@ -1,4 +1,4 @@
-import { formatEur, stripTrailingSlashes } from "@in-and-out/domain";
+import { canonicalizePublicWebOrigin, formatEur } from "@in-and-out/domain";
 import type { EmailAttachment, SendEmailPayload } from "./contracts.js";
 import { escapeHtml, formatIsoDateDdMmYyyy, wrapEmailLayout } from "./emailLayout.js";
 
@@ -189,6 +189,7 @@ function buildOrderConfirmationHtml(context: OrderConfirmationRenderContext): st
         ${attachmentsNote}
       </p>
     `,
+    { webOrigin: context.normalizedOrigin, locale: isEn ? "en" : "es" },
   );
 }
 
@@ -210,7 +211,7 @@ export function buildOrderConfirmationEmailMessage(params: {
   const renderContext: OrderConfirmationRenderContext = {
     isEn,
     shortId,
-    normalizedOrigin: stripTrailingSlashes(params.webOrigin),
+    normalizedOrigin: canonicalizePublicWebOrigin(params.webOrigin),
     totalLabel: formatEurFromCents(params.totalCents),
     items: params.items,
     gifts: params.gifts,

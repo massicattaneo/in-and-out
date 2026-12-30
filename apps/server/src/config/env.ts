@@ -1,4 +1,8 @@
-import { parseWafTrustProxyMode, type WafTrustProxyMode } from "@in-and-out/domain";
+import {
+  canonicalizePublicWebOrigin,
+  parseWafTrustProxyMode,
+  type WafTrustProxyMode,
+} from "@in-and-out/domain";
 import { z } from "zod";
 import type { FtpBackupConfig } from "../jobs/mongoFtpBackup.js";
 import type { BrevoConfig } from "../repositories/adminNewsletters.js";
@@ -194,7 +198,9 @@ function loadHttpAndAuthEnv(env: NodeJS.ProcessEnv) {
     mongoUri: resolveMongoUri(env),
     mongoDbName: optionalEnv(env.MONGODB_DB_NAME),
     corsOrigins,
-    webOrigin: optionalEnv(env.WEB_ORIGIN) ?? corsOrigins[0] ?? "http://localhost:3000",
+    webOrigin: canonicalizePublicWebOrigin(
+      optionalEnv(env.WEB_ORIGIN) ?? corsOrigins[0] ?? "http://localhost:3000",
+    ),
     authSecret: optionalEnv(env.BETTER_AUTH_SECRET),
     authBaseUrl:
       optionalEnv(env.BETTER_AUTH_URL) ??

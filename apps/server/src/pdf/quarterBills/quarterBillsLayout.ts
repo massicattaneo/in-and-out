@@ -17,7 +17,7 @@ export const COMPANY_LEGAL_DETAILS = {
   address: "Calle Salitre 11, 29002 Málaga",
   nif: "NIF: B93140986",
   footer:
-    "HIDIME BELLEZA S.L. · NIF B93140986 · Calle Salitre 11, 29002 Málaga · inandoutbelleza.es",
+    "HIDIME BELLEZA S.L. · NIF B93140986 · Calle Salitre 11, 29002 Málaga · www.inandoutbelleza.es",
 } as const;
 
 export interface QuarterBillsCanvas {

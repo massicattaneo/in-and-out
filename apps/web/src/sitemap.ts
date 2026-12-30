@@ -1,4 +1,6 @@
 import {
+  CANONICAL_PUBLIC_WEB_ORIGIN,
+  canonicalizePublicWebOrigin,
   getCatalogBeautyPartyHref,
   getCatalogBonusHref,
   getCatalogNewsHref,
@@ -16,7 +18,7 @@ import {
   type PublicTreatment,
 } from "@in-and-out/domain";
 
-export const DEFAULT_SITE_ORIGIN = "https://www.inandoutbelleza.es";
+export const DEFAULT_SITE_ORIGIN = CANONICAL_PUBLIC_WEB_ORIGIN;
 
 export type SitemapChangeFreq =
   "always" | "hourly" | "daily" | "weekly" | "monthly" | "yearly" | "never";
@@ -73,7 +75,7 @@ export function resolveSiteOrigin(env: NodeJS.ProcessEnv = process.env): string 
     try {
       const parsed = new URL(trimmed);
       if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-        return parsed.origin;
+        return canonicalizePublicWebOrigin(parsed.origin);
       }
     } catch {
       // Ignore malformed origin strings and fall back to default.

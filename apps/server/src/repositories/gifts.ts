@@ -1,7 +1,7 @@
 import {
+  canonicalizePublicWebOrigin,
   publicGiftSchema,
   stripHtmlTags,
-  stripTrailingSlashes,
   trimChar,
   type PublicGift,
   type PublicTreatment,
@@ -73,7 +73,7 @@ function buildTreatmentBookingUrl(
 
   const treatmentSlug =
     duplicates.length > 1 ? `${baseSlug}-${slugifyText(treatment.id)}` : baseSlug;
-  const normalizedOrigin = stripTrailingSlashes(siteOrigin);
+  const normalizedOrigin = canonicalizePublicWebOrigin(siteOrigin);
   return `${normalizedOrigin}${basePath}/${categorySlug}/${treatmentSlug}?booking=true`;
 }
 

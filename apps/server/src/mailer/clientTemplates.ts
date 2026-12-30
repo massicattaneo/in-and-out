@@ -1,4 +1,4 @@
-import { formatEur } from "@in-and-out/domain";
+import { CANONICAL_PUBLIC_WEB_ORIGIN, formatEur } from "@in-and-out/domain";
 import {
   escapeClientEmailHtml,
   htmlToPlainText,
@@ -64,7 +64,7 @@ function wrapBrandedClientEmailLayout(subtitle: string, bodyHtml: string): strin
       <tr>
         <td style="background:#fafaf9;padding:16px 28px;border-top:1px solid #ecece8;font-size:11px;color:#7d7d7d;line-height:1.5;">
           <strong style="color:#333333;">HIDIME BELLEZA S.L.</strong> · NIF B93140986 · Calle Salitre 11, 29002 Málaga<br />
-          <a href="https://inandoutbelleza.es" target="_blank" rel="noopener noreferrer" style="color:#36671b;text-decoration:none;">inandoutbelleza.es</a>
+          <a href="${CANONICAL_PUBLIC_WEB_ORIGIN}" target="_blank" rel="noopener noreferrer" style="color:#36671b;text-decoration:none;">www.inandoutbelleza.es</a>
         </td>
       </tr>
     </table>
@@ -146,13 +146,13 @@ function renderPrivacyEmail(
           o consultando nuestra política de privacidad completa en nuestra web.
         </p>
         <div style="text-align:center;margin:22px 0;">
-          <a href="https://inandoutbelleza.es/es/privacidad" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#111111;color:#ffffff;text-decoration:none;font-weight:600;font-size:13px;padding:11px 22px;border-radius:12px;">
+          <a href="${CANONICAL_PUBLIC_WEB_ORIGIN}/es/privacidad" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#111111;color:#ffffff;text-decoration:none;font-weight:600;font-size:13px;padding:11px 22px;border-radius:12px;">
             Consultar política de privacidad
           </a>
         </div>
       `;
 
-  const text = `${greeting},\n\nDe conformidad con el RGPD y la LOPDGDD, te informamos que tus datos personales son tratados por HIDIME BELLEZA S.L. (NIF B93140986, Calle Salitre 11, 29002 Málaga) para la gestión de tus citas, bonos y compras.\n\nPuedes ejercer tus derechos escribiendo a info@inandoutbelleza.es o consultar nuestra política completa en https://inandoutbelleza.es/es/privacidad`;
+  const text = `${greeting},\n\nDe conformidad con el RGPD y la LOPDGDD, te informamos que tus datos personales son tratados por HIDIME BELLEZA S.L. (NIF B93140986, Calle Salitre 11, 29002 Málaga) para la gestión de tus citas, bonos y compras.\n\nPuedes ejercer tus derechos escribiendo a info@inandoutbelleza.es o consultar nuestra política completa en ${CANONICAL_PUBLIC_WEB_ORIGIN}/es/privacidad`;
 
   return {
     subject,
@@ -163,7 +163,7 @@ function renderPrivacyEmail(
 
 function renderAtRiskEmail(greeting: string): RenderedClientEmail {
   const subject = "¡Te echamos de menos en In&Out Belleza!";
-  const bookingUrl = "https://inandoutbelleza.es/es/reservar";
+  const bookingUrl = `${CANONICAL_PUBLIC_WEB_ORIGIN}/es/reservar`;
   const bodyHtml = `
         <p style="margin:0 0 14px;font-size:15px;line-height:1.6;">${escapeClientEmailHtml(greeting)},</p>
         <p style="margin:0 0 14px;font-size:14px;color:#333333;line-height:1.6;">

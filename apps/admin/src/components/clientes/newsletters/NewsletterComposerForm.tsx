@@ -84,7 +84,7 @@ function NewsletterOptionalMediaFields(props: NewsletterOptionalMediaFieldsProps
           type="url"
           value={props.ctaUrl}
           onInput={(e) => props.onCtaUrlInput(e.currentTarget.value)}
-          placeholder="https://inandoutbelleza.es/..."
+          placeholder="https://www.inandoutbelleza.es/..."
           class="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs text-stone-900 focus:border-[#56ab29] focus:outline-none"
         />
       </div>

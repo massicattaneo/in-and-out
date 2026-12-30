@@ -247,7 +247,7 @@ function drawCoverQrPanel(params: DrawCoverPageParams): void {
     .font(fonts.bold)
     .fontSize(7.5)
     .fillColor(COLORS.brandDark)
-    .text("inandoutbelleza.es", qrBoxX + 10, qrBoxY + 195, {
+    .text("www.inandoutbelleza.es", qrBoxX + 10, qrBoxY + 195, {
       width: qrBoxW - 20,
       align: "center",
       link: giftUrl,

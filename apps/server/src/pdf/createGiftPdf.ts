@@ -1,4 +1,4 @@
-import { stripTrailingSlashes } from "@in-and-out/domain";
+import { canonicalizePublicWebOrigin } from "@in-and-out/domain";
 import PdfDocument from "pdfkit";
 import QRCode from "qrcode";
 import { drawCoverPage } from "./giftCard/coverPage.js";
@@ -16,7 +16,7 @@ export type { CreateGiftPdfInput } from "./giftCard/giftCardLayout.js";
 function buildGiftCardUrl(
   input: Pick<CreateGiftPdfInput, "siteOrigin" | "locale" | "giftId">,
 ): string {
-  const normalizedOrigin = stripTrailingSlashes(input.siteOrigin);
+  const normalizedOrigin = canonicalizePublicWebOrigin(input.siteOrigin);
   const cardPath =
     input.locale === "en"
       ? `/en/my-gift-card/${encodeURIComponent(input.giftId)}`

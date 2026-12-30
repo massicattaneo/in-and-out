@@ -145,7 +145,7 @@ export function drawFooter(ctx: OrderReceiptContext): void {
     .fontSize(6.8)
     .fillColor("#8c8c8c")
     .text(
-      "HIDIME BELLEZA S.L · CIF B93140986 · Málaga · inandoutbelleza.es",
+      "HIDIME BELLEZA S.L · CIF B93140986 · Málaga · www.inandoutbelleza.es",
       PAGE_MARGIN,
       footerY + 59,
       { width: CONTENT_WIDTH },

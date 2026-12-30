@@ -8,7 +8,7 @@ describe("sanitizeCustomEmailHtml", () => {
       `<script>alert("xss")</script>`,
       `<iframe src="https://evil.test"></iframe>`,
       `<a href="javascript:alert(1)">Bad link</a>`,
-      `<a href="https://inandoutbelleza.es/es">Good link</a>`,
+      `<a href="https://www.inandoutbelleza.es/es">Good link</a>`,
     ].join("");
 
     const clean = sanitizeCustomEmailHtml(dirty);
@@ -18,7 +18,7 @@ describe("sanitizeCustomEmailHtml", () => {
     expect(clean).not.toContain("onclick");
     expect(clean).not.toContain("javascript:");
     expect(clean).toContain("<p>Hola <strong>Lucía</strong></p>");
-    expect(clean).toContain('href="https://inandoutbelleza.es/es"');
+    expect(clean).toContain('href="https://www.inandoutbelleza.es/es"');
   });
 
   it("escapes HTML entities and preserves line breaks for plain text messages", () => {
@@ -51,8 +51,10 @@ describe("renderClientCommunicationTemplate", () => {
 
     expect(res.subject).toContain("privacidad");
     expect(res.html).toContain("HIDIME BELLEZA S.L.");
+    expect(res.html).toContain("https://www.inandoutbelleza.es/es/privacidad");
     expect(res.html).toContain("lucia@example.com");
     expect(res.text).toContain("RGPD");
+    expect(res.text).toContain("https://www.inandoutbelleza.es/es/privacidad");
   });
 
   it("renders atRiskEmail re-engagement template with greeting and booking CTA", () => {
@@ -63,8 +65,8 @@ describe("renderClientCommunicationTemplate", () => {
 
     expect(res.subject).toContain("echamos de menos");
     expect(res.html).toContain("Hola Lucía,");
-    expect(res.html).toContain("https://inandoutbelleza.es/es/reservar");
-    expect(res.text).toContain("https://inandoutbelleza.es/es/reservar");
+    expect(res.html).toContain("https://www.inandoutbelleza.es/es/reservar");
+    expect(res.text).toContain("https://www.inandoutbelleza.es/es/reservar");
   });
 
   it("renders customEmail template with sanitized body inside branded layout", () => {

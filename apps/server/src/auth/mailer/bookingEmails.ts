@@ -1,4 +1,4 @@
-import { stripTrailingSlashes } from "@in-and-out/domain";
+import { canonicalizePublicWebOrigin } from "@in-and-out/domain";
 import type { EmailAttachment, SendEmailPayload } from "./contracts.js";
 import { escapeHtml, wrapEmailLayout } from "./emailLayout.js";
 
@@ -179,7 +179,7 @@ export function buildBookingReminderEmailMessage(params: {
   const safeSummary = params.summary.trim() || "Cita en In&Out Belleza";
   const formattedDate = formatBookingDateLabel(params.startMs, params.locale);
   const manageUrl = params.webOrigin
-    ? `${stripTrailingSlashes(params.webOrigin)}${params.locale === "en" ? "/en/account" : "/es/mi-cuenta"}`
+    ? `${canonicalizePublicWebOrigin(params.webOrigin)}${params.locale === "en" ? "/en/account" : "/es/mi-cuenta"}`
     : undefined;
   const phoneLine = params.centerPhone?.trim() ? ` · Tel. ${params.centerPhone.trim()}` : "";
 

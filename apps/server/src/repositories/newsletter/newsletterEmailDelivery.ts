@@ -1,4 +1,8 @@
-import { stripTrailingSlashes, type NewsletterLocale } from "@in-and-out/domain";
+import {
+  canonicalizePublicWebOrigin,
+  stripTrailingSlashes,
+  type NewsletterLocale,
+} from "@in-and-out/domain";
 import {
   buildNewsletterConfirmEmailMessage,
   buildNewsletterUnsubscribeEmailMessage,
@@ -13,7 +17,7 @@ function buildNewsletterPageUrl(
   action: "confirm" | "unsubscribe",
   token: string,
 ): string {
-  const cleanOrigin = stripTrailingSlashes(baseOrigin);
+  const cleanOrigin = canonicalizePublicWebOrigin(baseOrigin);
   const params = new URLSearchParams({ action, token });
   return `${cleanOrigin}/${locale}/newsletter?${params.toString()}`;
 }

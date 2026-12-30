@@ -1,4 +1,4 @@
-import { stripTrailingSlashes } from "@in-and-out/domain";
+import { canonicalizePublicWebOrigin } from "@in-and-out/domain";
 import {
   drawPdfAppleWatermark,
   drawPdfBrandWordmark,
@@ -73,7 +73,7 @@ function drawHeroStatusRow(ctx: OrderReceiptContext): void {
 function drawHeroOrderDetails(ctx: OrderReceiptContext): void {
   const { doc, fonts, input, shortId } = ctx;
   const isEn = input.locale === "en";
-  const cleanOrigin = stripTrailingSlashes(input.siteOrigin);
+  const cleanOrigin = canonicalizePublicWebOrigin(input.siteOrigin);
 
   doc
     .font(fonts.bold)

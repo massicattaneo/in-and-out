@@ -1,6 +1,6 @@
-import { stripTrailingSlashes } from "@in-and-out/domain";
+import { CANONICAL_PUBLIC_WEB_ORIGIN, canonicalizePublicWebOrigin } from "@in-and-out/domain";
 
-const DEFAULT_EMAIL_WEB_ORIGIN = "https://www.inandoutbelleza.es";
+const DEFAULT_EMAIL_WEB_ORIGIN = CANONICAL_PUBLIC_WEB_ORIGIN;
 const CONTACT_EMAIL = "info@inandoutbelleza.es";
 
 const STUDIO_FOOTER_LINES = [
@@ -65,7 +65,7 @@ function buildLegalNoticeHtml(params: {
 /** Renders the shared branded In&Out Belleza email footer rows (quick links, help callout, 3 studios, GDPR notice). */
 export function renderCustomerEmailFooterRows(options: EmailFooterOptions = {}): string {
   const isEn = options.locale === "en";
-  const origin = stripTrailingSlashes(options.webOrigin?.trim() || DEFAULT_EMAIL_WEB_ORIGIN);
+  const origin = canonicalizePublicWebOrigin(options.webOrigin?.trim() || DEFAULT_EMAIL_WEB_ORIGIN);
   const centersHref = escapeHtml(`${origin}/${isEn ? "en" : "es"}#centers`);
   const privacyHref = escapeHtml(`${origin}/${isEn ? "en/privacy" : "es/privacidad"}`);
   const unsubscribeHref = escapeHtml(

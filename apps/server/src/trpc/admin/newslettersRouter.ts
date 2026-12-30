@@ -1,5 +1,6 @@
 import {
   apiError,
+  CANONICAL_PUBLIC_WEB_ORIGIN,
   cancelNewsletterCampaignInputSchema,
   createNewsletterCampaignInputSchema,
   newsletterAudienceFilterSchema,
@@ -85,7 +86,7 @@ export const adminNewslettersRouter = router({
                 sendTestNewsletterEmail(input, {
                   mailer: ctx.mailer,
                   newsletterTokens: ctx.newsletterTokens,
-                  webOrigin: ctx.webOrigin ?? "https://inandoutbelleza.es",
+                  webOrigin: ctx.webOrigin ?? CANONICAL_PUBLIC_WEB_ORIGIN,
                   apiOrigin: ctx.apiOrigin,
                 }),
                 (error) =>
@@ -129,7 +130,7 @@ export const adminNewslettersRouter = router({
                 mailer: ctx.mailer,
                 brevo: ctx.brevo,
                 newsletterTokens: ctx.newsletterTokens,
-                webOrigin: ctx.webOrigin ?? "https://inandoutbelleza.es",
+                webOrigin: ctx.webOrigin ?? CANONICAL_PUBLIC_WEB_ORIGIN,
                 apiOrigin: ctx.apiOrigin,
                 dailyLimit: ctx.newsletterDailyLimit ?? 285,
               }),

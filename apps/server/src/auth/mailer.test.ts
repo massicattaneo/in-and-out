@@ -30,11 +30,11 @@ describe("auth mailer", () => {
     const payload = buildResetPasswordEmailMessage({
       email: "clienta@example.com",
       name: "<Lucia>",
-      url: "https://inandoutbelleza.es/reset?token=abc&lang=es",
+      url: "https://www.inandoutbelleza.es/reset?token=abc&lang=es",
     });
 
     expect(payload.html).toContain("&lt;Lucia&gt;");
-    expect(payload.html).toContain("https://inandoutbelleza.es/reset?token=abc&amp;lang=es");
+    expect(payload.html).toContain("https://www.inandoutbelleza.es/reset?token=abc&amp;lang=es");
   });
 
   it("builds a booking reminder email with escaped HTML, plain text, manage link, and ICS", () => {
@@ -60,15 +60,15 @@ describe("auth mailer", () => {
     expect(payload.html).toContain("&lt;Ana&gt;");
     expect(payload.html).toContain("Higiene Facial &amp; Masaje");
     expect(payload.html).toContain("952 000 111");
-    expect(payload.html).toContain("https://inandoutbelleza.es/es/mi-cuenta");
-    expect(payload.html).toContain("https://inandoutbelleza.es/es/newsletter");
+    expect(payload.html).toContain("https://www.inandoutbelleza.es/es/mi-cuenta");
+    expect(payload.html).toContain("https://www.inandoutbelleza.es/es/newsletter");
     expect(payload.html).toContain("Darse de baja de la newsletter");
     expect(payload.html).toContain("HIDIME BELLEZA S.L.");
     expect(payload.html).toContain("951 131 460");
     expect(payload.html).toContain("951 387 919");
     expect(payload.html).toContain("951 394 352");
     expect(payload.text).toContain("10:30 - 11:30");
-    expect(payload.text).toContain("https://inandoutbelleza.es/es/mi-cuenta");
+    expect(payload.text).toContain("https://www.inandoutbelleza.es/es/mi-cuenta");
     expect(payload.attachments).toHaveLength(1);
     expect(payload.attachments?.[0]?.filename).toBe("Cita.ics");
     expect(String(payload.attachments?.[0]?.content)).toContain("UID:bk-42");

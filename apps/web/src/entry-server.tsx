@@ -1,5 +1,6 @@
 import { createApiClient } from "@in-and-out/api-client";
 import { renderSeoHeadTags, type SeoCollector } from "@in-and-out/customer-ui/desktop/seo";
+import { canonicalizePublicWebOrigin } from "@in-and-out/domain";
 import { parsePreferredLocaleCookie } from "@in-and-out/domain/locale";
 import { generateHydrationScript, renderToStringAsync } from "solid-js/web";
 import { renderGoogleAnalyticsHeadTags, resolveGaMeasurementId } from "./analytics/googleAnalytics";
@@ -51,7 +52,7 @@ function parseServerRequestUrl(url?: string): { routeUrl: string; siteOrigin: st
   const isAbsoluteUrl = url.startsWith("http://") || url.startsWith("https://");
   return {
     routeUrl,
-    siteOrigin: isAbsoluteUrl ? parsed.origin : "",
+    siteOrigin: isAbsoluteUrl ? canonicalizePublicWebOrigin(parsed.origin) : "",
   };
 }
 

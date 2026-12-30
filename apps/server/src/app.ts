@@ -1,4 +1,9 @@
-import { getPinoLogger, type AuthProviders, type WafConfig } from "@in-and-out/domain";
+import {
+  canonicalizePublicWebOrigin,
+  getPinoLogger,
+  type AuthProviders,
+  type WafConfig,
+} from "@in-and-out/domain";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { randomUUID } from "crypto";
 import { Hono } from "hono";
@@ -92,7 +97,9 @@ function resolveAppRuntime(options: CreateAppOptions) {
   const isProduction = options.isProduction ?? process.env.NODE_ENV === "production";
   return {
     corsOrigins,
-    webOrigin: options.webOrigin ?? corsOrigins[0] ?? "http://localhost:3000",
+    webOrigin: canonicalizePublicWebOrigin(
+      options.webOrigin ?? corsOrigins[0] ?? "http://localhost:3000",
+    ),
     authProviders: options.authProviders ?? { google: false, apple: false, facebook: false },
     newsletterTokens: options.newsletterTokens ?? createNewsletterTokenService(options.authSecret),
     orderReceiptTokens:

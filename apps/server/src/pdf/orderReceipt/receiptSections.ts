@@ -1,4 +1,4 @@
-import { stripTrailingSlashes } from "@in-and-out/domain";
+import { canonicalizePublicWebOrigin } from "@in-and-out/domain";
 import {
   drawPdfPill,
   drawPdfRightArrow,
@@ -230,7 +230,7 @@ export function drawGiftCardsSection(ctx: OrderReceiptContext): void {
   });
   ctx.cursorY += GIFT_HEADER_HEIGHT;
 
-  const cleanOrigin = stripTrailingSlashes(input.siteOrigin);
+  const cleanOrigin = canonicalizePublicWebOrigin(input.siteOrigin);
   for (const gift of input.gifts) {
     ensureReceiptSpace(ctx, GIFT_ROW_HEIGHT);
     drawGiftCardRow(ctx, gift, cleanOrigin);

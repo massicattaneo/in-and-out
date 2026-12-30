@@ -15,7 +15,7 @@ describe("resolveSiteOrigin", () => {
   it("uses SITE_URL or WEB_ORIGIN when valid and falls back to the production domain", () => {
     expect(resolveSiteOrigin({})).toBe(DEFAULT_SITE_ORIGIN);
     expect(resolveSiteOrigin({ SITE_URL: "https://inandoutbelleza.es/es/" })).toBe(
-      "https://inandoutbelleza.es",
+      "https://www.inandoutbelleza.es",
     );
     expect(resolveSiteOrigin({ WEB_ORIGIN: "https://staging.inandoutbelleza.es" })).toBe(
       "https://staging.inandoutbelleza.es",

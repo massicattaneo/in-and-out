@@ -106,7 +106,7 @@ describe("gifts repository", () => {
         description: "Diseño & depilación suave",
         averageDuration: 20,
         bookingUrl:
-          "https://inandoutbelleza.es/es/tratamientos/depilacion-con-hilo/cejas-con-hilo?booking=true",
+          "https://www.inandoutbelleza.es/es/tratamientos/depilacion-con-hilo/cejas-con-hilo?booking=true",
       },
     ]);
 
@@ -122,7 +122,7 @@ describe("gifts repository", () => {
       type: "Threading",
       description: "Gentle brow shaping",
       bookingUrl:
-        "https://inandoutbelleza.es/en/treatments/threading/eyebrow-threading?booking=true",
+        "https://www.inandoutbelleza.es/en/treatments/threading/eyebrow-threading?booking=true",
     });
   });
 });

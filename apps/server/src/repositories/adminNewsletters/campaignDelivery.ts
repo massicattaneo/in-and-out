@@ -1,4 +1,4 @@
-import { stripTrailingSlashes, type SendTestNewsletterInput } from "@in-and-out/domain";
+import { canonicalizePublicWebOrigin, type SendTestNewsletterInput } from "@in-and-out/domain";
 import type { AuthMailer, SendEmailPayload } from "../../auth/mailer.js";
 import { renderCustomerEmailFooterRows } from "../../auth/mailer/emailLayout.js";
 import type { NewsletterTokenService } from "../../newsletter/tokens.js";
@@ -187,8 +187,8 @@ export function buildNewsletterCampaignEmailMessage(
   params: NewsletterCampaignEmailParams,
 ): SendEmailPayload {
   const locale = params.locale ?? "es";
-  const cleanWeb = stripTrailingSlashes(params.webOrigin);
-  const cleanApi = stripTrailingSlashes(params.apiOrigin ?? params.webOrigin);
+  const cleanWeb = canonicalizePublicWebOrigin(params.webOrigin);
+  const cleanApi = canonicalizePublicWebOrigin(params.apiOrigin ?? params.webOrigin);
   const safeImage = sanitizeHttpUrl(params.imageUrl ?? "");
   const safeCtaUrl = sanitizeHttpUrl(params.ctaUrl ?? "");
   const ctaLabel = params.ctaLabel?.trim() || "";

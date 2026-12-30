@@ -1925,8 +1925,8 @@ export const COPY = {
       en: "The general conditions of sale set out below (hereinafter General Terms of Sale) exclusively govern the contractual relationship between any customer of the website https://www.inandoutbelleza.es (hereinafter the CUSTOMER) and the seller, HIDIME BELLEZA S.L. (hereinafter In&Out Belleza), with registered office at Calle Salitre nº 11, Bajo, 29002 Málaga (Spain), Tax ID (CIF): B93140986, registered in the Mercantile Registry of Málaga, Volume 4.910, Folio 169, Sheet MA—110.181, 1st entry.",
     },
     s2P2BeforePrivacy: {
-      es: "El acceso y/o uso de la web inandoutbelleza.es atribuye la condición de usuario, que acepta, desde dicho acceso y/o uso, las condiciones de nuestra ",
-      en: "Accessing and/or using the website inandoutbelleza.es grants you the status of user, who accepts, upon such access and/or use, the terms of our ",
+      es: "El acceso y/o uso de la web www.inandoutbelleza.es atribuye la condición de usuario, que acepta, desde dicho acceso y/o uso, las condiciones de nuestra ",
+      en: "Accessing and/or using the website www.inandoutbelleza.es grants you the status of user, who accepts, upon such access and/or use, the terms of our ",
     },
     s2P2PrivacyLink: { es: "Política de Privacidad", en: "Privacy Policy" },
     s2P2AfterPrivacy: {

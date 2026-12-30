@@ -12,6 +12,26 @@ export function stripTrailingSlashes(value: string): string {
   return stripTrailingChar(value, "/");
 }
 
+/** Canonical public storefront origin for In&Out Belleza links. */
+export const CANONICAL_PUBLIC_WEB_ORIGIN = "https://www.inandoutbelleza.es";
+
+/** Canonicalizes apex `inandoutbelleza.es` origins to `https://www.inandoutbelleza.es` while keeping other origins unchanged. */
+export function canonicalizePublicWebOrigin(origin: string): string {
+  const trimmed = stripTrailingSlashes(origin.trim());
+  if (!trimmed) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.hostname.toLowerCase() === "inandoutbelleza.es") {
+      parsed.protocol = "https:";
+      parsed.hostname = "www.inandoutbelleza.es";
+      return parsed.origin;
+    }
+  } catch {
+    // Keep non-URL strings unchanged.
+  }
+  return trimmed;
+}
+
 /** Strips leading and trailing occurrences of a single character in O(n). */
 export function trimChar(value: string, char: string): string {
   let start = 0;

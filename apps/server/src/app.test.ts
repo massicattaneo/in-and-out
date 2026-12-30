@@ -1091,7 +1091,7 @@ describe("server app", () => {
     );
     expect(getRedirect.status).toBe(302);
     expect(getRedirect.headers.get("location")).toBe(
-      `https://inandoutbelleza.es/en/newsletter?action=unsubscribe&token=${encodeURIComponent(unsubToken)}`,
+      `https://www.inandoutbelleza.es/en/newsletter?action=unsubscribe&token=${encodeURIComponent(unsubToken)}`,
     );
   });
 
