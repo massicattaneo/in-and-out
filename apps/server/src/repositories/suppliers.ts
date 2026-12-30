@@ -5,6 +5,10 @@ export {
 } from "./suppliers/supplierCrud.js";
 export { syncSuppliersFromHistory } from "./suppliers/supplierHistorySync.js";
 export {
+  deduplicateAdminSuppliers,
+  mergeAdminSuppliers,
+} from "./suppliers/supplierMerge.js";
+export {
   getMissingInvoiceGroups,
   listInvoiceRequestHistory,
   mergeGroupsBySupplierKey,

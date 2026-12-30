@@ -9,17 +9,21 @@ import { createEffect, createSignal, For, Show } from "solid-js";
 import { formatEuro } from "../../../components/trimestres/quarterUtils";
 import { formatShortDate } from "../reconciliation/reconciliationPresentation";
 import { SupplierEditFields, type SupplierFormBindings } from "./SupplierEditFields";
+import { DrawerMergeSupplierSection } from "./SupplierMergeControls";
 import { REQUEST_CHANNEL_LABELS } from "./supplierPresentation";
 
 export interface SupplierEditDrawerProps {
   supplier: AdminSupplierListItem | "new" | null;
+  allSuppliers: readonly AdminSupplierListItem[];
   adminClient: AdminApiClient;
   saving: boolean;
+  merging: boolean;
   aiAvailable: boolean;
   enriching: boolean;
   onClose: () => void;
   onSave: (input: AdminUpsertSupplierInput) => Promise<boolean>;
   onDelete: (id: string) => void;
+  onMergeIntoSupplier: (targetId: string, sourceIds: string[]) => Promise<boolean>;
   onEnrichFromInvoices: (supplier: AdminSupplierListItem) => void;
 }
 
@@ -184,6 +188,18 @@ export function SupplierEditDrawer(props: SupplierEditDrawerProps) {
 
           <div class="flex-1 space-y-3 overflow-y-auto p-5 text-xs">
             <SupplierEditFields form={form} />
+            <Show when={existingSupplier()}>
+              {(sup) => (
+                <DrawerMergeSupplierSection
+                  currentSupplier={sup()}
+                  allSuppliers={props.allSuppliers}
+                  merging={props.merging}
+                  onMergeIntoCurrent={(sourceId) =>
+                    void props.onMergeIntoSupplier(sup().id, [sourceId])
+                  }
+                />
+              )}
+            </Show>
             <SupplierRequestHistorySection history={history()} />
           </div>
 

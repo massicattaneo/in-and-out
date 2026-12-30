@@ -3,6 +3,7 @@ import {
   apiError,
   normalizeHttpUrl,
   normalizeSupplierEmail,
+  normalizeSupplierLegalNameKey,
   normalizeSupplierPhone,
   normalizeWhatsappNumber,
   roundCurrency,
@@ -60,10 +61,17 @@ export function findMatchingSupplierForKey(
   }
 
   const normTarget = normalizeSearchText(params.supplierName);
+  const legalTarget = normalizeSupplierLegalNameKey(params.supplierName);
   for (const supplier of suppliers) {
     if (
-      normTarget &&
-      [supplier.name, ...supplier.aliases].some((alias) => normalizeSearchText(alias) === normTarget)
+      (normTarget &&
+        [supplier.name, ...supplier.aliases].some(
+          (alias) => normalizeSearchText(alias) === normTarget,
+        )) ||
+      (legalTarget &&
+        [supplier.name, ...supplier.aliases].some(
+          (alias) => normalizeSupplierLegalNameKey(alias) === legalTarget,
+        ))
     ) {
       return supplier;
     }
@@ -92,6 +100,7 @@ function buildRequestStatsBySupplierKey(
 }
 
 interface PendingStatsAccumulator {
+  periodBbvaCount: number;
   pendingBbvaCount: number;
   pendingMissingEur: number;
   totalInvoicesCount: number;
@@ -118,6 +127,7 @@ function computeSupplierPendingStats(params: {
     });
     if (!matched) continue;
     const prev = statsById.get(matched.id) ?? {
+      periodBbvaCount: 0,
       pendingBbvaCount: 0,
       pendingMissingEur: 0,
       totalInvoicesCount: 0,
@@ -126,12 +136,34 @@ function computeSupplierPendingStats(params: {
       (sum, entry) => sum + (entry.partialMissingEur ?? entry.amountEur),
       0,
     );
+    prev.periodBbvaCount += item.bbvaCount;
     prev.pendingBbvaCount += item.unmatchedBbva.length;
     prev.pendingMissingEur = roundCurrency(prev.pendingMissingEur + missingEur);
     prev.totalInvoicesCount += item.invoicesCount;
     statsById.set(matched.id, prev);
   }
   return statsById;
+}
+
+const EMPTY_PENDING_STATS: PendingStatsAccumulator = {
+  periodBbvaCount: 0,
+  pendingBbvaCount: 0,
+  pendingMissingEur: 0,
+  totalInvoicesCount: 0,
+};
+
+function buildSupplierListItem(
+  supplier: AdminSupplier,
+  pending: PendingStatsAccumulator | undefined,
+  req: { count: number; lastRequestedAt: number | null } | undefined,
+): AdminSupplierListItem {
+  const stats = pending ?? EMPTY_PENDING_STATS;
+  return {
+    ...supplier,
+    ...stats,
+    lastRequestedAt: req ? req.lastRequestedAt : null,
+    requestCount: req ? req.count : 0,
+  };
 }
 
 export function listAdminSuppliers(
@@ -171,18 +203,7 @@ export function listAdminSuppliers(
     });
 
     const items: AdminSupplierListItem[] = suppliers
-      .map((s) => {
-        const pending = pendingStats.get(s.id);
-        const req = requestStats.get(s.supplierKey);
-        return {
-          ...s,
-          pendingBbvaCount: pending?.pendingBbvaCount ?? 0,
-          pendingMissingEur: pending?.pendingMissingEur ?? 0,
-          totalInvoicesCount: pending?.totalInvoicesCount ?? 0,
-          lastRequestedAt: req?.lastRequestedAt ?? null,
-          requestCount: req?.count ?? 0,
-        };
-      })
+      .map((s) => buildSupplierListItem(s, pendingStats.get(s.id), requestStats.get(s.supplierKey)))
       .sort(
         (a, b) =>
           b.pendingMissingEur - a.pendingMissingEur ||

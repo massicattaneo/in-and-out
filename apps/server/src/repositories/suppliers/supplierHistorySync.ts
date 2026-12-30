@@ -10,8 +10,8 @@ import { listAdminBbvaEntries } from "../adminFinance.js";
 import { loadLearnedReconciliationPatterns } from "../bbvaReconciliation/learnedPatterns.js";
 import { aggregateSupplierAnnualAudit } from "../bbvaReconciliation/supplierAnnualAudit.js";
 import { listSupplierInvoices } from "../emailInvoiceSync.js";
+import { runAutoDeduplicateSuppliers } from "./supplierMerge.js";
 import {
-  SUPPLIERS_COLLECTION,
   upsertSupplierContactFromSource,
   upsertSupplierFromInvoiceRecord,
 } from "./supplierStorage.js";
@@ -61,11 +61,12 @@ export function syncSuppliersFromHistory(
           else if (res.updatedFields.length > 0) updatedCount += 1;
         }
 
-        const totalSuppliers = await db.collection(SUPPLIERS_COLLECTION).countDocuments({});
+        const dedup = await runAutoDeduplicateSuppliers(db);
         return adminSyncSuppliersResponseSchema.parse({
           createdCount,
           updatedCount,
-          totalSuppliers,
+          mergedCount: dedup.removedSuppliersCount,
+          totalSuppliers: dedup.totalSuppliers,
         });
       })(),
       "Failed to synchronize suppliers from history",

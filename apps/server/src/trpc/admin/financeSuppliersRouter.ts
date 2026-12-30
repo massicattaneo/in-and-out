@@ -4,17 +4,20 @@ import {
   adminFinancePeriodInputSchema,
   adminInvoiceRequestHistoryInputSchema,
   adminListSuppliersInputSchema,
+  adminMergeSuppliersInputSchema,
   adminSendInvoiceRequestInputSchema,
   adminSendInvoiceRequestsBatchInputSchema,
   adminUpsertSupplierInputSchema,
   unwrapOrThrowTRPC,
 } from "@in-and-out/domain";
 import {
+  deduplicateAdminSuppliers,
   deleteAdminSupplier,
   enrichSupplierFromInvoices,
   getMissingInvoiceGroups,
   listAdminSuppliers,
   listInvoiceRequestHistory,
+  mergeAdminSuppliers,
   sendAdminInvoiceRequest,
   sendAdminInvoiceRequestsBatch,
   syncSuppliersFromHistory,
@@ -62,6 +65,30 @@ export const financeSuppliersRouter = router({
           .map(({ deleted }) => deleted),
       ),
     ),
+  merge: desktopAdminProcedure
+    .input(adminMergeSuppliersInputSchema)
+    .mutation(({ ctx, input }) =>
+      unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "merged",
+            execute: ({ mongodb }) => mergeAdminSuppliers(mongodb, input),
+          })
+          .run()
+          .map(({ merged }) => merged),
+      ),
+    ),
+  deduplicate: desktopAdminProcedure.mutation(({ ctx }) =>
+    unwrapOrThrowTRPC(
+      ctx.orchestrator
+        .step({
+          name: "dedupResult",
+          execute: ({ mongodb }) => deduplicateAdminSuppliers(mongodb),
+        })
+        .run()
+        .map(({ dedupResult }) => dedupResult),
+    ),
+  ),
   syncFromHistory: desktopAdminProcedure.mutation(({ ctx }) =>
     unwrapOrThrowTRPC(
       ctx.orchestrator

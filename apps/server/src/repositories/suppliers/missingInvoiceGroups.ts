@@ -1,6 +1,7 @@
 import {
   adminInvoiceRequestHistoryResponseSchema,
   adminMissingInvoiceGroupsResponseSchema,
+  findDuplicateSupplierReason,
   normalizeSupplierEmail,
   roundCurrency,
   type AdminBbvaEntry,
@@ -149,18 +150,60 @@ function buildMissingSupplierGroup(params: {
   };
 }
 
+function isSameMissingGroupSupplier(
+  existing: MissingInvoiceSupplierGroup,
+  incoming: MissingInvoiceSupplierGroup,
+): boolean {
+  if (existing.supplierKey === incoming.supplierKey) return true;
+  if (existing.supplierId && incoming.supplierId && existing.supplierId === incoming.supplierId) {
+    return true;
+  }
+  return (
+    findDuplicateSupplierReason(
+      {
+        name: existing.supplierName,
+        nif: existing.supplierNif,
+        billingEmail: existing.billingEmail,
+        phone: existing.phone,
+        whatsapp: existing.whatsapp,
+      },
+      {
+        name: incoming.supplierName,
+        nif: incoming.supplierNif,
+        billingEmail: incoming.billingEmail,
+        phone: incoming.phone,
+        whatsapp: incoming.whatsapp,
+      },
+    ) !== null
+  );
+}
+
+function mergeGroupContactFallbacks(
+  existing: MissingInvoiceSupplierGroup,
+  incoming: MissingInvoiceSupplierGroup,
+): void {
+  existing.supplierId ??= incoming.supplierId;
+  existing.supplierNif ??= incoming.supplierNif;
+  existing.billingEmail ??= incoming.billingEmail;
+  existing.phone ??= incoming.phone;
+  existing.whatsapp ??= incoming.whatsapp;
+  existing.website ??= incoming.website;
+  existing.notes ??= incoming.notes;
+}
+
 export function mergeGroupsBySupplierKey(
   rawGroups: readonly MissingInvoiceSupplierGroup[],
 ): MissingInvoiceSupplierGroup[] {
-  const byKey = new Map<string, MissingInvoiceSupplierGroup>();
+  const merged: MissingInvoiceSupplierGroup[] = [];
 
   for (const group of rawGroups) {
-    const existing = byKey.get(group.supplierKey);
+    const existing = merged.find((candidate) => isSameMissingGroupSupplier(candidate, group));
     if (!existing) {
-      byKey.set(group.supplierKey, { ...group, bbvaItems: [...group.bbvaItems] });
+      merged.push({ ...group, bbvaItems: [...group.bbvaItems] });
       continue;
     }
 
+    mergeGroupContactFallbacks(existing, group);
     const seenIds = new Set(existing.bbvaItems.map((i) => i.id));
     for (const item of group.bbvaItems) {
       if (!seenIds.has(item.id)) {
@@ -175,7 +218,7 @@ export function mergeGroupsBySupplierKey(
     Object.assign(existing, summarizeGroupRequestMeta(existing.bbvaItems));
   }
 
-  return Array.from(byKey.values()).sort((a, b) => b.totalMissingEur - a.totalMissingEur);
+  return merged.sort((a, b) => b.totalMissingEur - a.totalMissingEur);
 }
 
 export function getMissingInvoiceGroups(

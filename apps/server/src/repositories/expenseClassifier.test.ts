@@ -15,6 +15,15 @@ describe("expenseClassifier", () => {
     expect(extractSupplierName("ADEUDO POR DOMICILIAC NOMINA ENDESA ENERGIA")).toBe(
       "ENDESA ENERGIA",
     );
+    expect(
+      extractSupplierName("PAGO CON TARJETA,************2940 AMAZON* 404-2621950-42 LU"),
+    ).toBe("AMAZON");
+    expect(
+      extractSupplierName("PAGO CON TARJETA,************2940 AMAZON* 4M3IG7MO5 ES"),
+    ).toBe("AMAZON");
+    expect(
+      extractSupplierName("PAGO CON TARJETA,************2940 Amazon Prime*KL86L34I5 ES"),
+    ).toBe("Amazon Prime");
   });
 
   it("classifies built-in Spanish expense categories accurately", () => {

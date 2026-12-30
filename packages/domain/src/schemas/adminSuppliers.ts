@@ -45,6 +45,7 @@ export const adminSupplierSchema = z.object({
 export type AdminSupplier = z.infer<typeof adminSupplierSchema>;
 
 export const adminSupplierListItemSchema = adminSupplierSchema.extend({
+  periodBbvaCount: z.number().int().nonnegative().default(0),
   pendingBbvaCount: z.number().int().nonnegative().default(0),
   pendingMissingEur: z.number().nonnegative().default(0),
   totalInvoicesCount: z.number().int().nonnegative().default(0),
@@ -91,9 +92,33 @@ export type AdminDeleteSupplierInput = z.infer<typeof adminDeleteSupplierInputSc
 export const adminSyncSuppliersResponseSchema = z.object({
   createdCount: z.number().int().nonnegative(),
   updatedCount: z.number().int().nonnegative(),
+  mergedCount: z.number().int().nonnegative().default(0),
   totalSuppliers: z.number().int().nonnegative(),
 });
 export type AdminSyncSuppliersResponse = z.infer<typeof adminSyncSuppliersResponseSchema>;
+
+export const adminMergeSuppliersInputSchema = z.object({
+  targetId: z.string().min(1),
+  sourceIds: z.array(z.string().min(1)).min(1).max(200),
+});
+export type AdminMergeSuppliersInput = z.infer<typeof adminMergeSuppliersInputSchema>;
+
+export const adminMergeSuppliersResponseSchema = z.object({
+  supplier: adminSupplierSchema,
+  mergedCount: z.number().int().nonnegative(),
+  reassignedRequestsCount: z.number().int().nonnegative(),
+});
+export type AdminMergeSuppliersResponse = z.infer<typeof adminMergeSuppliersResponseSchema>;
+
+export const adminDeduplicateSuppliersResponseSchema = z.object({
+  mergedGroupsCount: z.number().int().nonnegative(),
+  removedSuppliersCount: z.number().int().nonnegative(),
+  reassignedRequestsCount: z.number().int().nonnegative(),
+  totalSuppliers: z.number().int().nonnegative(),
+});
+export type AdminDeduplicateSuppliersResponse = z.infer<
+  typeof adminDeduplicateSuppliersResponseSchema
+>;
 
 export const adminEnrichSupplierFromInvoicesInputSchema = z.object({
   id: z.string().min(1).optional(),

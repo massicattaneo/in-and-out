@@ -1,4 +1,11 @@
-import { roundCurrency, type AdminBbvaEntry, type SupplierInvoice } from "@in-and-out/domain";
+import {
+  canonicalizeKnownSupplierBrand,
+  normalizeSupplierLegalNameKey,
+  roundCurrency,
+  stripCardTransactionReference,
+  type AdminBbvaEntry,
+  type SupplierInvoice,
+} from "@in-and-out/domain";
 import { ObjectId, type Db } from "mongodb";
 import { normalizeNifKey } from "../emailInvoiceSync/invoiceDeduplication.js";
 import { SUPPLIER_INVOICES_COLLECTION } from "../emailInvoiceSync/invoiceStorage.js";
@@ -34,24 +41,24 @@ function stripAccentsAndPunctuation(raw: string): string {
 }
 
 export function normalizeBbvaPatternKey(supplierName: string, description: string): string | null {
-  const fromSupplier = stripAccentsAndPunctuation(supplierName);
-  if (fromSupplier.length >= 5 && !GENERIC_BBVA_KEYS.has(fromSupplier)) {
-    return fromSupplier;
+  const fromSupplier = stripAccentsAndPunctuation(stripCardTransactionReference(supplierName));
+  if (fromSupplier.length >= 4 && !GENERIC_BBVA_KEYS.has(fromSupplier)) {
+    const canonical = canonicalizeKnownSupplierBrand(fromSupplier);
+    if (canonical.length >= 5 || canonical !== fromSupplier) return canonical;
   }
 
   const cleanedDesc = description
     .replace(/^transferencias?\s*,?\s*/i, "")
     .replace(/^adeudo\s+a\s+su\s+cargo\s*,?\s*(?:n\s*\d+\s*)?/i, "")
     .replace(/^pago\s+con\s+tarjeta[^,]*,?\s*\*+\d+\s*/i, "");
-  const normalized = stripAccentsAndPunctuation(cleanedDesc);
-  if (normalized.length < 5 || GENERIC_BBVA_KEYS.has(normalized)) return null;
-  return normalized;
+  const normalized = stripAccentsAndPunctuation(stripCardTransactionReference(cleanedDesc));
+  if (normalized.length < 4 || GENERIC_BBVA_KEYS.has(normalized)) return null;
+  const canonical = canonicalizeKnownSupplierBrand(normalized);
+  return canonical.length >= 5 || canonical !== normalized ? canonical : null;
 }
 
 export function normalizeSupplierNameKey(name: string | null | undefined): string | null {
-  if (!name) return null;
-  const cleaned = stripAccentsAndPunctuation(name);
-  return cleaned.length >= 4 ? cleaned : null;
+  return normalizeSupplierLegalNameKey(name);
 }
 
 function resolveDocInvoiceTotal(doc: Record<string, unknown>): number | null {

@@ -188,6 +188,7 @@ describe("gestoriaZipExport", () => {
         manualLockedFields: [],
         createdAt: 1_700_000_000_000,
         updatedAt: 1_700_000_000_000,
+        periodBbvaCount: 1,
         pendingBbvaCount: 0,
         pendingMissingEur: 0,
         totalInvoicesCount: 1,

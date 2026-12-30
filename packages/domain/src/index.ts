@@ -39,6 +39,7 @@ export * from "./catalogPaths.js";
 export * from "./formatting/numbers.js";
 export * from "./formatting/strings.js";
 export * from "./formatting/supplierContacts.js";
+export * from "./formatting/supplierMatching.js";
 export * from "./locale.js";
 export * from "./schemas/auth.js";
 export * from "./schemas/adminCatalog.js";

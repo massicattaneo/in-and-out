@@ -28,6 +28,7 @@ const SAMPLE_SUPPLIERS: AdminListSuppliersResponse = {
       manualLockedFields: [],
       createdAt: 1_700_000_000_000,
       updatedAt: 1_700_000_000_000,
+      periodBbvaCount: 4,
       pendingBbvaCount: 1,
       pendingMissingEur: 121,
       totalInvoicesCount: 4,
@@ -50,9 +51,56 @@ const SAMPLE_SUPPLIERS: AdminListSuppliersResponse = {
       manualLockedFields: [],
       createdAt: 1_700_000_000_000,
       updatedAt: 1_700_000_000_000,
+      periodBbvaCount: 2,
       pendingBbvaCount: 0,
       pendingMissingEur: 0,
       totalInvoicesCount: 2,
+      lastRequestedAt: null,
+      requestCount: 0,
+    },
+    {
+      id: "sup-3",
+      supplierKey: "name:natura bisse slu",
+      name: "Natura Bissé SLU",
+      nif: null,
+      aliases: ["Natura Bissé SLU"],
+      billingEmail: "facturas@naturabisse.com",
+      phone: null,
+      whatsapp: null,
+      website: null,
+      preferredChannel: "email",
+      notes: null,
+      contactSource: "email_header",
+      manualLockedFields: [],
+      createdAt: 1_700_000_001_000,
+      updatedAt: 1_700_000_001_000,
+      periodBbvaCount: 1,
+      pendingBbvaCount: 0,
+      pendingMissingEur: 0,
+      totalInvoicesCount: 1,
+      lastRequestedAt: null,
+      requestCount: 0,
+    },
+    {
+      id: "sup-old",
+      supplierKey: "name:proveedor historico",
+      name: "Proveedor Histórico 2024",
+      nif: null,
+      aliases: ["Proveedor Histórico 2024"],
+      billingEmail: null,
+      phone: null,
+      whatsapp: null,
+      website: null,
+      preferredChannel: "manual",
+      notes: null,
+      contactSource: "email_header",
+      manualLockedFields: [],
+      createdAt: 1_690_000_000_000,
+      updatedAt: 1_690_000_000_000,
+      periodBbvaCount: 0,
+      pendingBbvaCount: 0,
+      pendingMissingEur: 0,
+      totalInvoicesCount: 0,
       lastRequestedAt: null,
       requestCount: 0,
     },
@@ -134,14 +182,30 @@ function createMockAdminClient() {
     supplier: SAMPLE_SUPPLIERS.items[0],
   });
 
+  const merge = vi.fn().mockResolvedValue({
+    supplier: SAMPLE_SUPPLIERS.items[0],
+    mergedCount: 1,
+    reassignedRequestsCount: 0,
+  });
+  const deduplicate = vi.fn().mockResolvedValue({
+    mergedGroupsCount: 1,
+    removedSuppliersCount: 1,
+    reassignedRequestsCount: 0,
+    totalSuppliers: 2,
+  });
+
   const adminClient = {
     finance: {
       suppliers: {
         list: { query: vi.fn().mockResolvedValue(SAMPLE_SUPPLIERS) },
         upsert: { mutate: upsert },
         delete: { mutate: vi.fn().mockResolvedValue({ deleted: true }) },
+        merge: { mutate: merge },
+        deduplicate: { mutate: deduplicate },
         syncFromHistory: {
-          mutate: vi.fn().mockResolvedValue({ createdCount: 1, updatedCount: 0, totalSuppliers: 2 }),
+          mutate: vi
+            .fn()
+            .mockResolvedValue({ createdCount: 1, updatedCount: 0, mergedCount: 0, totalSuppliers: 2 }),
         },
         enrichFromInvoices: { mutate: enrichFromInvoices },
         missingGroups: {
@@ -159,7 +223,7 @@ function createMockAdminClient() {
     },
   } as unknown as AdminApiClient;
 
-  return { adminClient, enrichFromInvoices, upsert, sendRequest };
+  return { adminClient, enrichFromInvoices, upsert, sendRequest, merge, deduplicate };
 }
 
 describe("FinanceSuppliersPage & InvoiceRequestModal", () => {
@@ -177,14 +241,34 @@ describe("FinanceSuppliersPage & InvoiceRequestModal", () => {
       </MemoryRouter>
     ));
 
-    await expect.element(screen.getByText("Natura Bissé S.A.")).toBeVisible();
-    await expect.element(screen.getByText("facturas@naturabisse.com")).toBeVisible();
+    await expect.element(screen.getByText("Natura Bissé S.A.").first()).toBeVisible();
+    await expect.element(screen.getByText("facturas@naturabisse.com").first()).toBeVisible();
     await expect.element(screen.getByText("www.dimaco.es ↗")).toBeVisible();
+    await expect.element(screen.getByText("Ahorro IVA estimado (21%)")).toBeVisible();
+    await expect.element(screen.getByText("~21,00 €", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("~21,00 € IVA")).toBeVisible();
+    await expect.element(screen.getByText("Proveedor Histórico 2024")).not.toBeInTheDocument();
+    await screen.getByRole("button", { name: "Todo el directorio (4)" }).click();
+    await expect.element(screen.getByText("Proveedor Histórico 2024")).toBeVisible();
+    await screen.getByRole("button", { name: "En este periodo (3)" }).click();
+
+    await expect.element(screen.getByText(/Posibles proveedores duplicados detectados/)).toBeVisible();
+    await screen.getByRole("button", { name: "Fusionar todos (1)" }).click();
+    await expect.poll(() => mocks.deduplicate.mock.calls.length).toBe(1);
+
+    await screen.getByLabelText("Seleccionar Natura Bissé S.A.").click();
+    await screen.getByLabelText("Seleccionar Amazon Business").click();
+    await screen.getByRole("button", { name: "Fusionar seleccionados" }).click();
+    await expect.poll(() => mocks.merge.mock.calls.length).toBe(1);
+    expect(mocks.merge.mock.calls[0]?.[0]).toEqual({
+      targetId: "sup-1",
+      sourceIds: ["sup-2"],
+    });
 
     await screen.getByRole("button", { name: "De facturas" }).first().click();
     await expect.poll(() => mocks.enrichFromInvoices.mock.calls.length).toBe(1);
 
-    await screen.getByRole("button", { name: "Pedir" }).click();
+    await screen.getByRole("button", { name: "Pedir", exact: true }).click();
     await expect.element(screen.getByText("Solicitar facturas faltantes")).toBeVisible();
 
     const nameInput = screen.getByLabelText("Nombre del proveedor");

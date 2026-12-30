@@ -1,4 +1,8 @@
-import { buildWhatsappSendUrl, type AdminSupplierListItem } from "@in-and-out/domain";
+import {
+  buildWhatsappSendUrl,
+  estimateRecoverableVatFromGross,
+  type AdminSupplierListItem,
+} from "@in-and-out/domain";
 import { For, Show } from "solid-js";
 import { formatEuro } from "../../../components/trimestres/quarterUtils";
 import {
@@ -11,6 +15,8 @@ export interface SuppliersTableProps {
   loading: boolean;
   aiAvailable: boolean;
   enrichingId: string | null;
+  selectedIds: readonly string[];
+  onToggleSelect: (id: string) => void;
   onEdit: (supplier: AdminSupplierListItem) => void;
   onEnrichFromInvoices: (supplier: AdminSupplierListItem) => void;
   onRequestInvoices: (supplier: AdminSupplierListItem) => void;
@@ -18,8 +24,10 @@ export interface SuppliersTableProps {
 
 function SupplierRow(props: {
   supplier: AdminSupplierListItem;
+  selected: boolean;
   enriching: boolean;
   busyEnriching: boolean;
+  onToggleSelect: () => void;
   onEdit: () => void;
   onEnrichFromInvoices: () => void;
   onRequestInvoices: () => void;
@@ -34,7 +42,16 @@ function SupplierRow(props: {
     props.supplier.whatsapp ? buildWhatsappSendUrl(props.supplier.whatsapp, "") : null;
 
   return (
-    <tr class="hover:bg-stone-50/70">
+    <tr class={props.selected ? "bg-emerald-50/50 hover:bg-emerald-50/80" : "hover:bg-stone-50/70"}>
+      <td class="w-8 py-2.5 pl-3.5 pr-1 align-middle">
+        <input
+          type="checkbox"
+          aria-label={`Seleccionar ${props.supplier.name}`}
+          checked={props.selected}
+          onChange={() => props.onToggleSelect()}
+          class="h-3.5 w-3.5 cursor-pointer rounded border-stone-300 text-[#56ab29] focus:ring-[#56ab29]"
+        />
+      </td>
       <td class="px-3.5 py-2.5">
         <div class="flex flex-wrap items-center gap-1.5">
           <button
@@ -112,6 +129,9 @@ function SupplierRow(props: {
           fallback={<span class="text-[11px] text-emerald-700">Al día ✓</span>}
         >
           <p class="font-bold text-rose-700">{formatEuro(props.supplier.pendingMissingEur)}</p>
+          <p class="text-[10px] font-semibold text-emerald-700">
+            ~{formatEuro(estimateRecoverableVatFromGross(props.supplier.pendingMissingEur))} IVA
+          </p>
           <p class="text-[10px] text-stone-500">
             {props.supplier.pendingBbvaCount}{" "}
             {props.supplier.pendingBbvaCount === 1 ? "pago pendiente" : "pagos pendientes"}
@@ -177,6 +197,9 @@ export function SuppliersTable(props: SuppliersTableProps) {
           <table class="w-full text-left">
             <thead class="border-b border-stone-200 bg-stone-50 text-[11px] font-semibold text-stone-500">
               <tr>
+                <th class="w-8 py-2.5 pl-3.5 pr-1">
+                  <span class="sr-only">Seleccionar</span>
+                </th>
                 <th class="px-3.5 py-2.5">Proveedor</th>
                 <th class="px-3 py-2.5">Email / Web</th>
                 <th class="px-3 py-2.5">Teléfono / WhatsApp</th>
@@ -189,8 +212,10 @@ export function SuppliersTable(props: SuppliersTableProps) {
                 {(supplier) => (
                   <SupplierRow
                     supplier={supplier}
+                    selected={props.selectedIds.includes(supplier.id)}
                     enriching={props.enrichingId === supplier.id}
                     busyEnriching={Boolean(props.enrichingId)}
+                    onToggleSelect={() => props.onToggleSelect(supplier.id)}
                     onEdit={() => props.onEdit(supplier)}
                     onEnrichFromInvoices={() => props.onEnrichFromInvoices(supplier)}
                     onRequestInvoices={() => props.onRequestInvoices(supplier)}

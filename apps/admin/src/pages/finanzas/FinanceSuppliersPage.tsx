@@ -1,9 +1,15 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import { For, Show } from "solid-js";
+import { roundCurrency } from "@in-and-out/domain";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { FinanceShell, useFinancePeriod } from "../../components/trimestres/FinanceShell";
 import { createSuppliersPageState } from "./suppliers/createSuppliersPageState";
 import { InvoiceRequestModal } from "./suppliers/InvoiceRequestModal";
+import { RecoverableVatBanner } from "./suppliers/RecoverableVatBanner";
 import { SupplierEditDrawer } from "./suppliers/SupplierEditDrawer";
+import {
+  DuplicateSuppliersBanner,
+  SelectedSuppliersMergeBar,
+} from "./suppliers/SupplierMergeControls";
 import { supplierHasAnyContact } from "./suppliers/supplierPresentation";
 import { SuppliersTable } from "./suppliers/SuppliersTable";
 
@@ -64,15 +70,62 @@ function SuppliersHeaderActions(props: {
   );
 }
 
+function computePendingVatSummary(items: readonly { pendingBbvaCount: number; pendingMissingEur: number }[]) {
+  let pendingSuppliersCount = 0;
+  let pendingPaymentsCount = 0;
+  let totalMissingEur = 0;
+  for (const item of items) {
+    if (item.pendingBbvaCount <= 0 && item.pendingMissingEur <= 0) continue;
+    pendingSuppliersCount += 1;
+    pendingPaymentsCount += item.pendingBbvaCount;
+    totalMissingEur += item.pendingMissingEur;
+  }
+  return {
+    pendingSuppliersCount,
+    pendingPaymentsCount,
+    totalMissingEur: roundCurrency(totalMissingEur),
+  };
+}
+
+function SuppliersStatusBanners(props: { error: string | null; notice: string | null }) {
+  return (
+    <>
+      <Show when={props.error}>
+        {(msg) => (
+          <p
+            role="alert"
+            class="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-700"
+          >
+            {msg()}
+          </p>
+        )}
+      </Show>
+      <Show when={props.notice}>
+        {(msg) => (
+          <p
+            role="status"
+            class="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-800"
+          >
+            {msg()}
+          </p>
+        )}
+      </Show>
+    </>
+  );
+}
+
 export function FinanceSuppliersPage(props: FinanceSuppliersPageProps) {
   const periodState = useFinancePeriod();
+  const [requestAllOpen, setRequestAllOpen] = createSignal(false);
   const state = createSuppliersPageState({
     getAdminClient: () => props.adminClient,
     periodState,
   });
 
+  const pendingVatSummary = createMemo(() => computePendingVatSummary(state.items()));
+
   const filterPills = () => [
-    { id: "all" as const, label: "Todos", count: state.items().length },
+    { id: "period" as const, label: "En este periodo", count: state.periodItems().length },
     {
       id: "pending" as const,
       label: "Con facturas pendientes",
@@ -81,8 +134,9 @@ export function FinanceSuppliersPage(props: FinanceSuppliersPageProps) {
     {
       id: "missing_contact" as const,
       label: "Sin contacto",
-      count: state.items().filter((s) => !supplierHasAnyContact(s)).length,
+      count: state.periodItems().filter((s) => !supplierHasAnyContact(s)).length,
     },
+    { id: "all" as const, label: "Todo el directorio", count: state.items().length },
   ];
 
   return (
@@ -105,27 +159,31 @@ export function FinanceSuppliersPage(props: FinanceSuppliersPageProps) {
           />
         }
       >
-        <Show when={state.error()}>
-          {(msg) => (
-            <p
-              role="alert"
-              class="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-700"
-            >
-              {msg()}
-            </p>
-          )}
-        </Show>
+        <SuppliersStatusBanners error={state.error()} notice={state.notice()} />
 
-        <Show when={state.notice()}>
-          {(msg) => (
-            <p
-              role="status"
-              class="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-800"
-            >
-              {msg()}
-            </p>
-          )}
-        </Show>
+        <RecoverableVatBanner
+          pendingSuppliersCount={pendingVatSummary().pendingSuppliersCount}
+          pendingPaymentsCount={pendingVatSummary().pendingPaymentsCount}
+          totalMissingEur={pendingVatSummary().totalMissingEur}
+          onRequestAllPending={() => {
+            state.setRequestSupplierKey(null);
+            setRequestAllOpen(true);
+          }}
+        />
+
+        <DuplicateSuppliersBanner
+          clusters={state.duplicateClusters()}
+          merging={state.merging()}
+          onMergeCluster={(targetId, sourceIds) => void state.mergeSuppliers(targetId, sourceIds)}
+          onDeduplicateAll={() => void state.deduplicateSuppliers()}
+        />
+
+        <SelectedSuppliersMergeBar
+          selectedSuppliers={state.selectedSuppliers()}
+          merging={state.merging()}
+          onMerge={(targetId, sourceIds) => void state.mergeSuppliers(targetId, sourceIds)}
+          onClear={() => state.clearSelection()}
+        />
 
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap gap-1">
@@ -160,6 +218,8 @@ export function FinanceSuppliersPage(props: FinanceSuppliersPageProps) {
           loading={state.loading()}
           aiAvailable={state.aiAvailable()}
           enrichingId={state.enrichingId()}
+          selectedIds={state.selectedIds()}
+          onToggleSelect={state.toggleSelectSupplier}
           onEdit={(sup) => state.setEditingSupplier(sup)}
           onEnrichFromInvoices={(sup) => void state.enrichSingleFromInvoices(sup)}
           onRequestInvoices={(sup) => state.setRequestSupplierKey(sup.supplierKey)}
@@ -168,8 +228,10 @@ export function FinanceSuppliersPage(props: FinanceSuppliersPageProps) {
 
       <SupplierEditDrawer
         supplier={state.editingSupplier()}
+        allSuppliers={state.items()}
         adminClient={props.adminClient}
         saving={state.saving()}
+        merging={state.merging()}
         aiAvailable={state.aiAvailable()}
         enriching={Boolean(
           state.editingSupplier() &&
@@ -179,15 +241,19 @@ export function FinanceSuppliersPage(props: FinanceSuppliersPageProps) {
         onClose={() => state.setEditingSupplier(null)}
         onSave={(input) => state.saveSupplier(input)}
         onDelete={(id) => void state.deleteSupplier(id)}
+        onMergeIntoSupplier={(targetId, sourceIds) => state.mergeSuppliers(targetId, sourceIds)}
         onEnrichFromInvoices={(sup) => void state.enrichSingleFromInvoices(sup)}
       />
 
       <InvoiceRequestModal
-        open={Boolean(state.requestSupplierKey())}
+        open={requestAllOpen() || Boolean(state.requestSupplierKey())}
         adminClient={props.adminClient}
         period={periodState.period()}
         target={state.requestSupplierKey() ? { supplierKey: state.requestSupplierKey()! } : null}
-        onClose={() => state.setRequestSupplierKey(null)}
+        onClose={() => {
+          setRequestAllOpen(false);
+          state.setRequestSupplierKey(null);
+        }}
         onChanged={() => state.triggerRefresh()}
       />
     </>

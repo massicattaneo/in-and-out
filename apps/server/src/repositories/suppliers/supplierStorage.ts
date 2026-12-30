@@ -1,6 +1,7 @@
 import {
   adminSupplierSchema,
   COMPANY_FISCAL_INFO,
+  findDuplicateSupplierReason,
   invoiceRequestRecordSchema,
   isOwnCompanyEmail,
   normalizeHttpUrl,
@@ -165,7 +166,15 @@ export function mergeUniqueAliases(
 
 async function findExistingSupplierDoc(
   db: Db,
-  params: { id?: string; supplierKey: string; nif: string | null; name: string },
+  params: {
+    id?: string;
+    supplierKey: string;
+    nif: string | null;
+    name: string;
+    billingEmail?: string | null;
+    phone?: string | null;
+    whatsapp?: string | null;
+  },
 ): Promise<WithId<Record<string, unknown>> | null> {
   const col = db.collection<Record<string, unknown>>(SUPPLIERS_COLLECTION);
   if (params.id && ObjectId.isValid(params.id)) {
@@ -176,7 +185,16 @@ async function findExistingSupplierDoc(
   if (params.nif) orConditions.push({ nif: params.nif });
   const nameKey = normalizeSupplierNameKey(params.name);
   if (nameKey) orConditions.push({ supplierKey: `name:${nameKey}` });
-  return col.findOne({ $or: orConditions });
+  const direct = await col.findOne({ $or: orConditions });
+  if (direct) return direct;
+
+  const docs = await col.find({}).toArray();
+  return (
+    docs.find((doc) => {
+      const normalized = normalizeSupplierDoc(doc);
+      return normalized !== null && findDuplicateSupplierReason(normalized, params) !== null;
+    }) ?? null
+  );
 }
 
 interface FillableFieldsContext {
@@ -297,7 +315,15 @@ export async function upsertSupplierContactFromSource(
   const name = payload.name.trim().slice(0, 160) || "Sin proveedor";
   const supplierKey = resolveCanonicalSupplierKey({ name, nif, fallbackKey: payload.supplierKey });
   const col = db.collection<Record<string, unknown>>(SUPPLIERS_COLLECTION);
-  const existingDoc = await findExistingSupplierDoc(db, { id: existingId, supplierKey, nif, name });
+  const existingDoc = await findExistingSupplierDoc(db, {
+    id: existingId,
+    supplierKey,
+    nif,
+    name,
+    billingEmail: payload.billingEmail,
+    phone: payload.phone,
+    whatsapp: payload.whatsapp,
+  });
 
   if (!existingDoc) {
     const newDoc = buildNewAutomatedSupplierDoc({ ...payload, name, nif, supplierKey }, now);

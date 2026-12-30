@@ -5,7 +5,7 @@ import type {
   SupplierContactSource,
 } from "@in-and-out/domain";
 
-export type SupplierListFilter = "all" | "pending" | "missing_contact";
+export type SupplierListFilter = "period" | "pending" | "missing_contact" | "all";
 export type RequestGroupFilter = "all" | "ready" | "missing_contact" | "requested";
 
 export const CONTACT_SOURCE_META: Record<
@@ -57,13 +57,25 @@ export function supplierHasAnyContact(
   return Boolean(s.billingEmail || s.phone || s.whatsapp);
 }
 
+export function supplierActiveInPeriod(
+  s: Pick<AdminSupplierListItem, "periodBbvaCount" | "pendingBbvaCount" | "totalInvoicesCount">,
+): boolean {
+  return s.periodBbvaCount > 0 || s.pendingBbvaCount > 0 || s.totalInvoicesCount > 0;
+}
+
 export function matchesSupplierFilter(
   supplier: AdminSupplierListItem,
   filter: SupplierListFilter,
   query: string,
 ): boolean {
+  if (filter === "period" && !supplierActiveInPeriod(supplier)) return false;
   if (filter === "pending" && supplier.pendingBbvaCount === 0) return false;
-  if (filter === "missing_contact" && supplierHasAnyContact(supplier)) return false;
+  if (
+    filter === "missing_contact" &&
+    (!supplierActiveInPeriod(supplier) || supplierHasAnyContact(supplier))
+  ) {
+    return false;
+  }
 
   const q = query.trim().toLowerCase();
   if (!q) return true;

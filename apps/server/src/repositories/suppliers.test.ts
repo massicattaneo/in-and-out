@@ -4,8 +4,10 @@ import type { AuthMailer, SendEmailPayload } from "../auth/mailer.js";
 import { parseAiStructuredJson } from "./supplierInvoiceParser.js";
 import {
   buildInvoiceRequestEmailHtml,
+  deduplicateAdminSuppliers,
   enrichSupplierFromInvoices,
   INVOICE_REQUESTS_COLLECTION,
+  mergeAdminSuppliers,
   mergeGroupsBySupplierKey,
   sendAdminInvoiceRequest,
   sendAdminInvoiceRequestsBatch,
@@ -34,6 +36,17 @@ function matchesFilter(doc: Record<string, unknown>, filter: Record<string, unkn
         return candStr === actualStr;
       });
       if (!ok) return false;
+      continue;
+    }
+    if (expected && typeof expected === "object" && "$nin" in (expected as Record<string, unknown>)) {
+      const list = (expected as { $nin: unknown[] }).$nin;
+      const actualStr = actual instanceof ObjectId ? actual.toHexString() : String(actual ?? "");
+      const blocked = list.some((candidate) => {
+        const candStr =
+          candidate instanceof ObjectId ? candidate.toHexString() : String(candidate ?? "");
+        return candStr === actualStr;
+      });
+      if (blocked) return false;
       continue;
     }
     const actualStr = actual instanceof ObjectId ? actual.toHexString() : actual;
@@ -113,6 +126,13 @@ function createFakeMongoDb(seed: Record<string, Record<string, unknown>[]> = {})
             modifiedCount += 1;
           }
           return { matchedCount: modifiedCount, modifiedCount };
+        },
+        async deleteMany(filter: Record<string, unknown>) {
+          const list = getList(name);
+          const remaining = list.filter((d) => !matchesFilter(d, filter));
+          const deletedCount = list.length - remaining.length;
+          store.set(name, remaining);
+          return { deletedCount };
         },
         async countDocuments() {
           return getList(name).length;
@@ -449,5 +469,138 @@ describe("suppliers directory, AI web enrichment, and missing invoice requests",
     expect(merged).toHaveLength(1);
     expect(merged[0]?.bbvaItems).toHaveLength(2);
     expect(merged[0]?.totalMissingEur).toBe(2566.14);
+  });
+
+  it("auto-matches legal-suffix variants and shared email/phone, and supports manual & automatic merging", async () => {
+    const bioId1 = new ObjectId();
+    const bioId2 = new ObjectId();
+    const emailDup1 = new ObjectId();
+    const emailDup2 = new ObjectId();
+    const { db, getList } = createFakeMongoDb({
+      suppliers: [
+        {
+          _id: bioId1,
+          supplierKey: "name:biologique espana s l",
+          name: "BIOLOGIQUE ESPANA, S.L.",
+          nif: "B81234567",
+          aliases: ["BIOLOGIQUE ESPANA, S.L."],
+          billingEmail: "administracion@biologiquerecherche.es",
+          phone: null,
+          whatsapp: null,
+          website: null,
+          preferredChannel: "email",
+          notes: "Cuenta principal",
+          contactSource: "manual",
+          manualLockedFields: ["name"],
+          createdAt: 1_700_000_000_000,
+          updatedAt: 1_700_000_000_000,
+        },
+        {
+          _id: bioId2,
+          supplierKey: "name:biologique espana slu",
+          name: "Biologique Espana SLU",
+          nif: null,
+          aliases: ["Biologique Espana SLU", "TRANSFERENCIA BIOLOGIQUE"],
+          billingEmail: null,
+          phone: "+34 911 222 333",
+          whatsapp: null,
+          website: "https://biologiquerecherche.es",
+          preferredChannel: "manual",
+          notes: "Nota secundaria",
+          contactSource: "email_header",
+          manualLockedFields: [],
+          createdAt: 1_700_000_001_000,
+          updatedAt: 1_700_000_001_000,
+        },
+        {
+          _id: emailDup1,
+          supplierKey: "name:proveedor a",
+          name: "Proveedor A",
+          nif: null,
+          aliases: ["Proveedor A"],
+          billingEmail: "facturas@compartido.es",
+          phone: null,
+          whatsapp: null,
+          website: null,
+          preferredChannel: "email",
+          notes: null,
+          contactSource: "invoice_ai",
+          manualLockedFields: [],
+          createdAt: 1_700_000_000_000,
+          updatedAt: 1_700_000_000_000,
+        },
+        {
+          _id: emailDup2,
+          supplierKey: "name:proveedor b",
+          name: "Proveedor B",
+          nif: null,
+          aliases: ["Proveedor B"],
+          billingEmail: "facturas@compartido.es",
+          phone: "612345678",
+          whatsapp: null,
+          website: null,
+          preferredChannel: "email",
+          notes: null,
+          contactSource: "email_header",
+          manualLockedFields: [],
+          createdAt: 1_700_000_002_000,
+          updatedAt: 1_700_000_002_000,
+        },
+      ],
+      invoice_requests: [
+        {
+          _id: new ObjectId(),
+          supplierKey: "name:biologique espana slu",
+          supplierId: bioId2.toHexString(),
+          supplierName: "Biologique Espana SLU",
+          channel: "email",
+          recipient: "administracion@biologiquerecherche.es",
+          subject: "Solicitud",
+          bodyText: "Hola",
+          bbvaEntryIds: ["bbva-1"],
+          totalMissingEur: 100,
+          reminderNumber: 1,
+          sentAt: 1_700_000_005_000,
+        },
+      ],
+    });
+
+    const dedupRes = await deduplicateAdminSuppliers(db, 1_750_000_000_000);
+    expect(dedupRes.isOk()).toBe(true);
+    if (dedupRes.isOk()) {
+      expect(dedupRes.value.mergedGroupsCount).toBe(2);
+      expect(dedupRes.value.removedSuppliersCount).toBe(2);
+      expect(dedupRes.value.reassignedRequestsCount).toBe(1);
+      expect(dedupRes.value.totalSuppliers).toBe(2);
+    }
+
+    const bioDoc = getList(SUPPLIERS_COLLECTION).find((d) => String(d._id) === bioId1.toHexString());
+    expect(bioDoc?.supplierKey).toBe("nif:B81234567");
+    expect(bioDoc?.phone).toBe("+34 911 222 333");
+    expect(bioDoc?.aliases).toContain("Biologique Espana SLU");
+    expect(bioDoc?.notes).toContain("Nota secundaria");
+    expect(getList(INVOICE_REQUESTS_COLLECTION)[0]?.supplierId).toBe(bioId1.toHexString());
+    expect(getList(INVOICE_REQUESTS_COLLECTION)[0]?.supplierKey).toBe("nif:B81234567");
+
+    // Incoming automated sync with matching phone reuses existing supplier instead of duplicating
+    const phoneMatchRes = await upsertSupplierContactFromSource(db, {
+      name: "Proveedor B Renovado",
+      phone: "+34 612 345 678",
+      source: "invoice_ai",
+    });
+    expect(phoneMatchRes.created).toBe(false);
+    expect(phoneMatchRes.supplier.id).toBe(emailDup1.toHexString());
+
+    // Manual merge can combine any two remaining suppliers
+    const manualMerge = await mergeAdminSuppliers(db, {
+      targetId: bioId1.toHexString(),
+      sourceIds: [emailDup1.toHexString()],
+    });
+    expect(manualMerge.isOk()).toBe(true);
+    if (manualMerge.isOk()) {
+      expect(manualMerge.value.mergedCount).toBe(1);
+      expect(manualMerge.value.supplier.aliases).toContain("Proveedor A");
+    }
+    expect(getList(SUPPLIERS_COLLECTION)).toHaveLength(1);
   });
 });

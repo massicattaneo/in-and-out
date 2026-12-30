@@ -1,5 +1,7 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import { Show } from "solid-js";
+import { estimateRecoverableVatFromGross } from "@in-and-out/domain";
+import { createMemo, Show } from "solid-js";
+import { formatEuro } from "../../../components/trimestres/quarterUtils";
 import {
   createInvoiceRequestModalState,
   type InvoiceRequestModalTarget,
@@ -62,6 +64,12 @@ export function InvoiceRequestModal(props: InvoiceRequestModalProps) {
     const idx = list.findIndex((g) => g.supplierKey === state.activeKey());
     return idx >= 0 && idx < list.length - 1;
   };
+  const totalRecoverableVatEur = createMemo(() =>
+    estimateRecoverableVatFromGross(
+      state.groups().reduce((sum, g) => sum + g.totalMissingEur, 0),
+      21,
+    ),
+  );
 
   return (
     <Show when={props.open}>
@@ -77,7 +85,14 @@ export function InvoiceRequestModal(props: InvoiceRequestModalProps) {
         <div class="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
           <div class="flex items-center justify-between gap-2 border-b border-stone-200 px-5 py-3.5">
             <div>
-              <h2 class="text-sm font-bold text-stone-950">Solicitar facturas faltantes</h2>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-sm font-bold text-stone-950">Solicitar facturas faltantes</h2>
+                <Show when={totalRecoverableVatEur() > 0}>
+                  <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800 ring-1 ring-emerald-200 tabular-nums">
+                    ~{formatEuro(totalRecoverableVatEur())} IVA recuperable (21%)
+                  </span>
+                </Show>
+              </div>
               <p class="text-[11px] text-stone-500">
                 Agrupadas por proveedor · Envío directo desde <strong>{state.replyToEmail()}</strong> o
                 WhatsApp.

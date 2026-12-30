@@ -1,4 +1,5 @@
 import {
+  stripCardTransactionReference,
   trimChar,
   type AdminVatRule,
   type BbvaEntryType,
@@ -144,8 +145,9 @@ export function extractSupplierName(description: string): string {
 
   if (!cleaned) return description.trim().slice(0, 60);
 
-  // Strip trailing card/reference numbers if meaningful text precedes them
-  const withoutTrailingIds = stripTrailingDigitId(cleaned).trim();
+  // Strip per-transaction card reference codes (e.g. AMAZON* 404-2621950-42) and trailing numeric IDs
+  const withoutCardRef = stripCardTransactionReference(cleaned);
+  const withoutTrailingIds = stripTrailingDigitId(withoutCardRef).trim();
   const base = withoutTrailingIds.length >= 3 ? withoutTrailingIds : cleaned;
   return base.slice(0, 60);
 }

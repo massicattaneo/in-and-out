@@ -1,9 +1,14 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import type { AdminSupplierListItem, AdminUpsertSupplierInput } from "@in-and-out/domain";
+import {
+  findDuplicateSupplierClusters,
+  type AdminSupplierListItem,
+  type AdminUpsertSupplierInput,
+} from "@in-and-out/domain";
 import { createEffect, createMemo, createSignal, type Accessor, type Setter } from "solid-js";
 import type { FinancePeriodState } from "../../../components/trimestres/FinanceShell";
 import {
   matchesSupplierFilter,
+  supplierActiveInPeriod,
   supplierHasAnyContact,
   type SupplierListFilter,
 } from "./supplierPresentation";
@@ -87,6 +92,8 @@ interface SupplierMutationDeps {
   setError: Setter<string | null>;
   setNotice: Setter<string | null>;
   setEditingSupplier: Setter<AdminSupplierListItem | "new" | null>;
+  setSelectedIds: Setter<string[]>;
+  setFilter: Setter<SupplierListFilter>;
   triggerRefresh: () => void;
 }
 
@@ -101,6 +108,7 @@ function createSupplierWriteActions(params: SupplierMutationDeps) {
       await params.getAdminClient().finance.suppliers.upsert.mutate(input);
       params.setNotice("Proveedor guardado.");
       params.setEditingSupplier(null);
+      if (!input.id) params.setFilter("all");
       params.triggerRefresh();
       return true;
     } catch (err) {
@@ -130,6 +138,59 @@ function createSupplierWriteActions(params: SupplierMutationDeps) {
   return { saving, saveSupplier, deleteSupplier };
 }
 
+function createSupplierMergeActions(params: SupplierMutationDeps) {
+  const [merging, setMerging] = createSignal(false);
+
+  const mergeSuppliers = async (targetId: string, sourceIds: string[]): Promise<boolean> => {
+    if (merging() || sourceIds.length === 0) return false;
+    setMerging(true);
+    params.setError(null);
+    params.setNotice(null);
+    try {
+      const res = await params
+        .getAdminClient()
+        .finance.suppliers.merge.mutate({ targetId, sourceIds });
+      params.setNotice(
+        `Fusión completada en «${res.supplier.name}»: ${res.mergedCount} ${
+          res.mergedCount === 1 ? "duplicado absorbido" : "duplicados absorbidos"
+        }.`,
+      );
+      params.setSelectedIds([]);
+      params.setEditingSupplier(null);
+      params.triggerRefresh();
+      return true;
+    } catch (err) {
+      params.setError(formatError(err, "No se pudieron fusionar los proveedores."));
+      return false;
+    } finally {
+      setMerging(false);
+    }
+  };
+
+  const deduplicateSuppliers = async () => {
+    if (merging()) return;
+    setMerging(true);
+    params.setError(null);
+    params.setNotice(null);
+    try {
+      const res = await params.getAdminClient().finance.suppliers.deduplicate.mutate();
+      params.setNotice(
+        res.removedSuppliersCount > 0
+          ? `Duplicados fusionados: ${res.mergedGroupsCount} grupos · ${res.removedSuppliersCount} registros unificados (${res.totalSuppliers} en total).`
+          : "No se encontraron proveedores duplicados para fusionar.",
+      );
+      params.setSelectedIds([]);
+      params.triggerRefresh();
+    } catch (err) {
+      params.setError(formatError(err, "No se pudieron fusionar los duplicados."));
+    } finally {
+      setMerging(false);
+    }
+  };
+
+  return { merging, mergeSuppliers, deduplicateSuppliers };
+}
+
 function createSupplierSyncAndEnrichActions(params: SupplierMutationDeps) {
   const [syncing, setSyncing] = createSignal(false);
   const [enrichingId, setEnrichingId] = createSignal<string | null>(null);
@@ -141,8 +202,9 @@ function createSupplierSyncAndEnrichActions(params: SupplierMutationDeps) {
     params.setNotice(null);
     try {
       const res = await params.getAdminClient().finance.suppliers.syncFromHistory.mutate();
+      const mergedSuffix = res.mergedCount > 0 ? ` · ${res.mergedCount} fusionados` : "";
       params.setNotice(
-        `Sincronización completada: ${res.createdCount} nuevos · ${res.updatedCount} actualizados (${res.totalSuppliers} en total).`,
+        `Sincronización completada: ${res.createdCount} nuevos · ${res.updatedCount} actualizados${mergedSuffix} (${res.totalSuppliers} en total).`,
       );
       params.triggerRefresh();
     } catch (err) {
@@ -180,6 +242,7 @@ function createSupplierSyncAndEnrichActions(params: SupplierMutationDeps) {
 function createSupplierMutations(params: SupplierMutationDeps) {
   return {
     ...createSupplierWriteActions(params),
+    ...createSupplierMergeActions(params),
     ...createSupplierSyncAndEnrichActions(params),
   };
 }
@@ -223,35 +286,61 @@ function createSuppliersQuery(
   return { items, aiAvailable, loading };
 }
 
+function createDerivedSupplierViews(
+  items: Accessor<AdminSupplierListItem[]>,
+  filter: Accessor<SupplierListFilter>,
+  search: Accessor<string>,
+  selectedIds: Accessor<string[]>,
+) {
+  const filteredItems = createMemo(() =>
+    items().filter((item) => matchesSupplierFilter(item, filter(), search())),
+  );
+  const periodItems = createMemo(() => items().filter((item) => supplierActiveInPeriod(item)));
+  const missingContactItems = createMemo(() => {
+    const scope = filter() === "all" ? items() : periodItems();
+    return scope.filter((item) => !supplierHasAnyContact(item));
+  });
+  const duplicateClusters = createMemo(() => findDuplicateSupplierClusters(items()));
+  const selectedSuppliers = createMemo(() => {
+    const picked = new Set(selectedIds());
+    return items().filter((item) => picked.has(item.id));
+  });
+  return { filteredItems, periodItems, missingContactItems, duplicateClusters, selectedSuppliers };
+}
+
 export function createSuppliersPageState(params: CreateSuppliersPageStateParams) {
   const [refreshNonce, setRefreshNonce] = createSignal(0);
   const [error, setError] = createSignal<string | null>(null);
   const [notice, setNotice] = createSignal<string | null>(null);
-  const [filter, setFilter] = createSignal<SupplierListFilter>("all");
+  const [filter, setFilter] = createSignal<SupplierListFilter>("period");
   const [search, setSearch] = createSignal("");
   const [editingSupplier, setEditingSupplier] = createSignal<AdminSupplierListItem | "new" | null>(
     null,
   );
   const [requestSupplierKey, setRequestSupplierKey] = createSignal<string | null>(null);
+  const [selectedIds, setSelectedIds] = createSignal<string[]>([]);
 
   const triggerRefresh = () => setRefreshNonce((n) => n + 1);
   const query = createSuppliersQuery(params, refreshNonce, setError);
-  const filteredItems = createMemo(() =>
-    query.items().filter((item) => matchesSupplierFilter(item, filter(), search())),
-  );
-  const missingContactItems = createMemo(() =>
-    query.items().filter((item) => !supplierHasAnyContact(item)),
-  );
+  const derived = createDerivedSupplierViews(query.items, filter, search, selectedIds);
+  const toggleSelectSupplier = (id: string) =>
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  const clearSelection = () => setSelectedIds([]);
+
   const mutations = createSupplierMutations({
     getAdminClient: params.getAdminClient,
     setError,
     setNotice,
     setEditingSupplier,
+    setSelectedIds,
+    setFilter,
     triggerRefresh,
   });
   const batchWeb = createSupplierBatchWebEnrichAction({
     getAdminClient: params.getAdminClient,
-    getMissingContactSuppliers: () => missingContactItems(),
+    getMissingContactSuppliers: () => derived.missingContactItems(),
     setError,
     setNotice,
     triggerRefresh,
@@ -259,8 +348,10 @@ export function createSuppliersPageState(params: CreateSuppliersPageStateParams)
 
   return {
     ...query,
-    filteredItems,
-    missingContactItems,
+    ...derived,
+    selectedIds,
+    toggleSelectSupplier,
+    clearSelection,
     error,
     notice,
     filter,

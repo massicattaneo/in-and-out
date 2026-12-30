@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computeVatLineAmount,
+  estimateRecoverableVatFromGross,
   inferSpanishVatRate,
   SPANISH_VAT_RATES,
   summarizeInvoiceVatLines,
@@ -16,6 +17,11 @@ describe("vatMath — Spanish invoice VAT lines", () => {
     expect(inferSpanishVatRate(100, 4)).toBe(4);
     expect(inferSpanishVatRate(100, 0)).toBe(0);
     expect(inferSpanishVatRate(0, 0)).toBe(21);
+    expect(estimateRecoverableVatFromGross(121)).toBe(21);
+    expect(estimateRecoverableVatFromGross(2566.14)).toBe(445.36);
+    expect(estimateRecoverableVatFromGross(110, 10)).toBe(10);
+    expect(estimateRecoverableVatFromGross(0)).toBe(0);
+    expect(estimateRecoverableVatFromGross(-50)).toBe(0);
   });
 
   it("sums multi-rate lines in integer cents and subtracts IRPF withholding without drift", () => {

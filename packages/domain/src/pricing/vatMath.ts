@@ -22,6 +22,22 @@ export function computeVatLineAmount(baseEur: number, ratePercent: number): numb
 }
 
 /**
+ * Estimates the deductible Spanish VAT (IVA incluido) contained in a gross bank payment.
+ * For example, 121.00 € gross at 21% IVA contains 21.00 € of recoverable VAT.
+ */
+export function estimateRecoverableVatFromGross(grossEur: number, vatRatePercent = 21): number {
+  if (
+    !Number.isFinite(grossEur) ||
+    !Number.isFinite(vatRatePercent) ||
+    grossEur <= 0 ||
+    vatRatePercent <= 0
+  ) {
+    return 0;
+  }
+  return roundCurrency(grossEur - grossEur / (1 + vatRatePercent / 100));
+}
+
+/**
  * Infers the closest standard Spanish VAT rate (within ±1 percentage point)
  * from an existing net base and VAT amount, defaulting to 21%.
  */
