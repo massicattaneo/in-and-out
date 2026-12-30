@@ -45,10 +45,7 @@ function buildCartItemFromAiCard(card: AiChatCard, apiBaseUrl: string) {
   };
 }
 
-function scheduleAddedBadgeClear(
-  setAddedIds: Setter<Record<string, boolean>>,
-  key: string,
-): void {
+function scheduleAddedBadgeClear(setAddedIds: Setter<Record<string, boolean>>, key: string): void {
   if (typeof window === "undefined") return;
   window.setTimeout(() => {
     setAddedIds((prev) => {
@@ -79,7 +76,7 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
     pathname: () => location.pathname,
     onClose: () => props.onClose(),
     onExited: () => props.onExited(),
-    onEntered: () => inputRef?.focus(),
+    onEntered: () => inputRef?.focus({ preventScroll: true }),
   });
 
   const sender = createAiChatSender({
@@ -88,7 +85,7 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
     pathname: () => location.pathname,
     messages: () => props.messages(),
     setMessages: ((value) => props.setMessages(value)) as Setter<AiChatMessage[]>,
-    onAfterSend: () => inputRef?.focus(),
+    onAfterSend: () => inputRef?.focus({ preventScroll: true }),
     onQuotaExceeded: (disabledUntil) => props.onQuotaExceeded?.(disabledUntil),
   });
 
@@ -166,7 +163,10 @@ export function AiModeOverlay(props: AiModeOverlayProps) {
         <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
           <BotanicalSageBackdrop foliageClass="max-w-[55%]" />
 
-          <div ref={scrollRef} class="relative flex-1 overflow-y-auto px-2 py-4 sm:px-6 sm:py-6">
+          <div
+            ref={scrollRef}
+            class="relative flex-1 overflow-y-auto overscroll-y-contain px-2 py-4 sm:px-6 sm:py-6"
+          >
             <div class="mx-auto flex min-h-full max-w-3xl flex-col">
               <Show
                 when={hasMessages()}

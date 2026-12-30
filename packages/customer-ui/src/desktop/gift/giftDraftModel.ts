@@ -3,6 +3,7 @@ import type { AppliedBonusDiscount } from "@in-and-out/domain/pricing";
 import { isServer } from "solid-js/web";
 import type { CartItem, GiftDraft } from "../cartStore";
 import { COPY, type Locale } from "../i18n";
+import { rankSmartSearchItems, type WeightedSearchField } from "../smartSearch";
 import {
   formatEuroPrice,
   getLocalizedTreatmentDescription,
@@ -60,30 +61,31 @@ export interface FilterGiftCatalogParams {
   locale: Locale;
 }
 
-function matchesTreatmentSearch(
+function buildGiftTreatmentSearchFields(
   treatment: PublicTreatment,
-  query: string,
   locale: Locale,
-): boolean {
-  const title = getLocalizedTreatmentTitle(treatment, locale).toLowerCase();
-  const type = getLocalizedTreatmentType(treatment, locale).toLowerCase();
-  const desc = getLocalizedTreatmentDescription(treatment, locale).toLowerCase();
-  return (
-    title.includes(query) ||
-    type.includes(query) ||
-    desc.includes(query) ||
-    treatment.title.toLowerCase().includes(query)
-  );
+): WeightedSearchField[] {
+  return [
+    { text: getLocalizedTreatmentTitle(treatment, locale), weight: 3 },
+    { text: treatment.title, weight: 2.8 },
+    { text: treatment.translations?.en.title, weight: 2.4 },
+    { text: getLocalizedTreatmentType(treatment, locale), weight: 1.8 },
+    { text: treatment.type, weight: 1.6 },
+    { text: treatment.translations?.en.type, weight: 1.4 },
+    { text: getLocalizedTreatmentDescription(treatment, locale), weight: 1 },
+  ];
 }
 
 export function filterGiftCatalog(params: FilterGiftCatalogParams): PublicTreatment[] {
-  const query = params.searchQuery.trim().toLowerCase();
-  return params.treatments.filter((treatment) => {
-    if (params.selectedCategory !== "all" && treatment.type !== params.selectedCategory) {
-      return false;
-    }
-    if (!query) return true;
-    return matchesTreatmentSearch(treatment, query, params.locale);
+  const categoryFiltered =
+    params.selectedCategory === "all"
+      ? params.treatments
+      : params.treatments.filter((treatment) => treatment.type === params.selectedCategory);
+
+  return rankSmartSearchItems({
+    items: categoryFiltered,
+    query: params.searchQuery,
+    getFields: (treatment) => buildGiftTreatmentSearchFields(treatment, params.locale),
   });
 }
 

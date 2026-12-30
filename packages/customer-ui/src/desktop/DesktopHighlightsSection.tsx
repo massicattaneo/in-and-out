@@ -10,6 +10,7 @@ import {
   getLocalizedNewsTitle,
   getLocalizedPromotionDescription,
   getLocalizedPromotionTitle,
+  resolveHighlightCardSpanClass,
   resolveHighlightImage,
   type HomeHighlightCardItem,
 } from "./highlightHelpers";
@@ -92,6 +93,7 @@ function HighlightCard(props: {
   card: HomeHighlightCardItem;
   index: number;
   totalCards: number;
+  hasPromoAndNewsPair: boolean;
   onOpenDetail: (card: HomeHighlightCardItem) => void;
 }) {
   const { locale, t } = useLocale();
@@ -159,11 +161,12 @@ function HighlightCard(props: {
     });
   };
 
-  const cardSpanClass = () => {
-    if (props.totalCards === 1) return "min-h-104 lg:col-span-12";
-    if (props.totalCards === 2) return "min-h-104 lg:col-span-6";
-    return props.card.featured ? "min-h-104 lg:col-span-6" : "min-h-88 lg:col-span-3";
-  };
+  const cardSpanClass = () =>
+    resolveHighlightCardSpanClass({
+      card: props.card,
+      totalCards: props.totalCards,
+      hasPromoAndNewsPair: props.hasPromoAndNewsPair,
+    });
 
   return (
     <article
@@ -223,17 +226,24 @@ function DesktopHighlightsContent(props: { onOpenDetail: (item: HomeHighlightCar
 
   const cards = () => buildHomeHighlightCards(highlightsStore.highlights());
   const isInCart = (id: string) => items().some((item) => item.id === id);
+  const hasPromoAndNewsPair = () =>
+    cards().length === 2 && cards()[0]?.kind === "promotion" && cards()[1]?.kind === "news";
+
+  const multiCardContainerClass =
+    "-mx-2 mt-8 flex snap-x snap-mandatory scroll-px-2 [scrollbar-width:none] gap-3 overflow-x-auto overscroll-x-contain px-2 pb-2 sm:mx-0 sm:grid sm:grid-cols-1 sm:gap-6 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-12 [&::-webkit-scrollbar]:hidden";
 
   return (
     <Show
       when={cards().length > 0}
       fallback={
-        <div class="mt-8 grid grid-cols-1 gap-3 sm:gap-6 lg:grid-cols-12">
+        <div class={multiCardContainerClass}>
           <For each={PROMO_ITEMS}>
             {(promo) => (
               <article
-                class={`group relative flex flex-col justify-end overflow-hidden rounded-3xl bg-[#111111] text-white shadow-sm ${
-                  promo.featured ? "min-h-104 lg:col-span-6" : "min-h-88 lg:col-span-3"
+                class={`group relative flex w-[86vw] max-w-[360px] shrink-0 snap-start flex-col justify-end overflow-hidden rounded-3xl bg-[#111111] text-white shadow-sm sm:w-auto sm:max-w-none sm:shrink ${
+                  promo.featured
+                    ? "min-h-96 sm:min-h-104 lg:col-span-6"
+                    : "min-h-96 sm:min-h-88 lg:col-span-3"
                 }`}
               >
                 <img
@@ -295,13 +305,20 @@ function DesktopHighlightsContent(props: { onOpenDetail: (item: HomeHighlightCar
         </div>
       }
     >
-      <div class="mt-8 grid grid-cols-1 gap-3 sm:gap-6 lg:grid-cols-12">
+      <div
+        class={
+          cards().length > 1
+            ? multiCardContainerClass
+            : "mt-8 grid grid-cols-1 gap-3 sm:gap-6 lg:grid-cols-12"
+        }
+      >
         <For each={cards()}>
           {(card, index) => (
             <HighlightCard
               card={card}
               index={index()}
               totalCards={cards().length}
+              hasPromoAndNewsPair={hasPromoAndNewsPair()}
               onOpenDetail={(item) => props.onOpenDetail(item)}
             />
           )}

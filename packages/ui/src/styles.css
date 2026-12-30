@@ -53,21 +53,32 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  /* Lock background scroll and disable overscroll chaining whenever any modal dialog is open */
-  html:has([role="dialog"][aria-modal="true"]),
-  body:has([role="dialog"][aria-modal="true"]) {
+  /* Lock background scroll on <html> only: setting overflow:hidden on <body> too turns <body>
+     into a nested scroll container at scrollTop=0, detaching sticky elements like DesktopHeader. */
+  html:has([role="dialog"][aria-modal="true"]) {
     overflow: hidden;
     overscroll-behavior: none;
   }
 
-  [role="dialog"][aria-modal="true"],
-  [role="dialog"][aria-modal="true"] * {
+  /* Prevent overscroll chaining on the modal root without blocking vertical wheel chaining
+     from nested overflow-hidden/overflow-x-auto cards and carousels to the modal's scroller. */
+  [role="dialog"][aria-modal="true"] {
     overscroll-behavior: none;
   }
 
   .animate-backdrop-in,
   .desktop-modal-backdrop {
     touch-action: none;
+  }
+
+  /* Hide native WebKit clear icon so search docks with custom clear buttons never render two × icons */
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-decoration,
+  input[type="search"]::-webkit-search-results-button,
+  input[type="search"]::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
   }
 }
 

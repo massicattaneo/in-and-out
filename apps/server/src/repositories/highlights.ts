@@ -68,6 +68,13 @@ export interface HomeHighlightsBuildContext {
   bonuses?: readonly BonusCardDoc[];
   products?: readonly ProductDoc[];
   authenticated?: boolean;
+  nowMs?: number;
+}
+
+function isNewsWithinPastMonth(dateMs: number, nowMs: number): boolean {
+  const cutoff = new Date(nowMs);
+  cutoff.setUTCMonth(cutoff.getUTCMonth() - 1);
+  return dateMs >= cutoff.getTime();
 }
 
 function toPublicNews(item: NewsDoc): PublicNews {
@@ -81,12 +88,13 @@ function toPublicNews(item: NewsDoc): PublicNews {
   });
 }
 
-/** Projects active promotions and latest news into public DTOs (active promotions only when present, or 3 news if no promos). */
+/** Projects active promotions and recent/latest news into public DTOs (active promos + latest news from the past month when present, or 3 news if no promos). */
 export function buildHomeHighlights(
   promotions: readonly PromotionDoc[],
   news: readonly NewsDoc[],
   context: HomeHighlightsBuildContext = {},
 ): HomeHighlights {
+  const nowMs = context.nowMs ?? Date.now();
   const index: PromotionTargetIndex = {
     authenticated: context.authenticated ?? false,
     treatmentsById: new Map((context.treatments ?? []).map((t) => [t.id, t])),
@@ -95,11 +103,16 @@ export function buildHomeHighlights(
   };
 
   const visiblePromos = promotions.slice(0, 3);
-  const neededNewsCount = visiblePromos.length === 0 ? 3 : 0;
+  const selectedNews =
+    visiblePromos.length === 0
+      ? news.slice(0, 3)
+      : visiblePromos.length < 3
+        ? news.filter((item) => isNewsWithinPastMonth(item.date, nowMs)).slice(0, 1)
+        : [];
 
   return homeHighlightsSchema.parse({
     promotions: visiblePromos.map((promo) => toPublicPromotion(promo, index)),
-    news: news.slice(0, neededNewsCount).map(toPublicNews),
+    news: selectedNews.map(toPublicNews),
   });
 }
 
@@ -111,7 +124,7 @@ export async function listHomeHighlights(
   const nowMs = options.nowMs ?? Date.now();
   const activePromotions = await fetchActivePromotions(db, nowMs);
   const visiblePromos = activePromotions.slice(0, 3);
-  const neededNewsCount = visiblePromos.length === 0 ? 3 : 0;
+  const neededNewsCount = visiblePromos.length === 0 ? 3 : visiblePromos.length < 3 ? 1 : 0;
 
   const [latestNews, targets] = await Promise.all([
     neededNewsCount > 0 ? fetchLatestNews(db, neededNewsCount) : Promise.resolve([]),
@@ -123,6 +136,7 @@ export async function listHomeHighlights(
   return buildHomeHighlights(visiblePromos, latestNews, {
     ...targets,
     authenticated: options.authenticated,
+    nowMs,
   });
 }
 

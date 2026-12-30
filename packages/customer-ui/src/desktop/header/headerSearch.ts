@@ -24,13 +24,18 @@ import {
 import { COPY, type Locale, type LocalizedText } from "../i18n";
 import { PROMO_ITEMS, SHOP_PRODUCTS } from "../mockCatalog";
 import {
+  getProductHref,
   getLocalizedProductBrand,
   getLocalizedProductCategory,
   getLocalizedProductTitle,
-  getProductHref,
   isProductPriceVisible,
   resolveProductImage,
 } from "../productHelpers";
+import {
+  evaluateSmartSearchFields,
+  tokenizeSearchQuery,
+  type WeightedSearchField,
+} from "../smartSearch";
 import {
   getBonusHref,
   getLocaleBasePath,
@@ -77,23 +82,57 @@ export const HEADER_SEARCH_QUICK_TAGS = [
 
 const MAX_HEADER_SEARCH_HITS = 6;
 
-function matchesQuery(query: string, candidates: readonly string[]): boolean {
-  return candidates.some((candidate) => candidate.toLowerCase().includes(query));
+interface ScoredHeaderHit {
+  hit: HeaderSearchHit;
+  score: number;
+  directMatch: boolean;
 }
 
-function searchTreatmentHits(params: HeaderSearchParams, query: string): HeaderSearchHit[] {
+interface SearchQueryContext {
+  rawQuery: string;
+  tokens: readonly string[];
+}
+
+const w = (text: string | undefined, weight: number): WeightedSearchField => ({ text, weight });
+
+function collectScoredHits<T>(
+  items: readonly T[],
+  ctx: SearchQueryContext,
+  getFields: (item: T) => readonly WeightedSearchField[],
+  toHit: (item: T, index: number) => HeaderSearchHit,
+): ScoredHeaderHit[] {
+  const results: ScoredHeaderHit[] = [];
+  for (let idx = 0; idx < items.length; idx += 1) {
+    const item = items[idx]!;
+    const match = evaluateSmartSearchFields({
+      query: ctx.rawQuery,
+      tokens: ctx.tokens,
+      fields: getFields(item),
+    });
+    if (match.score > 0) {
+      results.push({ score: match.score, directMatch: match.directMatch, hit: toHit(item, idx) });
+    }
+  }
+  return results;
+}
+
+function searchTreatmentHits(
+  params: HeaderSearchParams,
+  ctx: SearchQueryContext,
+): ScoredHeaderHit[] {
   const { locale, t, treatments } = params;
-  return treatments
-    .filter((tr) =>
-      matchesQuery(query, [
-        getLocalizedTreatmentTitle(tr, locale),
-        getLocalizedTreatmentType(tr, locale),
-        getLocalizedTreatmentDescription(tr, locale),
-        tr.title,
-        tr.type,
-      ]),
-    )
-    .map((tr) => ({
+  return collectScoredHits(
+    treatments,
+    ctx,
+    (tr) => [
+      w(getLocalizedTreatmentTitle(tr, locale), 3),
+      w(tr.title, 2.8),
+      w(tr.translations?.en.title, 2.4),
+      w(getLocalizedTreatmentType(tr, locale), 1.8),
+      w(tr.type, 1.6),
+      w(getLocalizedTreatmentDescription(tr, locale), 1),
+    ],
+    (tr) => ({
       id: tr.id,
       title: getLocalizedTreatmentTitle(tr, locale),
       meta: `${getLocalizedTreatmentType(tr, locale)} · ${tr.averageDuration} ${t(COPY.categories.durationMin)}`,
@@ -101,126 +140,137 @@ function searchTreatmentHits(params: HeaderSearchParams, query: string): HeaderS
       image: resolveTreatmentImage(tr),
       href: getTreatmentHref(tr, treatments, locale),
       action: "navigate",
-    }));
+    }),
+  );
 }
 
-function searchLivePromotionHits(params: HeaderSearchParams, query: string): HeaderSearchHit[] {
+function searchLiveHighlightHits(
+  params: HeaderSearchParams,
+  ctx: SearchQueryContext,
+): ScoredHeaderHit[] {
   const { locale, t, highlights, apiBaseUrl } = params;
-  return highlights.promotions
-    .filter((promo) => {
-      const title = getLocalizedPromotionTitle(promo, locale);
-      const excerpt = formatHighlightExcerpt(
-        getLocalizedPromotionDescription(promo, locale),
-        title,
-      );
-      const esExcerpt = formatHighlightExcerpt(promo.description, promo.title);
-      return matchesQuery(query, [title, promo.title, excerpt, esExcerpt]);
-    })
-    .map((promo) => ({
-      id: promo.id,
-      title: getLocalizedPromotionTitle(promo, locale),
-      meta: promo.discountPercent
-        ? `${t(COPY.promos.promoBadge)} · -${promo.discountPercent}%`
+  const promos = collectScoredHits(
+    highlights.promotions,
+    ctx,
+    (p) => [
+      w(getLocalizedPromotionTitle(p, locale), 3),
+      w(p.title, 2.8),
+      w(formatHighlightExcerpt(getLocalizedPromotionDescription(p, locale), p.title), 1),
+      w(formatHighlightExcerpt(p.description, p.title), 0.9),
+    ],
+    (p) => ({
+      id: p.id,
+      title: getLocalizedPromotionTitle(p, locale),
+      meta: p.discountPercent
+        ? `${t(COPY.promos.promoBadge)} · -${p.discountPercent}%`
         : t(COPY.promos.promoMonthlyBadge),
-      price: promo.price,
-      image: resolveHighlightImage(promo.photo, "promotion", 0, apiBaseUrl),
+      price: p.price,
+      image: resolveHighlightImage(p.photo, "promotion", 0, apiBaseUrl),
       href: `${getLocaleBasePath(locale)}#promotions`,
       action: "navigate",
-    }));
-}
-
-function searchLiveNewsHits(params: HeaderSearchParams, query: string): HeaderSearchHit[] {
-  const { locale, t, highlights, apiBaseUrl } = params;
-  return highlights.news
-    .filter((item) => {
-      const title = getLocalizedNewsTitle(item, locale);
-      const excerpt = formatHighlightExcerpt(getLocalizedNewsDescription(item, locale), title);
-      const esExcerpt = formatHighlightExcerpt(item.description, item.title);
-      return matchesQuery(query, [title, item.title, excerpt, esExcerpt]);
-    })
-    .map((item, idx) => ({
+    }),
+  );
+  const news = collectScoredHits(
+    highlights.news,
+    ctx,
+    (item) => [
+      w(getLocalizedNewsTitle(item, locale), 3),
+      w(item.title, 2.8),
+      w(formatHighlightExcerpt(getLocalizedNewsDescription(item, locale), item.title), 1),
+      w(formatHighlightExcerpt(item.description, item.title), 0.9),
+    ],
+    (item, idx) => ({
       id: item.id,
       title: getLocalizedNewsTitle(item, locale),
       meta: t(COPY.promos.newsBadge),
       image: resolveHighlightImage(item.photo, "news", idx, apiBaseUrl),
       href: getNewsHref(item, locale, highlights.news),
       action: "navigate",
-    }));
+    }),
+  );
+  return [...promos, ...news];
 }
 
-function searchHighlightHits(params: HeaderSearchParams, query: string): HeaderSearchHit[] {
+function searchHighlightHits(
+  params: HeaderSearchParams,
+  ctx: SearchQueryContext,
+): ScoredHeaderHit[] {
   const { highlights, t } = params;
-  const hasLiveHighlights = highlights.promotions.length > 0 || highlights.news.length > 0;
-  if (hasLiveHighlights) {
-    return [...searchLivePromotionHits(params, query), ...searchLiveNewsHits(params, query)];
+  if (highlights.promotions.length > 0 || highlights.news.length > 0) {
+    return searchLiveHighlightHits(params, ctx);
   }
-  return PROMO_ITEMS.filter((promo) =>
-    matchesQuery(query, [t(promo.title), t(promo.subtitle)]),
-  ).map((promo) => ({
-    id: promo.id,
-    title: t(promo.title),
-    meta: t(promo.tag),
-    price: promo.price,
-    image: promo.image,
-    action: "add",
-  }));
+  return collectScoredHits(
+    PROMO_ITEMS,
+    ctx,
+    (p) => [w(t(p.title), 3), w(t(p.subtitle), 1.5)],
+    (p) => ({
+      id: p.id,
+      title: t(p.title),
+      meta: t(p.tag),
+      price: p.price,
+      image: p.image,
+      action: "add",
+    }),
+  );
 }
 
-function searchProductHits(params: HeaderSearchParams, query: string): HeaderSearchHit[] {
+function searchProductHits(params: HeaderSearchParams, ctx: SearchQueryContext): ScoredHeaderHit[] {
   const { locale, t, products, authenticated, apiBaseUrl } = params;
   if (products.length === 0) {
-    return SHOP_PRODUCTS.filter((product) =>
-      matchesQuery(query, [t(product.title), product.brand]),
-    ).map((product) => ({
-      id: product.id,
-      title: t(product.title),
-      meta: product.brand,
-      price: product.price,
-      image: product.image,
-      action: "add",
-    }));
+    return collectScoredHits(
+      SHOP_PRODUCTS,
+      ctx,
+      (p) => [w(t(p.title), 3), w(p.brand, 2)],
+      (p) => ({
+        id: p.id,
+        title: t(p.title),
+        meta: p.brand,
+        price: p.price,
+        image: p.image,
+        action: "add",
+      }),
+    );
   }
-  return products
-    .filter((product) =>
-      matchesQuery(query, [
-        getLocalizedProductTitle(product, locale),
-        getLocalizedProductBrand(product, locale),
-        getLocalizedProductCategory(product, locale),
-        product.title,
-        product.brand,
-      ]),
-    )
-    .map((product) => {
-      const canSeePrice = isProductPriceVisible(product, authenticated);
-      const brand = getLocalizedProductBrand(product, locale);
+  return collectScoredHits(
+    products,
+    ctx,
+    (p) => [
+      w(getLocalizedProductTitle(p, locale), 3),
+      w(p.title, 2.8),
+      w(getLocalizedProductBrand(p, locale), 2),
+      w(p.brand, 1.9),
+      w(getLocalizedProductCategory(p, locale), 1.6),
+    ],
+    (p) => {
+      const canSee = isProductPriceVisible(p, authenticated);
+      const brand = getLocalizedProductBrand(p, locale);
       return {
-        id: product.id,
-        title: getLocalizedProductTitle(product, locale),
-        meta: canSeePrice ? brand : `${brand} · ${t(COPY.productsPage.membersOnlyBadge)}`,
-        price: canSeePrice ? (product.promoPrice ?? product.price) : undefined,
-        image: resolveProductImage(product, apiBaseUrl),
-        href: getProductHref(product, products, locale),
+        id: p.id,
+        title: getLocalizedProductTitle(p, locale),
+        meta: canSee ? brand : `${brand} · ${t(COPY.productsPage.membersOnlyBadge)}`,
+        price: canSee ? (p.promoPrice ?? p.price) : undefined,
+        image: resolveProductImage(p, apiBaseUrl),
+        href: getProductHref(p, products, locale),
         action: "navigate",
       };
-    });
+    },
+  );
 }
 
-function searchBonusHits(params: HeaderSearchParams, query: string): HeaderSearchHit[] {
+function searchBonusHits(params: HeaderSearchParams, ctx: SearchQueryContext): ScoredHeaderHit[] {
   const { locale, t, bonuses } = params;
-  return bonuses
-    .filter((bonus) => {
-      const treatmentTitles = bonus.treatments.map((tr) =>
-        getLocalizedBonusTreatmentTitle(tr, locale),
-      );
-      return matchesQuery(query, [
-        getLocalizedBonusTitle(bonus, locale),
-        bonus.title,
-        getLocalizedBonusDescription(bonus, locale),
-        bonus.description,
-        ...treatmentTitles,
-      ]);
-    })
-    .map((bonus) => ({
+  return collectScoredHits(
+    bonuses,
+    ctx,
+    (bonus) => [
+      w(getLocalizedBonusTitle(bonus, locale), 3),
+      w(bonus.title, 2.8),
+      w(getLocalizedBonusDescription(bonus, locale), 1),
+      w(bonus.description, 0.9),
+      w("bono bonos pack packs", 1.2),
+      ...bonus.treatments.map((tr) => w(getLocalizedBonusTreatmentTitle(tr, locale), 1.8)),
+    ],
+    (bonus) => ({
       id: bonus.id,
       title: getLocalizedBonusTitle(bonus, locale),
       meta: `${t(COPY.nav.bonuses)} · ${bonus.totalSessions} ${
@@ -232,22 +282,26 @@ function searchBonusHits(params: HeaderSearchParams, query: string): HeaderSearc
       image: resolveBonusImage(bonus),
       href: getBonusHref(bonus, bonuses, locale),
       action: "navigate",
-    }));
+    }),
+  );
 }
 
-function searchBeautyPartyHits(params: HeaderSearchParams, query: string): HeaderSearchHit[] {
+function searchBeautyPartyHits(
+  params: HeaderSearchParams,
+  ctx: SearchQueryContext,
+): ScoredHeaderHit[] {
   const { locale, t, beautyParties, apiBaseUrl } = params;
-  return beautyParties
-    .filter((party) =>
-      matchesQuery(query, [
-        getLocalizedBeautyPartyTitle(party, locale),
-        party.title,
-        getLocalizedBeautyPartyDescription(party, locale),
-        party.description,
-        "beauty party",
-      ]),
-    )
-    .map((party) => ({
+  return collectScoredHits(
+    beautyParties,
+    ctx,
+    (party) => [
+      w(getLocalizedBeautyPartyTitle(party, locale), 3),
+      w(party.title, 2.8),
+      w(getLocalizedBeautyPartyDescription(party, locale), 1),
+      w(party.description, 0.9),
+      w("beauty party parties", 1.5),
+    ],
+    (party) => ({
       id: party.id,
       title: getLocalizedBeautyPartyTitle(party, locale),
       meta: `Beauty Party · ${t(COPY.partiesPage.perGuest)}`,
@@ -255,20 +309,26 @@ function searchBeautyPartyHits(params: HeaderSearchParams, query: string): Heade
       image: resolveBeautyPartyImage(party, apiBaseUrl),
       href: getBeautyPartyHref(party, beautyParties, locale),
       action: "navigate",
-    }));
+    }),
+  );
 }
 
 /** Computes up to six ranked catalog search results across treatments, bonuses, parties, highlights, and products. */
 export function buildHeaderSearchHits(params: HeaderSearchParams): HeaderSearchHit[] {
-  const query = params.query.trim().toLowerCase();
-  if (!query) return [];
-  return [
-    ...searchTreatmentHits(params, query),
-    ...searchBonusHits(params, query),
-    ...searchBeautyPartyHits(params, query),
-    ...searchHighlightHits(params, query),
-    ...searchProductHits(params, query),
-  ].slice(0, MAX_HEADER_SEARCH_HITS);
+  const tokens = tokenizeSearchQuery(params.query);
+  if (tokens.length === 0) return [];
+  const ctx: SearchQueryContext = { rawQuery: params.query, tokens };
+  const allScored = [
+    ...searchTreatmentHits(params, ctx),
+    ...searchBonusHits(params, ctx),
+    ...searchBeautyPartyHits(params, ctx),
+    ...searchHighlightHits(params, ctx),
+    ...searchProductHits(params, ctx),
+  ];
+  const hasDirectMatch = allScored.some((entry) => entry.directMatch);
+  const candidates = hasDirectMatch ? allScored.filter((entry) => entry.directMatch) : allScored;
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates.slice(0, MAX_HEADER_SEARCH_HITS).map((entry) => entry.hit);
 }
 
 /** Resolves a fallback catalog search selection into a cart item when no direct route exists. */

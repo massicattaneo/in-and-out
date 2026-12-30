@@ -245,6 +245,67 @@ describe("DesktopHomePage + DesktopShell", () => {
     await expect.element(screen.getByText("72 €")).toBeVisible();
   });
 
+  it("renders a recent news card from the past month alongside the active promotion", async () => {
+    const history = createMemoryHistory();
+    history.set({ value: "/es" });
+    const recentDateMs = Date.now() - 5 * 24 * 60 * 60 * 1000;
+
+    const sampleHighlights: HomeHighlights = {
+      promotions: [
+        {
+          id: "PROM-136",
+          title: "Booster VipO2 Biologique Recherche",
+          description: "<p>Tratamiento desintoxicante y reoxigenante de cabina.</p>",
+          photo: "",
+          from: Date.now() - 86_400_000,
+          to: Date.now() + 10 * 86_400_000,
+          discountPercent: 20,
+          price: 72,
+          originalPrice: 90,
+          targetKind: "treatment",
+          targetId: "TRT-128",
+        },
+      ],
+      news: [
+        {
+          id: "NOV-99",
+          title: "Nuevo Ritual Luminosidad",
+          description: "<p>Novedad recién llegada a nuestros centros.</p>",
+          photo: "",
+          date: recentDateMs,
+        },
+      ],
+    };
+
+    const loadRecentHighlights = async () => sampleHighlights;
+
+    const screen = render(() => (
+      <MemoryRouter
+        history={history}
+        root={(routeProps) => (
+          <DesktopShell
+            fetchCenters={loadSampleCenters}
+            fetchTreatments={loadSampleTreatments}
+            fetchHighlights={loadRecentHighlights}
+          >
+            {routeProps.children}
+          </DesktopShell>
+        )}
+      >
+        <Route path="/es" component={DesktopHomePage} />
+      </MemoryRouter>
+    ));
+
+    await expect
+      .element(
+        screen.getByRole("heading", { level: 3, name: "Booster VipO2 Biologique Recherche" }),
+      )
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { level: 3, name: "Nuevo Ritual Luminosidad" }))
+      .toBeVisible();
+  });
+
   it("renders 3 latest news when no promotions are active and opens news detail modal", async () => {
     const history = createMemoryHistory();
     history.set({ value: "/es" });

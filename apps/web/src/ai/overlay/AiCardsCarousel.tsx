@@ -131,9 +131,7 @@ function AiCardActions(props: {
           type="button"
           onClick={() => props.onAddToCart(props.card)}
           class={`flex-1 cursor-pointer rounded-lg px-2.5 py-1.5 text-center text-xs font-semibold transition-colors ${
-            props.isAdded
-              ? "bg-[#2d6912] text-white"
-              : "bg-[#56ab29] text-white hover:bg-[#3f821c]"
+            props.isAdded ? "bg-[#2d6912] text-white" : "bg-[#56ab29] text-white hover:bg-[#3f821c]"
           }`}
         >
           {addButtonLabel()}
@@ -228,7 +226,7 @@ export function AiCardsCarousel(props: AiCardsCarouselProps) {
         ref={trackRef}
         class={
           isMulti()
-            ? "flex snap-x snap-mandatory [scrollbar-width:thin] [scrollbar-color:rgba(86,171,41,0.35)_transparent] gap-3 overflow-x-auto pb-2"
+            ? "flex snap-x snap-mandatory [scrollbar-width:thin] [scrollbar-color:rgba(86,171,41,0.35)_transparent] gap-3 overflow-x-auto overscroll-x-contain pb-2"
             : "flex"
         }
       >

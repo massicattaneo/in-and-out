@@ -1,6 +1,7 @@
 import type { PublicBonus } from "@in-and-out/domain";
 import { getBonusCategoryLabel } from "../cartHelpers";
 import type { Locale } from "../i18n";
+import { rankSmartSearchItems, type WeightedSearchField } from "../smartSearch";
 import {
   formatTreatmentDescription,
   getLocalizedBonusDescription,
@@ -77,46 +78,35 @@ export function buildBonusCategoryTabs(
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 }
 
-function matchesBonusTreatmentQuery(
-  treatment: PublicBonus["treatments"][number],
-  query: string,
-  locale: Locale,
-): boolean {
-  const localizedTitle = getLocalizedBonusTreatmentTitle(treatment, locale).toLowerCase();
-  const localizedType = getLocalizedBonusTreatmentType(treatment, locale).toLowerCase();
-  return (
-    localizedTitle.includes(query) ||
-    localizedType.includes(query) ||
-    (treatment.title?.toLowerCase().includes(query) ?? false) ||
-    (treatment.type?.toLowerCase().includes(query) ?? false)
-  );
-}
-
-function matchesBonusQuery(bonus: PublicBonus, query: string, locale: Locale): boolean {
-  const titleMatch =
-    getLocalizedBonusTitle(bonus, locale).toLowerCase().includes(query) ||
-    bonus.title.toLowerCase().includes(query);
-  if (titleMatch) return true;
-
-  const descMatch =
-    formatTreatmentDescription(getLocalizedBonusDescription(bonus, locale))
-      .toLowerCase()
-      .includes(query) ||
-    formatTreatmentDescription(bonus.description).toLowerCase().includes(query);
-  if (descMatch) return true;
-
-  return bonus.treatments.some((tr) => matchesBonusTreatmentQuery(tr, query, locale));
+function buildBonusSearchFields(bonus: PublicBonus, locale: Locale): WeightedSearchField[] {
+  const fields: WeightedSearchField[] = [
+    { text: getLocalizedBonusTitle(bonus, locale), weight: 3 },
+    { text: bonus.title, weight: 2.8 },
+    { text: bonus.translations?.en.title, weight: 2.4 },
+    { text: formatTreatmentDescription(getLocalizedBonusDescription(bonus, locale)), weight: 1 },
+    { text: formatTreatmentDescription(bonus.description), weight: 0.9 },
+  ];
+  for (const tr of bonus.treatments) {
+    fields.push(
+      { text: getLocalizedBonusTreatmentTitle(tr, locale), weight: 1.8 },
+      { text: getLocalizedBonusTreatmentType(tr, locale), weight: 1.6 },
+      { text: tr.title, weight: 1.6 },
+      { text: tr.type, weight: 1.4 },
+    );
+  }
+  return fields;
 }
 
 export function filterBonusesCatalog(params: FilterBonusesParams): PublicBonus[] {
-  const normalizedQuery = params.query.trim().toLowerCase();
+  const categoryFiltered =
+    params.category === "all"
+      ? params.bonuses
+      : params.bonuses.filter((bonus) => getBonusCategoryKey(bonus) === params.category);
 
-  return params.bonuses.filter((bonus) => {
-    if (params.category !== "all" && getBonusCategoryKey(bonus) !== params.category) {
-      return false;
-    }
-    if (!normalizedQuery) return true;
-    return matchesBonusQuery(bonus, normalizedQuery, params.locale);
+  return rankSmartSearchItems({
+    items: categoryFiltered,
+    query: params.query,
+    getFields: (bonus) => buildBonusSearchFields(bonus, params.locale),
   });
 }
 

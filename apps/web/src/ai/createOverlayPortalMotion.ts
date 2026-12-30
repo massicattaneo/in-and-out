@@ -17,16 +17,51 @@ const DEFAULT_PORTAL_ORIGIN: PortalOrigin = { x: "82%", y: "2.25rem" };
 const BACKDROP_GRADIENT =
   "radial-gradient(ellipse 68% 48% at 90% 10%, rgba(255,255,255,0.78), transparent 58%), radial-gradient(ellipse 52% 42% at 12% 16%, rgba(255,255,255,0.52), transparent 62%), radial-gradient(ellipse 55% 45% at 86% 96%, rgba(86,171,41,0.2), transparent 68%), linear-gradient(128deg, #f3f9f0 0%, #e4f1de 44%, #d1e6c8 80%, #c0dbb4 100%)";
 
+export interface TriggerViewportRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  width: number;
+  height: number;
+}
+
+export interface ViewportSize {
+  width: number;
+  height: number;
+}
+
+export function resolvePortalOriginFromRect(
+  rect: TriggerViewportRect,
+  viewport: ViewportSize,
+): PortalOrigin | null {
+  if (rect.width <= 0 || rect.height <= 0 || viewport.width <= 0 || viewport.height <= 0) {
+    return null;
+  }
+  if (
+    rect.bottom <= 0 ||
+    rect.top >= viewport.height ||
+    rect.right <= 0 ||
+    rect.left >= viewport.width
+  ) {
+    return null;
+  }
+  const centerX = Math.max(0, Math.min(viewport.width, Math.round(rect.left + rect.width / 2)));
+  const centerY = Math.max(0, Math.min(viewport.height, Math.round(rect.top + rect.height / 2)));
+  return {
+    x: `${centerX}px`,
+    y: `${centerY}px`,
+  };
+}
+
 function measureTriggerOrigin(): PortalOrigin | null {
-  if (typeof document === "undefined") return null;
+  if (typeof document === "undefined" || typeof window === "undefined") return null;
   const trigger = document.querySelector<HTMLElement>('header button[aria-label="AI Mode"]');
   if (!trigger) return null;
-  const rect = trigger.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) return null;
-  return {
-    x: `${Math.round(rect.left + rect.width / 2)}px`,
-    y: `${Math.round(rect.top + rect.height / 2)}px`,
-  };
+  return resolvePortalOriginFromRect(trigger.getBoundingClientRect(), {
+    width: window.innerWidth,
+    height: window.innerHeight,
+  });
 }
 
 export function buildOverlayBackdropStyle(params: {
@@ -35,11 +70,12 @@ export function buildOverlayBackdropStyle(params: {
   origin: PortalOrigin;
 }): JSX.CSSProperties {
   const { entered, reducedMotion, origin } = params;
+  // 150vmax strictly exceeds sqrt(W^2 + H^2) <= sqrt(2) * vmax for any in-viewport origin and aspect ratio.
   const clipPath = reducedMotion
     ? undefined
     : entered
-      ? `circle(155% at ${origin.x} ${origin.y})`
-      : `circle(0% at ${origin.x} ${origin.y})`;
+      ? `circle(150vmax at ${origin.x} ${origin.y})`
+      : `circle(0vmax at ${origin.x} ${origin.y})`;
   const transition = reducedMotion
     ? "opacity 120ms ease"
     : entered
@@ -112,8 +148,9 @@ function registerOverlayMountEffects(params: {
 }): void {
   onMount(() => {
     if (typeof window === "undefined" || typeof document === "undefined") return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    // Lock <html> rather than <body> so <body> does not become a scroll container and detach sticky headers.
+    const previousOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
     params.onReducedMotionDetected(
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
     );
@@ -127,7 +164,7 @@ function registerOverlayMountEffects(params: {
     window.addEventListener("keydown", handleKeyDown);
 
     onCleanup(() => {
-      document.body.style.overflow = previousOverflow;
+      document.documentElement.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     });
   });
@@ -181,8 +218,7 @@ export function createOverlayPortalMotion(params: CreateOverlayPortalMotionParam
   const [reducedMotion, setReducedMotion] = createSignal(false);
 
   const syncOrigin = () => {
-    const measured = measureTriggerOrigin();
-    if (measured) setPortalOrigin(measured);
+    setPortalOrigin(measureTriggerOrigin() ?? DEFAULT_PORTAL_ORIGIN);
   };
 
   registerOverlayMountEffects({

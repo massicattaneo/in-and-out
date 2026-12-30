@@ -206,6 +206,46 @@ describe("highlights repository", () => {
     expect(result.news).toHaveLength(0);
   });
 
+  it("includes the latest news created within the past month alongside an active promotion", async () => {
+    const nowMs = 1796582028480;
+    const tenDaysAgoMs = nowMs - 10 * 24 * 60 * 60 * 1000;
+    const db = createFakeDb({
+      promotions: [
+        {
+          _id: "6b06dfb43c87546d3aeb9709",
+          id: "PROM-136",
+          created: 1795612596241,
+          title: "Booster VipO2 Biologique Recherche",
+          from: 1796000000000,
+          to: 1798757999000,
+          hashtags: "",
+          photo: "/uploads/promo-136.png",
+          discounts: [{ quantity: 1, id: "TRT-128", multiplier: 0.8, operator: "or" }],
+          description: "<p>Promo diciembre</p>",
+          deleted: false,
+        },
+      ],
+      news: [
+        {
+          _id: "6658487c0767fa05926f1111",
+          id: "NOV-55",
+          title: "Nuevo Ritual Invierno",
+          description: "<p>Estrenamos ritual facial de temporada.</p>",
+          photo: "/uploads/nov-55.jpg",
+          date: tenDaysAgoMs,
+          deleted: false,
+        },
+        ...SAMPLE_NEWS,
+      ],
+    });
+
+    const result = await listHomeHighlights(db, { nowMs });
+
+    expect(result.promotions).toHaveLength(1);
+    expect(result.news).toHaveLength(1);
+    expect(result.news[0]?.id).toBe("NOV-55");
+  });
+
   it("returns 3 latest news when no promotions are active", async () => {
     const nowMs = 1796582028480;
     const db = createFakeDb({

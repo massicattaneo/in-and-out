@@ -2,10 +2,17 @@ import type { CustomerAccountOverview, PublicCenter, PublicTreatment } from "@in
 import { isServer } from "solid-js/web";
 import { COPY, type Locale } from "../i18n";
 import {
+  normalizeSearchText,
+  rankSmartSearchItems,
+  type WeightedSearchField,
+} from "../smartSearch";
+import {
   getLocalizedTreatmentDescription,
   getLocalizedTreatmentTitle,
   getLocalizedTreatmentType,
 } from "../treatmentHelpers";
+
+export { normalizeSearchText };
 
 const MADRID_TZ = "Europe/Madrid";
 
@@ -54,14 +61,6 @@ export function scrollToSectionAfterPaint(id: string): void {
 export function scrollWindowToTop(): void {
   if (isServer || typeof window === "undefined") return;
   window.scrollTo({ top: 0, behavior: "smooth" });
-}
-
-export function normalizeSearchText(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .trim();
 }
 
 /** Formats a UTC Date as a `YYYY-MM-DD` string in `Europe/Madrid`. */
@@ -217,14 +216,16 @@ export function extractRepeatTreatments(
   return result;
 }
 
-function matchesTreatmentQuery(tr: PublicTreatment, query: string, locale: Locale): boolean {
-  const searchableFields = [
-    getLocalizedTreatmentTitle(tr, locale),
-    tr.title,
-    getLocalizedTreatmentType(tr, locale),
-    getLocalizedTreatmentDescription(tr, locale),
+function buildTreatmentSearchFields(tr: PublicTreatment, locale: Locale): WeightedSearchField[] {
+  return [
+    { text: getLocalizedTreatmentTitle(tr, locale), weight: 3 },
+    { text: tr.title, weight: 2.8 },
+    { text: tr.translations?.en.title, weight: 2.4 },
+    { text: getLocalizedTreatmentType(tr, locale), weight: 1.8 },
+    { text: tr.type, weight: 1.6 },
+    { text: tr.translations?.en.type, weight: 1.4 },
+    { text: getLocalizedTreatmentDescription(tr, locale), weight: 1 },
   ];
-  return searchableFields.some((field) => normalizeSearchText(field).includes(query));
 }
 
 export function filterOnlineTreatments(params: {
@@ -233,10 +234,14 @@ export function filterOnlineTreatments(params: {
   activeCategory: string;
   locale: Locale;
 }): PublicTreatment[] {
-  const query = normalizeSearchText(params.searchQuery);
-  return params.treatments.filter((tr) => {
-    if (params.activeCategory !== "all" && tr.type !== params.activeCategory) return false;
-    if (!query) return true;
-    return matchesTreatmentQuery(tr, query, params.locale);
+  const categoryFiltered =
+    params.activeCategory === "all"
+      ? params.treatments
+      : params.treatments.filter((tr) => tr.type === params.activeCategory);
+
+  return rankSmartSearchItems({
+    items: categoryFiltered,
+    query: params.searchQuery,
+    getFields: (tr) => buildTreatmentSearchFields(tr, params.locale),
   });
 }

@@ -248,16 +248,42 @@ export type HomeHighlightCardItem =
       news: PublicNews;
     };
 
-/** Builds up to 3 ordered home cards: active monthly promotion(s) only when present, or 3 news when no promotions are active. */
-export function buildHomeHighlightCards(highlights: HomeHighlights): HomeHighlightCardItem[] {
+/** Returns true when a news publish timestamp falls within the past calendar month. */
+export function isNewsWithinPastMonth(dateMs: number, nowMs = Date.now()): boolean {
+  const cutoff = new Date(nowMs);
+  cutoff.setUTCMonth(cutoff.getUTCMonth() - 1);
+  return dateMs >= cutoff.getTime();
+}
+
+/**
+ * Builds up to 3 ordered home cards:
+ * - Active monthly promotion(s), plus the latest news created in the past month when present (up to 3 total),
+ * - Or 3 latest news when no promotions are active.
+ */
+export function buildHomeHighlightCards(
+  highlights: HomeHighlights,
+  nowMs = Date.now(),
+): HomeHighlightCardItem[] {
   const promos = highlights.promotions.slice(0, 3);
   if (promos.length > 0) {
-    return promos.map((promotion, index) => ({
+    const promoCards: HomeHighlightCardItem[] = promos.map((promotion, index) => ({
       kind: "promotion" as const,
       featured: index === 0,
       fallbackImage: getHighlightFallbackImage("promotion", index),
       promotion,
     }));
+    if (promos.length < 3) {
+      const recentNews = highlights.news.find((item) => isNewsWithinPastMonth(item.date, nowMs));
+      if (recentNews) {
+        promoCards.push({
+          kind: "news" as const,
+          featured: false,
+          fallbackImage: getHighlightFallbackImage("news", 0),
+          news: recentNews,
+        });
+      }
+    }
+    return promoCards;
   }
 
   return highlights.news.slice(0, 3).map((news, index) => ({
@@ -266,4 +292,26 @@ export function buildHomeHighlightCards(highlights: HomeHighlights): HomeHighlig
     fallbackImage: getHighlightFallbackImage("news", index),
     news,
   }));
+}
+
+/** Computes responsive grid-span and mobile carousel slide classes for a highlight card. */
+export function resolveHighlightCardSpanClass(params: {
+  card: HomeHighlightCardItem;
+  totalCards: number;
+  hasPromoAndNewsPair: boolean;
+}): string {
+  const mobileSlide =
+    params.totalCards > 1
+      ? "w-[86vw] max-w-[360px] shrink-0 snap-start sm:w-auto sm:max-w-none sm:shrink "
+      : "";
+  if (params.totalCards === 1) return "min-h-104 lg:col-span-12";
+  if (params.hasPromoAndNewsPair) {
+    return params.card.kind === "promotion"
+      ? `${mobileSlide}min-h-96 sm:min-h-104 lg:col-span-8`
+      : `${mobileSlide}min-h-96 sm:min-h-104 lg:col-span-4 lg:aspect-square`;
+  }
+  if (params.totalCards === 2) return `${mobileSlide}min-h-96 sm:min-h-104 lg:col-span-6`;
+  return params.card.featured
+    ? `${mobileSlide}min-h-96 sm:min-h-104 lg:col-span-6`
+    : `${mobileSlide}min-h-96 sm:min-h-88 lg:col-span-3`;
 }

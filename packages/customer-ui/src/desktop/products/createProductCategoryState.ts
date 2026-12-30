@@ -13,6 +13,7 @@ import {
   type ProductBrandTab,
 } from "../productHelpers";
 import { useProducts } from "../productsStore";
+import { rankSmartSearchItems, type WeightedSearchField } from "../smartSearch";
 import { formatTreatmentDescription, getLoginBasePath } from "../treatmentHelpers";
 
 export interface ProductCategoryStateSourceProps {
@@ -48,18 +49,18 @@ export function countProductSubCategories(
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
-function matchesProductSearch(product: PublicProduct, query: string, locale: Locale): boolean {
-  const title = getLocalizedProductTitle(product, locale).toLowerCase();
-  const category = getLocalizedProductCategory(product, locale).toLowerCase();
-  const description = formatTreatmentDescription(
-    getLocalizedProductDescription(product, locale),
-  ).toLowerCase();
-  return (
-    title.includes(query) ||
-    category.includes(query) ||
-    description.includes(query) ||
-    product.title.toLowerCase().includes(query)
-  );
+function buildProductSearchFields(product: PublicProduct, locale: Locale): WeightedSearchField[] {
+  return [
+    { text: getLocalizedProductTitle(product, locale), weight: 3 },
+    { text: product.title, weight: 2.8 },
+    { text: product.translations?.en.title, weight: 2.4 },
+    { text: getLocalizedProductCategory(product, locale), weight: 1.8 },
+    { text: product.brand, weight: 1.6 },
+    {
+      text: formatTreatmentDescription(getLocalizedProductDescription(product, locale)),
+      weight: 1,
+    },
+  ];
 }
 
 export function filterBrandProducts(params: {
@@ -68,16 +69,18 @@ export function filterBrandProducts(params: {
   searchQuery: string;
   locale: Locale;
 }): PublicProduct[] {
-  const query = params.searchQuery.trim().toLowerCase();
-  return params.products.filter((product) => {
-    if (
-      params.subCategory !== "all" &&
-      getLocalizedProductCategory(product, params.locale).trim() !== params.subCategory
-    ) {
-      return false;
-    }
-    if (!query) return true;
-    return matchesProductSearch(product, query, params.locale);
+  const categoryFiltered =
+    params.subCategory === "all"
+      ? params.products
+      : params.products.filter(
+          (product) =>
+            getLocalizedProductCategory(product, params.locale).trim() === params.subCategory,
+        );
+
+  return rankSmartSearchItems({
+    items: categoryFiltered,
+    query: params.searchQuery,
+    getFields: (product) => buildProductSearchFields(product, params.locale),
   });
 }
 

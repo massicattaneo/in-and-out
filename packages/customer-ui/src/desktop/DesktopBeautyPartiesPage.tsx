@@ -11,6 +11,7 @@ import {
 import { COPY, useLocale } from "./i18n";
 import { BotanicalSageBackdrop, PageHeroBanner } from "./PageHeroBanner";
 import { SeoHead } from "./seo";
+import { rankSmartSearchItems } from "./smartSearch";
 import { formatTreatmentDescription, getGiftBasePath, getLocaleBasePath } from "./treatmentHelpers";
 
 export interface DesktopBeautyPartiesPageProps {
@@ -160,20 +161,20 @@ function DesktopBeautyPartiesPageContent(props: DesktopBeautyPartiesPageProps) {
   const hasError = () => (props.beautyParties ? false : Boolean(beautyPartiesStore.error()));
 
   const filteredParties = createMemo(() => {
-    const query = searchQuery().trim().toLowerCase();
     const activeLocale = locale();
-    if (!query) return parties();
-
-    return parties().filter((party) => {
-      const titleMatch =
-        getLocalizedBeautyPartyTitle(party, activeLocale).toLowerCase().includes(query) ||
-        party.title.toLowerCase().includes(query);
-      const descMatch =
-        formatTreatmentDescription(getLocalizedBeautyPartyDescription(party, activeLocale))
-          .toLowerCase()
-          .includes(query) ||
-        formatTreatmentDescription(party.description).toLowerCase().includes(query);
-      return titleMatch || descMatch;
+    return rankSmartSearchItems({
+      items: parties(),
+      query: searchQuery(),
+      getFields: (party) => [
+        { text: getLocalizedBeautyPartyTitle(party, activeLocale), weight: 3 },
+        { text: party.title, weight: 2.8 },
+        { text: party.translations?.en.title, weight: 2.4 },
+        {
+          text: formatTreatmentDescription(getLocalizedBeautyPartyDescription(party, activeLocale)),
+          weight: 1,
+        },
+        { text: formatTreatmentDescription(party.description), weight: 0.9 },
+      ],
     });
   });
 
