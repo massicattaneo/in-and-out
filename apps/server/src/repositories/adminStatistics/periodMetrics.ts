@@ -8,6 +8,7 @@ import {
   type CalendarDoc,
   type CashDoc,
 } from "@in-and-out/domain";
+import { sumMergedIntervalHours } from "../adminHr/calendarSchedule.js";
 import { resolveDayCalendarSlots } from "../booking.js";
 
 export const BANK_DEPOSIT_DESCRIPTION = "Deposito en Banco";
@@ -105,6 +106,68 @@ export function getBookingDurationHours(booking: BookingDoc): number {
   if (booking.end > booking.start) return (booking.end - booking.start) / 3_600_000;
   if (booking.duration > 0) return booking.duration / 60;
   return 0;
+}
+
+export interface BookingIntervalTracker {
+  currentByWorker: Map<string, Array<[number, number]>>;
+  previousByWorker: Map<string, Array<[number, number]>>;
+  currentByCenterWorker: Map<string, Array<[number, number]>>;
+}
+
+export function createBookingIntervalTracker(): BookingIntervalTracker {
+  return {
+    currentByWorker: new Map(),
+    previousByWorker: new Map(),
+    currentByCenterWorker: new Map(),
+  };
+}
+
+export function pushBookingInterval(
+  map: Map<string, Array<[number, number]>>,
+  key: string,
+  interval: [number, number],
+): void {
+  const existing = map.get(key);
+  if (existing) {
+    existing.push(interval);
+    return;
+  }
+  map.set(key, [interval]);
+}
+
+export function computeMergedIntervalTotals(tracker: BookingIntervalTracker): {
+  mergedBookedHours: number;
+  previousMergedBookedHours: number;
+  workerMergedBookedHours: Map<string, number>;
+  centerMergedBookedHours: Map<string, number>;
+} {
+  let mergedBookedHours = 0;
+  const workerMergedBookedHours = new Map<string, number>();
+  for (const [workerId, intervals] of tracker.currentByWorker.entries()) {
+    const merged = sumMergedIntervalHours(intervals);
+    workerMergedBookedHours.set(workerId, merged);
+    mergedBookedHours += merged;
+  }
+
+  let previousMergedBookedHours = 0;
+  for (const intervals of tracker.previousByWorker.values()) {
+    previousMergedBookedHours += sumMergedIntervalHours(intervals);
+  }
+
+  const centerMergedBookedHours = new Map<string, number>();
+  for (const [centerWorkerKey, intervals] of tracker.currentByCenterWorker.entries()) {
+    const centerId = centerWorkerKey.split("::")[0];
+    if (!centerId) continue;
+    const merged = sumMergedIntervalHours(intervals);
+    centerMergedBookedHours.set(centerId, (centerMergedBookedHours.get(centerId) ?? 0) + merged);
+  }
+
+  return {
+    mergedBookedHours,
+    previousMergedBookedHours,
+    workerMergedBookedHours,
+    centerMergedBookedHours,
+  };
 }
 
 export function createCalendarCenterResolver(

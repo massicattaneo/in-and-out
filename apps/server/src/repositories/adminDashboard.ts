@@ -36,6 +36,22 @@ function buildDashboardAlerts(
   };
 }
 
+function buildDashboardComparisons(
+  realSales: ReturnType<DashboardSnapshot["cashDocs"]["filter"]>,
+  snapshot: DashboardSnapshot,
+  timeframe: DashboardTimeframe,
+) {
+  return computePeriodComparisons({
+    realSales,
+    centerById: snapshot.centerById,
+    rawWorktimes: snapshot.rawWorktimes,
+    closures: snapshot.closures,
+    calendars: snapshot.calendars,
+    workerByIndex: snapshot.workerByIndex,
+    timeframe,
+  });
+}
+
 function assembleDashboardOverview(
   snapshot: DashboardSnapshot,
   timeframe: DashboardTimeframe,
@@ -94,7 +110,7 @@ function assembleDashboardOverview(
       priceById: snapshot.priceById,
       nowMs: timeframe.nowMs,
     }),
-    comparisons: computePeriodComparisons(realSales, timeframe),
+    comparisons: buildDashboardComparisons(realSales, snapshot, timeframe),
   });
 }
 

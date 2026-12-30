@@ -35,6 +35,10 @@ const MOCK_OVERVIEW: AdminStatisticsOverviewResponse = {
     revenueEur: 14520,
     previousRevenueEur: 12100,
     revenueDeltaPct: 20,
+    physicalRevenueEur: 12320,
+    previousPhysicalRevenueEur: 10400,
+    previousNormalizedPhysicalRevenueEur: 11093.33,
+    normalizedRevenueDiffEur: 1226.67,
     avgTicketEur: 58.08,
     previousAvgTicketEur: 55,
     avgTicketDeltaPct: 5.6,
@@ -42,6 +46,19 @@ const MOCK_OVERVIEW: AdminStatisticsOverviewResponse = {
     previousAppointmentsCount: 220,
     appointmentsDeltaPct: 13.6,
     bookedHours: 198.5,
+    previousBookedHours: 180,
+    teamShiftHours: 256,
+    previousTeamShiftHours: 240,
+    teamShiftHoursDeltaPct: 6.7,
+    revenuePerShiftHourEur: 48.13,
+    previousRevenuePerShiftHourEur: 43.33,
+    revenuePerShiftHourDeltaPct: 11.1,
+    appointmentsPerShiftHour: 0.98,
+    previousAppointmentsPerShiftHour: 0.92,
+    appointmentsPerShiftHourDeltaPct: 6.5,
+    occupancyRatePct: 77.5,
+    previousOccupancyRatePct: 75,
+    occupancyDeltaPts: 2.5,
     onlineBookingRatePct: 64.2,
     previousOnlineBookingRatePct: 58.1,
     uniqueClients: 174,
@@ -85,6 +102,9 @@ const MOCK_OVERVIEW: AdminStatisticsOverviewResponse = {
       appointmentsCount: 145,
       salesCount: 140,
       avgTicketEur: 59.43,
+      shiftHours: 160,
+      occupancyRatePct: 80.5,
+      eurPerShiftHour: 52,
     },
     {
       centerId: "online",
@@ -95,6 +115,9 @@ const MOCK_OVERVIEW: AdminStatisticsOverviewResponse = {
       appointmentsCount: 0,
       salesCount: 32,
       avgTicketEur: 68.75,
+      shiftHours: 0,
+      occupancyRatePct: null,
+      eurPerShiftHour: null,
     },
   ],
   workersRanking: [
@@ -104,12 +127,15 @@ const MOCK_OVERVIEW: AdminStatisticsOverviewResponse = {
       fullName: "Ana Pérez",
       appointmentsCount: 150,
       bookedHours: 120.5,
+      shiftHours: 152,
+      occupancyRatePct: 79.3,
       uniqueClients: 110,
       onlineBookingsCount: 96,
       onlineBookingRatePct: 64,
       estimatedRevenueEur: 6400,
       avgTicketEur: 42.67,
       eurPerHour: 53.11,
+      eurPerShiftHour: 42.11,
       sharePct: 63.7,
     },
     {
@@ -118,12 +144,15 @@ const MOCK_OVERVIEW: AdminStatisticsOverviewResponse = {
       fullName: "Lucía Gómez",
       appointmentsCount: 100,
       bookedHours: 78,
+      shiftHours: 104,
+      occupancyRatePct: 75,
       uniqueClients: 74,
       onlineBookingsCount: 64,
       onlineBookingRatePct: 64,
       estimatedRevenueEur: 3650,
       avgTicketEur: 36.5,
       eurPerHour: 46.79,
+      eurPerShiftHour: 35.1,
       sharePct: 36.3,
     },
   ],
@@ -293,6 +322,11 @@ describe("EstadisticasPage", () => {
     await expect.element(screen.getByText("Evolución del periodo")).toBeVisible();
     await expect.element(screen.getByText("Rendimiento por Centro")).toBeVisible();
     await expect.element(screen.getByText("Mix de Métodos de Pago")).toBeVisible();
+    await expect.element(screen.getByText("Facturación / Hora")).toBeVisible();
+    await expect.element(screen.getByText("+1.227 € más")).toBeVisible();
+    await expect.element(screen.getByText("48,13 €")).toBeVisible();
+    await expect.element(screen.getByText("Ocupación y Turnos")).toBeVisible();
+    await expect.element(screen.getByText("77,5%")).toBeVisible();
     await expect.element(screen.getByText("64,2%")).toBeVisible();
     expect(overviewQuery).toHaveBeenCalledTimes(1);
 
@@ -351,6 +385,9 @@ describe("EstadisticasPage", () => {
     await expect.element(screen.getByText("Ana Pérez")).toBeVisible();
     await expect.element(screen.getByText("Lucía Gómez")).toBeVisible();
     await expect.element(screen.getByText("6.400 €")).toBeVisible();
+    await expect.element(screen.getByText("152,0 h")).toBeVisible();
+    await expect.element(screen.getByText("79,3%")).toBeVisible();
+    await expect.element(screen.getByText("42,11 €")).toBeVisible();
     await expect.element(screen.getByLabelText("Filtrar por centro")).toHaveValue("salitre");
     expect(overviewQuery).toHaveBeenCalledWith({
       fromDate: "2026-01-01",

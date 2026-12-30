@@ -33,11 +33,14 @@ export interface OverviewSnapshot {
   treatmentById: Map<string, TreatmentDoc>;
   productById: Map<string, ProductDoc>;
   bonusById: Map<string, BonusCardDoc>;
+  calendars: CalendarDoc[];
   resolveCenterIndex: CalendarCenterResolver;
   userById: Map<string, LegacyUserDoc>;
   newClientsCount: number;
   rawBookings: unknown[];
   rawCash: unknown[];
+  rawWorktimes: unknown[];
+  rawClosures: unknown[];
   clientsWithUpcomingBookings: ReadonlySet<string>;
 }
 
@@ -129,6 +132,7 @@ function parseUsersForPeriod(
 }
 
 async function fetchRawOverviewCollections(db: Db, timeframe: StatisticsTimeframe) {
+  const notDeleted = { deleted: { $ne: true } };
   const [
     rawCenters,
     rawWorkers,
@@ -139,27 +143,18 @@ async function fetchRawOverviewCollections(db: Db, timeframe: StatisticsTimefram
     rawBookings,
     rawCash,
     rawUsers,
+    rawWorktimes,
+    rawClosures,
   ] = await Promise.all([
     db.collection("centers").find({}).sort({ index: 1 }).toArray(),
     db.collection("workers").find({}).sort({ index: 1 }).toArray(),
-    db
-      .collection("treatments")
-      .find({ deleted: { $ne: true } })
-      .toArray(),
-    db
-      .collection("products")
-      .find({ deleted: { $ne: true } })
-      .toArray(),
-    db
-      .collection("bonusCards")
-      .find({ deleted: { $ne: true } })
-      .toArray(),
+    db.collection("treatments").find(notDeleted).toArray(),
+    db.collection("products").find(notDeleted).toArray(),
+    db.collection("bonusCards").find(notDeleted).toArray(),
     db.collection("calendars").find({}).sort({ from: -1 }).toArray(),
     db
       .collection("bookings")
-      .find({
-        start: { $gte: timeframe.retentionLookbackStartMs, $lte: timeframe.effectiveEndMs },
-      })
+      .find({ start: { $gte: timeframe.retentionLookbackStartMs, $lte: timeframe.effectiveEndMs } })
       .toArray(),
     db
       .collection("cash")
@@ -167,8 +162,13 @@ async function fetchRawOverviewCollections(db: Db, timeframe: StatisticsTimefram
       .toArray(),
     db
       .collection("users")
-      .find({ deleted: { $ne: true }, isSmartInactive: { $ne: true } })
+      .find({ ...notDeleted, isSmartInactive: { $ne: true } })
       .toArray(),
+    db
+      .collection("worktime")
+      .find({ from: { $gte: timeframe.prevStartMs, $lte: timeframe.effectiveEndMs } })
+      .toArray(),
+    db.collection("closures").find({}).toArray(),
   ]);
 
   return {
@@ -181,6 +181,8 @@ async function fetchRawOverviewCollections(db: Db, timeframe: StatisticsTimefram
     rawBookings,
     rawCash,
     rawUsers,
+    rawWorktimes,
+    rawClosures,
   };
 }
 
@@ -213,11 +215,14 @@ export async function loadOverviewSnapshot(
     treatmentById,
     productById: parseProductsById(raw.rawProducts),
     bonusById: parseBonusesById(raw.rawBonuses),
+    calendars,
     resolveCenterIndex: createCalendarCenterResolver(calendars),
     userById,
     newClientsCount,
     rawBookings: raw.rawBookings,
     rawCash: raw.rawCash,
+    rawWorktimes: raw.rawWorktimes,
+    rawClosures: raw.rawClosures,
     clientsWithUpcomingBookings,
   };
 }

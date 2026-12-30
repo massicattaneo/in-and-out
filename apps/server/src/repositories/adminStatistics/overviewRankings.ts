@@ -4,27 +4,20 @@ import type {
   CenterDoc,
   ProductDoc,
   TreatmentDoc,
+  WorkerDoc,
 } from "@in-and-out/domain";
 import type {
-  BookingsAggregationResult,
   CategoryStatAccumulator,
   TreatmentStatAccumulator,
   WorkerStatAccumulator,
 } from "./bookingsAggregation.js";
 import type {
-  CashAggregationResult,
   CatalogSaleAccumulator,
   PaymentMethod,
   PaymentMethodTotal,
 } from "./cashAggregation.js";
-import type { OverviewSnapshot } from "./overviewCollections.js";
-import {
-  computeDeltaPct,
-  round1,
-  round2,
-  type CenterStatAccumulator,
-  type TimelineBucket,
-} from "./periodMetrics.js";
+import { computeOccupancyRatePct, computeRatePerHour } from "./overviewKpis.js";
+import { round1, round2, type CenterStatAccumulator } from "./periodMetrics.js";
 
 const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   tarjeta: "Tarjeta (TPV)",
@@ -48,25 +41,64 @@ export function buildPaymentMix(
   });
 }
 
-export function buildCentersBreakdown(
-  centerStats: Map<string, CenterStatAccumulator>,
-  centerById: Map<string, CenterDoc>,
-  revenueEur: number,
-): AdminStatisticsOverviewResponse["centersBreakdown"] {
+function isInactiveClosedCenter(
+  center: CenterDoc | undefined,
+  stat: CenterStatAccumulator,
+  shiftHours: number,
+): boolean {
+  if (!center?.closed) return false;
+  return stat.revenueEur === 0 && stat.appointmentsCount === 0 && shiftHours === 0;
+}
+
+function buildCenterBreakdownRow(params: {
+  centerId: string;
+  stat: CenterStatAccumulator;
+  center: CenterDoc | undefined;
+  revenueEur: number;
+  shiftHours: number;
+  mergedBooked: number;
+}): AdminStatisticsOverviewResponse["centersBreakdown"][number] | null {
+  const { centerId, stat, center, revenueEur, shiftHours, mergedBooked } = params;
+  if (isInactiveClosedCenter(center, stat, shiftHours)) return null;
+
+  const isPhysical = center ? center.physical : centerId !== "online";
+  const effectiveShift = isPhysical ? shiftHours : 0;
+  const fallbackLabel = centerId === "online" ? "Tienda Online" : centerId;
+  return {
+    centerId,
+    label: center?.label ?? fallbackLabel,
+    isPhysical,
+    revenueEur: round2(stat.revenueEur),
+    sharePct: revenueEur > 0 ? round1((stat.revenueEur / revenueEur) * 100) : 0,
+    appointmentsCount: stat.appointmentsCount,
+    salesCount: stat.salesCount,
+    avgTicketEur: stat.salesCount > 0 ? round2(stat.revenueEur / stat.salesCount) : 0,
+    shiftHours: round1(effectiveShift),
+    occupancyRatePct: computeOccupancyRatePct(mergedBooked, effectiveShift),
+    eurPerShiftHour: computeRatePerHour(stat.revenueEur, effectiveShift),
+  };
+}
+
+export function buildCentersBreakdown(params: {
+  centerStats: Map<string, CenterStatAccumulator>;
+  centerById: Map<string, CenterDoc>;
+  revenueEur: number;
+  centerShiftHoursById: ReadonlyMap<string, number>;
+  centerMergedBookedHours: ReadonlyMap<string, number>;
+}): AdminStatisticsOverviewResponse["centersBreakdown"] {
+  const { centerStats, centerById, revenueEur, centerShiftHoursById, centerMergedBookedHours } =
+    params;
   const breakdown: AdminStatisticsOverviewResponse["centersBreakdown"] = [];
   for (const [centerId, stat] of centerStats.entries()) {
-    const center = centerById.get(centerId);
-    if (center?.closed && stat.revenueEur === 0 && stat.appointmentsCount === 0) continue;
-    breakdown.push({
+    const row = buildCenterBreakdownRow({
       centerId,
-      label: center?.label ?? (centerId === "online" ? "Tienda Online" : centerId),
-      isPhysical: center ? center.physical : centerId !== "online",
-      revenueEur: round2(stat.revenueEur),
-      sharePct: revenueEur > 0 ? round1((stat.revenueEur / revenueEur) * 100) : 0,
-      appointmentsCount: stat.appointmentsCount,
-      salesCount: stat.salesCount,
-      avgTicketEur: stat.salesCount > 0 ? round2(stat.revenueEur / stat.salesCount) : 0,
+      stat,
+      center: centerById.get(centerId),
+      revenueEur,
+      shiftHours: centerShiftHoursById.get(centerId) ?? 0,
+      mergedBooked: centerMergedBookedHours.get(centerId) ?? 0,
     });
+    if (row) breakdown.push(row);
   }
   breakdown.sort((a, b) => b.revenueEur - a.revenueEur);
   return breakdown;
@@ -82,9 +114,69 @@ function computeWorkerShareRatio(
   return 0;
 }
 
-export function buildWorkersRanking(
-  workerStats: Map<string, WorkerStatAccumulator>,
-): AdminStatisticsOverviewResponse["workersRanking"] {
+function createEmptyWorkerStat(
+  workerId: string,
+  workerDoc: WorkerDoc | undefined,
+): WorkerStatAccumulator {
+  return {
+    label: workerDoc?.label ?? workerId,
+    fullName: workerDoc?.fullName ?? "",
+    appointmentsCount: 0,
+    bookedHours: 0,
+    clients: new Set(),
+    onlineBookingsCount: 0,
+    estimatedRevenueEur: 0,
+  };
+}
+
+function buildWorkerRankingRow(params: {
+  workerId: string;
+  workerStat: WorkerStatAccumulator | undefined;
+  workerDoc: WorkerDoc | undefined;
+  shiftHours: number;
+  mergedBooked: number;
+  totalEstimatedRevenue: number;
+  totalAppointments: number;
+}): AdminStatisticsOverviewResponse["workersRanking"][number] {
+  const {
+    workerId,
+    workerDoc,
+    shiftHours,
+    mergedBooked,
+    totalEstimatedRevenue,
+    totalAppointments,
+  } = params;
+  const stat = params.workerStat ?? createEmptyWorkerStat(workerId, workerDoc);
+  const { appointmentsCount, bookedHours, estimatedRevenueEur, onlineBookingsCount } = stat;
+  const shareBase = computeWorkerShareRatio(stat, totalEstimatedRevenue, totalAppointments);
+
+  return {
+    workerId,
+    label: stat.label,
+    fullName: stat.fullName,
+    appointmentsCount,
+    bookedHours: round1(bookedHours),
+    shiftHours: round1(shiftHours),
+    occupancyRatePct: computeOccupancyRatePct(mergedBooked, shiftHours),
+    uniqueClients: stat.clients.size,
+    onlineBookingsCount,
+    onlineBookingRatePct:
+      appointmentsCount > 0 ? round1((onlineBookingsCount / appointmentsCount) * 100) : 0,
+    estimatedRevenueEur: round2(estimatedRevenueEur),
+    avgTicketEur: appointmentsCount > 0 ? round2(estimatedRevenueEur / appointmentsCount) : 0,
+    eurPerHour: bookedHours > 0 ? round2(estimatedRevenueEur / bookedHours) : 0,
+    eurPerShiftHour: computeRatePerHour(estimatedRevenueEur, shiftHours),
+    sharePct: round1(shareBase * 100),
+  };
+}
+
+export function buildWorkersRanking(params: {
+  workerStats: Map<string, WorkerStatAccumulator>;
+  workerShiftHoursById: ReadonlyMap<string, number>;
+  workerMergedBookedHours: ReadonlyMap<string, number>;
+  workerById: ReadonlyMap<string, WorkerDoc>;
+}): AdminStatisticsOverviewResponse["workersRanking"] {
+  const { workerStats, workerShiftHoursById, workerMergedBookedHours, workerById } = params;
   let totalEstimatedRevenue = 0;
   let totalAppointments = 0;
   for (const workerStat of workerStats.values()) {
@@ -92,32 +184,31 @@ export function buildWorkersRanking(
     totalAppointments += workerStat.appointmentsCount;
   }
 
+  const workerIds = new Set<string>([...workerStats.keys(), ...workerShiftHoursById.keys()]);
   const ranking: AdminStatisticsOverviewResponse["workersRanking"] = [];
-  for (const [workerId, workerStat] of workerStats.entries()) {
-    const shareBase = computeWorkerShareRatio(workerStat, totalEstimatedRevenue, totalAppointments);
-    const { appointmentsCount, bookedHours, estimatedRevenueEur } = workerStat;
-    ranking.push({
-      workerId,
-      label: workerStat.label,
-      fullName: workerStat.fullName,
-      appointmentsCount,
-      bookedHours: round1(bookedHours),
-      uniqueClients: workerStat.clients.size,
-      onlineBookingsCount: workerStat.onlineBookingsCount,
-      onlineBookingRatePct:
-        appointmentsCount > 0
-          ? round1((workerStat.onlineBookingsCount / appointmentsCount) * 100)
-          : 0,
-      estimatedRevenueEur: round2(estimatedRevenueEur),
-      avgTicketEur: appointmentsCount > 0 ? round2(estimatedRevenueEur / appointmentsCount) : 0,
-      eurPerHour: bookedHours > 0 ? round2(estimatedRevenueEur / bookedHours) : 0,
-      sharePct: round1(shareBase * 100),
-    });
+
+  for (const workerId of workerIds) {
+    const workerStat = workerStats.get(workerId);
+    const shiftHours = workerShiftHoursById.get(workerId) ?? 0;
+    if (!workerStat && shiftHours <= 0) continue;
+
+    ranking.push(
+      buildWorkerRankingRow({
+        workerId,
+        workerStat,
+        workerDoc: workerById.get(workerId),
+        shiftHours,
+        mergedBooked: workerMergedBookedHours.get(workerId) ?? 0,
+        totalEstimatedRevenue,
+        totalAppointments,
+      }),
+    );
   }
 
   ranking.sort(
     (a, b) =>
       b.estimatedRevenueEur - a.estimatedRevenueEur ||
+      b.shiftHours - a.shiftHours ||
       b.appointmentsCount - a.appointmentsCount ||
       a.label.localeCompare(b.label, "es"),
   );
@@ -212,94 +303,4 @@ export function buildTopBonuses(
     })
     .sort((a, b) => b.count - a.count || b.estimatedRevenueEur - a.estimatedRevenueEur)
     .slice(0, 12);
-}
-
-export function buildFilterOptions(
-  snapshot: OverviewSnapshot,
-): AdminStatisticsOverviewResponse["filters"] {
-  return {
-    centers: snapshot.centers
-      .filter((center) => !center.closed)
-      .map((center) => ({
-        id: center.id,
-        index: center.index,
-        label: center.label,
-        isPhysical: center.physical,
-      })),
-    workers: snapshot.workers
-      .filter((worker) => !worker.deleted && !worker.isWaitingList)
-      .map((worker) => ({
-        id: worker.id,
-        index: worker.index,
-        label: worker.label,
-        fullName: worker.fullName,
-      })),
-    treatments: snapshot.treatments
-      .map((treatment) => ({
-        id: treatment.id,
-        title: treatment.title,
-        type: treatment.type,
-      }))
-      .sort((a, b) => a.type.localeCompare(b.type) || a.title.localeCompare(b.title)),
-  };
-}
-
-export function buildOverviewKpis(params: {
-  cash: CashAggregationResult;
-  bookings: BookingsAggregationResult;
-  newClientsCount: number;
-  returningRatePct: number;
-}): AdminStatisticsOverviewResponse["kpis"] {
-  const { cash, bookings, newClientsCount, returningRatePct } = params;
-  const avgTicketEur = cash.salesCount > 0 ? round2(cash.revenueEur / cash.salesCount) : 0;
-  const previousAvgTicketEur =
-    cash.previousSalesCount > 0 ? round2(cash.previousRevenueEur / cash.previousSalesCount) : 0;
-  const onlineBookingRatePct =
-    bookings.appointmentsCount > 0
-      ? round1((bookings.onlineBookingsCount / bookings.appointmentsCount) * 100)
-      : 0;
-  const previousOnlineBookingRatePct =
-    bookings.previousAppointmentsCount > 0
-      ? round1((bookings.previousOnlineBookingsCount / bookings.previousAppointmentsCount) * 100)
-      : null;
-  const activeClientCount = bookings.currentClientsSet.size;
-
-  return {
-    revenueEur: round2(cash.revenueEur),
-    previousRevenueEur: round2(cash.previousRevenueEur),
-    revenueDeltaPct: computeDeltaPct(cash.revenueEur, cash.previousRevenueEur),
-    avgTicketEur,
-    previousAvgTicketEur,
-    avgTicketDeltaPct: computeDeltaPct(avgTicketEur, previousAvgTicketEur),
-    appointmentsCount: bookings.appointmentsCount,
-    previousAppointmentsCount: bookings.previousAppointmentsCount,
-    appointmentsDeltaPct: computeDeltaPct(
-      bookings.appointmentsCount,
-      bookings.previousAppointmentsCount,
-    ),
-    bookedHours: round1(bookings.bookedHours),
-    onlineBookingRatePct,
-    previousOnlineBookingRatePct,
-    uniqueClients: activeClientCount,
-    previousUniqueClients: bookings.previousClientsSet.size,
-    uniqueClientsDeltaPct: computeDeltaPct(activeClientCount, bookings.previousClientsSet.size),
-    newClientsCount,
-    returningClientRatePct: returningRatePct,
-    avgLeadTimeDays:
-      bookings.leadTimeCount > 0 ? round1(bookings.leadTimeSumDays / bookings.leadTimeCount) : null,
-    salesCount: cash.salesCount,
-  };
-}
-
-export function buildTimelinePoints(
-  buckets: readonly TimelineBucket[],
-): AdminStatisticsOverviewResponse["timeline"] {
-  return buckets.map((bucket) => ({
-    key: bucket.key,
-    label: bucket.label,
-    revenueEur: round2(bucket.revenueEur),
-    appointmentsCount: bucket.appointmentsCount,
-    salesCount: bucket.salesCount,
-    avgTicketEur: bucket.salesCount > 0 ? round2(bucket.revenueEur / bucket.salesCount) : 0,
-  }));
 }

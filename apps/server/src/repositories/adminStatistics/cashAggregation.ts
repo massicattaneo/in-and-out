@@ -29,6 +29,8 @@ export interface CatalogSaleAccumulator {
 export interface CashAggregationResult {
   revenueEur: number;
   previousRevenueEur: number;
+  physicalRevenueEur: number;
+  previousPhysicalRevenueEur: number;
   salesCount: number;
   previousSalesCount: number;
   paymentTotals: Record<PaymentMethod, PaymentMethodTotal>;
@@ -41,6 +43,7 @@ export interface CashAggregationParams {
   rawCash: readonly unknown[];
   timeframe: StatisticsTimeframe;
   centerIdFilter: string | undefined;
+  centerById: ReadonlyMap<string, CenterDoc>;
   centerStats: Map<string, CenterStatAccumulator>;
   bucketByKey: Map<string, TimelineBucket>;
   productById: Map<string, ProductDoc>;
@@ -93,12 +96,20 @@ function recordCartCatalogSales(
   }
 }
 
+function isPhysicalCenterCash(cash: CashDoc, centerById: ReadonlyMap<string, CenterDoc>): boolean {
+  const center = centerById.get(cash.user);
+  return center ? center.physical : cash.user !== "online";
+}
+
 function recordPeriodCashSale(
   cash: CashDoc,
   params: CashAggregationParams,
   result: CashAggregationResult,
 ): void {
   result.revenueEur += cash.amount;
+  if (isPhysicalCenterCash(cash, params.centerById)) {
+    result.physicalRevenueEur += cash.amount;
+  }
   result.salesCount += 1;
 
   const method = classifyPaymentMethod(cash);
@@ -150,6 +161,8 @@ export function aggregateCashSales(params: CashAggregationParams): CashAggregati
   const result: CashAggregationResult = {
     revenueEur: 0,
     previousRevenueEur: 0,
+    physicalRevenueEur: 0,
+    previousPhysicalRevenueEur: 0,
     salesCount: 0,
     previousSalesCount: 0,
     paymentTotals: {
@@ -167,6 +180,9 @@ export function aggregateCashSales(params: CashAggregationParams): CashAggregati
     if (!cash) continue;
     if (cash.date < params.timeframe.rangeStartMs) {
       result.previousRevenueEur += cash.amount;
+      if (isPhysicalCenterCash(cash, params.centerById)) {
+        result.previousPhysicalRevenueEur += cash.amount;
+      }
       result.previousSalesCount += 1;
       continue;
     }

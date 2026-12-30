@@ -20,12 +20,14 @@ import {
   type OverviewSnapshot,
 } from "./adminStatistics/overviewCollections.js";
 import {
-  buildCategoryAndTreatmentRankings,
-  buildCentersBreakdown,
   buildFilterOptions,
   buildOverviewKpis,
-  buildPaymentMix,
   buildTimelinePoints,
+} from "./adminStatistics/overviewKpis.js";
+import {
+  buildCategoryAndTreatmentRankings,
+  buildCentersBreakdown,
+  buildPaymentMix,
   buildTopBonuses,
   buildTopProducts,
   buildWorkersRanking,
@@ -37,8 +39,22 @@ import {
   type StatisticsTimeframe,
   type TimelineBucket,
 } from "./adminStatistics/periodMetrics.js";
+import {
+  aggregateShiftHours,
+  type ShiftHoursAggregationResult,
+} from "./adminStatistics/shiftHoursAggregation.js";
 
 export { getAdminDemandHeatmap } from "./adminStatistics/demandHeatmap.js";
+
+function buildPeriodSummary(timeframe: StatisticsTimeframe) {
+  return {
+    fromDate: timeframe.fromDate,
+    toDate: timeframe.toDate,
+    previousFromDate: timeframe.previousFromDate,
+    previousToDate: timeframe.previousToDate,
+    granularity: timeframe.granularity,
+  };
+}
 
 function assembleOverviewResponse(params: {
   timeframe: StatisticsTimeframe;
@@ -47,8 +63,9 @@ function assembleOverviewResponse(params: {
   centerStats: Map<string, CenterStatAccumulator>;
   cash: CashAggregationResult;
   bookings: BookingsAggregationResult;
+  shiftHours: ShiftHoursAggregationResult;
 }): AdminStatisticsOverviewResponse {
-  const { timeframe, snapshot, buckets, centerStats, cash, bookings } = params;
+  const { timeframe, snapshot, buckets, centerStats, cash, bookings, shiftHours } = params;
   const clients = buildClientsSummary({
     activeClientCount: bookings.currentClientsSet.size,
     newClientsCount: snapshot.newClientsCount,
@@ -69,24 +86,30 @@ function assembleOverviewResponse(params: {
   );
 
   return adminStatisticsOverviewResponseSchema.parse({
-    period: {
-      fromDate: timeframe.fromDate,
-      toDate: timeframe.toDate,
-      previousFromDate: timeframe.previousFromDate,
-      previousToDate: timeframe.previousToDate,
-      granularity: timeframe.granularity,
-    },
+    period: buildPeriodSummary(timeframe),
     filters: buildFilterOptions(snapshot),
     kpis: buildOverviewKpis({
       cash,
       bookings,
+      shiftHours,
       newClientsCount: snapshot.newClientsCount,
       returningRatePct: clients.returningRatePct,
     }),
     timeline: buildTimelinePoints(buckets),
     paymentMix: buildPaymentMix(cash.paymentTotals, cash.revenueEur),
-    centersBreakdown: buildCentersBreakdown(centerStats, snapshot.centerById, cash.revenueEur),
-    workersRanking: buildWorkersRanking(bookings.workerStats),
+    centersBreakdown: buildCentersBreakdown({
+      centerStats,
+      centerById: snapshot.centerById,
+      revenueEur: cash.revenueEur,
+      centerShiftHoursById: shiftHours.centerShiftHoursById,
+      centerMergedBookedHours: bookings.centerMergedBookedHours,
+    }),
+    workersRanking: buildWorkersRanking({
+      workerStats: bookings.workerStats,
+      workerShiftHoursById: shiftHours.workerShiftHoursById,
+      workerMergedBookedHours: bookings.workerMergedBookedHours,
+      workerById: snapshot.workerById,
+    }),
     categories,
     topTreatments,
     topProducts: buildTopProducts(cash.productSales, snapshot.productById),
@@ -102,18 +125,33 @@ export async function getAdminStatisticsOverview(
 ): Promise<AdminStatisticsOverviewResponse> {
   const timeframe = buildStatisticsTimeframe(input, nowMs);
   const snapshot = await loadOverviewSnapshot(db, timeframe);
-  const targetCenterIndex = input.centerId
-    ? snapshot.centerById.get(input.centerId)?.index
-    : undefined;
+  const selectedCenter = input.centerId ? snapshot.centerById.get(input.centerId) : undefined;
+  const targetCenterIndex = selectedCenter?.index;
+  const isNonPhysicalCenterFilter =
+    input.centerId !== undefined &&
+    (input.centerId === "online" || (selectedCenter !== undefined && !selectedCenter.physical));
 
   const buckets = buildEmptyBuckets(timeframe.fromDate, timeframe.toDate, timeframe.granularity);
   const bucketByKey = new Map(buckets.map((bucket) => [bucket.key, bucket]));
   const centerStats = initializeCenterStats(snapshot.centers);
 
+  const shiftHours = aggregateShiftHours({
+    rawWorktimes: snapshot.rawWorktimes,
+    rawClosures: snapshot.rawClosures,
+    calendars: snapshot.calendars,
+    timeframe,
+    workerIdFilter: input.workerId,
+    targetCenterIndex,
+    isNonPhysicalCenterFilter,
+    workerByIndex: snapshot.workerByIndex,
+    centerByIndex: snapshot.centerByIndex,
+  });
+
   const cash = aggregateCashSales({
     rawCash: snapshot.rawCash,
     timeframe,
     centerIdFilter: input.centerId,
+    centerById: snapshot.centerById,
     centerStats,
     bucketByKey,
     productById: snapshot.productById,
@@ -125,9 +163,11 @@ export async function getAdminStatisticsOverview(
     timeframe,
     workerIdFilter: input.workerId,
     targetCenterIndex,
+    isNonPhysicalCenterFilter,
     workerById: snapshot.workerById,
     centerByIndex: snapshot.centerByIndex,
     treatmentById: snapshot.treatmentById,
+    worktimeCenterByWorkerDate: shiftHours.worktimeCenterByWorkerDate,
     resolveCenterIndex: snapshot.resolveCenterIndex,
     centerStats,
     bucketByKey,
@@ -140,5 +180,6 @@ export async function getAdminStatisticsOverview(
     centerStats,
     cash,
     bookings,
+    shiftHours,
   });
 }

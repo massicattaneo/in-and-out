@@ -366,6 +366,12 @@ describe("adminStatistics repository", () => {
     expect(res.kpis.revenueEur).toBe(228);
     expect(res.kpis.previousRevenueEur).toBe(100);
     expect(res.kpis.revenueDeltaPct).toBe(128);
+    expect(res.kpis.physicalRevenueEur).toBe(108);
+    expect(res.kpis.previousPhysicalRevenueEur).toBe(100);
+    expect(res.kpis.teamShiftHours).toBe(0);
+    expect(res.kpis.previousTeamShiftHours).toBe(0);
+    expect(res.kpis.revenuePerShiftHourEur).toBeNull();
+    expect(res.kpis.occupancyRatePct).toBeNull();
     expect(res.kpis.salesCount).toBe(3);
     expect(res.kpis.avgTicketEur).toBe(76);
     expect(res.kpis.appointmentsCount).toBe(3);
@@ -423,5 +429,416 @@ describe("adminStatistics repository", () => {
       nowMs,
     );
     expect(filtered.totalBookings).toBe(1);
+  });
+
+  it("computes worker shift hours, occupancy, online-excluded €/h, and calendar fallback for historical comparisons", async () => {
+    // Current period: 2026-05-04 (Mon) .. 2026-05-05 (Tue)  [2 days]
+    // Previous period: 2026-05-02 (Sat) .. 2026-05-03 (Sun) -> let's use Mon-Tue previous week?
+    // Span = 2 days: 2026-05-04..2026-05-05 => previous is 2026-05-02..2026-05-03.
+    const nowMs = getMadridDateStartEndMs("2026-05-05").endMs;
+    const may4Start = getMadridDateStartEndMs("2026-05-04").startMs;
+    const may5Start = getMadridDateStartEndMs("2026-05-05").startMs;
+    const may2Start = getMadridDateStartEndMs("2026-05-02").startMs;
+
+    const db = createFakeDb({
+      centers: [
+        {
+          _id: "c1",
+          id: "salitre",
+          index: 0,
+          label: "Salitre",
+          color: "#56ab29",
+          address: "Calle Salitre",
+          phone: "951000001",
+          mobile: "600000001",
+          physical: true,
+          closed: false,
+          billRef: "SAL",
+          bbvaRef: null,
+          rooms: [],
+          google: { latitude: "36.7", longitude: "-4.4", placeId: "p1", embedSrc: "" },
+        },
+      ],
+      workers: [
+        {
+          _id: "w1",
+          id: "ana",
+          index: 1,
+          label: "Ana",
+          fullName: "Ana Pérez",
+          email: "ana@test.com",
+          photo: "",
+          isWaitingList: false,
+          deleted: false,
+          treatments: [],
+          breakTimeDuration: 1,
+          autoAcceptHours: true,
+        },
+        {
+          _id: "w2",
+          id: "lucia",
+          index: 2,
+          label: "Lucía",
+          fullName: "Lucía Gómez",
+          email: "lucia@test.com",
+          photo: "",
+          isWaitingList: false,
+          deleted: false,
+          treatments: [],
+          breakTimeDuration: 0,
+          autoAcceptHours: false,
+        },
+      ],
+      treatments: [
+        {
+          _id: "t1",
+          id: "TRT-1",
+          type: "Facial",
+          title: "Higiene Facial",
+          price: 60,
+          position: 1,
+          photo: "",
+          description: "",
+          canBookOnline: true,
+          active: true,
+          averageDuration: 60,
+          equipments: [],
+          needRoom: false,
+          creation: 1,
+        },
+      ],
+      products: [],
+      bonusCards: [],
+      users: [],
+      calendars: [
+        {
+          _id: "cal1",
+          from: getMadridDateStartEndMs("2026-05-01").startMs,
+          to: getMadridDateStartEndMs("2026-05-31").endMs,
+          exceptions: [],
+          weeks: [
+            {
+              created: 1,
+              days: [
+                // 0 Sun: nobody
+                [],
+                // 1 Mon (May 4): Ana 10-18 (overridden by worktime), Lucía 10-14 (fallback 4h)
+                [
+                  { centerIndex: 0, workerIndex: 1, from: 10, to: 18, created: 1 },
+                  { centerIndex: 0, workerIndex: 2, from: 10, to: 14, created: 1 },
+                ],
+                // 2 Tue (May 5): Ana 10-18 (overridden by not-worked worktime -> 0h), Lucía 10-14 (closed by holiday -> 0h)
+                [
+                  { centerIndex: 0, workerIndex: 1, from: 10, to: 18, created: 1 },
+                  { centerIndex: 0, workerIndex: 2, from: 10, to: 14, created: 1 },
+                ],
+                [],
+                [],
+                [],
+                // 6 Sat (May 2, previous period, no worktime): Ana 10-18 with 1h break => 7h fallback
+                [{ centerIndex: 0, workerIndex: 1, from: 10, to: 18, created: 1 }],
+              ],
+            },
+          ],
+        },
+      ],
+      closures: [
+        {
+          _id: "cl-hol",
+          type: "holiday",
+          description: "Vacaciones Lucía",
+          status: "accepted",
+          workerIndex: 2,
+          from: may5Start,
+          to: getMadridDateStartEndMs("2026-05-05").endMs,
+          created: 1,
+        },
+      ],
+      worktime: [
+        // Ana worked 6h on May 4
+        {
+          _id: "wt1",
+          status: "worked",
+          created: may4Start,
+          from: may4Start + 10 * 3_600_000,
+          to: may4Start + 16 * 3_600_000,
+          workerIndex: 1,
+          centerIndex: 0,
+        },
+        // Ana marked not-worked on May 5 -> must NOT fall back to calendar!
+        {
+          _id: "wt2",
+          status: "not-worked",
+          created: may5Start,
+          from: may5Start + 10 * 3_600_000,
+          to: may5Start + 18 * 3_600_000,
+          workerIndex: 1,
+          centerIndex: 0,
+        },
+      ],
+      bookings: [
+        // Current: Ana has two overlapping 1h bookings 10:00-11:00 and 10:30-11:30 => raw 2h, merged 1.5h
+        {
+          _id: "bk1",
+          workerId: "ana",
+          summary: "Facial",
+          start: may4Start + 10 * 3_600_000,
+          end: may4Start + 11 * 3_600_000,
+          duration: 60,
+          label: "C1",
+          processId: 1,
+          clientId: "c1",
+          treatments: ["TRT-1"],
+          email: "c1@test.com",
+          blockedWith: "",
+          reminderSent: "",
+          created: may4Start - 86_400_000,
+          source: "client",
+        },
+        {
+          _id: "bk2",
+          workerId: "ana",
+          summary: "Facial",
+          start: may4Start + 10.5 * 3_600_000,
+          end: may4Start + 11.5 * 3_600_000,
+          duration: 60,
+          label: "C2",
+          processId: 1,
+          clientId: "c2",
+          treatments: ["TRT-1"],
+          email: "c2@test.com",
+          blockedWith: "",
+          reminderSent: "",
+          created: may4Start - 86_400_000,
+          source: "admin",
+        },
+        // Current: Lucía has 1 booking (1h) during her 4h calendar fallback shift => 25% occupancy
+        {
+          _id: "bk3",
+          workerId: "lucia",
+          summary: "Facial",
+          start: may4Start + 11 * 3_600_000,
+          end: may4Start + 12 * 3_600_000,
+          duration: 60,
+          label: "C3",
+          processId: 1,
+          clientId: "c3",
+          treatments: ["TRT-1"],
+          email: "c3@test.com",
+          blockedWith: "",
+          reminderSent: "",
+          created: may4Start - 86_400_000,
+          source: "admin",
+        },
+        // Previous: Ana had 1 booking (1.4h -> 84 min) during her 7h fallback shift => 20% occupancy
+        {
+          _id: "bk-prev",
+          workerId: "ana",
+          summary: "Facial",
+          start: may2Start + 11 * 3_600_000,
+          end: may2Start + 12.4 * 3_600_000,
+          duration: 84,
+          label: "C1",
+          processId: 1,
+          clientId: "c1",
+          treatments: ["TRT-1"],
+          email: "c1@test.com",
+          blockedWith: "",
+          reminderSent: "",
+          created: may2Start - 86_400_000,
+          source: "admin",
+        },
+      ],
+      cash: [
+        // Current: 500 € physical (salitre) + 300 € online (excluded from €/h!)
+        {
+          _id: "cs-phys",
+          amount: 500,
+          clientId: "c1",
+          date: may4Start + 12 * 3_600_000,
+          description: "Venta",
+          type: "tarjeta",
+          user: "salitre",
+          cart: ["TRT-1"],
+        },
+        {
+          _id: "cs-online",
+          amount: 300,
+          clientId: "c1",
+          date: may4Start + 13 * 3_600_000,
+          description: "Online",
+          type: "stripe",
+          user: "online",
+          cart: [],
+        },
+        // Previous: 280 € physical on 7h fallback => 40 €/h
+        {
+          _id: "cs-prev",
+          amount: 280,
+          clientId: "c1",
+          date: may2Start + 12 * 3_600_000,
+          description: "Venta",
+          type: "tarjeta",
+          user: "salitre",
+          cart: ["TRT-1"],
+        },
+      ],
+    });
+
+    const res = await getAdminStatisticsOverview(
+      db,
+      { fromDate: "2026-05-04", toDate: "2026-05-05" },
+      nowMs,
+    );
+
+    // Current shift hours: Ana 6h (worktime; May 5 not-worked = 0) + Lucía 4h (calendar fallback; May 5 holiday = 0) = 10h
+    expect(res.kpis.teamShiftHours).toBe(10);
+    // Previous shift hours: Ana Sat May 2 calendar 10-18 minus 1h break = 7h
+    expect(res.kpis.previousTeamShiftHours).toBe(7);
+    expect(res.kpis.teamShiftHoursDeltaPct).toBe(42.9);
+
+    // Total revenue includes online (800€), physical revenue excludes online (500€)
+    expect(res.kpis.revenueEur).toBe(800);
+    expect(res.kpis.physicalRevenueEur).toBe(500);
+    expect(res.kpis.previousPhysicalRevenueEur).toBe(280);
+    // 500€ / 10h = 50€/h vs 280€ / 7h = 40€/h => +25% (+100€ at equal hours: 500 vs 400)
+    expect(res.kpis.previousNormalizedPhysicalRevenueEur).toBe(400);
+    expect(res.kpis.normalizedRevenueDiffEur).toBe(100);
+    expect(res.kpis.revenuePerShiftHourEur).toBe(50);
+    expect(res.kpis.previousRevenuePerShiftHourEur).toBe(40);
+    expect(res.kpis.revenuePerShiftHourDeltaPct).toBe(25);
+
+    // Appointments per shift hour: 3 / 10 = 0.3 vs 1 / 7 = 0.14 => +114.3%
+    expect(res.kpis.appointmentsPerShiftHour).toBe(0.3);
+    expect(res.kpis.previousAppointmentsPerShiftHour).toBe(0.14);
+    expect(res.kpis.appointmentsPerShiftHourDeltaPct).toBe(114.3);
+
+    // Occupancy uses merged intervals: (1.5h + 1h) / 10h = 25% vs 1.4h / 7h = 20% => +5 pts
+    expect(res.kpis.occupancyRatePct).toBe(25);
+    expect(res.kpis.previousOccupancyRatePct).toBe(20);
+    expect(res.kpis.occupancyDeltaPts).toBe(5);
+
+    // Worker ranking includes shift hours, occupancy, and €/h turno vs €/h cabina
+    const ana = res.workersRanking.find((w) => w.workerId === "ana");
+    const lucia = res.workersRanking.find((w) => w.workerId === "lucia");
+    expect(ana?.shiftHours).toBe(6);
+    expect(ana?.bookedHours).toBe(2);
+    expect(ana?.occupancyRatePct).toBe(25); // 1.5h merged / 6h
+    expect(ana?.eurPerHour).toBe(60); // 120€ / 2h booked
+    expect(ana?.eurPerShiftHour).toBe(20); // 120€ / 6h shift
+
+    expect(lucia?.shiftHours).toBe(4);
+    expect(lucia?.occupancyRatePct).toBe(25); // 1h / 4h
+    expect(lucia?.eurPerShiftHour).toBe(15); // 60€ / 4h
+
+    // Centers breakdown: physical center has shift metrics, online center has null
+    const salitre = res.centersBreakdown.find((c) => c.centerId === "salitre");
+    const onlineCenter = res.centersBreakdown.find((c) => c.centerId === "online");
+    expect(salitre?.shiftHours).toBe(10);
+    expect(salitre?.occupancyRatePct).toBe(25);
+    expect(salitre?.eurPerShiftHour).toBe(50);
+    expect(onlineCenter?.shiftHours).toBe(0);
+    expect(onlineCenter?.occupancyRatePct).toBeNull();
+    expect(onlineCenter?.eurPerShiftHour).toBeNull();
+  });
+
+  it("clamps ongoing today calendar fallback shifts at nowMs and respects center closures", async () => {
+    // Now: 2026-05-04 (Mon) at 14:00 Madrid
+    const may4Start = getMadridDateStartEndMs("2026-05-04").startMs;
+    const nowMs = may4Start + 14 * 3_600_000;
+    const may3Start = getMadridDateStartEndMs("2026-05-03").startMs;
+
+    const db = createFakeDb({
+      centers: [
+        {
+          _id: "c1",
+          id: "salitre",
+          index: 0,
+          label: "Salitre",
+          color: "#56ab29",
+          address: "Calle Salitre",
+          phone: "951000001",
+          mobile: "600000001",
+          physical: true,
+          closed: false,
+          billRef: "SAL",
+          bbvaRef: null,
+          rooms: [],
+          google: { latitude: "36.7", longitude: "-4.4", placeId: "p1", embedSrc: "" },
+        },
+      ],
+      workers: [
+        {
+          _id: "w1",
+          id: "ana",
+          index: 1,
+          label: "Ana",
+          fullName: "Ana Pérez",
+          email: "ana@test.com",
+          photo: "",
+          isWaitingList: false,
+          deleted: false,
+          treatments: [],
+          breakTimeDuration: 0,
+          autoAcceptHours: true,
+        },
+      ],
+      treatments: [],
+      products: [],
+      bonusCards: [],
+      users: [],
+      calendars: [
+        {
+          _id: "cal1",
+          from: getMadridDateStartEndMs("2026-05-01").startMs,
+          to: getMadridDateStartEndMs("2026-05-31").endMs,
+          exceptions: [],
+          weeks: [
+            {
+              created: 1,
+              days: [
+                // 0 Sun (May 3, previous period): closed by bankHoliday -> 0h
+                [{ centerIndex: 0, workerIndex: 1, from: 10, to: 18, created: 1 }],
+                // 1 Mon (May 4, today): 10-18 clamped at 14:00 -> 4h elapsed
+                [{ centerIndex: 0, workerIndex: 1, from: 10, to: 18, created: 1 }],
+                [],
+                [],
+                [],
+                [],
+                [],
+              ],
+            },
+          ],
+        },
+      ],
+      closures: [
+        {
+          _id: "cl-bank",
+          type: "bankHoliday",
+          description: "Festivo local",
+          centerIndex: 0,
+          from: may3Start,
+          to: getMadridDateStartEndMs("2026-05-03").endMs,
+          created: 1,
+        },
+      ],
+      worktime: [],
+      bookings: [],
+      cash: [],
+    });
+
+    const res = await getAdminStatisticsOverview(
+      db,
+      { fromDate: "2026-05-04", toDate: "2026-05-04" },
+      nowMs,
+    );
+
+    expect(res.kpis.teamShiftHours).toBe(4);
+    expect(res.kpis.previousTeamShiftHours).toBe(0);
+    expect(res.workersRanking).toHaveLength(1);
+    expect(res.workersRanking[0]?.workerId).toBe("ana");
+    expect(res.workersRanking[0]?.shiftHours).toBe(4);
+    expect(res.workersRanking[0]?.occupancyRatePct).toBe(0);
+    expect(res.workersRanking[0]?.eurPerShiftHour).toBe(0);
   });
 });

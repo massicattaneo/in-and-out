@@ -181,6 +181,15 @@ function buildMockOverview(hasPendingHoliday = true): AdminDashboardOverviewResp
         currentEur: 15000,
         previousEur: 12000,
         deltaPct: 25,
+        currentPhysicalEur: 13950,
+        previousNormalizedEur: 10500,
+        normalizedDiffEur: 3450,
+        currentShiftHours: 300,
+        previousShiftHours: 320,
+        shiftHoursDeltaPct: -6.3,
+        currentEurPerHour: 46.5,
+        previousEurPerHour: 35,
+        eurPerHourDeltaPct: 32.9,
         projectedEur: 35769,
         elapsedDays: 13,
         totalDays: 31,
@@ -190,6 +199,15 @@ function buildMockOverview(hasPendingHoliday = true): AdminDashboardOverviewResp
         currentEur: 45000,
         previousEur: 40000,
         deltaPct: 12.5,
+        currentPhysicalEur: 41584,
+        previousNormalizedEur: 36616,
+        normalizedDiffEur: 4968,
+        currentShiftHours: 920,
+        previousShiftHours: 960,
+        shiftHoursDeltaPct: -4.2,
+        currentEurPerHour: 45.2,
+        previousEurPerHour: 39.8,
+        eurPerHourDeltaPct: 13.6,
         projectedEur: null,
         elapsedDays: 43,
         totalDays: 91,
@@ -199,6 +217,15 @@ function buildMockOverview(hasPendingHoliday = true): AdminDashboardOverviewResp
         currentEur: 120000,
         previousEur: 100000,
         deltaPct: 20,
+        currentPhysicalEur: 113040,
+        previousNormalizedEur: 91680,
+        normalizedDiffEur: 21360,
+        currentShiftHours: 2400,
+        previousShiftHours: 2500,
+        shiftHoursDeltaPct: -4,
+        currentEurPerHour: 47.1,
+        previousEurPerHour: 38.2,
+        eurPerHourDeltaPct: 23.3,
         projectedEur: null,
         elapsedDays: 133,
         totalDays: 365,
@@ -233,6 +260,7 @@ describe("HomePage", () => {
     await expect
       .element(screen.getByText("Ritmo del Negocio (Comparativa Interanual)"))
       .toBeVisible();
+    await expect.element(screen.getByText("+3.450 € más")).toBeVisible();
     await expect.element(screen.getByText("Proyección cierre")).toBeVisible();
   });
 

@@ -25,6 +25,7 @@ export interface RawDrawerAggregateRow {
 
 export interface DashboardSnapshot {
   centers: CenterDoc[];
+  centerById: Map<string, CenterDoc>;
   centerByIndex: Map<number, CenterDoc>;
   activePhysicalCenters: CenterDoc[];
   workerById: Map<string, WorkerDoc>;
@@ -34,6 +35,7 @@ export interface DashboardSnapshot {
   calendars: CalendarDoc[];
   closures: ClosureDoc[];
   todayBookings: BookingDoc[];
+  rawWorktimes: unknown[];
   cashDocs: CashDoc[];
   rawDrawerAgg: RawDrawerAggregateRow[];
   rawBbvaYear: Record<string, unknown>[];
@@ -50,6 +52,7 @@ interface OperationalRawCollections {
   rawCalendars: unknown[];
   rawClosures: unknown[];
   rawTodayBookings: unknown[];
+  rawWorktimes: unknown[];
 }
 
 interface FinancialRawCollections {
@@ -67,20 +70,39 @@ async function fetchOperationalCollections(
   db: Db,
   timeframe: DashboardTimeframe,
 ): Promise<OperationalRawCollections> {
-  const [rawCenters, rawWorkers, rawSettings, rawCalendars, rawClosures, rawTodayBookings] =
-    await Promise.all([
-      db.collection("centers").find({}).sort({ index: 1 }).toArray(),
-      db.collection("workers").find({}).sort({ index: 1 }).toArray(),
-      db.collection("settings").findOne({}),
-      db.collection("calendars").find({}).toArray(),
-      db.collection("closures").find({}).sort({ from: 1 }).toArray(),
-      db
-        .collection("bookings")
-        .find({ start: { $gte: timeframe.todayRange.startMs, $lte: timeframe.todayRange.endMs } })
-        .toArray(),
-    ]);
+  const [
+    rawCenters,
+    rawWorkers,
+    rawSettings,
+    rawCalendars,
+    rawClosures,
+    rawTodayBookings,
+    rawWorktimes,
+  ] = await Promise.all([
+    db.collection("centers").find({}).sort({ index: 1 }).toArray(),
+    db.collection("workers").find({}).sort({ index: 1 }).toArray(),
+    db.collection("settings").findOne({}),
+    db.collection("calendars").find({}).toArray(),
+    db.collection("closures").find({}).sort({ from: 1 }).toArray(),
+    db
+      .collection("bookings")
+      .find({ start: { $gte: timeframe.todayRange.startMs, $lte: timeframe.todayRange.endMs } })
+      .toArray(),
+    db
+      .collection("worktime")
+      .find({ from: { $gte: timeframe.prevYearStartMs, $lte: timeframe.nowMs } })
+      .toArray(),
+  ]);
 
-  return { rawCenters, rawWorkers, rawSettings, rawCalendars, rawClosures, rawTodayBookings };
+  return {
+    rawCenters,
+    rawWorkers,
+    rawSettings,
+    rawCalendars,
+    rawClosures,
+    rawTodayBookings,
+    rawWorktimes,
+  };
 }
 
 function fetchCashDrawerAggregates(db: Db, todayEndMs: number): Promise<RawDrawerAggregateRow[]> {
@@ -154,21 +176,24 @@ async function fetchFinancialCollections(
 
 function parseCenters(rawCenters: unknown[]): {
   centers: CenterDoc[];
+  centerById: Map<string, CenterDoc>;
   centerByIndex: Map<number, CenterDoc>;
   activePhysicalCenters: CenterDoc[];
 } {
   const centers: CenterDoc[] = [];
+  const centerById = new Map<string, CenterDoc>();
   const centerByIndex = new Map<number, CenterDoc>();
   for (const raw of rawCenters) {
     const parsed = centerDocSchema.safeParse(raw);
     if (!parsed.success) continue;
     centers.push(parsed.data);
+    centerById.set(parsed.data.id, parsed.data);
     centerByIndex.set(parsed.data.index, parsed.data);
   }
   const activePhysicalCenters = centers
     .filter((c) => c.physical && !c.closed)
     .sort((a, b) => a.index - b.index);
-  return { centers, centerByIndex, activePhysicalCenters };
+  return { centers, centerById, centerByIndex, activePhysicalCenters };
 }
 
 function parseWorkers(rawWorkers: unknown[]): {
@@ -240,12 +265,15 @@ export async function loadDashboardSnapshot(
     fetchFinancialCollections(db, timeframe),
   ]);
 
-  const { centers, centerByIndex, activePhysicalCenters } = parseCenters(operational.rawCenters);
+  const { centers, centerById, centerByIndex, activePhysicalCenters } = parseCenters(
+    operational.rawCenters,
+  );
   const { workerById, workerByIndex } = parseWorkers(operational.rawWorkers);
   const { bookingOnlineEnabled, cashAdjustments } = parseSettings(operational.rawSettings);
 
   return {
     centers,
+    centerById,
     centerByIndex,
     activePhysicalCenters,
     workerById,
@@ -257,6 +285,7 @@ export async function loadDashboardSnapshot(
     todayBookings: parseValidDocs(operational.rawTodayBookings, (v) =>
       bookingDocSchema.safeParse(v),
     ),
+    rawWorktimes: operational.rawWorktimes,
     cashDocs: parseValidDocs(financial.rawCashWindow, (v) => cashDocSchema.safeParse(v)),
     rawDrawerAgg: financial.rawDrawerAgg,
     rawBbvaYear: financial.rawBbvaYear,

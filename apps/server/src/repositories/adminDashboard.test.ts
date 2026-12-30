@@ -441,12 +441,157 @@ describe("getAdminDashboardOverview", () => {
     expect(result.liabilities.bonusesExpiredEur).toBe(60);
     expect(result.liabilities.totalActiveLiabilityEur).toBe(300);
 
-    // YoY comparisons
+    // YoY comparisons (absolute + shift-hour normalized)
     expect(result.comparisons.month.currentEur).toBe(1000);
     expect(result.comparisons.month.previousEur).toBe(800);
     expect(result.comparisons.month.deltaPct).toBe(25);
+    expect(result.comparisons.month.currentShiftHours).toBeGreaterThan(0);
+    expect(result.comparisons.month.previousShiftHours).toBeGreaterThan(0);
+    expect(result.comparisons.month.currentEurPerHour).not.toBeNull();
+    expect(result.comparisons.month.previousEurPerHour).not.toBeNull();
     expect(result.comparisons.year.currentEur).toBe(2000);
     expect(result.comparisons.year.previousEur).toBe(1600);
     expect(result.comparisons.year.deltaPct).toBe(25);
+  });
+
+  it("normalizes homepage YoY comparisons by employee shift hours and excludes online sales from €/h", async () => {
+    // Reference "now": 2026-05-05 (Tue) 23:00 Madrid -> May 1..5 (2026) vs May 1..5 (2025)
+    const nowMs = getMadridDateStartEndMs("2026-05-05").endMs;
+    const may4_2026 = getMadridDateStartEndMs("2026-05-04").startMs;
+    const may4_2025 = getMadridDateStartEndMs("2025-05-04").startMs;
+
+    const db = createFakeDb({
+      pendingProductOrdersCount: 0,
+      drawerAgg: [],
+      collections: {
+        centers: [
+          {
+            _id: "c1",
+            id: "salitre",
+            index: 0,
+            label: "Salitre",
+            address: "Calle Salitre",
+            phone: "951000001",
+            mobile: "600000001",
+            color: "#86efac",
+            physical: true,
+            closed: false,
+            rooms: [],
+            billRef: "14",
+            bbvaRef: null,
+            google: { latitude: "36.7", longitude: "-4.4", placeId: "gp1", embedSrc: "" },
+          },
+        ],
+        workers: [
+          {
+            _id: "w1",
+            id: "ana",
+            index: 1,
+            label: "Ana",
+            fullName: "Ana Pérez",
+            email: "ana@test.com",
+            photo: "",
+            isWaitingList: false,
+            deleted: false,
+            treatments: [],
+            breakTimeDuration: 0,
+            autoAcceptHours: true,
+          },
+        ],
+        settings: [],
+        calendars: [],
+        closures: [],
+        bookings: [],
+        worktime: [
+          // 2026: 10h worked, physical revenue 500€ + 200€ online -> 50€/h physical
+          {
+            _id: "wt-2026",
+            status: "worked",
+            created: may4_2026,
+            from: may4_2026 + 9 * 3_600_000,
+            to: may4_2026 + 19 * 3_600_000,
+            workerIndex: 1,
+            centerIndex: 0,
+          },
+          // 2025: 20h worked, physical revenue 800€ -> 40€/h physical
+          {
+            _id: "wt-2025-1",
+            status: "worked",
+            created: may4_2025,
+            from: may4_2025 + 9 * 3_600_000,
+            to: may4_2025 + 19 * 3_600_000,
+            workerIndex: 1,
+            centerIndex: 0,
+          },
+          {
+            _id: "wt-2025-2",
+            status: "worked",
+            created: may4_2025,
+            from: getMadridDateStartEndMs("2025-05-05").startMs + 9 * 3_600_000,
+            to: getMadridDateStartEndMs("2025-05-05").startMs + 19 * 3_600_000,
+            workerIndex: 1,
+            centerIndex: 0,
+          },
+        ],
+        cash: [
+          {
+            _id: "cs-2026-phys",
+            amount: 500,
+            clientId: "c1",
+            date: may4_2026 + 12 * 3_600_000,
+            description: "Venta",
+            type: "tarjeta",
+            user: "salitre",
+            cart: [],
+          },
+          {
+            _id: "cs-2026-online",
+            amount: 200,
+            clientId: "c1",
+            date: may4_2026 + 13 * 3_600_000,
+            description: "Online",
+            type: "stripe",
+            user: "online",
+            cart: [],
+          },
+          {
+            _id: "cs-2025-phys",
+            amount: 800,
+            clientId: "c1",
+            date: may4_2025 + 12 * 3_600_000,
+            description: "Venta",
+            type: "tarjeta",
+            user: "salitre",
+            cart: [],
+          },
+        ],
+        bbva: [],
+        orders: [],
+        bonus: [],
+        treatments: [],
+        bonusCards: [],
+      },
+    });
+
+    const res = await getAdminDashboardOverview(db, nowMs);
+
+    // Absolute total dropped: 700€ vs 800€ (-12.5%)
+    expect(res.comparisons.month.currentEur).toBe(700);
+    expect(res.comparisons.month.previousEur).toBe(800);
+    expect(res.comparisons.month.deltaPct).toBe(-12.5);
+
+    // Shift hours halved: 10h vs 20h (-50%)
+    expect(res.comparisons.month.currentShiftHours).toBe(10);
+    expect(res.comparisons.month.previousShiftHours).toBe(20);
+    expect(res.comparisons.month.shiftHoursDeltaPct).toBe(-50);
+
+    // Physical €/h actually grew: 500/10 = 50€/h vs 800/20 = 40€/h (+25%)
+    // Equivalent previous physical revenue at 10h = 800 * (10 / 20) = 400€ -> +100€ more!
+    expect(res.comparisons.month.currentPhysicalEur).toBe(500);
+    expect(res.comparisons.month.previousNormalizedEur).toBe(400);
+    expect(res.comparisons.month.normalizedDiffEur).toBe(100);
+    expect(res.comparisons.month.currentEurPerHour).toBe(50);
+    expect(res.comparisons.month.previousEurPerHour).toBe(40);
+    expect(res.comparisons.month.eurPerHourDeltaPct).toBe(25);
   });
 });

@@ -6,110 +6,22 @@ import {
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { StatsColumnTooltip } from "./StatsColumnTooltip";
 import { formatEur, formatEurWhole, formatInt, formatPct } from "./statsFormatters";
+import {
+  compareWorkerRows,
+  computeTeamTotals,
+  occupancyBadgeClass,
+  rankBadgeClass,
+  TEAM_SORTABLE_COLUMNS,
+  type TeamSortKey,
+  type TeamTotals,
+} from "./teamRanking/teamRankingModel";
 
 interface TeamRankingTabProps {
   data: AdminStatisticsOverviewResponse;
 }
 
-type SortKey =
-  | "estimatedRevenueEur"
-  | "appointmentsCount"
-  | "bookedHours"
-  | "eurPerHour"
-  | "avgTicketEur"
-  | "uniqueClients"
-  | "onlineBookingRatePct";
-
-interface TeamTotals {
-  count: number;
-  revenue: number;
-  appointments: number;
-  hours: number;
-  eurPerHour: number;
-  maxEurPerHour: number;
-  maxRevenue: number;
-}
-
-interface SortableColumnDefinition {
-  key: SortKey;
-  label: string;
-  tooltip: string;
-  cellClass: string;
-}
-
-const SORTABLE_COLUMNS: ReadonlyArray<SortableColumnDefinition> = [
-  {
-    key: "estimatedRevenueEur",
-    label: "Ingresos est.",
-    tooltip:
-      "Suma del precio de catálogo de todos los tratamientos realizados en sus citas del periodo.",
-    cellClass: "px-2 py-2 text-right",
-  },
-  {
-    key: "appointmentsCount",
-    label: "Citas",
-    tooltip: "Número total de citas con clienta atendidas en el periodo.",
-    cellClass: "px-2 py-2 text-right",
-  },
-  {
-    key: "bookedHours",
-    label: "Horas",
-    tooltip: "Total de horas reservadas en cabina durante el periodo.",
-    cellClass: "px-2 py-2 text-right",
-  },
-  {
-    key: "eurPerHour",
-    label: "€/Hora",
-    tooltip: "Rentabilidad media por hora en cabina (ingresos estimados ÷ horas).",
-    cellClass: "px-2 py-2 text-right",
-  },
-  {
-    key: "avgTicketEur",
-    label: "Ticket",
-    tooltip: "Ingreso medio estimado por cita (ingresos estimados ÷ citas).",
-    cellClass: "px-2 py-2 text-right",
-  },
-  {
-    key: "uniqueClients",
-    label: "Clientas",
-    tooltip: "Número de clientas distintas atendidas durante el periodo.",
-    cellClass: "px-2 py-2 text-right",
-  },
-  {
-    key: "onlineBookingRatePct",
-    label: "Online",
-    tooltip: "Porcentaje de sus citas reservadas online desde la web o app.",
-    cellClass: "py-2 pl-2 text-right",
-  },
-];
-
-function formatBookedHours(hours: number): string {
+function formatHours(hours: number): string {
   return `${formatSpanishNumber(hours, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} h`;
-}
-
-function rankBadgeClass(rank: number): string {
-  if (rank === 1) return "bg-[#56ab29] text-white";
-  if (rank === 2) return "bg-stone-900 text-white";
-  if (rank === 3) return "bg-stone-200 text-stone-800";
-  return "bg-stone-100 text-stone-500";
-}
-
-function computeTeamTotals(list: ReadonlyArray<AdminStatisticsWorkerRankingRow>): TeamTotals {
-  const revenue = list.reduce((sum, w) => sum + w.estimatedRevenueEur, 0);
-  const appointments = list.reduce((sum, w) => sum + w.appointmentsCount, 0);
-  const hours = list.reduce((sum, w) => sum + w.bookedHours, 0);
-  const eurPerHour = hours > 0 ? revenue / hours : 0;
-  const maxEurPerHour = Math.max(0, ...list.map((w) => w.eurPerHour));
-  const maxRevenue = Math.max(1, ...list.map((w) => w.estimatedRevenueEur));
-  return {
-    count: list.length,
-    revenue,
-    appointments,
-    hours,
-    eurPerHour,
-    maxEurPerHour,
-    maxRevenue,
-  };
 }
 
 function TeamSummaryKpis(props: { totals: TeamTotals }) {
@@ -117,12 +29,16 @@ function TeamSummaryKpis(props: { totals: TeamTotals }) {
     <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
       <div class="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-2xs">
         <div class="text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
-          Empleadas con Citas
+          Empleadas Activas
         </div>
         <div class="mt-2 text-2xl font-bold tracking-tight text-stone-950">
           {formatInt(props.totals.count)}
         </div>
-        <div class="mt-1 text-xs text-stone-500">Activas en el periodo seleccionado</div>
+        <div class="mt-1 text-xs text-stone-500">
+          <Show when={props.totals.shiftHours > 0} fallback="Activas en el periodo seleccionado">
+            {formatHours(props.totals.shiftHours)} de turno en el periodo
+          </Show>
+        </div>
       </div>
 
       <div class="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-2xs">
@@ -137,25 +53,47 @@ function TeamSummaryKpis(props: { totals: TeamTotals }) {
 
       <div class="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-2xs">
         <div class="text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
-          Citas y Horas Cabina
+          <Show when={props.totals.occupancyRatePct !== null} fallback="Citas y Horas Cabina">
+            Ocupación Media
+          </Show>
         </div>
         <div class="mt-2 text-2xl font-bold tracking-tight text-stone-950">
-          {formatInt(props.totals.appointments)}
+          <Show
+            when={props.totals.occupancyRatePct !== null}
+            fallback={formatInt(props.totals.appointments)}
+          >
+            {formatPct(props.totals.occupancyRatePct ?? 0)}
+          </Show>
         </div>
         <div class="mt-1 text-xs text-stone-500">
-          {formatBookedHours(props.totals.hours)} en cabina
+          <Show
+            when={props.totals.shiftHours > 0}
+            fallback={`${formatHours(props.totals.bookedHours)} en cabina`}
+          >
+            {formatHours(props.totals.bookedHours)} cabina / {formatHours(props.totals.shiftHours)}{" "}
+            turno
+          </Show>
         </div>
       </div>
 
       <div class="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-2xs">
         <div class="text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
-          Rendimiento Medio
+          <Show when={props.totals.eurPerShiftHour !== null} fallback="Rendimiento Medio">
+            Rendimiento / Hora Turno
+          </Show>
         </div>
         <div class="mt-2 text-2xl font-bold tracking-tight text-stone-950">
-          {formatEur(props.totals.eurPerHour)}
+          {formatEur(props.totals.eurPerShiftHour ?? props.totals.eurPerHour)}
           <span class="ml-0.5 text-sm font-medium text-stone-500">/h</span>
         </div>
-        <div class="mt-1 text-xs text-stone-500">Facturación estimada por hora en cabina</div>
+        <div class="mt-1 text-xs text-stone-500">
+          <Show
+            when={props.totals.eurPerShiftHour !== null}
+            fallback="Facturación estimada por hora en cabina"
+          >
+            {formatEur(props.totals.eurPerHour)}/h en cabina
+          </Show>
+        </div>
       </div>
     </div>
   );
@@ -165,13 +103,18 @@ interface TeamRankingRowProps {
   worker: AdminStatisticsWorkerRankingRow;
   rank: number;
   maxRevenue: number;
+  maxEurPerShiftHour: number;
   maxEurPerHour: number;
 }
 
 function TeamRankingRow(props: TeamRankingRowProps) {
   const barWidth = () => Math.max(3, (props.worker.estimatedRevenueEur / props.maxRevenue) * 100);
-  const isTopEurPerHour = () =>
-    props.maxEurPerHour > 0 && props.worker.eurPerHour === props.maxEurPerHour;
+  const isTopShiftRate = () =>
+    props.maxEurPerShiftHour > 0 && props.worker.eurPerShiftHour === props.maxEurPerShiftHour;
+  const isTopCabinRate = () =>
+    props.maxEurPerShiftHour === 0 &&
+    props.maxEurPerHour > 0 &&
+    props.worker.eurPerHour === props.maxEurPerHour;
   const hasDistinctFullName = () =>
     Boolean(
       props.worker.fullName &&
@@ -197,7 +140,7 @@ function TeamRankingRow(props: TeamRankingRowProps) {
             {formatPct(props.worker.sharePct)}
           </span>
         </div>
-        <div class="mt-1 h-1.5 w-full max-w-[220px] overflow-hidden rounded-full bg-stone-100">
+        <div class="mt-1 h-1.5 w-full max-w-[200px] overflow-hidden rounded-full bg-stone-100">
           <div class="h-full rounded-full bg-[#56ab29]" style={{ width: `${barWidth()}%` }} />
         </div>
       </td>
@@ -208,12 +151,44 @@ function TeamRankingRow(props: TeamRankingRowProps) {
         {formatInt(props.worker.appointmentsCount)}
       </td>
       <td class="px-2 py-2.5 text-right text-stone-600 tabular-nums">
-        {formatBookedHours(props.worker.bookedHours)}
+        {formatHours(props.worker.bookedHours)}
+      </td>
+      <td class="px-2 py-2.5 text-right font-medium text-stone-700 tabular-nums">
+        <Show when={props.worker.shiftHours > 0} fallback={<span class="text-stone-400">—</span>}>
+          {formatHours(props.worker.shiftHours)}
+        </Show>
       </td>
       <td class="px-2 py-2.5 text-right tabular-nums">
-        <span class="font-semibold text-stone-900">{formatEur(props.worker.eurPerHour)}</span>
-        <Show when={isTopEurPerHour()}>
-          <span class="ml-1.5 rounded-full bg-[#f2f9ee] px-1.5 py-0.5 text-[10px] font-semibold text-[#36671b]">
+        <Show
+          when={props.worker.occupancyRatePct !== null}
+          fallback={<span class="text-stone-400">—</span>}
+        >
+          <span
+            class={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${occupancyBadgeClass(props.worker.occupancyRatePct ?? 0)}`}
+          >
+            {formatPct(props.worker.occupancyRatePct ?? 0)}
+          </span>
+        </Show>
+      </td>
+      <td class="px-2 py-2.5 text-right tabular-nums">
+        <Show
+          when={props.worker.eurPerShiftHour !== null}
+          fallback={<span class="text-stone-400">—</span>}
+        >
+          <span class="font-semibold text-stone-900">
+            {formatEur(props.worker.eurPerShiftHour ?? 0)}
+          </span>
+          <Show when={isTopShiftRate()}>
+            <span class="ml-1 rounded-full bg-[#f2f9ee] px-1.5 py-0.5 text-[10px] font-semibold text-[#36671b]">
+              Top €/h
+            </span>
+          </Show>
+        </Show>
+      </td>
+      <td class="px-2 py-2.5 text-right tabular-nums">
+        <span class="text-stone-700">{formatEur(props.worker.eurPerHour)}</span>
+        <Show when={isTopCabinRate()}>
+          <span class="ml-1 rounded-full bg-[#f2f9ee] px-1.5 py-0.5 text-[10px] font-semibold text-[#36671b]">
             Top €/h
           </span>
         </Show>
@@ -234,8 +209,8 @@ function TeamRankingRow(props: TeamRankingRowProps) {
 interface TeamRankingTableProps {
   rows: ReadonlyArray<AdminStatisticsWorkerRankingRow>;
   totals: TeamTotals;
-  onToggleSort: (key: SortKey) => void;
-  sortArrow: (key: SortKey) => string;
+  onToggleSort: (key: TeamSortKey) => void;
+  sortArrow: (key: TeamSortKey) => string;
 }
 
 function TeamRankingTable(props: TeamRankingTableProps) {
@@ -245,7 +220,8 @@ function TeamRankingTable(props: TeamRankingTableProps) {
         <div>
           <h2 class="text-sm font-semibold text-stone-950">Ranking de Equipo</h2>
           <p class="mt-0.5 text-xs text-stone-500">
-            Una línea por empleada · haz clic en cualquier columna para ordenar el ranking.
+            Una línea por empleada con horas de turno, ocupación y rendimiento real · haz clic en
+            cualquier columna para ordenar.
           </p>
         </div>
       </div>
@@ -255,14 +231,14 @@ function TeamRankingTable(props: TeamRankingTableProps) {
           when={props.rows.length > 0}
           fallback={
             <p class="py-8 text-center text-xs text-stone-500">
-              No hay citas registradas para el equipo en este periodo.
+              No hay citas ni turnos registrados para el equipo en este periodo.
             </p>
           }
         >
-          <table class="w-full min-w-[760px] text-left text-xs">
+          <table class="w-full min-w-[960px] text-left text-xs">
             <thead>
               <tr class="border-b border-stone-200 text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
-                <th class="w-12 py-2 pr-2">
+                <th class="w-10 py-2 pr-2">
                   <span class="inline-flex items-center">
                     #
                     <StatsColumnTooltip text="Posición en el ranking según la columna de ordenación seleccionada." />
@@ -274,7 +250,7 @@ function TeamRankingTable(props: TeamRankingTableProps) {
                     <StatsColumnTooltip text="Nombre de la empleada y su cuota porcentual sobre el total estimado del equipo." />
                   </span>
                 </th>
-                <For each={SORTABLE_COLUMNS}>
+                <For each={TEAM_SORTABLE_COLUMNS}>
                   {(col) => (
                     <th class={col.cellClass}>
                       <span class="inline-flex items-center justify-end">
@@ -300,6 +276,7 @@ function TeamRankingTable(props: TeamRankingTableProps) {
                     worker={worker}
                     rank={index() + 1}
                     maxRevenue={props.totals.maxRevenue}
+                    maxEurPerShiftHour={props.totals.maxEurPerShiftHour}
                     maxEurPerHour={props.totals.maxEurPerHour}
                   />
                 )}
@@ -313,10 +290,10 @@ function TeamRankingTable(props: TeamRankingTableProps) {
 }
 
 export function TeamRankingTab(props: TeamRankingTabProps) {
-  const [sortBy, setSortBy] = createSignal<SortKey>("estimatedRevenueEur");
+  const [sortBy, setSortBy] = createSignal<TeamSortKey>("estimatedRevenueEur");
   const [sortDir, setSortDir] = createSignal<"desc" | "asc">("desc");
 
-  const toggleSort = (key: SortKey) => {
+  const toggleSort = (key: TeamSortKey) => {
     if (sortBy() === key) {
       setSortDir((prev) => (prev === "desc" ? "asc" : "desc"));
     } else {
@@ -325,22 +302,20 @@ export function TeamRankingTab(props: TeamRankingTabProps) {
     }
   };
 
-  const sortArrow = (key: SortKey) => {
+  const sortArrow = (key: TeamSortKey) => {
     if (sortBy() !== key) return "";
     return sortDir() === "desc" ? " ↓" : " ↑";
   };
 
   const rows = createMemo<AdminStatisticsWorkerRankingRow[]>(() => {
     const key = sortBy();
-    const dir = sortDir() === "desc" ? -1 : 1;
-    return [...props.data.workersRanking].sort((a, b) => {
-      const diff = (a[key] - b[key]) * dir;
-      if (diff !== 0) return diff;
-      return a.label.localeCompare(b.label, "es");
-    });
+    const dir = sortDir();
+    return [...props.data.workersRanking].sort((a, b) => compareWorkerRows(a, b, key, dir));
   });
 
-  const totals = createMemo(() => computeTeamTotals(props.data.workersRanking));
+  const totals = createMemo(() =>
+    computeTeamTotals(props.data.workersRanking, props.data.kpis.occupancyRatePct),
+  );
 
   return (
     <div class="space-y-5">

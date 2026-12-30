@@ -7,10 +7,14 @@ import {
   type WorkerDoc,
 } from "@in-and-out/domain";
 import {
+  computeMergedIntervalTotals,
+  createBookingIntervalTracker,
   DAY_MS,
   getBookingDurationHours,
   getBucketKeyAndLabel,
   isClientAppointment,
+  pushBookingInterval,
+  type BookingIntervalTracker,
   type CalendarCenterResolver,
   type CenterStatAccumulator,
   type StatisticsTimeframe,
@@ -48,6 +52,11 @@ export interface BookingsAggregationResult {
   appointmentsCount: number;
   previousAppointmentsCount: number;
   bookedHours: number;
+  previousBookedHours: number;
+  mergedBookedHours: number;
+  previousMergedBookedHours: number;
+  workerMergedBookedHours: Map<string, number>;
+  centerMergedBookedHours: Map<string, number>;
   onlineBookingsCount: number;
   previousOnlineBookingsCount: number;
   leadTimeSumDays: number;
@@ -67,9 +76,11 @@ export interface BookingsAggregationParams {
   timeframe: StatisticsTimeframe;
   workerIdFilter: string | undefined;
   targetCenterIndex: number | undefined;
+  isNonPhysicalCenterFilter: boolean;
   workerById: Map<string, WorkerDoc>;
   centerByIndex: Map<number, CenterDoc>;
   treatmentById: Map<string, TreatmentDoc>;
+  worktimeCenterByWorkerDate: ReadonlyMap<string, number>;
   resolveCenterIndex: CalendarCenterResolver;
   centerStats: Map<string, CenterStatAccumulator>;
   bucketByKey: Map<string, TimelineBucket>;
@@ -87,6 +98,11 @@ function createEmptyBookingsAggregation(): BookingsAggregationResult {
     appointmentsCount: 0,
     previousAppointmentsCount: 0,
     bookedHours: 0,
+    previousBookedHours: 0,
+    mergedBookedHours: 0,
+    previousMergedBookedHours: 0,
+    workerMergedBookedHours: new Map(),
+    centerMergedBookedHours: new Map(),
     onlineBookingsCount: 0,
     previousOnlineBookingsCount: 0,
     leadTimeSumDays: 0,
@@ -102,6 +118,10 @@ function createEmptyBookingsAggregation(): BookingsAggregationResult {
   };
 }
 
+function getBookingEndMs(booking: BookingDoc, hours: number): number {
+  return booking.end > booking.start ? booking.end : booking.start + hours * 3_600_000;
+}
+
 function matchesWorkerFilter(
   workerIdFilter: string | undefined,
   bookingWorkerId: string,
@@ -111,10 +131,23 @@ function matchesWorkerFilter(
   return worker?.id === workerIdFilter || bookingWorkerId === workerIdFilter;
 }
 
+function resolveBookingCenterIndex(
+  worker: WorkerDoc | undefined,
+  dateStr: string,
+  params: BookingsAggregationParams,
+): number | undefined {
+  if (!worker) return undefined;
+  return (
+    params.worktimeCenterByWorkerDate.get(`${worker.index}:${dateStr}`) ??
+    params.resolveCenterIndex(dateStr, worker.index)
+  );
+}
+
 function resolveFilteredBooking(
   raw: unknown,
   params: BookingsAggregationParams,
 ): FilteredBookingContext | null {
+  if (params.isNonPhysicalCenterFilter) return null;
   const parsed = bookingDocSchema.safeParse(raw);
   if (!parsed.success) return null;
   const booking = parsed.data;
@@ -127,8 +160,7 @@ function resolveFilteredBooking(
   if (!matchesWorkerFilter(params.workerIdFilter, booking.workerId, worker)) return null;
 
   const madrid = getAdminMadridParts(booking.start);
-  const resolvedCenterIdx =
-    worker !== undefined ? params.resolveCenterIndex(madrid.dateStr, worker.index) : undefined;
+  const resolvedCenterIdx = resolveBookingCenterIndex(worker, madrid.dateStr, params);
   if (params.targetCenterIndex !== undefined && resolvedCenterIdx !== params.targetCenterIndex) {
     return null;
   }
@@ -229,34 +261,69 @@ function recordWorkerBooking(
   workerStats.set(params.worker.id, entry);
 }
 
-function recordCurrentPeriodBooking(
-  context: FilteredBookingContext,
-  clientId: string,
-  params: BookingsAggregationParams,
-  result: BookingsAggregationResult,
-): void {
+function recordCurrentBookingIntervals(params: {
+  booking: BookingDoc;
+  hours: number;
+  workerKey: string;
+  resolvedCenter: CenterDoc | undefined;
+  intervals: BookingIntervalTracker;
+}): void {
+  const { booking, hours, workerKey, resolvedCenter, intervals } = params;
+  if (hours <= 0) return;
+  const interval: [number, number] = [booking.start, getBookingEndMs(booking, hours)];
+  pushBookingInterval(intervals.currentByWorker, workerKey, interval);
+  if (resolvedCenter) {
+    pushBookingInterval(
+      intervals.currentByCenterWorker,
+      `${resolvedCenter.id}::${workerKey}`,
+      interval,
+    );
+  }
+}
+
+function recordCurrentPeriodBooking(params: {
+  context: FilteredBookingContext;
+  clientId: string;
+  aggParams: BookingsAggregationParams;
+  result: BookingsAggregationResult;
+  intervals: BookingIntervalTracker;
+}): void {
+  const { context, clientId, aggParams, result, intervals } = params;
   const { booking, worker, dateStr, resolvedCenter } = context;
   result.appointmentsCount += 1;
   const hours = getBookingDurationHours(booking);
   result.bookedHours += hours;
 
+  recordCurrentBookingIntervals({
+    booking,
+    hours,
+    workerKey: worker?.id ?? booking.workerId,
+    resolvedCenter,
+    intervals,
+  });
+
   if (booking.source === "client") result.onlineBookingsCount += 1;
   recordBookingLeadTime(booking, result);
 
   if (resolvedCenter) {
-    const centerStat = params.centerStats.get(resolvedCenter.id);
+    const centerStat = aggParams.centerStats.get(resolvedCenter.id);
     if (centerStat) centerStat.appointmentsCount += 1;
   }
 
-  const { key } = getBucketKeyAndLabel(dateStr, params.timeframe.granularity);
-  const bucket = params.bucketByKey.get(key);
+  const { key } = getBucketKeyAndLabel(dateStr, aggParams.timeframe.granularity);
+  const bucket = aggParams.bucketByKey.get(key);
   if (bucket) bucket.appointmentsCount += 1;
 
   const clientKey = clientId || booking.email.trim();
   if (clientKey) result.currentClientsSet.add(clientKey);
   if (clientId) recordClientVisit(result.clientPeriodVisits, clientId, booking.start);
 
-  const estimatedRevenueEur = recordBookingTreatments(booking, hours, params.treatmentById, result);
+  const estimatedRevenueEur = recordBookingTreatments(
+    booking,
+    hours,
+    aggParams.treatmentById,
+    result,
+  );
   if (worker) {
     recordWorkerBooking(
       { worker, booking, hours, clientKey, estimatedRevenueEur },
@@ -266,11 +333,22 @@ function recordCurrentPeriodBooking(
 }
 
 function recordPreviousPeriodBooking(
-  booking: BookingDoc,
+  context: FilteredBookingContext,
   clientId: string,
   result: BookingsAggregationResult,
+  intervals: BookingIntervalTracker,
 ): void {
+  const { booking, worker } = context;
   result.previousAppointmentsCount += 1;
+  const hours = getBookingDurationHours(booking);
+  result.previousBookedHours += hours;
+  if (hours > 0) {
+    const workerKey = worker?.id ?? booking.workerId;
+    pushBookingInterval(intervals.previousByWorker, workerKey, [
+      booking.start,
+      getBookingEndMs(booking, hours),
+    ]);
+  }
   if (booking.source === "client") result.previousOnlineBookingsCount += 1;
   const clientKey = clientId || booking.email.trim();
   if (clientKey) result.previousClientsSet.add(clientKey);
@@ -278,6 +356,7 @@ function recordPreviousPeriodBooking(
 
 export function aggregateBookings(params: BookingsAggregationParams): BookingsAggregationResult {
   const result = createEmptyBookingsAggregation();
+  const intervals = createBookingIntervalTracker();
   const { prevStartMs, rangeStartMs } = params.timeframe;
 
   for (const raw of params.rawBookings) {
@@ -292,13 +371,14 @@ export function aggregateBookings(params: BookingsAggregationParams): BookingsAg
     }
 
     if (booking.start >= prevStartMs && booking.start < rangeStartMs) {
-      recordPreviousPeriodBooking(booking, clientId, result);
+      recordPreviousPeriodBooking(context, clientId, result, intervals);
       continue;
     }
 
     if (booking.start < rangeStartMs) continue;
-    recordCurrentPeriodBooking(context, clientId, params, result);
+    recordCurrentPeriodBooking({ context, clientId, aggParams: params, result, intervals });
   }
 
+  Object.assign(result, computeMergedIntervalTotals(intervals));
   return result;
 }

@@ -33,9 +33,15 @@ export function CentersBreakdownCard(props: CentersBreakdownCardProps) {
                         {formatPct(center.sharePct)}
                       </span>
                     </div>
-                    <div class="flex items-center gap-3 text-stone-600">
+                    <div class="flex flex-wrap items-center justify-end gap-x-3 gap-y-0.5 text-stone-600">
                       <Show when={center.appointmentsCount > 0}>
                         <span>{formatInt(center.appointmentsCount)} citas</span>
+                      </Show>
+                      <Show when={center.eurPerShiftHour !== null}>
+                        <span>{formatEur(center.eurPerShiftHour ?? 0)}/h</span>
+                      </Show>
+                      <Show when={center.occupancyRatePct !== null}>
+                        <span>{formatPct(center.occupancyRatePct ?? 0)} ocup.</span>
                       </Show>
                       <span>Ticket {formatEur(center.avgTicketEur)}</span>
                       <span class="font-bold text-stone-950">

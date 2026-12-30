@@ -1,14 +1,82 @@
-import type {
-  AdminDashboardOverviewResponse,
-  AdminDashboardPeriodComparison,
+import {
+  formatSpanishNumber,
+  formatSpanishSignedPercent,
+  type AdminDashboardOverviewResponse,
+  type AdminDashboardPeriodComparison,
 } from "@in-and-out/domain";
 import { A } from "@solidjs/router";
 import { Show } from "solid-js";
 import { DeltaPill } from "./DeltaPill";
-import { formatWholeEur } from "./homeFormatting";
+import { formatExactEur, formatWholeEur } from "./homeFormatting";
 
 export interface BusinessMomentumSectionProps {
   comparisons: AdminDashboardOverviewResponse["comparisons"];
+}
+
+function formatCompactHours(hours: number): string {
+  const decimals = Math.abs(hours) >= 100 ? 0 : 1;
+  return `${formatSpanishNumber(hours, {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  })} h`;
+}
+
+function formatNormalizedDiffLabel(diffEur: number): string {
+  if (diffEur > 0) return `+${formatWholeEur(diffEur)} más`;
+  if (diffEur < 0) return `${formatWholeEur(Math.abs(diffEur))} menos`;
+  return "Sin variación";
+}
+
+function normalizedDiffToneClass(diffEur: number): string {
+  if (diffEur > 0) return "text-emerald-700";
+  if (diffEur < 0) return "text-rose-700";
+  return "text-stone-700";
+}
+
+function buildHourlyTooltip(c: AdminDashboardPeriodComparison): string {
+  if (c.currentEurPerHour === null || c.previousEurPerHour === null) {
+    return "Comparativa en centros físicos ajustada a las horas trabajadas del equipo.";
+  }
+  return `Centros físicos: ${formatExactEur(c.currentEurPerHour)}/h este año vs ${formatExactEur(c.previousEurPerHour)}/h el año anterior.`;
+}
+
+function HourlyProductivityBox(props: { comparison: AdminDashboardPeriodComparison }) {
+  const c = () => props.comparison;
+  const hasHours = () => c().currentShiftHours > 0 || c().previousShiftHours > 0;
+
+  return (
+    <Show when={hasHours()}>
+      <div
+        class="mt-3 rounded-xl border border-stone-100 bg-stone-50/80 px-3 py-2"
+        title={buildHourlyTooltip(c())}
+      >
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-medium text-stone-500">A igualdad de horas</span>
+          <DeltaPill delta={c().eurPerHourDeltaPct} />
+        </div>
+        <div class="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs">
+          <Show
+            when={c().normalizedDiffEur !== null}
+            fallback={<span class="text-stone-500">Sin ref. de horas ant.</span>}
+          >
+            <span
+              class={`font-semibold tabular-nums ${normalizedDiffToneClass(c().normalizedDiffEur ?? 0)}`}
+            >
+              {formatNormalizedDiffLabel(c().normalizedDiffEur ?? 0)}
+            </span>
+          </Show>
+          <span class="text-[11px] text-stone-500 tabular-nums">
+            {formatCompactHours(c().currentShiftHours)} vs{" "}
+            {formatCompactHours(c().previousShiftHours)}
+            <Show when={c().shiftHoursDeltaPct !== null}>
+              {" "}
+              ({formatSpanishSignedPercent(c().shiftHoursDeltaPct ?? 0, 1)})
+            </Show>
+          </span>
+        </div>
+      </div>
+    </Show>
+  );
 }
 
 function ComparisonCard(props: {
@@ -43,6 +111,8 @@ function ComparisonCard(props: {
             {formatWholeEur(props.comparison.previousEur)}
           </span>
         </p>
+
+        <HourlyProductivityBox comparison={props.comparison} />
       </div>
 
       <div class="mt-4 space-y-2">
