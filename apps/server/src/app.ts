@@ -52,7 +52,7 @@ export interface CreateAppOptions {
   authProviders?: AuthProviders;
   db?: Db;
   mailer?: AuthMailer;
-  facturasMailer?: AuthMailer;
+  invoiceRequestMailer?: AuthMailer;
   sabadell?: SabadellClient;
   authSecret?: string;
   newsletterTokens?: NewsletterTokenService;
@@ -262,7 +262,7 @@ async function buildTrpcContext(params: {
     authProviders: runtime.authProviders,
     db: options.db ?? null,
     mailer: options.mailer,
-    facturasMailer: options.facturasMailer,
+    invoiceRequestMailer: options.invoiceRequestMailer,
     sabadell: options.sabadell,
     newsletterTokens: runtime.newsletterTokens,
     orderReceiptTokens: runtime.orderReceiptTokens,

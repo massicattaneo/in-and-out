@@ -62,7 +62,7 @@ interface OAuthProviderCredentials {
 interface ServerServices {
   auth: AuthInstance;
   mailer: AuthMailer;
-  facturasMailer?: AuthMailer;
+  invoiceRequestMailer?: AuthMailer;
   oauth: OAuthProviderCredentials;
   sabadell: SabadellClient;
   orderReceiptTokens: OrderReceiptTokenService;
@@ -129,17 +129,17 @@ function resolveOAuthCredentials(env: ServerEnv): OAuthProviderCredentials {
   };
 }
 
-function createFacturasMailer(env: ServerEnv): AuthMailer | undefined {
-  const facturas = env.emailInvoices.facturas;
-  if (!facturas?.user || !facturas.pass) return undefined;
-  const derivedSmtpHost = facturas.host.replace(/^imap\./i, "smtp.");
+function createInvoiceRequestMailer(env: ServerEnv): AuthMailer | undefined {
+  const info = env.emailInvoices.info;
+  if (!info?.user || !info.pass) return undefined;
+  const derivedSmtpHost = info.host.replace(/^imap\./i, "smtp.");
   return createAuthMailer({
     host: env.smtpHost ?? derivedSmtpHost,
     port: env.smtpPort,
     secure: env.smtpSecure,
-    user: facturas.user,
-    pass: facturas.pass,
-    from: `In&Out Belleza - Facturación <${facturas.user}>`,
+    user: info.user,
+    pass: info.pass,
+    from: `In&Out Belleza - Facturación <${info.user}>`,
     devRedirectTo: env.smtpDevRedirectTo,
   });
 }
@@ -154,7 +154,7 @@ function createServerServices(db: Db, env: ServerEnv): ServerServices {
     from: env.smtpFrom,
     devRedirectTo: env.smtpDevRedirectTo,
   });
-  const facturasMailer = createFacturasMailer(env);
+  const invoiceRequestMailer = createInvoiceRequestMailer(env);
   const oauth = resolveOAuthCredentials(env);
   const trustedOrigins = Array.from(new Set([...env.corsOrigins, env.webOrigin, env.authBaseUrl]));
   const auth = createAuth({
@@ -180,7 +180,7 @@ function createServerServices(db: Db, env: ServerEnv): ServerServices {
   return {
     auth,
     mailer,
-    facturasMailer,
+    invoiceRequestMailer,
     oauth,
     sabadell,
     orderReceiptTokens: createOrderReceiptTokenService(env.authSecret),
@@ -320,7 +320,7 @@ export async function createConfiguredServer(
     authProviders: resolveAuthProviders(services.oauth),
     db,
     mailer: services.mailer,
-    facturasMailer: services.facturasMailer,
+    invoiceRequestMailer: services.invoiceRequestMailer,
     sabadell: services.sabadell,
     newsletterTokens: services.newsletterTokens,
     orderReceiptTokens: services.orderReceiptTokens,

@@ -1,5 +1,6 @@
 import {
   adminSupplierSchema,
+  COMPANY_FISCAL_INFO,
   invoiceRequestRecordSchema,
   isOwnCompanyEmail,
   normalizeHttpUrl,
@@ -15,6 +16,7 @@ import {
   type SupplierPreferredChannel,
 } from "@in-and-out/domain";
 import { ObjectId, type Db, type WithId } from "mongodb";
+import type { EmailInvoicesEnvConfig } from "../../config/env.js";
 import { normalizeSupplierNameKey } from "../bbvaReconciliation/learnedPatterns.js";
 import { normalizeNifKey } from "../emailInvoiceSync/invoiceDeduplication.js";
 import {
@@ -27,6 +29,10 @@ import {
 
 export const SUPPLIERS_COLLECTION = "suppliers";
 export const INVOICE_REQUESTS_COLLECTION = "invoice_requests";
+
+export function resolveInvoiceReplyToEmail(config?: EmailInvoicesEnvConfig): string {
+  return config?.info?.user?.trim() || COMPANY_FISCAL_INFO.defaultReplyTo;
+}
 
 export function resolveCanonicalSupplierKey(params: {
   name?: string | null;

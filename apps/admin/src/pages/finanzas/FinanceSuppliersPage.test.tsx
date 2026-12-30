@@ -10,7 +10,7 @@ import { FinanceSuppliersPage } from "./FinanceSuppliersPage";
 
 const SAMPLE_SUPPLIERS: AdminListSuppliersResponse = {
   aiAvailable: true,
-  replyToEmail: "facturas@inandoutbelleza.es",
+  replyToEmail: "info@inandoutbelleza.com",
   items: [
     {
       id: "sup-1",
@@ -60,7 +60,7 @@ const SAMPLE_SUPPLIERS: AdminListSuppliersResponse = {
 };
 
 const SAMPLE_MISSING_GROUPS: AdminMissingInvoiceGroupsResponse = {
-  replyToEmail: "facturas@inandoutbelleza.es",
+  replyToEmail: "info@inandoutbelleza.com",
   smtpConfigured: true,
   aiAvailable: true,
   groups: [

@@ -1,7 +1,6 @@
 import {
   adminListSuppliersResponseSchema,
   apiError,
-  COMPANY_FISCAL_INFO,
   normalizeHttpUrl,
   normalizeSupplierEmail,
   normalizeSupplierPhone,
@@ -39,6 +38,7 @@ import {
   normalizeInvoiceRequestDoc,
   normalizeSupplierDoc,
   resolveCanonicalSupplierKey,
+  resolveInvoiceReplyToEmail,
   resolvePreferredChannel,
   SUPPLIERS_COLLECTION,
 } from "./supplierStorage.js";
@@ -193,7 +193,7 @@ export function listAdminSuppliers(
     return adminListSuppliersResponseSchema.parse({
       items,
       aiAvailable: isInvoiceAiConfigured(buildInvoiceAiConfig(config)),
-      replyToEmail: config?.facturas?.user ?? COMPANY_FISCAL_INFO.defaultReplyTo,
+      replyToEmail: resolveInvoiceReplyToEmail(config),
     });
   });
 }

@@ -27,9 +27,9 @@ export function InvoiceRequestBatchPanel(props: InvoiceRequestBatchPanelProps) {
         <div>
           <h3 class="text-sm font-bold text-stone-950">Envío en bloque por email</h3>
           <p class="text-xs text-stone-500">
-            Se enviará un correo agrupado a cada proveedor seleccionado con Reply-To{" "}
-            <strong class="text-stone-700">{props.replyToEmail}</strong> y los datos fiscales de
-            HIDIME BELLEZA S.L.
+            Se enviará un correo agrupado a cada proveedor seleccionado desde{" "}
+            <strong class="text-stone-700">{props.replyToEmail}</strong> (respuestas a esa misma
+            dirección) con los datos fiscales de HIDIME BELLEZA S.L.
           </p>
         </div>
         <button

@@ -67,19 +67,20 @@ describe("supplierContacts formatting helpers", () => {
     const first = buildMissingInvoiceRequestCopy({
       supplierName: "Natura Bissé",
       items,
-      replyToEmail: "facturas@inandoutbelleza.es",
+      replyToEmail: COMPANY_FISCAL_INFO.defaultReplyTo,
     });
+    expect(COMPANY_FISCAL_INFO.defaultReplyTo).toBe("info@inandoutbelleza.com");
     expect(first.subject).toContain("Solicitud de 2 facturas pendientes");
     expect(first.bodyText).toContain(COMPANY_FISCAL_INFO.legalName);
     expect(first.bodyText).toContain(COMPANY_FISCAL_INFO.nif);
-    expect(first.bodyText).toContain("facturas@inandoutbelleza.es");
+    expect(first.bodyText).toContain("info@inandoutbelleza.com");
     expect(first.bodyText).toContain("121,00 €");
     expect(first.bodyText).toContain("50,50 € (importe pendiente)");
 
     const reminder = buildMissingInvoiceRequestCopy({
       supplierName: "Natura Bissé",
       items: [items[0]!],
-      replyToEmail: "facturas@inandoutbelleza.es",
+      replyToEmail: COMPANY_FISCAL_INFO.defaultReplyTo,
       isReminder: true,
     });
     expect(reminder.subject).toContain("Recordatorio: solicitud de factura pendiente");

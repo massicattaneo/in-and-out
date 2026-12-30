@@ -273,7 +273,7 @@ describe("suppliers directory, AI web enrichment, and missing invoice requests",
     }
   });
 
-  it("sends missing invoice email with Reply-To facturas@, stamps BBVA entries, and supports batch send", async () => {
+  it("sends missing invoice email from and with Reply-To info@, stamps BBVA entries, and supports batch send", async () => {
     const bbvaId1 = new ObjectId();
     const bbvaId2 = new ObjectId();
     const { db, getList } = createFakeMongoDb({
@@ -311,7 +311,14 @@ describe("suppliers directory, AI web enrichment, and missing invoice requests",
             host: "imap.dondominio.com",
             port: 993,
             secure: true,
-            user: "facturas@inandoutbelleza.es",
+            user: "facturas@inandoutbelleza.com",
+            pass: "secret",
+          },
+          info: {
+            host: "imap.dondominio.com",
+            port: 993,
+            secure: true,
+            user: "info@inandoutbelleza.com",
             pass: "secret",
           },
           geminiModel: "gemini-3.5-flash-lite",
@@ -323,8 +330,9 @@ describe("suppliers directory, AI web enrichment, and missing invoice requests",
 
     expect(singleRes.isOk()).toBe(true);
     expect(sentEmails).toHaveLength(1);
-    expect(sentEmails[0]?.from).toContain("facturas@inandoutbelleza.es");
-    expect(sentEmails[0]?.replyTo).toBe("facturas@inandoutbelleza.es");
+    expect(sentEmails[0]?.from).toContain("info@inandoutbelleza.com");
+    expect(sentEmails[0]?.replyTo).toBe("info@inandoutbelleza.com");
+    expect(sentEmails[0]?.html).toContain("info@inandoutbelleza.com");
     expect(sentEmails[0]?.html).toContain("B93140986");
     expect(getList(INVOICE_REQUESTS_COLLECTION)).toHaveLength(1);
     expect(getList(SUPPLIERS_COLLECTION)).toHaveLength(1);
@@ -361,10 +369,13 @@ describe("suppliers directory, AI web enrichment, and missing invoice requests",
       expect(batchRes.value.results[0]?.ok).toBe(true);
       expect(batchRes.value.results[1]?.ok).toBe(false);
     }
+    expect(sentEmails[1]?.from).toContain("info@inandoutbelleza.com");
+    expect(sentEmails[1]?.replyTo).toBe("info@inandoutbelleza.com");
+    expect(sentEmails[1]?.text).toContain("info@inandoutbelleza.com");
 
-    const html = buildInvoiceRequestEmailHtml("Linea 1\nLinea 2", "facturas@inandoutbelleza.es");
+    const html = buildInvoiceRequestEmailHtml("Linea 1\nLinea 2", "info@inandoutbelleza.com");
     expect(html).toContain("HIDIME BELLEZA S.L.");
-    expect(html).toContain("facturas@inandoutbelleza.es");
+    expect(html).toContain("info@inandoutbelleza.com");
   });
 
   it("merges duplicate supplier groups that resolve to the same canonical supplierKey", () => {

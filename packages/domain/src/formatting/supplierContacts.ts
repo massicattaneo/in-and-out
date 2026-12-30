@@ -7,7 +7,7 @@ export const COMPANY_FISCAL_INFO = {
   brandName: "In&Out Belleza",
   nif: "B93140986",
   address: "Calle Salitre 11, 29002 Málaga",
-  defaultReplyTo: "facturas@inandoutbelleza.com",
+  defaultReplyTo: "info@inandoutbelleza.com",
 } as const;
 
 export function isOwnCompanyEmail(raw: string | null | undefined): boolean {

@@ -1,7 +1,6 @@
 import {
   adminInvoiceRequestHistoryResponseSchema,
   adminMissingInvoiceGroupsResponseSchema,
-  COMPANY_FISCAL_INFO,
   normalizeSupplierEmail,
   roundCurrency,
   type AdminBbvaEntry,
@@ -28,19 +27,18 @@ import {
   INVOICE_REQUESTS_COLLECTION,
   normalizeInvoiceRequestDoc,
   normalizeSupplierDoc,
+  resolveInvoiceReplyToEmail,
   resolvePreferredChannel,
   SUPPLIERS_COLLECTION,
 } from "./supplierStorage.js";
+
+export { resolveInvoiceReplyToEmail };
 
 export interface InvoiceRequestServices {
   mailer?: AuthMailer;
   emailInvoices?: EmailInvoicesEnvConfig;
   sentByEmail?: string | null;
   nowMs?: number;
-}
-
-export function resolveInvoiceReplyToEmail(config?: EmailInvoicesEnvConfig): string {
-  return config?.facturas?.user?.trim() || COMPANY_FISCAL_INFO.defaultReplyTo;
 }
 
 function mapUnmatchedBbvaItems(

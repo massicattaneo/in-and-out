@@ -96,7 +96,7 @@ export const financeSuppliersRouter = router({
             name: "missingGroups",
             execute: ({ mongodb }) =>
               getMissingInvoiceGroups(mongodb, input, {
-                mailer: ctx.facturasMailer ?? ctx.mailer,
+                mailer: ctx.invoiceRequestMailer ?? ctx.mailer,
                 emailInvoices: ctx.emailInvoices,
               }),
           })
@@ -113,7 +113,7 @@ export const financeSuppliersRouter = router({
             name: "sentRequest",
             execute: ({ mongodb, desktopUser }) =>
               sendAdminInvoiceRequest(mongodb, input, {
-                mailer: ctx.facturasMailer ?? ctx.mailer,
+                mailer: ctx.invoiceRequestMailer ?? ctx.mailer,
                 emailInvoices: ctx.emailInvoices,
                 sentByEmail: desktopUser.otp[0] ?? null,
               }),
@@ -131,7 +131,7 @@ export const financeSuppliersRouter = router({
             name: "batchResult",
             execute: ({ mongodb, desktopUser }) =>
               sendAdminInvoiceRequestsBatch(mongodb, input, {
-                mailer: ctx.facturasMailer ?? ctx.mailer,
+                mailer: ctx.invoiceRequestMailer ?? ctx.mailer,
                 emailInvoices: ctx.emailInvoices,
                 sentByEmail: desktopUser.otp[0] ?? null,
               }),
