@@ -15,6 +15,7 @@ export interface FinanceNavLink {
 
 export const FINANCE_SUB_NAV_LINKS: readonly FinanceNavLink[] = [
   { href: "/finanzas/conciliacion", label: "Conciliación" },
+  { href: "/finanzas/proveedores", label: "Proveedores" },
   { href: "/finanzas/iva", label: "IVA y Facturas" },
   { href: "/finanzas/resumen", label: "Resumen" },
 ];

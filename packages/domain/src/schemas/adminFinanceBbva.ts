@@ -135,6 +135,10 @@ export const adminBbvaEntrySchema = z.object({
   expenseCategory: bbvaExpenseCategorySchema.default("otros"),
   expenseCategorySource: bbvaExpenseCategorySourceSchema.default("default"),
   supplierName: z.string().default(""),
+  invoiceRequestCount: z.number().int().nonnegative().optional(),
+  lastInvoiceRequestedAt: z.number().nullable().optional(),
+  lastInvoiceRequestedTo: z.string().nullable().optional(),
+  lastInvoiceRequestChannel: z.enum(["email", "whatsapp", "copied"]).nullable().optional(),
 });
 export type AdminBbvaEntry = z.infer<typeof adminBbvaEntrySchema>;
 

@@ -7,6 +7,7 @@ import {
   MATCH_STATUS_META,
   type BbvaMatchFilter,
 } from "./reconciliationPresentation";
+import { formatRequestBadgeLabel } from "../suppliers/supplierPresentation";
 
 export interface BbvaOutflowsPanelProps {
   entries: readonly AdminBbvaEntry[];
@@ -28,6 +29,7 @@ export interface BbvaOutflowsPanelProps {
   onRequireInvoice: (entryId: string) => void;
   onAcceptDifference: (entryId: string) => void;
   onRevertDifference: (entryId: string) => void;
+  onRequestInvoice: (entryId: string) => void;
 }
 
 interface BbvaOutflowCardProps {
@@ -42,6 +44,7 @@ interface BbvaOutflowCardProps {
   onRequireInvoice: () => void;
   onAcceptDifference: () => void;
   onRevertDifference: () => void;
+  onRequestInvoice: () => void;
 }
 
 function BbvaDifferenceStatus(props: {
@@ -99,6 +102,13 @@ function BbvaDifferenceStatus(props: {
 
 function BbvaOutflowCard(props: BbvaOutflowCardProps) {
   const statusMeta = () => MATCH_STATUS_META[props.entry.invoiceMatchStatus];
+  const reqBadge = () =>
+    isBbvaPending(props.entry)
+      ? formatRequestBadgeLabel({
+          requestCount: props.entry.invoiceRequestCount,
+          lastRequestedAt: props.entry.lastInvoiceRequestedAt,
+        })
+      : null;
   const linkedInvoices = () =>
     props.entry.linkedInvoiceIds
       .map((id) => ({ id, invoice: props.invoicesById.get(id) }))
@@ -184,19 +194,39 @@ function BbvaOutflowCard(props: BbvaOutflowCardProps) {
             </div>
           </Show>
 
-          <Show when={props.entry.invoiceMatchStatus === "unmatched"}>
-            <div class="mt-1.5">
+          <Show when={isBbvaPending(props.entry)}>
+            <div class="mt-1.5 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 disabled={props.busy}
                 onClick={(e) => {
                   e.stopPropagation();
-                  props.onMarkNotRequired();
+                  props.onRequestInvoice();
                 }}
-                class="cursor-pointer text-[11px] font-medium text-stone-400 hover:text-stone-700 hover:underline"
+                class="cursor-pointer text-[11px] font-semibold text-amber-800 hover:text-amber-950 hover:underline"
               >
-                No requiere factura
+                {(props.entry.invoiceRequestCount ?? 0) > 0 ? "Recordatorio" : "Pedir factura"}
               </button>
+              <Show when={reqBadge()}>
+                {(label) => (
+                  <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                    {label()}
+                  </span>
+                )}
+              </Show>
+              <Show when={props.entry.invoiceMatchStatus === "unmatched"}>
+                <button
+                  type="button"
+                  disabled={props.busy}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    props.onMarkNotRequired();
+                  }}
+                  class="cursor-pointer text-[11px] font-medium text-stone-400 hover:text-stone-700 hover:underline"
+                >
+                  No requiere factura
+                </button>
+              </Show>
             </div>
           </Show>
 
@@ -292,6 +322,7 @@ export function BbvaOutflowsPanel(props: BbvaOutflowsPanelProps) {
                   onRequireInvoice={() => props.onRequireInvoice(entry.id)}
                   onAcceptDifference={() => props.onAcceptDifference(entry.id)}
                   onRevertDifference={() => props.onRevertDifference(entry.id)}
+                  onRequestInvoice={() => props.onRequestInvoice(entry.id)}
                 />
               )}
             </For>

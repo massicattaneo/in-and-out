@@ -43,6 +43,7 @@ import {
   updateSupplierInvoice,
 } from "../../repositories/emailInvoiceSync.js";
 import { desktopAdminProcedure, router } from "../trpc.js";
+import { financeSuppliersRouter } from "./financeSuppliersRouter.js";
 
 export const adminFinanceRouter = router({
   bbvaList: desktopAdminProcedure.input(adminFinancePeriodInputSchema).query(({ ctx, input }) => {
@@ -298,4 +299,5 @@ export const adminFinanceRouter = router({
           .map(({ supplierAnnualAudit }) => supplierAnnualAudit),
       );
     }),
+  suppliers: financeSuppliersRouter,
 });

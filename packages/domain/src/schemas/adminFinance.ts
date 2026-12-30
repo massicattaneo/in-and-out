@@ -4,6 +4,7 @@ import { legacyCenterIdSchema } from "./primitives.js";
 
 export * from "./adminFinanceBbva.js";
 export * from "./adminSupplierInvoices.js";
+export * from "./adminSuppliers.js";
 
 export const adminQuarterCenterBreakdownSchema = z.object({
   centerId: legacyCenterIdSchema,

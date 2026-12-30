@@ -1,4 +1,11 @@
-import { roundCurrency, type SupplierInvoiceVatLine } from "@in-and-out/domain";
+import {
+  normalizeHttpUrl,
+  normalizeSupplierEmail,
+  normalizeSupplierPhone,
+  normalizeWhatsappNumber,
+  roundCurrency,
+  type SupplierInvoiceVatLine,
+} from "@in-and-out/domain";
 import { z } from "zod";
 import {
   OUR_COMPANY_NIF,
@@ -131,6 +138,10 @@ const aiResponseSchema = z.object({
   invoiceNumber: z.union([z.string(), z.number()]).nullable().optional(),
   supplierName: z.string().nullable().optional(),
   supplierNif: z.string().nullable().optional(),
+  supplierEmail: z.string().nullable().optional(),
+  supplierPhone: z.string().nullable().optional(),
+  supplierWhatsapp: z.string().nullable().optional(),
+  supplierWebsite: z.string().nullable().optional(),
   baseEur: numericLikeSchema,
   vatRate: numericLikeSchema,
   vatEur: numericLikeSchema,
@@ -198,6 +209,10 @@ function mapAiPayloadToInvoiceFields(
     invoiceNumber: normalizeAiInvoiceNumber(payload.invoiceNumber),
     supplierName: payload.supplierName?.trim() || null,
     supplierNif: normalizeAiSupplierNif(payload.supplierNif),
+    supplierEmail: normalizeSupplierEmail(payload.supplierEmail),
+    supplierPhone: normalizeSupplierPhone(payload.supplierPhone),
+    supplierWhatsapp: normalizeWhatsappNumber(payload.supplierWhatsapp),
+    supplierWebsite: normalizeHttpUrl(payload.supplierWebsite),
     baseEur: roundAbsoluteEur(payload.baseEur),
     vatRate: typeof payload.vatRate === "number" ? payload.vatRate : null,
     vatEur: roundAbsoluteEur(payload.vatEur),

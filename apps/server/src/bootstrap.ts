@@ -62,6 +62,7 @@ interface OAuthProviderCredentials {
 interface ServerServices {
   auth: AuthInstance;
   mailer: AuthMailer;
+  facturasMailer?: AuthMailer;
   oauth: OAuthProviderCredentials;
   sabadell: SabadellClient;
   orderReceiptTokens: OrderReceiptTokenService;
@@ -128,6 +129,21 @@ function resolveOAuthCredentials(env: ServerEnv): OAuthProviderCredentials {
   };
 }
 
+function createFacturasMailer(env: ServerEnv): AuthMailer | undefined {
+  const facturas = env.emailInvoices.facturas;
+  if (!facturas?.user || !facturas.pass) return undefined;
+  const derivedSmtpHost = facturas.host.replace(/^imap\./i, "smtp.");
+  return createAuthMailer({
+    host: env.smtpHost ?? derivedSmtpHost,
+    port: env.smtpPort,
+    secure: env.smtpSecure,
+    user: facturas.user,
+    pass: facturas.pass,
+    from: `In&Out Belleza - Facturación <${facturas.user}>`,
+    devRedirectTo: env.smtpDevRedirectTo,
+  });
+}
+
 function createServerServices(db: Db, env: ServerEnv): ServerServices {
   const mailer = createAuthMailer({
     host: env.smtpHost,
@@ -138,6 +154,7 @@ function createServerServices(db: Db, env: ServerEnv): ServerServices {
     from: env.smtpFrom,
     devRedirectTo: env.smtpDevRedirectTo,
   });
+  const facturasMailer = createFacturasMailer(env);
   const oauth = resolveOAuthCredentials(env);
   const trustedOrigins = Array.from(new Set([...env.corsOrigins, env.webOrigin, env.authBaseUrl]));
   const auth = createAuth({
@@ -163,6 +180,7 @@ function createServerServices(db: Db, env: ServerEnv): ServerServices {
   return {
     auth,
     mailer,
+    facturasMailer,
     oauth,
     sabadell,
     orderReceiptTokens: createOrderReceiptTokenService(env.authSecret),
@@ -302,6 +320,7 @@ export async function createConfiguredServer(
     authProviders: resolveAuthProviders(services.oauth),
     db,
     mailer: services.mailer,
+    facturasMailer: services.facturasMailer,
     sabadell: services.sabadell,
     newsletterTokens: services.newsletterTokens,
     orderReceiptTokens: services.orderReceiptTokens,

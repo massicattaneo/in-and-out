@@ -17,6 +17,7 @@ import {
   type ExtractedSupplierInvoice,
   type InvoiceAiConfig,
 } from "../supplierInvoiceParser.js";
+import { upsertSupplierFromInvoiceRecord } from "../suppliers/supplierStorage.js";
 import { normalizeSupplierInvoiceDoc } from "./invoiceNormalization.js";
 import {
   asIdString,
@@ -163,6 +164,16 @@ function buildAiExtractionUpdatePayload(
     invoiceNumber: resolveOptionalExistingString(aiExtraction.invoiceNumber, existing.invoiceNumber),
     supplierName: nextSupplierName,
     supplierNif: nextSupplierNif,
+    supplierEmail: resolveOptionalExistingString(aiExtraction.supplierEmail, existing.supplierEmail),
+    supplierPhone: resolveOptionalExistingString(aiExtraction.supplierPhone, existing.supplierPhone),
+    supplierWhatsapp: resolveOptionalExistingString(
+      aiExtraction.supplierWhatsapp,
+      existing.supplierWhatsapp,
+    ),
+    supplierWebsite: resolveOptionalExistingString(
+      aiExtraction.supplierWebsite,
+      existing.supplierWebsite,
+    ),
     baseEur: tax.sumBase,
     vatRate: tax.nextVatRate,
     vatEur: tax.sumVat,
@@ -202,6 +213,13 @@ async function runAiExtractionForInvoice(
 
   const updated = await invoicesCol.findOne({ _id: oid });
   const normalized = updated ? normalizeSupplierInvoiceDoc(updated) : null;
+  if (normalized) {
+    try {
+      await upsertSupplierFromInvoiceRecord(db, normalized);
+    } catch (syncErr) {
+      console.warn("[suppliers] Failed to upsert supplier from AI invoice extraction", syncErr);
+    }
+  }
   return normalized ? { invoice: normalized } : { error: "Error al normalizar la factura." };
 }
 

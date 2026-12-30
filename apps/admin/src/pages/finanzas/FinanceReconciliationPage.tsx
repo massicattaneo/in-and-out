@@ -11,6 +11,10 @@ import { ReconciliationSelectionBar } from "./reconciliation/ReconciliationSelec
 import { ReconciliationSuggestionsSection } from "./reconciliation/ReconciliationSuggestionsSection";
 import { SupplierAuditModal } from "./reconciliation/SupplierAuditModal";
 import { SupplierInvoicesPanel } from "./reconciliation/SupplierInvoicesPanel";
+import {
+  InvoiceRequestModal,
+  type InvoiceRequestModalTarget,
+} from "./suppliers/InvoiceRequestModal";
 
 export interface FinanceReconciliationPageProps {
   adminClient: AdminApiClient;
@@ -44,7 +48,10 @@ function ReconciliationStatusBanners(props: { error: string | null; notice: stri
   );
 }
 
-function ReconciliationColumns(props: { state: ReturnType<typeof createReconciliationState> }) {
+function ReconciliationColumns(props: {
+  state: ReturnType<typeof createReconciliationState>;
+  onRequestInvoice: (entryId: string) => void;
+}) {
   return (
     <div class="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
       <BbvaOutflowsPanel
@@ -67,6 +74,7 @@ function ReconciliationColumns(props: { state: ReturnType<typeof createReconcili
         onRequireInvoice={(entryId) => void props.state.requireInvoiceForEntry(entryId)}
         onAcceptDifference={(entryId) => void props.state.acceptEntryDifference(entryId)}
         onRevertDifference={(entryId) => void props.state.revertEntryDifference(entryId)}
+        onRequestInvoice={(entryId) => props.onRequestInvoice(entryId)}
       />
 
       <SupplierInvoicesPanel
@@ -95,12 +103,20 @@ function ReconciliationColumns(props: { state: ReturnType<typeof createReconcili
 export function FinanceReconciliationPage(props: FinanceReconciliationPageProps) {
   const periodState = useFinancePeriod();
   const [auditOpen, setAuditOpen] = createSignal(false);
+  const [requestModalOpen, setRequestModalOpen] = createSignal(false);
+  const [requestModalTarget, setRequestModalTarget] = createSignal<InvoiceRequestModalTarget | null>(
+    null,
+  );
   const state = createReconciliationState({
     getAdminClient: () => props.adminClient,
     getApiBaseUrl: () => props.apiBaseUrl,
     periodState,
   });
   const selectedYear = () => new Date(periodState.period().toMs).getUTCFullYear();
+  const openRequestModal = (target: InvoiceRequestModalTarget | null = null) => {
+    setRequestModalTarget(target);
+    setRequestModalOpen(true);
+  };
 
   return (
     <>
@@ -120,6 +136,7 @@ export function FinanceReconciliationPage(props: FinanceReconciliationPageProps)
             runningBatchAi={state.runningBatchAi()}
             batchAiStatus={state.batchAiStatus()}
             pendingAiCount={state.pendingAiCount()}
+            pendingBbvaCount={state.pendingBbvaCount()}
             busy={state.busy()}
             loading={state.loading()}
             onToggleCsvImport={() => state.toggleCsvImport()}
@@ -128,6 +145,7 @@ export function FinanceReconciliationPage(props: FinanceReconciliationPageProps)
             onUploadInvoices={(files) => void state.uploadInvoices(files)}
             onAutoReconcile={() => void state.autoReconcile()}
             onOpenAudit={() => setAuditOpen(true)}
+            onOpenRequestInvoices={() => openRequestModal(null)}
             onExportGestoriaZip={() => void state.exportGestoriaZip()}
             onRunPendingAi={() => void state.runPendingAi()}
             onStopBatchAi={() => state.stopBatchAi()}
@@ -187,7 +205,10 @@ export function FinanceReconciliationPage(props: FinanceReconciliationPageProps)
           />
         </Show>
 
-        <ReconciliationColumns state={state} />
+        <ReconciliationColumns
+          state={state}
+          onRequestInvoice={(entryId) => openRequestModal({ bbvaEntryId: entryId })}
+        />
       </FinanceShell>
 
       <InvoiceDetailDrawer
@@ -207,6 +228,16 @@ export function FinanceReconciliationPage(props: FinanceReconciliationPageProps)
         apiBaseUrl={props.apiBaseUrl}
         adminClient={props.adminClient}
         onClose={() => setAuditOpen(false)}
+        onRequestChanged={() => state.triggerRefresh()}
+      />
+
+      <InvoiceRequestModal
+        open={requestModalOpen()}
+        adminClient={props.adminClient}
+        period={periodState.period()}
+        target={requestModalTarget()}
+        onClose={() => setRequestModalOpen(false)}
+        onChanged={() => state.triggerRefresh()}
       />
     </>
   );

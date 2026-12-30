@@ -36,6 +36,7 @@ export interface TrpcContext {
   authProviders?: AuthProviders;
   db: Db | null;
   mailer?: AuthMailer;
+  facturasMailer?: AuthMailer;
   sabadell?: SabadellClient;
   newsletterTokens?: NewsletterTokenService;
   orderReceiptTokens?: OrderReceiptTokenService;

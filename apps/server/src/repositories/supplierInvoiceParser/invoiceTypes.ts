@@ -24,6 +24,10 @@ export interface ParsedSupplierInvoiceData {
   invoiceNumber: string | null;
   supplierName: string | null;
   supplierNif: string | null;
+  supplierEmail?: string | null;
+  supplierPhone?: string | null;
+  supplierWhatsapp?: string | null;
+  supplierWebsite?: string | null;
   baseEur: number | null;
   vatRate: number | null;
   vatEur: number | null;

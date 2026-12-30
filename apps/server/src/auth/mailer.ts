@@ -102,8 +102,9 @@ export function createAuthMailer(options: CreateAuthMailerOptions = {}): AuthMai
         );
       }
       await transporter.sendMail({
-        from,
+        from: payload.from ?? from,
         to: payload.to,
+        ...(payload.replyTo ? { replyTo: payload.replyTo } : {}),
         subject: payload.subject,
         text: payload.text,
         html: payload.html,

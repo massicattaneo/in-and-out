@@ -1,10 +1,18 @@
-import type {
-  AdminBbvaEntry,
-  AdminQuarterPreviewResponse,
-  SupplierInvoice,
+import {
+  roundCurrency,
+  type AdminBbvaEntry,
+  type AdminQuarterPreviewResponse,
+  type AdminSupplierListItem,
+  type SupplierInvoice,
 } from "@in-and-out/domain";
 import ExcelJS from "exceljs";
-import { buildSupplierInvoiceExportFilename, formatDateEs } from "./exportFormatting.js";
+import type { QuarterBillPdfGroup } from "../adminFinance/quarterBills.js";
+import { splitVatInclusive } from "../vatCalculator/vatRatesAndRules.js";
+import { formatDateEs } from "./exportFormatting.js";
+import {
+  appendReceivedInvoicesSheet,
+  appendSuppliersSheet,
+} from "./receivedAndSuppliersSheets.js";
 
 const SUMMARY_COLUMNS: Partial<ExcelJS.Column>[] = [
   { header: "Concepto", key: "label", width: 42 },
@@ -24,28 +32,24 @@ const BBVA_COLUMNS: Partial<ExcelJS.Column>[] = [
   { header: "Base IVA", key: "base", width: 13 },
   { header: "Cuota IVA", key: "vat", width: 13 },
   { header: "IRPF", key: "irpf", width: 12 },
+  { header: "Estado factura", key: "invoiceMatchStatus", width: 15 },
   { header: "Conciliado", key: "reconciled", width: 12 },
 ];
 
-const RECEIVED_INVOICE_COLUMNS: Partial<ExcelJS.Column>[] = [
-  { header: "Fecha Factura", key: "date", width: 14 },
-  { header: "Nº Factura", key: "number", width: 20 },
-  { header: "Proveedor", key: "supplier", width: 28 },
-  { header: "NIF/CIF", key: "nif", width: 15 },
-  { header: "Base", key: "base", width: 13 },
-  { header: "Tipo IVA %", key: "vatRate", width: 12 },
-  { header: "Cuota IVA", key: "vat", width: 13 },
-  { header: "IRPF", key: "irpf", width: 12 },
-  { header: "Total", key: "total", width: 13 },
-  { header: "Perfil IVA", key: "vatProfile", width: 20 },
-  { header: "Desglose IVA", key: "vatLines", width: 38 },
-  { header: "Estado", key: "status", width: 16 },
-  { header: "Casilla", key: "mailbox", width: 12 },
-  { header: "Vinculada BBVA", key: "linked", width: 14 },
-  { header: "Archivo PDF", key: "file", width: 34 },
+const ISSUED_BILL_DETAIL_COLUMNS: Partial<ExcelJS.Column>[] = [
+  { header: "Nº Factura", key: "billNumber", width: 18 },
+  { header: "Fecha", key: "date", width: 13 },
+  { header: "Centro", key: "center", width: 16 },
+  { header: "Cliente", key: "clientName", width: 28 },
+  { header: "NIF Cliente", key: "clientNif", width: 15 },
+  { header: "Conceptos", key: "concepts", width: 42 },
+  { header: "Método pago", key: "paymentType", width: 16 },
+  { header: "Base imponible", key: "base", width: 15 },
+  { header: "IVA (21%)", key: "vat", width: 14 },
+  { header: "Total", key: "total", width: 14 },
 ];
 
-const ISSUED_INVOICE_COLUMNS: Partial<ExcelJS.Column>[] = [
+const ISSUED_CENTER_SUMMARY_COLUMNS: Partial<ExcelJS.Column>[] = [
   { header: "Centro", key: "center", width: 24 },
   { header: "Tarjeta (EUR)", key: "card", width: 16 },
   { header: "Efectivo (EUR)", key: "cash", width: 16 },
@@ -126,12 +130,18 @@ function appendModelo303SummarySheet(
   ]);
 }
 
-function appendBbvaExpensesSheet(
-  workbook: ExcelJS.Workbook,
-  bbvaItems: readonly AdminBbvaEntry[],
-): void {
-  const sheet = createTitledWorksheet(workbook, "Gastos BBVA", BBVA_COLUMNS);
-  for (const row of bbvaItems) {
+function appendBbvaOutflowsSheet(params: {
+  workbook: ExcelJS.Workbook;
+  sheetName: string;
+  entries: readonly AdminBbvaEntry[];
+}): void {
+  const sheet = createTitledWorksheet(params.workbook, params.sheetName, BBVA_COLUMNS);
+  let sumAmount = 0;
+  let sumBase = 0;
+  let sumVat = 0;
+  let sumIrpf = 0;
+
+  for (const row of params.entries) {
     sheet.addRow({
       date: formatDateEs(row.date),
       type: row.type,
@@ -144,74 +154,116 @@ function appendBbvaExpensesSheet(
       base: row.vatBaseEur,
       vat: row.vatAmountEur,
       irpf: row.irpfAmountEur,
+      invoiceMatchStatus: row.invoiceMatchStatus,
       reconciled: row.reconciled ? "Sí" : "No",
     });
+    sumAmount += row.amount;
+    sumBase += row.vatBaseEur;
+    sumVat += row.vatAmountEur;
+    sumIrpf += row.irpfAmountEur;
   }
+
+  const totalRow = sheet.addRow({
+    supplier: `TOTAL (${params.entries.length} movimientos)`,
+    amount: roundCurrency(sumAmount),
+    base: roundCurrency(sumBase),
+    vat: roundCurrency(sumVat),
+    irpf: roundCurrency(sumIrpf),
+  });
+  totalRow.font = { bold: true };
 }
 
-function formatOptionalAmount(value: number | null | undefined): number | "" {
-  return value ?? "";
-}
-
-function formatVatLinesSummary(vatLines: SupplierInvoice["vatLines"]): string {
-  if (vatLines.length === 0) return "";
-  return vatLines
-    .map((line) => `${line.rate}%: ${line.baseEur.toFixed(2)} € (IVA ${line.vatEur.toFixed(2)} €)`)
-    .join(" | ");
-}
-
-function buildReceivedInvoiceRow(inv: SupplierInvoice) {
-  return {
-    date: formatDateEs(inv.invoiceDateMs ?? inv.emailDateMs),
-    number: inv.invoiceNumber ?? "",
-    supplier: inv.supplierName ?? inv.fromName,
-    nif: inv.supplierNif ?? "",
-    base: formatOptionalAmount(inv.baseEur),
-    vatRate: formatOptionalAmount(inv.vatRate),
-    vat: formatOptionalAmount(inv.vatEur),
-    irpf: formatOptionalAmount(inv.irpfEur),
-    total: formatOptionalAmount(inv.totalEur),
-    vatProfile: inv.vatProfile,
-    vatLines: formatVatLinesSummary(inv.vatLines),
-    status: inv.status,
-    mailbox: inv.mailbox,
-    linked: inv.linkedBbvaId ? "Sí" : "No",
-    file: inv.fileId ? buildSupplierInvoiceExportFilename(inv) : "Sin adjunto",
-  };
-}
-
-function appendReceivedInvoicesSheet(
+function appendBbvaExpensesSheets(
   workbook: ExcelJS.Workbook,
-  supplierInvoices: readonly SupplierInvoice[],
+  bbvaItems: readonly AdminBbvaEntry[],
 ): void {
-  const sheet = createTitledWorksheet(workbook, "Facturas Recibidas", RECEIVED_INVOICE_COLUMNS);
-  for (const inv of supplierInvoices) {
-    if (inv.status === "discarded") continue;
-    sheet.addRow(buildReceivedInvoiceRow(inv));
-  }
+  const outflows = bbvaItems.filter((row) => row.amount < 0);
+  const requiringInvoice = outflows.filter((row) => row.invoiceMatchStatus !== "not_required");
+  const notRequiringInvoice = outflows.filter((row) => row.invoiceMatchStatus === "not_required");
+
+  appendBbvaOutflowsSheet({
+    workbook,
+    sheetName: "Gastos Req. Factura",
+    entries: requiringInvoice,
+  });
+  appendBbvaOutflowsSheet({
+    workbook,
+    sheetName: "Gastos Sin Factura",
+    entries: notRequiringInvoice,
+  });
 }
 
-function appendIssuedInvoicesSheet(
+function appendIssuedCentersFallbackSheet(
   workbook: ExcelJS.Workbook,
   preview: AdminQuarterPreviewResponse,
 ): void {
-  const sheet = createTitledWorksheet(workbook, "Facturas Emitidas", ISSUED_INVOICE_COLUMNS);
+  const sheet = createTitledWorksheet(workbook, "Facturas Emitidas", ISSUED_CENTER_SUMMARY_COLUMNS);
   for (const center of preview.centersBreakdown) {
     sheet.addRow({
       center: center.label,
       card: center.cardEur,
       cash: center.cashEur,
-      total: Math.round((center.cardEur + center.cashEur) * 100) / 100,
+      total: roundCurrency(center.cardEur + center.cashEur),
       clients: center.newClientsCount,
     });
   }
-  sheet.addRow({
+  const totalRow = sheet.addRow({
     center: `TOTAL (${preview.allBillsCount} facturas emitidas)`,
     card: preview.totals.cardEur,
     cash: preview.totals.cashEur,
     total: preview.totals.inputsEur,
     clients: preview.totals.newClientsCount,
   });
+  totalRow.font = { bold: true };
+}
+
+function appendIssuedInvoicesSheet(params: {
+  workbook: ExcelJS.Workbook;
+  preview: AdminQuarterPreviewResponse;
+  issuedBills?: readonly QuarterBillPdfGroup[];
+}): void {
+  const bills = params.issuedBills ?? [];
+  if (bills.length === 0) {
+    appendIssuedCentersFallbackSheet(params.workbook, params.preview);
+    return;
+  }
+
+  const sheet = createTitledWorksheet(
+    params.workbook,
+    "Facturas Emitidas",
+    ISSUED_BILL_DETAIL_COLUMNS,
+  );
+  let totalBase = 0;
+  let totalVat = 0;
+  let totalGross = 0;
+
+  for (const bill of bills) {
+    const gross = roundCurrency(bill.items.reduce((sum, item) => sum + item.amountEur, 0));
+    const { baseEur, vatEur } = splitVatInclusive(gross, 0.21);
+    sheet.addRow({
+      billNumber: bill.billNumber,
+      date: bill.dateStr,
+      center: bill.centerId,
+      clientName: bill.billInfo.name,
+      clientNif: bill.billInfo.nif,
+      concepts: bill.items.map((i) => i.description).join(" · "),
+      paymentType: Array.from(new Set(bill.items.map((i) => i.paymentType))).join(", "),
+      base: baseEur,
+      vat: vatEur,
+      total: gross,
+    });
+    totalBase += baseEur;
+    totalVat += vatEur;
+    totalGross += gross;
+  }
+
+  const totalRow = sheet.addRow({
+    billNumber: `TOTAL (${bills.length})`,
+    base: roundCurrency(totalBase),
+    vat: roundCurrency(totalVat),
+    total: roundCurrency(totalGross),
+  });
+  totalRow.font = { bold: true };
 }
 
 export async function buildGestoriaSummaryWorkbookBuffer(args: {
@@ -219,15 +271,32 @@ export async function buildGestoriaSummaryWorkbookBuffer(args: {
   preview: AdminQuarterPreviewResponse;
   bbvaItems: readonly AdminBbvaEntry[];
   supplierInvoices: readonly SupplierInvoice[];
+  suppliers?: readonly AdminSupplierListItem[];
+  issuedBills?: readonly QuarterBillPdfGroup[];
 }): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "In&Out Belleza Admin";
   workbook.created = new Date();
+  const suppliers = args.suppliers ?? [];
 
   appendModelo303SummarySheet(workbook, args.periodLabel, args.preview);
-  appendBbvaExpensesSheet(workbook, args.bbvaItems);
-  appendReceivedInvoicesSheet(workbook, args.supplierInvoices);
-  appendIssuedInvoicesSheet(workbook, args.preview);
+  appendReceivedInvoicesSheet({
+    workbook,
+    supplierInvoices: args.supplierInvoices,
+    suppliers,
+    bbvaItems: args.bbvaItems,
+  });
+  appendSuppliersSheet({
+    workbook,
+    suppliers,
+    supplierInvoices: args.supplierInvoices,
+  });
+  appendIssuedInvoicesSheet({
+    workbook,
+    preview: args.preview,
+    issuedBills: args.issuedBills,
+  });
+  appendBbvaExpensesSheets(workbook, args.bbvaItems);
 
   const arrayBuffer = await workbook.xlsx.writeBuffer();
   return Buffer.from(arrayBuffer);

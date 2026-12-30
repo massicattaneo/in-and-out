@@ -10,6 +10,7 @@ import {
   AuditSummaryStrip,
   SupplierAuditRow,
 } from "./SupplierAuditSections";
+import { InvoiceRequestModal } from "../suppliers/InvoiceRequestModal";
 
 export interface SupplierAuditModalProps {
   open: boolean;
@@ -17,6 +18,7 @@ export interface SupplierAuditModalProps {
   apiBaseUrl: string;
   adminClient: AdminApiClient;
   onClose: () => void;
+  onRequestChanged?: () => void;
 }
 
 type AuditFilter = "issues" | SupplierAuditStatus | "all";
@@ -145,6 +147,44 @@ function buildAuditYearOptions(): number[] {
   return Array.from({ length: 5 }, (_, i) => current - i);
 }
 
+function AuditResultsToolbar(props: {
+  filter: AuditFilter;
+  search: string;
+  filterPills: ReadonlyArray<{ id: AuditFilter; label: string; count: number }>;
+  onFilterChange: (filter: AuditFilter) => void;
+  onSearchChange: (value: string) => void;
+}) {
+  return (
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap gap-1">
+        <For each={props.filterPills}>
+          {(pill) => (
+            <button
+              type="button"
+              onClick={() => props.onFilterChange(pill.id)}
+              class={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                props.filter === pill.id
+                  ? "bg-stone-900 text-white"
+                  : "bg-white text-stone-600 ring-1 ring-stone-200 hover:bg-stone-100"
+              }`}
+            >
+              {pill.label} ({pill.count})
+            </button>
+          )}
+        </For>
+      </div>
+      <input
+        type="search"
+        aria-label="Buscar proveedor en informe"
+        placeholder="Filtrar proveedor o NIF..."
+        value={props.search}
+        onInput={(e) => props.onSearchChange(e.currentTarget.value)}
+        class="w-full rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs text-stone-900 placeholder:text-stone-400 focus:border-[#56ab29] focus:outline-none sm:w-64"
+      />
+    </div>
+  );
+}
+
 export function SupplierAuditModal(props: SupplierAuditModalProps) {
   const [year, setYear] = createSignal(props.initialYear);
   const [data, setData] = createSignal<AdminSupplierAnnualAuditResponse | null>(null);
@@ -154,7 +194,12 @@ export function SupplierAuditModal(props: SupplierAuditModalProps) {
   const [filter, setFilter] = createSignal<AuditFilter>("issues");
   const [search, setSearch] = createSignal("");
   const [expandedKey, setExpandedKey] = createSignal<string | null>(null);
+  const [requestSupplierKey, setRequestSupplierKey] = createSignal<string | null>(null);
   const yearOptions = buildAuditYearOptions();
+  const auditYearPeriod = () => ({
+    fromMs: Date.UTC(year(), 0, 1, 0, 0, 0),
+    toMs: Date.UTC(year(), 11, 31, 23, 59, 59, 999),
+  });
 
   const runAudit = async (targetYear: number) => {
     setLoading(true);
@@ -242,33 +287,13 @@ export function SupplierAuditModal(props: SupplierAuditModalProps) {
                   <AuditSummaryStrip data={audit()} />
                   <AuditAiSummaryCard data={audit()} />
 
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex flex-wrap gap-1">
-                      <For each={filterPills()}>
-                        {(pill) => (
-                          <button
-                            type="button"
-                            onClick={() => setFilter(pill.id)}
-                            class={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                              filter() === pill.id
-                                ? "bg-stone-900 text-white"
-                                : "bg-white text-stone-600 ring-1 ring-stone-200 hover:bg-stone-100"
-                            }`}
-                          >
-                            {pill.label} ({pill.count})
-                          </button>
-                        )}
-                      </For>
-                    </div>
-                    <input
-                      type="search"
-                      aria-label="Buscar proveedor en informe"
-                      placeholder="Filtrar proveedor o NIF..."
-                      value={search()}
-                      onInput={(e) => setSearch(e.currentTarget.value)}
-                      class="w-full rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs text-stone-900 placeholder:text-stone-400 focus:border-[#56ab29] focus:outline-none sm:w-64"
-                    />
-                  </div>
+                  <AuditResultsToolbar
+                    filter={filter()}
+                    search={search()}
+                    filterPills={filterPills()}
+                    onFilterChange={setFilter}
+                    onSearchChange={setSearch}
+                  />
 
                   <div class="space-y-2">
                     <Show
@@ -289,6 +314,7 @@ export function SupplierAuditModal(props: SupplierAuditModalProps) {
                                 prev === item.supplierKey ? null : item.supplierKey,
                               )
                             }
+                            onRequestInvoices={() => setRequestSupplierKey(item.supplierKey)}
                           />
                         )}
                       </For>
@@ -300,6 +326,15 @@ export function SupplierAuditModal(props: SupplierAuditModalProps) {
           </div>
         </div>
       </div>
+
+      <InvoiceRequestModal
+        open={Boolean(requestSupplierKey())}
+        adminClient={props.adminClient}
+        period={auditYearPeriod()}
+        target={requestSupplierKey() ? { supplierKey: requestSupplierKey()! } : null}
+        onClose={() => setRequestSupplierKey(null)}
+        onChanged={() => props.onRequestChanged?.()}
+      />
     </Show>
   );
 }

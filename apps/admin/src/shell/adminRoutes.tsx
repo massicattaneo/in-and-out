@@ -27,6 +27,7 @@ import { TrimestresPage } from "../pages/TrimestresPage";
 import { FinanceIvaPage } from "../pages/finanzas/FinanceIvaPage";
 import { FinanceReconciliationPage } from "../pages/finanzas/FinanceReconciliationPage";
 import { FinanceSummaryPage } from "../pages/finanzas/FinanceSummaryPage";
+import { FinanceSuppliersPage } from "../pages/finanzas/FinanceSuppliersPage";
 
 export interface AdminRouteDependencies {
   adminClient: Accessor<AdminApiClient>;
@@ -39,6 +40,7 @@ function createFinancePageShells(deps: AdminRouteDependencies) {
     FinanceReconciliationShell: () => (
       <FinanceReconciliationPage adminClient={deps.adminClient()} apiBaseUrl={deps.apiBaseUrl()} />
     ),
+    FinanceSuppliersShell: () => <FinanceSuppliersPage adminClient={deps.adminClient()} />,
     FinanceIvaShell: () => (
       <FinanceIvaPage adminClient={deps.adminClient()} apiBaseUrl={deps.apiBaseUrl()} />
     ),
@@ -118,6 +120,7 @@ export function renderAdminRoutes(deps: AdminRouteDependencies) {
       <Route path="/trimestres" component={pages.TrimestresShell} />
       <Route path="/finanzas" component={() => <Navigate href="/finanzas/conciliacion" />} />
       <Route path="/finanzas/conciliacion" component={finance.FinanceReconciliationShell} />
+      <Route path="/finanzas/proveedores" component={finance.FinanceSuppliersShell} />
       <Route path="/finanzas/iva" component={finance.FinanceIvaShell} />
       <Route path="/finanzas/resumen" component={finance.FinanceSummaryShell} />
       <Route path="/finanzas/bbva" component={() => <Navigate href="/finanzas/conciliacion" />} />

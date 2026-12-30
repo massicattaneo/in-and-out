@@ -10,6 +10,7 @@ export interface ReconciliationHeaderActionsProps {
   runningBatchAi: boolean;
   batchAiStatus: string | null;
   pendingAiCount: number;
+  pendingBbvaCount: number;
   busy: boolean;
   loading: boolean;
   onToggleCsvImport: () => void;
@@ -18,6 +19,7 @@ export interface ReconciliationHeaderActionsProps {
   onUploadInvoices: (files: File[]) => void;
   onAutoReconcile: () => void;
   onOpenAudit: () => void;
+  onOpenRequestInvoices: () => void;
   onExportGestoriaZip: () => void;
   onRunPendingAi: () => void;
   onStopBatchAi: () => void;
@@ -210,6 +212,17 @@ export function ReconciliationHeaderActions(props: ReconciliationHeaderActionsPr
           class="cursor-pointer rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50"
         >
           Leer con IA ({props.pendingAiCount})
+        </button>
+      </Show>
+
+      <Show when={props.pendingBbvaCount > 0}>
+        <button
+          type="button"
+          disabled={props.loading}
+          onClick={() => props.onOpenRequestInvoices()}
+          class="cursor-pointer rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-100 disabled:opacity-50"
+        >
+          Pedir facturas ({props.pendingBbvaCount})
         </button>
       </Show>
 

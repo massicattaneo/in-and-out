@@ -146,6 +146,19 @@ export interface NormalizeBbvaDocContext {
   workerFullNames?: readonly string[];
 }
 
+function extractInvoiceRequestMeta(doc: Record<string, unknown>) {
+  const channel = doc.lastInvoiceRequestChannel;
+  const lastInvoiceRequestChannel =
+    channel === "email" || channel === "whatsapp" || channel === "copied" ? channel : null;
+  return {
+    invoiceRequestCount: parseFiniteNumber(doc.invoiceRequestCount) ?? 0,
+    lastInvoiceRequestedAt: parseFiniteNumber(doc.lastInvoiceRequestedAt),
+    lastInvoiceRequestedTo:
+      typeof doc.lastInvoiceRequestedTo === "string" ? doc.lastInvoiceRequestedTo : null,
+    lastInvoiceRequestChannel,
+  };
+}
+
 export function normalizeBbvaDoc(
   doc: Record<string, unknown>,
   context: NormalizeBbvaDocContext = {},
@@ -194,6 +207,7 @@ export function normalizeBbvaDoc(
     user: normalizeUser(doc.user),
     ...tax,
     ...expenseMeta,
+    ...extractInvoiceRequestMeta(doc),
   });
 }
 

@@ -22,10 +22,13 @@ function buildGeminiInvoiceRequestBody(
 ): string {
   const prompt = [
     "Extract Spanish/EU supplier invoice fields as a single JSON object (not an array).",
-    `Ignore buyer NIF ${OUR_COMPANY_NIF} (HIDIME BELLEZA S.L.).`,
+    `Ignore buyer NIF ${OUR_COMPANY_NIF} (HIDIME BELLEZA S.L.) and any buyer emails/phones (@inandoutbelleza.* / @hidime.*).`,
     "Return JSON with keys: invoiceDate (YYYY-MM-DD or null), invoiceNumber (string or null),",
-    "supplierName (string or null), supplierNif (string or null), baseEur (number or null),",
-    "vatRate (number 0/4/10/21 or null), vatEur (number or null), irpfEur (positive number or null), totalEur (number or null),",
+    "supplierName (string or null), supplierNif (string or null),",
+    "supplierEmail (supplier billing/contact email or null), supplierPhone (supplier phone or null),",
+    "supplierWhatsapp (supplier WhatsApp number if explicitly shown, else null), supplierWebsite (supplier website URL or null),",
+    "baseEur (number or null), vatRate (number 0/4/10/21 or null), vatEur (number or null),",
+    "irpfEur (positive number or null), totalEur (number or null),",
     "vatLines (array of {rate, baseEur, vatEur}, or empty array [] if single/no VAT).",
   ].join(" ");
 

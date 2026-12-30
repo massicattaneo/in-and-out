@@ -84,6 +84,7 @@ export function SupplierAuditRow(props: {
   item: SupplierAuditItem;
   expanded: boolean;
   onToggle: () => void;
+  onRequestInvoices?: () => void;
 }) {
   const meta = () => STATUS_META[props.item.status];
   const deltaPrefix = () => (props.item.deltaEur > 0 ? "+" : "");
@@ -141,9 +142,20 @@ export function SupplierAuditRow(props: {
       <Show when={props.expanded}>
         <div class="grid grid-cols-1 gap-3 border-t border-stone-100 bg-stone-50/70 px-3.5 py-3 text-xs sm:grid-cols-2">
           <div>
-            <p class="font-semibold text-rose-800">
-              Pagos BBVA sin factura completa ({props.item.unmatchedBbva.length})
-            </p>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="font-semibold text-rose-800">
+                Pagos BBVA sin factura completa ({props.item.unmatchedBbva.length})
+              </p>
+              <Show when={props.item.unmatchedBbva.length > 0 && props.onRequestInvoices}>
+                <button
+                  type="button"
+                  onClick={() => props.onRequestInvoices?.()}
+                  class="cursor-pointer rounded-lg bg-[#56ab29] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#499322]"
+                >
+                  Pedir facturas ({props.item.unmatchedBbva.length})
+                </button>
+              </Show>
+            </div>
             <Show
               when={props.item.unmatchedBbva.length > 0}
               fallback={<p class="mt-1 text-[11px] text-stone-400">Ninguno.</p>}

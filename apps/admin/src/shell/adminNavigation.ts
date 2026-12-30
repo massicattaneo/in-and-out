@@ -37,6 +37,7 @@ export const ADMIN_NAV_GROUPS: ReadonlyArray<AdminNavGroup> = [
     label: "Finanzas",
     items: [
       { href: "/finanzas/conciliacion", label: "Conciliación" },
+      { href: "/finanzas/proveedores", label: "Proveedores" },
       { href: "/finanzas/iva", label: "IVA y Facturas" },
       { href: "/finanzas/resumen", label: "Resumen" },
     ],

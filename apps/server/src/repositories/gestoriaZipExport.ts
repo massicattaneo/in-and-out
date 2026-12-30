@@ -2,6 +2,7 @@ import type {
   AdminBbvaEntry,
   AdminGestoriaExportInput,
   AdminQuarterPreviewResponse,
+  AdminSupplierListItem,
   SupplierInvoice,
 } from "@in-and-out/domain";
 import JSZip from "jszip";
@@ -12,7 +13,9 @@ import {
   listAdminBbvaEntries,
   loadQuarterBillsForPdf,
 } from "./adminFinance.js";
+import type { QuarterBillPdfGroup } from "./adminFinance/quarterBills.js";
 import { listSupplierInvoices, readPdfFromGridFs } from "./emailInvoiceSync.js";
+import { listAdminSuppliers } from "./suppliers.js";
 import {
   buildSupplierInvoiceExportFilename,
   formatDateYmd,
@@ -27,13 +30,14 @@ interface GestoriaPeriodRecords {
   preview: AdminQuarterPreviewResponse;
   bbvaItems: readonly AdminBbvaEntry[];
   supplierInvoices: readonly SupplierInvoice[];
+  suppliers: readonly AdminSupplierListItem[];
 }
 
 async function loadGestoriaPeriodRecords(
   db: Db,
   input: AdminGestoriaExportInput,
 ): Promise<GestoriaPeriodRecords> {
-  const [previewRes, bbvaRes, invoicesRes] = await Promise.all([
+  const [previewRes, bbvaRes, invoicesRes, suppliersRes] = await Promise.all([
     getAdminQuarterPreview(db, {
       fromMs: input.fromMs,
       toMs: input.toMs,
@@ -41,6 +45,7 @@ async function loadGestoriaPeriodRecords(
     }),
     listAdminBbvaEntries(db, { fromMs: input.fromMs, toMs: input.toMs }),
     listSupplierInvoices(db, { fromMs: input.fromMs, toMs: input.toMs }),
+    listAdminSuppliers(db, { fromMs: input.fromMs, toMs: input.toMs }),
   ]);
 
   if (previewRes.isErr()) throw previewRes.error;
@@ -51,24 +56,24 @@ async function loadGestoriaPeriodRecords(
     preview: previewRes.value,
     bbvaItems: bbvaRes.value.items,
     supplierInvoices: invoicesRes.value.items,
+    suppliers: suppliersRes.isOk() ? suppliersRes.value.items : [],
   };
 }
 
 async function appendIssuedBillsPdfToZip(params: {
-  db: Db;
   zip: JSZip;
-  billNumbers: readonly string[];
+  loadedBills: {
+    bills: QuarterBillPdfGroup[];
+    summary: Parameters<typeof createQuarterBillsPdfBuffer>[0]["summary"];
+  } | null;
   safePeriod: string;
 }): Promise<void> {
   const emitidasFolder = params.zip.folder("facturas-emitidas");
-  if (!emitidasFolder || params.billNumbers.length === 0) return;
-
-  const loadedBills = await loadQuarterBillsForPdf(params.db, params.billNumbers);
-  if (loadedBills.isErr() || loadedBills.value.bills.length === 0) return;
+  if (!emitidasFolder || !params.loadedBills || params.loadedBills.bills.length === 0) return;
 
   const billsPdf = await createQuarterBillsPdfBuffer({
-    bills: loadedBills.value.bills,
-    summary: loadedBills.value.summary,
+    bills: params.loadedBills.bills,
+    summary: params.loadedBills.summary,
     periodLabel: params.safePeriod,
   });
   emitidasFolder.file(`Facturas-Emitidas-${params.safePeriod}.pdf`, billsPdf);
@@ -131,19 +136,25 @@ export async function buildGestoriaZipPackage(
   const records = await loadGestoriaPeriodRecords(db, input);
   const zip = new JSZip();
 
+  const billNumbers =
+    input.billNumbers && input.billNumbers.length > 0
+      ? input.billNumbers
+      : records.preview.allBillNumbers;
+  const loadedBillsRes =
+    billNumbers.length > 0 ? await loadQuarterBillsForPdf(db, billNumbers) : null;
+  const loadedBills = loadedBillsRes && loadedBillsRes.isOk() ? loadedBillsRes.value : null;
+
   const summaryXlsx = await buildGestoriaSummaryWorkbookBuffer({
     periodLabel: safePeriod,
     preview: records.preview,
     bbvaItems: records.bbvaItems,
     supplierInvoices: records.supplierInvoices,
+    suppliers: records.suppliers,
+    issuedBills: loadedBills?.bills,
   });
   zip.file(`00_Resumen_Trimestre_${safePeriod}.xlsx`, summaryXlsx);
 
-  const billNumbers =
-    input.billNumbers && input.billNumbers.length > 0
-      ? input.billNumbers
-      : records.preview.allBillNumbers;
-  await appendIssuedBillsPdfToZip({ db, zip, billNumbers, safePeriod });
+  await appendIssuedBillsPdfToZip({ zip, loadedBills, safePeriod });
   await appendReceivedInvoicePdfsToZip(db, zip, records.supplierInvoices);
 
   const zipBuffer = await zip.generateAsync({
