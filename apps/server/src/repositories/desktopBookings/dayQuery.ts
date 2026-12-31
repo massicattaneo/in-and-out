@@ -40,6 +40,7 @@ import {
   parseCollectionDocs,
 } from "./bookingNormalization.js";
 import { resolveAdminDaySchedule } from "./daySchedule.js";
+import { applyPaidFlagsToBookings, fetchDayCashRows } from "./paidMatching.js";
 
 const BOOKINGS_LOGS_COLLECTION = "bookings-logs";
 
@@ -62,6 +63,7 @@ async function loadDaySnapshotCollections(db: Db, dayStartMs: number, dayEndMs: 
     rawCalendars,
     rawClosures,
     rawBookings,
+    rawCash,
   ] = await Promise.all([
     fetchActivePhysicalCenters(db),
     db
@@ -83,6 +85,7 @@ async function loadDaySnapshotCollections(db: Db, dayStartMs: number, dayEndMs: 
       .collection("bookings")
       .find({ start: { $lt: dayEndMs + 1 }, end: { $gt: dayStartMs } })
       .toArray(),
+    fetchDayCashRows(db, dayStartMs, dayEndMs),
   ]);
 
   return {
@@ -96,6 +99,7 @@ async function loadDaySnapshotCollections(db: Db, dayStartMs: number, dayEndMs: 
     rawCalendars,
     rawClosures,
     rawBookings,
+    rawCash,
   };
 }
 
@@ -252,6 +256,7 @@ export async function fetchDesktopBookingsDay(
       ),
     )
     .filter((event): event is DesktopBookingEvent => event !== null);
+  applyPaidFlagsToBookings(bookings, snapshot.rawCash);
 
   const { calendarId, dayShifts } = resolveAdminDaySchedule(
     catalog.calendars,
@@ -285,25 +290,18 @@ export async function fetchDesktopBookingsDay(
  */
 export async function ensureDesktopBookingsIndexes(db: Db): Promise<void> {
   const logs = db.collection(BOOKINGS_LOGS_COLLECTION);
-  await Promise.all([
-    logs.createIndex(
-      { "event.start": 1, timestamp: -1 },
-      { name: "event_start_timestamp", background: true },
+  const specs: Array<[Record<string, 1 | -1>, string, boolean?]> = [
+    [{ "event.start": 1, timestamp: -1 }, "event_start_timestamp"],
+    [{ previousStart: 1, timestamp: -1 }, "previous_start_timestamp", true],
+    [{ timestamp: -1 }, "timestamp_desc"],
+    [{ "event._id": 1, timestamp: -1 }, "event_id_timestamp"],
+    [{ "event.clientId": 1, timestamp: -1 }, "event_client_timestamp", true],
+  ];
+  await Promise.all(
+    specs.map(([spec, name, sparse]) =>
+      logs.createIndex(spec, { name, background: true, ...(sparse ? { sparse: true } : {}) }),
     ),
-    logs.createIndex(
-      { previousStart: 1, timestamp: -1 },
-      { name: "previous_start_timestamp", background: true, sparse: true },
-    ),
-    logs.createIndex({ timestamp: -1 }, { name: "timestamp_desc", background: true }),
-    logs.createIndex(
-      { "event._id": 1, timestamp: -1 },
-      { name: "event_id_timestamp", background: true },
-    ),
-    logs.createIndex(
-      { "event.clientId": 1, timestamp: -1 },
-      { name: "event_client_timestamp", background: true, sparse: true },
-    ),
-  ]);
+  );
 }
 
 /**

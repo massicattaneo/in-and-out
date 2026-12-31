@@ -55,6 +55,7 @@ export function AppointmentsPage(props: AppointmentsPageProps) {
         onDropTemplate={workspace.handleDropTemplate}
         onDropEvent={workspace.handleDropEvent}
         onEventClick={overlays.setMenuEvent}
+        onEventDoubleClick={workspace.handleEditEvent}
         onNoteClick={(worker, existing) => overlays.setNoteModal({ worker, existing })}
         onExceptionClick={workspace.handleOpenException}
       />

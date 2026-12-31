@@ -36,6 +36,7 @@ export interface AppointmentsCalendarPaneProps {
   ) => void;
   onDropEvent: (worker: DesktopBookingWorker, hour: number, ev: DesktopBookingEvent) => void;
   onEventClick: (ev: DesktopBookingEvent) => void;
+  onEventDoubleClick: (ev: DesktopBookingEvent) => void;
   onNoteClick: (worker: DesktopBookingWorker, existing: DesktopBookingEvent | null) => void;
   onExceptionClick: (
     worker: DesktopBookingWorker,
@@ -133,6 +134,7 @@ export function AppointmentsCalendarPane(props: AppointmentsCalendarPaneProps) {
                 }
                 onDropEvent={(worker, hour, ev) => props.onDropEvent(worker, hour, ev)}
                 onEventClick={(ev) => props.onEventClick(ev)}
+                onEventDoubleClick={(ev) => props.onEventDoubleClick(ev)}
                 onNoteClick={(worker, existing) => props.onNoteClick(worker, existing)}
                 onExceptionClick={(worker, shift) => props.onExceptionClick(worker, shift)}
               />

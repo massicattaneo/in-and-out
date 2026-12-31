@@ -5,14 +5,16 @@ import {
   adminUtcMsToMadridDecimalHour,
   type DesktopBookingEvent,
 } from "@in-and-out/domain";
-import { For, Show } from "solid-js";
+import { For, onCleanup, Show } from "solid-js";
 import { formatClientPhone } from "../ClientSearchRail";
 import {
   BREAK_TIME_PROCESS_ID,
   COLUMN_HEADER_TOTAL,
+  createDeferredClickDispatcher,
   DAY_NOTE_PROCESS_ID,
   formatClientFullName,
   ONLINE_BOOKING_PROCESS_ID,
+  resolveEventSurfaceClass,
 } from "./bookingGridMetrics";
 
 export interface BookingEventBlockProps {
@@ -33,25 +35,7 @@ export interface BookingEventBlockProps {
   onDragEventStart?: (event: DesktopBookingEvent) => void;
   onDragEndAll?: () => void;
   onEventClick?: (event: DesktopBookingEvent, anchorEl: HTMLElement) => void;
-}
-
-function resolveEventSurfaceClass(params: {
-  isSelectionPreview: boolean;
-  hasPreviewOverlap: boolean;
-  isFaded: boolean;
-  isWorker: boolean;
-}): string {
-  if (params.isSelectionPreview) {
-    const ringClass = params.hasPreviewOverlap ? "ring-rose-600" : "ring-stone-900";
-    return `pointer-events-none shadow-md ring-2 ${ringClass}`;
-  }
-  if (params.isFaded) {
-    return "cursor-not-allowed ring-1 ring-stone-400/80";
-  }
-  if (params.isWorker) {
-    return "cursor-default shadow-[0_1px_2px_rgba(0,0,0,0.08)] ring-1 ring-black/10";
-  }
-  return "cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.08)] ring-1 ring-black/10 hover:shadow-sm hover:brightness-[0.96]";
+  onEventDoubleClick?: (event: DesktopBookingEvent) => void;
 }
 
 function canShowCompactTooltip(params: {
@@ -251,6 +235,8 @@ export function BookingEventBlock(props: BookingEventBlockProps) {
   const formattedPhone = () =>
     props.event.clientTel ? formatClientPhone(props.event.clientTel) : "";
   const isInteractive = () => !props.isWorker && !props.selectionEvent;
+  const clickDispatcher = createDeferredClickDispatcher(() => Boolean(props.onEventDoubleClick));
+  onCleanup(() => clickDispatcher.cancel());
 
   const surfaceClass = () =>
     resolveEventSurfaceClass({
@@ -290,11 +276,9 @@ export function BookingEventBlock(props: BookingEventBlockProps) {
       onMouseLeave={() => props.onHideTooltip()}
       onPointerDown={() => props.onHideTooltip()}
       onDragStart={(e) => {
+        clickDispatcher.cancel();
         props.onHideTooltip();
-        if (!isInteractive()) {
-          e.preventDefault();
-          return;
-        }
+        if (!isInteractive()) return e.preventDefault();
         e.dataTransfer?.setData("text/plain", props.event.id);
         props.onDragEventStart?.(props.event);
       }}
@@ -307,7 +291,18 @@ export function BookingEventBlock(props: BookingEventBlockProps) {
         props.onHideTooltip();
         if (!isInteractive()) return;
         e.stopPropagation();
-        props.onEventClick?.(props.event, e.currentTarget);
+        const anchorEl = e.currentTarget;
+        const ev = props.event;
+        const onClick = props.onEventClick;
+        clickDispatcher.click(() => onClick?.(ev, anchorEl));
+      }}
+      onDblClick={(e) => {
+        props.onHideTooltip();
+        if (!isInteractive() || !props.onEventDoubleClick) return;
+        e.stopPropagation();
+        const ev = props.event;
+        const onDblClick = props.onEventDoubleClick;
+        clickDispatcher.doubleClick(() => onDblClick(ev));
       }}
       style={{
         top: `${topPx()}px`,

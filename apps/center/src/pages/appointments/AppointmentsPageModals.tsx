@@ -47,6 +47,7 @@ function AppointmentCashEntryModal(props: {
   schedule: DesktopBookingsDayResponse | null;
   desktopClient: DesktopApiClient;
   onCloseCash: () => void;
+  onReloadDay: () => Promise<void>;
 }) {
   return (
     <CashEntryModal
@@ -62,7 +63,10 @@ function AppointmentCashEntryModal(props: {
       editableCenters={props.schedule?.editableCenters ?? []}
       desktopClient={props.desktopClient}
       onClose={() => props.onCloseCash()}
-      onSaved={() => props.onCloseCash()}
+      onSaved={() => {
+        props.onCloseCash();
+        void props.onReloadDay();
+      }}
     />
   );
 }
@@ -124,6 +128,7 @@ export function AppointmentsPageModals(props: AppointmentsPageModalsProps) {
         schedule={props.schedule}
         desktopClient={props.desktopClient}
         onCloseCash={props.onCloseCash}
+        onReloadDay={props.onReloadDay}
       />
     </>
   );

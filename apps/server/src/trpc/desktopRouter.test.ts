@@ -1908,6 +1908,11 @@ describe("desktopRouter", () => {
             },
           };
         }
+        if (name === "cash") {
+          return {
+            find: () => ({ toArray: async () => [] }),
+          };
+        }
         throw new Error(`Unexpected collection ${name}`);
       },
     } as unknown as Db;

@@ -140,3 +140,53 @@ export function computeDragPreviewEndHour(params: {
   const activeDuration = params.dragBookingType?.duration ?? params.draggingEvent?.duration ?? 0.25;
   return params.decimalHour + Math.max(0.25, activeDuration) - 0.25;
 }
+
+const DOUBLE_CLICK_DELAY_MS = 220;
+
+/** Defers single-click slightly when a double-click handler is present so dblclick never gets swallowed by a modal. */
+export function createDeferredClickDispatcher(hasDoubleClick: () => boolean) {
+  let timer: number | undefined;
+  const cancel = () => {
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      timer = undefined;
+    }
+  };
+  return {
+    cancel,
+    click: (run: () => void) => {
+      cancel();
+      if (!hasDoubleClick()) {
+        run();
+        return;
+      }
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        run();
+      }, DOUBLE_CLICK_DELAY_MS);
+    },
+    doubleClick: (run: () => void) => {
+      cancel();
+      run();
+    },
+  };
+}
+
+export function resolveEventSurfaceClass(params: {
+  isSelectionPreview: boolean;
+  hasPreviewOverlap: boolean;
+  isFaded: boolean;
+  isWorker: boolean;
+}): string {
+  if (params.isSelectionPreview) {
+    const ringClass = params.hasPreviewOverlap ? "ring-rose-600" : "ring-stone-900";
+    return `pointer-events-none shadow-md ring-2 ${ringClass}`;
+  }
+  if (params.isFaded) {
+    return "cursor-not-allowed ring-1 ring-stone-400/80";
+  }
+  if (params.isWorker) {
+    return "cursor-default shadow-[0_1px_2px_rgba(0,0,0,0.08)] ring-1 ring-black/10";
+  }
+  return "cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.08)] ring-1 ring-black/10 hover:shadow-sm hover:brightness-[0.96]";
+}

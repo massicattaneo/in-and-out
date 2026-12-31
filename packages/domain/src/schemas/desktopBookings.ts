@@ -118,6 +118,7 @@ export const desktopBookingEventSchema = z.object({
   reminderSent: z.string(),
   created: z.number(),
   source: z.enum(["client", "admin"]),
+  isPaid: z.boolean().optional(),
 });
 export type DesktopBookingEvent = z.infer<typeof desktopBookingEventSchema>;
 

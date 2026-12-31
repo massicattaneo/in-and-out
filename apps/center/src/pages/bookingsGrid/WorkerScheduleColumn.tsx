@@ -43,6 +43,7 @@ export interface WorkerScheduleColumnProps {
     event: DesktopBookingEvent,
   ) => void;
   onEventClick?: (event: DesktopBookingEvent, anchorEl: HTMLElement) => void;
+  onEventDoubleClick?: (event: DesktopBookingEvent) => void;
   onNoteClick?: (worker: DesktopBookingWorker, existingNote: DesktopBookingEvent | null) => void;
   onExceptionClick?: (
     worker: DesktopBookingWorker,
@@ -341,6 +342,7 @@ export function WorkerScheduleColumn(props: WorkerScheduleColumnProps) {
             onDragEventStart={props.onDragEventStart}
             onDragEndAll={props.onDragEndAll}
             onEventClick={props.onEventClick}
+            onEventDoubleClick={props.onEventDoubleClick}
           />
         )}
       </For>

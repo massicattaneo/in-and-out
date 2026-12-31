@@ -95,13 +95,27 @@ export function AppointmentDetailMenuModal(props: AppointmentDetailMenuModalProp
               </Show>
 
               <Show when={ev().treatments.length > 0}>
-                <button
-                  type="button"
-                  onClick={() => props.onPayEvent(ev())}
-                  class="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-left font-medium text-stone-800 transition hover:bg-stone-50"
+                <Show
+                  when={!ev().isPaid}
+                  fallback={
+                    <button
+                      type="button"
+                      disabled
+                      class="flex w-full cursor-default items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-left font-semibold text-emerald-700"
+                    >
+                      <span aria-hidden="true">✓</span>
+                      <span>Cita pagada</span>
+                    </button>
+                  }
                 >
-                  <span>Pagar cita</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => props.onPayEvent(ev())}
+                    class="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-left font-medium text-stone-800 transition hover:bg-stone-50"
+                  >
+                    <span>Pagar cita</span>
+                  </button>
+                </Show>
               </Show>
 
               <button
