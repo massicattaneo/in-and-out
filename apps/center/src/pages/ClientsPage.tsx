@@ -83,11 +83,24 @@ function patchUpdatedClientInTodayBookings(
   };
 }
 
+function markBookingPaidInTodayData(
+  prev: DesktopTodayBookingsResponse,
+  bookingId: string,
+  paidVia: "cash" | "bonus" = "cash",
+): DesktopTodayBookingsResponse {
+  return {
+    ...prev,
+    bookings: prev.bookings.map((b) =>
+      b.id === bookingId ? { ...b, isPaid: true, paidVia } : b,
+    ),
+  };
+}
+
 function ClientsPageModals(props: {
   desktopClient: DesktopApiClient;
   linkModal: ReturnType<typeof useLinkBookingClientState>;
   payModal: ReturnType<typeof usePayTodayBookingState>;
-  onBookingPaid: (bookingId: string) => void;
+  onBookingPaid: (bookingId: string, paidVia?: "cash" | "bonus") => void;
 }) {
   return (
     <>
@@ -115,10 +128,10 @@ function ClientsPageModals(props: {
             editableCenters={state().editableCenters}
             desktopClient={props.desktopClient}
             onClose={props.payModal.close}
-            onSaved={() => {
+            onSaved={(_dateMs, paidVia) => {
               const paidId = state().bookingId;
               props.payModal.close();
-              props.onBookingPaid(paidId);
+              props.onBookingPaid(paidId, paidVia);
             }}
           />
         )}
@@ -279,11 +292,8 @@ export function ClientsPage(props: ClientsPageProps) {
         desktopClient={props.desktopClient}
         linkModal={linkModal}
         payModal={payModal}
-        onBookingPaid={(bookingId) => {
-          setTodayData((prev) => ({
-            ...prev,
-            bookings: prev.bookings.map((b) => (b.id === bookingId ? { ...b, isPaid: true } : b)),
-          }));
+        onBookingPaid={(bookingId, paidVia) => {
+          setTodayData((prev) => markBookingPaidInTodayData(prev, bookingId, paidVia));
           void loadBookings({ silent: true });
         }}
       />

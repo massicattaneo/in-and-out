@@ -703,6 +703,7 @@ function createDesktopFakeDb(): Db {
               ? bonusDocs.filter((b) => String(b.clientId) === String(filter.clientId))
               : bonusDocs;
             return {
+              toArray: async () => [...matched],
               sort: () => ({
                 toArray: async () =>
                   [...matched].sort((a, b) => Number(b.created) - Number(a.created)),
@@ -1185,6 +1186,7 @@ describe("desktopRouter", () => {
       allowedCenters: resolveDesktopAllowedCenters(verified.user),
     });
     expect(afterInCenterPay.bookings[0]?.isPaid).toBe(true);
+    expect(afterInCenterPay.bookings[0]?.paidVia).toBe("cash");
 
     const adminToday = await fetchDesktopTodayBookings(db, {
       nowMs: madridLocalToUtcMs(todayStr, 9),
@@ -1193,7 +1195,25 @@ describe("desktopRouter", () => {
     expect(adminToday.bookings.map((b) => b.centerId)).toEqual(["salitre", "buenaventura"]);
     expect(adminToday.bookings.find((b) => b.id === "book-2")?.isPaid).toBe(false);
 
-    // Paying via bookingId marks the exact booking as paid even without a clientId (walk-in)
+    // Redeeming a bonus session today marks the booking as paid via "bonus"
+    await db.collection("bonus").insertOne({
+      _id: new ObjectId(),
+      clientId: "cli-1",
+      created: madridLocalToUtcMs(todayStr, 8),
+      price: 100,
+      credit: 0,
+      payed: 100,
+      title: "Bono 3 Lpg",
+      treatments: ["TRT-101", "TRT-101", "TRT-101"],
+      transactions: [{ treatmentId: "TRT-101", created: madridLocalToUtcMs(todayStr, 11) }],
+    });
+    const adminTodayAfterBonus = await fetchDesktopTodayBookings(db, {
+      nowMs: madridLocalToUtcMs(todayStr, 9),
+    });
+    expect(adminTodayAfterBonus.bookings.find((b) => b.id === "book-2")?.isPaid).toBe(true);
+    expect(adminTodayAfterBonus.bookings.find((b) => b.id === "book-2")?.paidVia).toBe("bonus");
+
+    // Paying via bookingId marks the exact booking as paid via "cash" even without a clientId (walk-in)
     await db.collection("cash").insertOne({
       _id: new ObjectId(),
       bookingId: "book-2",
@@ -1209,6 +1229,9 @@ describe("desktopRouter", () => {
       nowMs: madridLocalToUtcMs(todayStr, 9),
     });
     expect(adminTodayAfterBookingIdPay.bookings.find((b) => b.id === "book-2")?.isPaid).toBe(true);
+    expect(adminTodayAfterBookingIdPay.bookings.find((b) => b.id === "book-2")?.paidVia).toBe(
+      "cash",
+    );
 
     // Logout revokes the session token server-side
     await expect(staffCaller.auth.logout()).resolves.toEqual({ loggedOut: true });
@@ -1908,7 +1931,7 @@ describe("desktopRouter", () => {
             },
           };
         }
-        if (name === "cash") {
+        if (name === "cash" || name === "bonus") {
           return {
             find: () => ({ toArray: async () => [] }),
           };

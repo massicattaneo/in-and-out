@@ -5,7 +5,13 @@ import type {
   DesktopClientSummary,
   LegacyCenterId,
 } from "@in-and-out/domain";
-import { createEffect, createSignal, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Show } from "solid-js";
+import {
+  CashEntryBonusBanner,
+  redeemSelectedBonus,
+  useCashEntryBonusAdvisor,
+  type UsableBonusOption,
+} from "./CashEntryBonusAdvisor";
 import {
   CashEntryPrimaryFields,
   PaymentTypeFieldset,
@@ -32,7 +38,7 @@ export interface CashEntryModalProps {
   editableCenters: readonly DesktopCashEditableCenter[];
   desktopClient: DesktopApiClient;
   onClose: () => void;
-  onSaved: (entryDateMs: number) => void;
+  onSaved: (entryDateMs: number, paidVia?: "cash" | "bonus") => void;
 }
 
 interface ValidatedCashEntryInput {
@@ -156,19 +162,72 @@ async function persistCashEntry(
   });
 }
 
+async function submitCashEntryForm(params: {
+  entryContext: CashEntryModalProps;
+  dateTimeLocal: string;
+  amountStr: string;
+  description: string;
+  paymentType: CashPaymentMethodSelection;
+  centerUser: LegacyCenterId;
+  activeBonus: UsableBonusOption | null;
+}): Promise<{ ok: true; dateMs: number; paidVia: "cash" | "bonus" } | { ok: false; error: string }> {
+  if (params.paymentType === "bono") {
+    if (!params.activeBonus) return { ok: false, error: "Selecciona un bono disponible." };
+    const result = await redeemSelectedBonus({
+      desktopClient: params.entryContext.desktopClient,
+      bonus: params.activeBonus,
+      amountStr: params.amountStr,
+      description: params.description,
+    });
+    return result.ok ? { ok: true, dateMs: Date.now(), paidVia: "bonus" } : result;
+  }
+
+  const validation = validateCashEntryInput({
+    dateTimeLocal: params.dateTimeLocal,
+    amountStr: params.amountStr,
+    description: params.description,
+    paymentType: params.paymentType,
+  });
+  if (!validation.ok) return validation;
+  await persistCashEntry(params.entryContext, validation.value, params.centerUser);
+  return { ok: true, dateMs: validation.value.date, paidVia: "cash" };
+}
+
+function resolveCashSubmitLabel(submitting: boolean, isUsingBonus: boolean): string {
+  if (submitting) return isUsingBonus ? "Descontando..." : "Guardando...";
+  return isUsingBonus ? "Descontar bono" : "Guardar";
+}
+
 /** Modal for creating (`+ CAJA` / client click) or editing (`MODIFICA CAJA`) a cash movement. */
 export function CashEntryModal(props: CashEntryModalProps) {
   const [dateTimeLocal, setDateTimeLocal] = createSignal("");
   const [amountStr, setAmountStr] = createSignal("");
   const [description, setDescription] = createSignal("");
   const [paymentType, setPaymentType] = createSignal<CashPaymentMethodSelection>("");
+  const [selectedBonusId, setSelectedBonusId] = createSignal("");
   const [centerUser, setCenterUser] = createSignal<LegacyCenterId>("salitre");
   const [errorMsg, setErrorMsg] = createSignal<string | null>(null);
   const [submitting, setSubmitting] = createSignal(false);
 
+  const advisor = useCashEntryBonusAdvisor({
+    open: () => props.open,
+    mode: () => props.mode,
+    clientId: () => props.client?.id ?? null,
+    initialCart: () => props.initialCart,
+    desktopClient: () => props.desktopClient,
+  });
+
+  const activeBonus = createMemo(() => {
+    const list = advisor().usable;
+    return list.find((b) => b.id === selectedBonusId()) ?? list[0] ?? null;
+  });
+  const isUsingBonus = () => paymentType() === "bono" && Boolean(activeBonus());
+  const isUsingSessionBonus = () => isUsingBonus() && !activeBonus()?.isCreditBonus;
+
   createEffect(() => {
     if (!props.open) return;
     setErrorMsg(null);
+    setSelectedBonusId("");
     const initial = resolveInitialFormState(props);
     setDateTimeLocal(initial.dateTimeLocal);
     setAmountStr(initial.amountStr);
@@ -180,25 +239,25 @@ export function CashEntryModal(props: CashEntryModalProps) {
   const handleSubmit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (submitting()) return;
-
-    const validation = validateCashEntryInput({
-      dateTimeLocal: dateTimeLocal(),
-      amountStr: amountStr(),
-      description: description(),
-      paymentType: paymentType(),
-    });
-    if (!validation.ok) {
-      setErrorMsg(validation.error);
-      return;
-    }
-
     setErrorMsg(null);
     setSubmitting(true);
     try {
-      await persistCashEntry(props, validation.value, centerUser());
-      props.onSaved(validation.value.date);
+      const outcome = await submitCashEntryForm({
+        entryContext: props,
+        dateTimeLocal: dateTimeLocal(),
+        amountStr: amountStr(),
+        description: description(),
+        paymentType: paymentType(),
+        centerUser: centerUser(),
+        activeBonus: activeBonus(),
+      });
+      if (!outcome.ok) setErrorMsg(outcome.error);
+      else props.onSaved(outcome.dateMs, outcome.paidVia);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "No se pudo guardar el movimiento.");
+      const fallback = isUsingBonus()
+        ? "No se pudo descontar el bono."
+        : "No se pudo guardar el movimiento.";
+      setErrorMsg(err instanceof Error ? err.message : fallback);
     } finally {
       setSubmitting(false);
     }
@@ -222,6 +281,16 @@ export function CashEntryModal(props: CashEntryModalProps) {
         onSubmit={(e) => void handleSubmit(e)}
       >
         <div class="space-y-3.5">
+          <CashEntryBonusBanner
+            open={props.open}
+            mode={props.mode}
+            clientId={props.client?.id ?? null}
+            advisor={advisor()}
+            isUsingBonus={isUsingBonus()}
+            onSelectUseBonus={() => setPaymentType("bono")}
+            onNavigateClient={() => props.onClose()}
+          />
+
           <CashEntryPrimaryFields
             dateTimeLocal={dateTimeLocal()}
             onDateTimeChange={setDateTimeLocal}
@@ -234,12 +303,17 @@ export function CashEntryModal(props: CashEntryModalProps) {
             description={description()}
             onDescriptionChange={setDescription}
             disabled={submitting()}
+            amountDisabled={isUsingSessionBonus()}
+            centerDisabled={isUsingBonus()}
           />
 
           <PaymentTypeFieldset
             paymentType={paymentType()}
             onChange={setPaymentType}
             disabled={submitting()}
+            usableBonuses={props.mode === "create" ? advisor().usable : []}
+            selectedBonusId={activeBonus()?.id ?? ""}
+            onSelectBonusId={setSelectedBonusId}
           />
 
           <Show when={errorMsg()}>
@@ -266,9 +340,13 @@ export function CashEntryModal(props: CashEntryModalProps) {
           <button
             type="submit"
             disabled={submitting()}
-            class="cursor-pointer rounded-lg bg-[#56ab29] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[#499322] disabled:opacity-50"
+            class={`cursor-pointer rounded-lg px-4 py-1.5 text-xs font-semibold text-white transition disabled:opacity-50 ${
+              isUsingBonus()
+                ? "bg-emerald-600 hover:bg-emerald-700"
+                : "bg-[#56ab29] hover:bg-[#499322]"
+            }`}
           >
-            {submitting() ? "Guardando..." : "Guardar"}
+            {resolveCashSubmitLabel(submitting(), isUsingBonus())}
           </button>
         </div>
       </form>

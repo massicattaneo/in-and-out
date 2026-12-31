@@ -181,6 +181,7 @@ export const desktopTodayBookingSchema = z.object({
   usesRoom: z.boolean().optional(),
   treatments: z.array(z.string()).optional(),
   isPaid: z.boolean().optional(),
+  paidVia: z.enum(["cash", "bonus"]).nullable().optional(),
 });
 export type DesktopTodayBooking = z.infer<typeof desktopTodayBookingSchema>;
 

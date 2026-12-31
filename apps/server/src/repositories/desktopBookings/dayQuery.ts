@@ -40,7 +40,7 @@ import {
   parseCollectionDocs,
 } from "./bookingNormalization.js";
 import { resolveAdminDaySchedule } from "./daySchedule.js";
-import { applyPaidFlagsToBookings, fetchDayCashRows } from "./paidMatching.js";
+import { applyPaidFlagsToBookings, fetchDayPaymentRows } from "./paidMatching.js";
 
 const BOOKINGS_LOGS_COLLECTION = "bookings-logs";
 
@@ -63,7 +63,7 @@ async function loadDaySnapshotCollections(db: Db, dayStartMs: number, dayEndMs: 
     rawCalendars,
     rawClosures,
     rawBookings,
-    rawCash,
+    payments,
   ] = await Promise.all([
     fetchActivePhysicalCenters(db),
     db
@@ -85,7 +85,7 @@ async function loadDaySnapshotCollections(db: Db, dayStartMs: number, dayEndMs: 
       .collection("bookings")
       .find({ start: { $lt: dayEndMs + 1 }, end: { $gt: dayStartMs } })
       .toArray(),
-    fetchDayCashRows(db, dayStartMs, dayEndMs),
+    fetchDayPaymentRows(db, dayStartMs, dayEndMs),
   ]);
 
   return {
@@ -99,7 +99,7 @@ async function loadDaySnapshotCollections(db: Db, dayStartMs: number, dayEndMs: 
     rawCalendars,
     rawClosures,
     rawBookings,
-    rawCash,
+    payments,
   };
 }
 
@@ -256,7 +256,7 @@ export async function fetchDesktopBookingsDay(
       ),
     )
     .filter((event): event is DesktopBookingEvent => event !== null);
-  applyPaidFlagsToBookings(bookings, snapshot.rawCash);
+  applyPaidFlagsToBookings(bookings, snapshot.payments);
 
   const { calendarId, dayShifts } = resolveAdminDaySchedule(
     catalog.calendars,

@@ -101,10 +101,14 @@ export function AppointmentDetailMenuModal(props: AppointmentDetailMenuModalProp
                     <button
                       type="button"
                       disabled
-                      class="flex w-full cursor-default items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-left font-semibold text-emerald-700"
+                      class={`flex w-full cursor-default items-center gap-2 rounded-lg border px-3 py-2 text-left font-semibold ${
+                        ev().paidVia === "bonus"
+                          ? "border-amber-200 bg-amber-50 text-amber-800"
+                          : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      }`}
                     >
                       <span aria-hidden="true">✓</span>
-                      <span>Cita pagada</span>
+                      <span>{ev().paidVia === "bonus" ? "Bono" : "Cita pagada"}</span>
                     </button>
                   }
                 >

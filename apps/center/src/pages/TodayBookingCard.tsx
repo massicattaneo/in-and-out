@@ -204,11 +204,16 @@ export function TodayBookingCard(props: TodayBookingCardProps) {
               <button
                 type="button"
                 disabled
-                aria-label={`Cita pagada ${props.booking.clientName}`.trim()}
-                class="inline-flex cursor-default items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-emerald-700 xl:px-2.5"
+                title={props.booking.paidVia === "bonus" ? "Pagada con bono" : "Cita pagada"}
+                aria-label={`${props.booking.paidVia === "bonus" ? "Pagada con bono" : "Cita pagada"} ${props.booking.clientName}`.trim()}
+                class={`inline-flex cursor-default items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold whitespace-nowrap xl:px-2.5 ${
+                  props.booking.paidVia === "bonus"
+                    ? "border-amber-200 bg-amber-50 text-amber-800"
+                    : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                }`}
               >
                 <span aria-hidden="true">✓</span>
-                <span>Pagada</span>
+                <span>{props.booking.paidVia === "bonus" ? "Bono" : "Pagada"}</span>
               </button>
             }
           >

@@ -10,7 +10,7 @@ import {
 import { ObjectId, type Db } from "mongodb";
 import { getMadridDateParts, getMadridDayRange, resolveDayCalendarSlots } from "../booking.js";
 import { fetchActivePhysicalCenters } from "../centers.js";
-import { applyPaidFlagsToBookings, fetchDayCashRows } from "../desktopBookings/paidMatching.js";
+import { applyPaidFlagsToBookings, fetchDayPaymentRows } from "../desktopBookings/paidMatching.js";
 import { asCleanString, asIdString, normalizeClientDoc } from "./clientRecordParsing.js";
 import {
   buildDesktopTodayBooking,
@@ -136,7 +136,7 @@ async function fetchTodayBookingsSnapshots(db: Db, dayStartMs: number, dayEndMs:
     rawCategories,
     rawCalendars,
     rawBookings,
-    rawCash,
+    payments,
   ] = await Promise.all([
     fetchActivePhysicalCenters(db),
     db
@@ -163,7 +163,7 @@ async function fetchTodayBookingsSnapshots(db: Db, dayStartMs: number, dayEndMs:
         end: { $gt: dayStartMs },
       })
       .toArray(),
-    fetchDayCashRows(db, dayStartMs, dayEndMs),
+    fetchDayPaymentRows(db, dayStartMs, dayEndMs),
   ]);
 
   return {
@@ -173,7 +173,7 @@ async function fetchTodayBookingsSnapshots(db: Db, dayStartMs: number, dayEndMs:
     categories: rawCategories as RawBookingCategoryRow[],
     rawCalendars,
     bookings: rawBookings as RawBookingRow[],
-    cash: rawCash,
+    payments,
   };
 }
 
@@ -213,7 +213,7 @@ export async function fetchDesktopTodayBookings(
     if (mapped) resultBookings.push(mapped);
   }
   resultBookings.sort(compareTodayBookings);
-  applyPaidFlagsToBookings(resultBookings, snapshots.cash);
+  applyPaidFlagsToBookings(resultBookings, snapshots.payments);
 
   return desktopTodayBookingsResponseSchema.parse({
     centers: visibleCenters.map((c) => ({
