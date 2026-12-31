@@ -1,6 +1,10 @@
 import { canonicalizePublicWebOrigin, type SendTestNewsletterInput } from "@in-and-out/domain";
 import type { AuthMailer, SendEmailPayload } from "../../auth/mailer.js";
-import { renderCustomerEmailFooterRows } from "../../auth/mailer/emailLayout.js";
+import {
+  renderCustomerEmailFooterRows,
+  renderEmailBrandLogoHtml,
+  renderEmailFontFaceStyle,
+} from "../../auth/mailer/emailLayout.js";
 import type { NewsletterTokenService } from "../../newsletter/tokens.js";
 import type { BrevoConfig } from "./campaignTypes.js";
 
@@ -95,17 +99,23 @@ function renderCampaignHtml(params: {
     ? `<p style="margin:0 0 14px;font-size:15px;color:#333333;">${escapeHtml(params.greeting)}</p>`
     : "";
 
+  const origin = canonicalizePublicWebOrigin(params.webOrigin);
+
   return `<!doctype html>
 <html lang="${params.locale}">
+  <head>
+    <meta charset="UTF-8" />
+    ${renderEmailFontFaceStyle(origin)}
+  </head>
   <body style="margin:0;padding:0;background:#f4f4f2;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:24px 12px;">
       <tr>
         <td align="center">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e5e5e2;">
             <tr>
-              <td style="background:#141414;padding:20px 28px;color:#ffffff;">
-                <div style="font-size:16px;font-weight:700;letter-spacing:0.04em;">IN<span style="color:#56ab29;">&amp;</span>OUT BELLEZA</div>
-                <div style="font-size:12px;color:#a8a29e;margin-top:2px;">Málaga</div>
+              <td style="background:#141414;padding:18px 28px;color:#ffffff;">
+                ${renderEmailBrandLogoHtml({ origin, tone: "light", size: "md" })}
+                <div style="font-size:12px;color:#a8a29e;margin-top:8px;">Málaga</div>
               </td>
             </tr>
             ${renderBannerImageRow(params.safeImage, params.headline)}

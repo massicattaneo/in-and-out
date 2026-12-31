@@ -24,7 +24,7 @@ export function AiOverlayHeader(props: AiOverlayHeaderProps) {
           onClick={() => props.onClose()}
           aria-label={exitLabel()}
           title={exitLabel()}
-          class="cursor-pointer transition-opacity hover:opacity-85"
+          class="inline-flex cursor-pointer items-center transition-opacity hover:opacity-85"
         >
           <InOutLogo tone="light" size="sm" />
         </button>

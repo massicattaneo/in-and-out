@@ -60,6 +60,8 @@ describe("auth mailer", () => {
     expect(payload.html).toContain("&lt;Ana&gt;");
     expect(payload.html).toContain("Higiene Facial &amp; Masaje");
     expect(payload.html).toContain("952 000 111");
+    expect(payload.html).toContain("https://www.inandoutbelleza.es/assets/images/manzana.png");
+    expect(payload.html).toContain("Centro Belleza");
     expect(payload.html).toContain("https://www.inandoutbelleza.es/es/mi-cuenta");
     expect(payload.html).toContain("https://www.inandoutbelleza.es/es/newsletter");
     expect(payload.html).toContain("Darse de baja de la newsletter");

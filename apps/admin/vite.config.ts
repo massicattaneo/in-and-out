@@ -1,6 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 import solidPlugin from "vite-plugin-solid";
+import { serveBrandFontsPlugin } from "../../scripts/viteBrandFontsPlugin";
 
 /** Public mount path of the admin app on the unified server (see apps/web/src/adminApp.ts). */
 const ADMIN_BASE_PATH = "/admin/";
@@ -14,7 +15,7 @@ const API_PATHS = ["/trpc-admin", "/trpc", "/api", "/google/drive", "/uploads", 
 
 export default defineConfig({
   base: ADMIN_BASE_PATH,
-  plugins: [solidPlugin(), tailwindcss()],
+  plugins: [solidPlugin(), tailwindcss(), serveBrandFontsPlugin()],
   clearScreen: false,
   server: {
     port: 5177,

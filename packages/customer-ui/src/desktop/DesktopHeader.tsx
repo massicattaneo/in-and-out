@@ -86,7 +86,7 @@ export function DesktopHeader(props: DesktopHeaderProps) {
         <div class="flex shrink-0 items-center gap-3 justify-self-start">
           <a
             href={getLocaleBasePath(locale())}
-            class="shrink-0 transition-opacity hover:opacity-90"
+            class="inline-flex shrink-0 items-center transition-opacity hover:opacity-90"
             aria-label="In&Out Belleza Home"
           >
             <InOutLogo tone="light" size="sm" />

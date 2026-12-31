@@ -1,6 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 import solidPlugin from "vite-plugin-solid";
+import { serveBrandFontsPlugin } from "../../scripts/viteBrandFontsPlugin";
 
 /** Public mount path of the center app on the unified server (see apps/web/src/centerApp.ts). */
 const CENTER_BASE_PATH = "/center/";
@@ -14,7 +15,7 @@ const API_PATHS = ["/trpc-desktop", "/trpc", "/api", "/google/drive", "/uploads"
 
 export default defineConfig({
   base: CENTER_BASE_PATH,
-  plugins: [solidPlugin(), tailwindcss()],
+  plugins: [solidPlugin(), tailwindcss(), serveBrandFontsPlugin()],
   clearScreen: false,
   server: {
     port: 5175,

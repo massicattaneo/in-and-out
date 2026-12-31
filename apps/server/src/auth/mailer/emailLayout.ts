@@ -62,6 +62,44 @@ function buildLegalNoticeHtml(params: {
     </p>`;
 }
 
+const EMAIL_BRAND_FONT_STACK =
+  "'HelveticaNeue','Arial Narrow','Roboto Condensed','Helvetica Neue',Arial,sans-serif";
+
+/** Renders optional `@font-face` style for email clients that support webfonts (Apple Mail / iOS Mail). */
+export function renderEmailFontFaceStyle(origin: string): string {
+  const fontUrl = escapeHtml(`${origin}/assets/fonts/HelveticaNeueLTStd-MdCn.woff2`);
+  return `<style>@font-face{font-family:'HelveticaNeue';src:url('${fontUrl}') format('woff2');font-weight:400 600;font-style:normal;}</style>`;
+}
+
+/** Renders the shared In&Out Centro Belleza brand mark (green apple + condensed wordmark) for HTML emails. */
+export function renderEmailBrandLogoHtml(params: {
+  origin: string;
+  tone?: "light" | "dark";
+  size?: "sm" | "md";
+}): string {
+  const tone = params.tone ?? "light";
+  const isSm = params.size === "sm";
+  const appleUrl = escapeHtml(`${params.origin}/assets/images/manzana.png`);
+  const appleW = isSm ? 22 : 28;
+  const appleH = isSm ? 25 : 32;
+  const wordPx = isSm ? 20 : 25;
+  const subPx = isSm ? 9.5 : 11;
+  const wordColor = tone === "light" ? "#eeeeee" : "#111111";
+  const subColor = tone === "light" ? "#a8a29e" : "#7d7d7d";
+
+  return `<table role="presentation" cellspacing="0" cellpadding="0" border="0">
+            <tr>
+              <td valign="middle" style="padding-right:${isSm ? 6 : 8}px;">
+                <img src="${appleUrl}" alt="" width="${appleW}" height="${appleH}" style="display:block;width:${appleW}px;height:${appleH}px;border:0;" />
+              </td>
+              <td valign="middle" style="font-family:${EMAIL_BRAND_FONT_STACK};padding-top:2px;">
+                <div style="font-size:${wordPx}px;font-weight:600;line-height:0.84;letter-spacing:-0.01em;color:${wordColor};">In<span style="color:#56ab29;">&amp;</span>Out</div>
+                <div style="font-size:${subPx}px;font-weight:600;line-height:1.05;margin-top:${isSm ? 1 : 2}px;color:${subColor};">Centro Belleza</div>
+              </td>
+            </tr>
+          </table>`;
+}
+
 /** Renders the shared branded In&Out Belleza email footer rows (quick links, help callout, 3 studios, GDPR notice). */
 export function renderCustomerEmailFooterRows(options: EmailFooterOptions = {}): string {
   const isEn = options.locale === "en";
@@ -89,9 +127,7 @@ export function renderCustomerEmailFooterRows(options: EmailFooterOptions = {}):
             </div>
           </div>
           <div style="margin-bottom:14px;">
-            <div style="font-size:18px;font-weight:800;letter-spacing:-0.02em;color:#111111;line-height:1.2;">
-              In<span style="color:#56ab29;">&amp;</span>Out <span style="font-size:11px;font-weight:600;letter-spacing:0.12em;color:#57534e;text-transform:uppercase;">Centro de Belleza</span>
-            </div>
+            ${renderEmailBrandLogoHtml({ origin, tone: "dark", size: "sm" })}
             <div style="margin-top:8px;">
               ${studiosHtml}
             </div>
@@ -106,14 +142,20 @@ export function wrapEmailLayout(
   bodyHtml: string,
   options: EmailFooterOptions = {},
 ): string {
+  const origin = canonicalizePublicWebOrigin(options.webOrigin?.trim() || DEFAULT_EMAIL_WEB_ORIGIN);
+
   return `<!DOCTYPE html>
 <html lang="${options.locale === "en" ? "en" : "es"}">
+  <head>
+    <meta charset="UTF-8" />
+    ${renderEmailFontFaceStyle(origin)}
+  </head>
   <body style="margin:0;padding:24px 12px;background-color:#eeeeee;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111111;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;margin:0 auto;background:#ffffff;border-radius:20px;overflow:hidden;border:1px solid #e5e5e5;">
       <tr>
-        <td style="background:#111111;padding:20px 28px;color:#ffffff;">
-          <div style="font-size:16px;font-weight:700;letter-spacing:0.04em;">IN<span style="color:#56ab29;">&amp;</span>OUT BELLEZA</div>
-          <div style="font-size:12px;color:#d3edc4;margin-top:4px;">${escapeHtml(title)}</div>
+        <td style="background:#111111;padding:18px 28px;color:#ffffff;">
+          ${renderEmailBrandLogoHtml({ origin, tone: "light", size: "md" })}
+          <div style="font-size:12px;color:#d3edc4;margin-top:10px;">${escapeHtml(title)}</div>
         </td>
       </tr>
       <tr>
