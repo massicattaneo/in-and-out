@@ -12,7 +12,7 @@ import { CashEntryModal } from "./CashEntryModal";
 import { ClientSearchRail } from "./ClientSearchRail";
 import { MiniCalendar } from "./MiniCalendar";
 import { CashDeleteModal } from "./cash/CashDeleteModal";
-import { CashMovementsSection } from "./cash/CashMovementsSection";
+import { CashMovementsSection, type CashFilterTab } from "./cash/CashMovementsSection";
 import { CashSummaryPanel } from "./cash/CashSummaryPanel";
 import { getMadridDateTimeParts, getTodayMadridDateStr, isValidDateStr } from "./cashDateUtils";
 
@@ -37,16 +37,57 @@ const CLOSED_ENTRY_MODAL: CashEntryModalState = {
   client: null,
 };
 
-export function CashPage(props: CashPageProps) {
-  const [searchParams, setSearchParams] = useSearchParams<{ date?: string }>();
-  const navigate = useNavigate();
+function parseCashFilterTab(raw: string | string[] | undefined): CashFilterTab {
+  const val = Array.isArray(raw) ? raw[0] : raw;
+  if (val === "efectivo" || val === "tarjeta" || val === "online") return val;
+  if (val === "salidas" || val === "outflows") return "outflows";
+  return "all";
+}
+
+function serializeCashFilterTab(tab: CashFilterTab): string | undefined {
+  if (tab === "all") return undefined;
+  return tab === "outflows" ? "salidas" : tab;
+}
+
+function useCashUrlState() {
+  const [searchParams, setSearchParams] = useSearchParams<{
+    date?: string;
+    tipo?: string;
+    filtro?: string;
+  }>();
 
   const selectedDate = createMemo(() => {
     const raw = Array.isArray(searchParams.date) ? searchParams.date[0] : searchParams.date;
     return isValidDateStr(raw) ? raw : getTodayMadridDateStr();
   });
+  const activeTab = createMemo(() => parseCashFilterTab(searchParams.tipo));
+  const filterQuery = createMemo(() => {
+    const raw = Array.isArray(searchParams.filtro) ? searchParams.filtro[0] : searchParams.filtro;
+    return typeof raw === "string" ? raw : "";
+  });
 
   const isSelectedToday = createMemo(() => selectedDate() === getTodayMadridDateStr());
+
+  return {
+    selectedDate,
+    isSelectedToday,
+    activeTab,
+    filterQuery,
+    selectDate: (nextDate: string) => setSearchParams({ date: nextDate }),
+    setActiveTab: (next: CashFilterTab) =>
+      setSearchParams({ tipo: serializeCashFilterTab(next) }, { replace: true }),
+    setFilterQuery: (next: string) =>
+      setSearchParams({ filtro: next ? next : undefined }, { replace: true }),
+  };
+}
+
+export function CashPage(props: CashPageProps) {
+  const urlState = useCashUrlState();
+  const navigate = useNavigate();
+  const { selectedDate, isSelectedToday, activeTab, filterQuery } = urlState;
+  const selectDateInUrl = urlState.selectDate;
+  const setActiveTab = urlState.setActiveTab;
+  const setFilterQuery = urlState.setFilterQuery;
 
   const [cashDay, setCashDay] = createSignal<DesktopCashDayResponse | null>(null);
   const [loadingDay, setLoadingDay] = createSignal(true);
@@ -89,10 +130,6 @@ export function CashPage(props: CashPageProps) {
     }
     return map;
   });
-
-  const selectDateInUrl = (nextDate: string) => {
-    setSearchParams({ date: nextDate });
-  };
 
   const handleQuickSaleSelect = (item: DesktopCatalogFinderItem) => {
     const amount = item.price > 0 ? item.price : item.credit;
@@ -144,6 +181,10 @@ export function CashPage(props: CashPageProps) {
           canCreateEntry={editableCenters().length > 0}
           isMultipleCenter={cashDay()?.isMultipleCenter ?? false}
           centerColorMap={centerColorMap()}
+          activeTab={activeTab()}
+          filterQuery={filterQuery()}
+          onTabChange={setActiveTab}
+          onFilterQueryChange={setFilterQuery}
           onRetry={() => void loadDay(selectedDate())}
           onCreateEntry={() =>
             setEntryModalState({ open: true, mode: "create", entry: null, client: null })
@@ -151,6 +192,9 @@ export function CashPage(props: CashPageProps) {
           onCreateDeposit={() => setDepositOpen(true)}
           onSelectDate={selectDateInUrl}
           onOpenClient={(clientId) => navigate(`/clientes/${encodeURIComponent(clientId)}`)}
+          onOpenBooking={(workerId, bookingId) =>
+            navigate(`/citas/${encodeURIComponent(workerId)}/${encodeURIComponent(bookingId)}`)
+          }
           onEditEntry={(entry) =>
             setEntryModalState({ open: true, mode: "edit", entry, client: null })
           }

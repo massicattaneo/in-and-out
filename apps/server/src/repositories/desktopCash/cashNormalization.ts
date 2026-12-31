@@ -52,9 +52,31 @@ export function normalizeCashUser(value: unknown): LegacyCenterId {
   return parsed.success ? parsed.data : "salitre";
 }
 
+export interface CashLinkedBookingMeta {
+  bookingId: string;
+  workerId: string;
+  workerLabel: string;
+  timeLabel: string;
+}
+
+function extractLinkedBookingFields(
+  rawBookingId: unknown,
+  bookingMetaById?: ReadonlyMap<string, CashLinkedBookingMeta>,
+) {
+  const bookingId = asIdString(rawBookingId).trim() || null;
+  const bookingMeta = bookingId ? (bookingMetaById?.get(bookingId) ?? null) : null;
+  return {
+    bookingId,
+    bookingWorkerId: bookingMeta?.workerId ?? null,
+    bookingWorkerLabel: bookingMeta?.workerLabel ?? null,
+    bookingTimeLabel: bookingMeta?.timeLabel ?? null,
+  };
+}
+
 export function mapRawCashDoc(
   raw: Record<string, unknown>,
   clientNameById: ReadonlyMap<string, string>,
+  bookingMetaById?: ReadonlyMap<string, CashLinkedBookingMeta>,
 ): DesktopCashEntry | null {
   const id = asIdString(raw._id);
   const date = readFiniteNumber(raw.date, Number.NaN);
@@ -81,7 +103,68 @@ export function mapRawCashDoc(
     billNumber,
     cart,
     canModify: user !== "online" && !billNumber,
+    ...extractLinkedBookingFields(raw.bookingId, bookingMetaById),
   });
+}
+
+async function fetchWorkerLabelsByIds(
+  db: Db,
+  rawBookings: readonly Record<string, unknown>[],
+): Promise<Map<string, string>> {
+  const workerIds = Array.from(
+    new Set(
+      rawBookings
+        .map((b) => (typeof b.workerId === "string" ? b.workerId.trim() : ""))
+        .filter(Boolean),
+    ),
+  );
+  const labels = new Map<string, string>();
+  if (workerIds.length === 0) return labels;
+
+  const rawWorkers = await db
+    .collection("workers")
+    .find({ id: { $in: workerIds } }, { projection: { id: 1, label: 1 } })
+    .toArray();
+  for (const w of rawWorkers) {
+    const wid = typeof w.id === "string" ? w.id.trim() : "";
+    const label = typeof w.label === "string" ? w.label.trim() : "";
+    if (wid && label) labels.set(wid, label);
+  }
+  return labels;
+}
+
+export async function resolveBookingMetaByIds(
+  db: Db,
+  bookingIds: readonly string[],
+): Promise<Map<string, CashLinkedBookingMeta>> {
+  const cleanIds = Array.from(new Set(bookingIds.map((id) => id.trim()).filter(Boolean)));
+  const result = new Map<string, CashLinkedBookingMeta>();
+  if (cleanIds.length === 0) return result;
+
+  const objectIds = cleanIds.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id));
+  const orFilters: Array<Record<string, unknown>> = [{ _id: { $in: cleanIds } }];
+  if (objectIds.length > 0) orFilters.push({ _id: { $in: objectIds } });
+
+  const rawBookings = (await db
+    .collection("bookings")
+    .find({ $or: orFilters }, { projection: { _id: 1, workerId: 1, start: 1 } })
+    .toArray()) as Record<string, unknown>[];
+  if (rawBookings.length === 0) return result;
+
+  const workerLabelById = await fetchWorkerLabelsByIds(db, rawBookings);
+  for (const row of rawBookings) {
+    const bookingId = asIdString(row._id).trim();
+    if (!bookingId) continue;
+    const workerId = typeof row.workerId === "string" ? row.workerId.trim() : "";
+    const start = readFiniteNumber(row.start, Number.NaN);
+    result.set(bookingId, {
+      bookingId,
+      workerId,
+      workerLabel: workerLabelById.get(workerId) ?? "",
+      timeLabel: Number.isFinite(start) ? getMadridDateParts(start).timeLabel : "",
+    });
+  }
+  return result;
 }
 
 export async function resolveClientNamesByIds(

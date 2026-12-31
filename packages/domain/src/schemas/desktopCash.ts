@@ -26,6 +26,10 @@ export const desktopCashEntrySchema = z.object({
   billNumber: z.string().nullable(),
   cart: z.array(z.string()),
   canModify: z.boolean(),
+  bookingId: z.string().nullable().optional(),
+  bookingWorkerId: z.string().nullable().optional(),
+  bookingWorkerLabel: z.string().nullable().optional(),
+  bookingTimeLabel: z.string().nullable().optional(),
 });
 export type DesktopCashEntry = z.infer<typeof desktopCashEntrySchema>;
 

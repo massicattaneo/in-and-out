@@ -21,51 +21,73 @@ function CashCenterSummaryCard(props: CashCenterSummaryCardProps) {
     <Show
       when={!props.summary.isOnline}
       fallback={
-        <div class="rounded-xl border border-stone-200/80 bg-white p-3 shadow-xs">
-          <h2 class="text-sm font-semibold text-[#56ab29]">ONLINE:</h2>
-          <div class="mt-1 pl-2 text-xs text-stone-800">
-            <span class="font-medium text-stone-600 uppercase">SABADELL: </span>
-            <span class="font-semibold tabular-nums">
+        <div class="rounded-xl border border-stone-200/80 border-l-4 border-l-sky-400 bg-white p-3.5 shadow-xs">
+          <h2 class="text-xs font-bold tracking-wider text-sky-700 uppercase">ONLINE:</h2>
+          <div class="mt-1.5 flex items-center justify-between text-xs text-stone-800">
+            <span class="font-medium text-stone-500 uppercase">SABADELL: </span>
+            <span class="font-bold text-stone-900 tabular-nums">
               {formatCurrencyEur(props.summary.sabadell)}
             </span>
           </div>
         </div>
       }
     >
-      <div class="rounded-xl border border-stone-200/80 bg-white p-3 shadow-xs">
-        <h2 class="text-sm font-semibold text-[#56ab29]">{props.summary.label}:</h2>
-        <div class="mt-1.5 space-y-0.5 pl-1 text-xs text-stone-800">
-          <div>
-            <span class="font-medium text-stone-600 uppercase">TARJETA: </span>
-            <span class="font-semibold tabular-nums">{formatCurrencyEur(props.summary.card)}</span>
+      <div class="rounded-xl border border-stone-200/80 bg-white p-3.5 shadow-xs">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-[#3d7c1c]">{props.summary.label}:</h2>
+          <span
+            class="h-2.5 w-2.5 rounded-full border border-black/15"
+            style={{ "background-color": props.summary.color }}
+            aria-hidden="true"
+          />
+        </div>
+
+        <div class="mt-2 divide-y divide-stone-100 text-xs text-stone-800">
+          <div class="flex items-center justify-between py-1">
+            <span class="font-medium text-stone-500 uppercase">TARJETA: </span>
+            <span class="font-semibold text-stone-900 tabular-nums">
+              {formatCurrencyEur(props.summary.card)}
+            </span>
           </div>
-          <div>
-            <span class="font-medium text-stone-600 uppercase">GASTOS: </span>
-            <span class="font-semibold tabular-nums">{formatCurrencyEur(props.summary.debit)}</span>
+          <div class="flex items-center justify-between py-1">
+            <span class="font-medium text-stone-500 uppercase">GASTOS: </span>
+            <span
+              class={`font-semibold tabular-nums ${props.summary.debit > 0 ? "text-rose-700" : "text-stone-900"}`}
+            >
+              {formatCurrencyEur(props.summary.debit)}
+            </span>
           </div>
-          <div>
-            <span class="font-medium text-stone-600 uppercase">DEPOSITOS: </span>
-            <span class="font-semibold tabular-nums">
+          <div class="flex items-center justify-between py-1">
+            <span class="font-medium text-stone-500 uppercase">DEPOSITOS: </span>
+            <span
+              class={`font-semibold tabular-nums ${props.summary.deposit > 0 ? "text-rose-700" : "text-stone-900"}`}
+            >
               {formatCurrencyEur(props.summary.deposit)}
             </span>
           </div>
         </div>
 
-        <div class="mt-2 flex items-end gap-2 rounded-lg bg-stone-200/75 px-2.5 py-1.5">
-          <span class="pb-0.5 text-xs font-medium text-stone-700 uppercase">EFECTIVO:</span>
+        <div class="mt-2.5 rounded-lg border border-stone-200/80 bg-stone-50 px-2.5 py-2">
+          <div class="mb-1 text-[10px] font-bold tracking-wider text-stone-500 uppercase">
+            EFECTIVO:
+          </div>
           <table class="w-full table-fixed text-right tabular-nums">
             <thead>
-              <tr class="text-[10px] font-medium text-stone-500 uppercase">
-                <th>HOY</th>
+              <tr class="text-[9.5px] font-semibold tracking-wide text-stone-400 uppercase">
+                <th class="text-left">HOY</th>
                 <th>ANTERIOR</th>
                 <th>TOTAL</th>
               </tr>
             </thead>
             <tbody>
-              <tr class="text-xs font-semibold text-stone-900">
-                <td>{formatCurrencyEur(props.summary.cash)}</td>
-                <td>{formatCurrencyEur(props.summary.actualCashBeforeToday)}</td>
-                <td>{formatCurrencyEur(props.summary.totalDrawerCash)}</td>
+              <tr class="text-[13px] font-bold text-stone-900">
+                <td class="pt-0.5 text-left">{formatCurrencyEur(props.summary.cash)}</td>
+                <td class="pt-0.5 text-stone-600">
+                  {formatCurrencyEur(props.summary.actualCashBeforeToday)}
+                </td>
+                <td class="pt-0.5 text-[#36671b]">
+                  {formatCurrencyEur(props.summary.totalDrawerCash)}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -89,8 +111,8 @@ export function CashSummaryPanel(props: CashSummaryPanelProps) {
 
       <For each={props.summaries}>{(summary) => <CashCenterSummaryCard summary={summary} />}</For>
 
-      <div class="rounded-xl border border-stone-200/80 bg-white px-3.5 py-3 shadow-xs">
-        <div class="text-xl font-semibold tracking-tight text-[#56ab29] tabular-nums">
+      <div class="rounded-xl border border-[#56ab29]/30 bg-[#f6fbf2] px-3.5 py-3 shadow-xs">
+        <div class="text-xl font-bold tracking-tight text-[#3d7c1c] tabular-nums">
           ENTRADAS: {formatCurrencyEur(props.totalEntradas)}
         </div>
       </div>

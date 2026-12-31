@@ -16,8 +16,10 @@ import {
   asIdString,
   mapRawCashDoc,
   normalizeCashUser,
+  resolveBookingMetaByIds,
   resolveClientNamesByIds,
   resolveVisibleCashCenters,
+  type CashLinkedBookingMeta,
 } from "./cashNormalization.js";
 
 const CASH_STARTING_DATE_MS = madridLocalToUtcMs("2021-10-12", 0);
@@ -90,10 +92,11 @@ async function fetchCumulativeCashByCenter(
 function mapAndSortCashEntries(
   rawCashRows: readonly Record<string, unknown>[],
   clientNameById: ReadonlyMap<string, string>,
+  bookingMetaById: ReadonlyMap<string, CashLinkedBookingMeta>,
 ): DesktopCashEntry[] {
   const entries: DesktopCashEntry[] = [];
   for (const raw of rawCashRows) {
-    const mapped = mapRawCashDoc(raw, clientNameById);
+    const mapped = mapRawCashDoc(raw, clientNameById, bookingMetaById);
     if (mapped) entries.push(mapped);
   }
   entries.sort((a, b) => b.date - a.date);
@@ -175,6 +178,23 @@ function buildOnlineCenterSummary(entries: readonly DesktopCashEntry[]): Desktop
   });
 }
 
+async function hydrateDayCashEntries(
+  db: Db,
+  rawRows: readonly Record<string, unknown>[],
+): Promise<DesktopCashEntry[]> {
+  const [clientNameById, bookingMetaById] = await Promise.all([
+    resolveClientNamesByIds(
+      db,
+      rawRows.map((row) => asIdString(row.clientId)),
+    ),
+    resolveBookingMetaByIds(
+      db,
+      rawRows.map((row) => asIdString(row.bookingId)),
+    ),
+  ]);
+  return mapAndSortCashEntries(rawRows, clientNameById, bookingMetaById);
+}
+
 /** Fetches day cash movements and per-center drawer summaries for `/caja`. */
 export async function fetchDesktopCashDay(
   db: Db,
@@ -211,10 +231,7 @@ export async function fetchDesktopCashDay(
     cashAdjustments,
   );
 
-  const rawRows = rawCashRows as Record<string, unknown>[];
-  const clientIds = rawRows.map((row) => asIdString(row.clientId));
-  const clientNameById = await resolveClientNamesByIds(db, clientIds);
-  const entries = mapAndSortCashEntries(rawRows, clientNameById);
+  const entries = await hydrateDayCashEntries(db, rawCashRows as Record<string, unknown>[]);
 
   const summaries: DesktopCashCenterSummary[] = physicalCenters.map((center) =>
     buildPhysicalCenterSummary(center, entries, cumulativeByCenter.get(center.id) ?? 0),
