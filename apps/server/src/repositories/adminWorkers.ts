@@ -1,10 +1,14 @@
 import {
   apiError,
+  calendarDocSchema,
+  getAdminMadridParts,
+  getMadridDateStartEndMs,
   treatmentDocSchema,
   workerDocSchema,
   type AdminWorkerDetail,
   type AdminWorkerTreatmentOption,
   type ApiError,
+  type CalendarDoc,
   type CreateAdminWorkerInput,
   type ListAdminWorkersInput,
   type ListAdminWorkersOutput,
@@ -13,8 +17,12 @@ import {
 import { ObjectId, type Db } from "mongodb";
 import { errAsync, ResultAsync } from "neverthrow";
 import { revokeDesktopSessionsBulk } from "./desktopAuth.js";
+export { sendWorkerAppGuideEmails } from "./adminWorkersGuide.js";
 
-function toAdminWorkerDetail(raw: ReturnType<typeof workerDocSchema.parse>): AdminWorkerDetail {
+function toAdminWorkerDetail(
+  raw: ReturnType<typeof workerDocSchema.parse>,
+  hasCalendarShifts?: boolean,
+): AdminWorkerDetail {
   return {
     id: raw.id,
     index: raw.index,
@@ -27,8 +35,60 @@ function toAdminWorkerDetail(raw: ReturnType<typeof workerDocSchema.parse>): Adm
     accessBlocked: Boolean(raw.accessBlocked),
     isWaitingList: Boolean(raw.isWaitingList),
     deleted: Boolean(raw.deleted),
+    ...(hasCalendarShifts !== undefined ? { hasCalendarShifts } : {}),
     treatments: raw.treatments.map((t) => ({ id: t.id, duration: t.duration })),
   };
+}
+
+function collectScheduledWorkersInCalendar(
+  calendar: CalendarDoc,
+  closedCenterIndexes: ReadonlySet<number>,
+  target: Set<number>,
+): void {
+  for (const slot of calendar.weeks.flatMap((week) => week.days.flat())) {
+    if (slot.to > slot.from && !closedCenterIndexes.has(slot.centerIndex)) {
+      target.add(slot.workerIndex);
+    }
+  }
+}
+
+function selectCurrentAndFutureCalendars(
+  calendars: readonly CalendarDoc[],
+  todayMidMs: number,
+): CalendarDoc[] {
+  const coveringToday = calendars
+    .filter((cal) => cal.from <= todayMidMs && cal.to >= todayMidMs)
+    .sort((a, b) => b.from - a.from);
+  const futureCalendars = calendars.filter((cal) => cal.from > todayMidMs);
+  const activeToday = coveringToday[0];
+
+  if (activeToday) return [activeToday, ...futureCalendars];
+  if (futureCalendars.length > 0) return futureCalendars;
+  return [[...calendars].sort((a, b) => b.from - a.from)[0]!];
+}
+
+function resolveWorkerIndexesWithCalendarShifts(
+  rawCalendars: readonly unknown[],
+  closedCenterIndexes: ReadonlySet<number>,
+  nowMs = Date.now(),
+): Set<number> | null {
+  const calendars: CalendarDoc[] = [];
+  for (const raw of rawCalendars) {
+    const parsed = calendarDocSchema.safeParse(raw);
+    if (parsed.success) calendars.push(parsed.data);
+  }
+  if (calendars.length === 0) return null;
+
+  const todayStr = getAdminMadridParts(nowMs).dateStr;
+  const { startMs: todayStartMs, endMs: todayEndMs } = getMadridDateStartEndMs(todayStr);
+  const todayMidMs = Math.round((todayStartMs + todayEndMs) / 2);
+  const relevant = selectCurrentAndFutureCalendars(calendars, todayMidMs);
+
+  const scheduledWorkers = new Set<number>();
+  for (const cal of relevant) {
+    collectScheduledWorkersInCalendar(cal, closedCenterIndexes, scheduledWorkers);
+  }
+  return scheduledWorkers;
 }
 
 export async function listAdminWorkers(
@@ -36,21 +96,36 @@ export async function listAdminWorkers(
   input?: ListAdminWorkersInput,
 ): Promise<ListAdminWorkersOutput> {
   const includeDeleted = Boolean(input?.includeDeleted);
-  const [rawWorkers, rawTreatments] = await Promise.all([
+  const [rawWorkers, rawTreatments, rawCalendars, rawClosedCenters] = await Promise.all([
     db.collection("workers").find({}).sort({ index: 1 }).toArray(),
     db
       .collection("treatments")
       .find({ deleted: { $ne: true } })
       .sort({ title: 1 })
       .toArray(),
+    db.collection("calendars").find({}).sort({ from: -1 }).toArray(),
+    db.collection("centers").find({ closed: true }).toArray(),
   ]);
 
+  const closedCenterIndexes = new Set<number>();
+  for (const center of rawClosedCenters) {
+    const idx = (center as { index?: unknown }).index;
+    if (typeof idx === "number" && Number.isFinite(idx)) closedCenterIndexes.add(idx);
+  }
+
+  const scheduledWorkers = resolveWorkerIndexesWithCalendarShifts(
+    rawCalendars,
+    closedCenterIndexes,
+  );
   const workers: AdminWorkerDetail[] = [];
   for (const raw of rawWorkers) {
     const parsed = workerDocSchema.safeParse(raw);
     if (!parsed.success) continue;
     if (!includeDeleted && parsed.data.deleted) continue;
-    workers.push(toAdminWorkerDetail(parsed.data));
+    const hasCalendarShifts = scheduledWorkers
+      ? scheduledWorkers.has(parsed.data.index)
+      : undefined;
+    workers.push(toAdminWorkerDetail(parsed.data, hasCalendarShifts));
   }
 
   workers.sort((a, b) => a.index - b.index);
@@ -204,10 +279,43 @@ export function updateAdminWorker(
   });
 }
 
+async function cleanupWorkerOnDelete(
+  db: Db,
+  workerIndex: number,
+  nowMs: number,
+): Promise<{ confirmedPendingWorktimes: number; closedOpenBajas: number }> {
+  const todayStr = getAdminMadridParts(nowMs).dateStr;
+  const { endMs: todayEndMs } = getMadridDateStartEndMs(todayStr);
+
+  const [wtRes, closedBajasRes, removedFutureBajasRes] = await Promise.all([
+    db
+      .collection("worktime")
+      .updateMany({ workerIndex, status: "pending" }, { $set: { status: "worked" } }),
+    db
+      .collection("closures")
+      .updateMany(
+        { workerIndex, type: "exception", from: { $lte: todayEndMs }, to: { $gt: todayEndMs } },
+        { $set: { to: todayEndMs } },
+      ),
+    db
+      .collection("closures")
+      .deleteMany({ workerIndex, type: "exception", from: { $gt: todayEndMs } }),
+  ]);
+
+  return {
+    confirmedPendingWorktimes: wtRes.modifiedCount,
+    closedOpenBajas: closedBajasRes.modifiedCount + removedFutureBajasRes.deletedCount,
+  };
+}
+
 export function softDeleteAdminWorker(
   db: Db,
   workerId: string,
-): ResultAsync<{ id: string; deleted: true; confirmedPendingWorktimes: number }, ApiError> {
+  nowMs = Date.now(),
+): ResultAsync<
+  { id: string; deleted: true; confirmedPendingWorktimes: number; closedOpenBajas: number },
+  ApiError
+> {
   return ResultAsync.fromPromise(db.collection("workers").findOne({ id: workerId }), (error) =>
     apiError({
       code: "INTERNAL_SERVER_ERROR",
@@ -234,15 +342,13 @@ export function softDeleteAdminWorker(
       (async () => {
         await db
           .collection("workers")
-          .updateOne({ id: workerId }, { $set: { deleted: true, email: "" } });
-        let confirmedPendingWorktimes = 0;
-        if (workerIndex !== null) {
-          const wtRes = await db
-            .collection("worktime")
-            .updateMany({ workerIndex, status: "pending" }, { $set: { status: "worked" } });
-          confirmedPendingWorktimes = wtRes.modifiedCount;
-        }
-        return { id: workerId, deleted: true as const, confirmedPendingWorktimes };
+          .updateOne({ id: workerId }, { $set: { deleted: true, accessBlocked: true } });
+        await revokeDesktopSessionsBulk(db, { userId: String(existing._id) });
+        const cleanup =
+          workerIndex !== null
+            ? await cleanupWorkerOnDelete(db, workerIndex, nowMs)
+            : { confirmedPendingWorktimes: 0, closedOpenBajas: 0 };
+        return { id: workerId, deleted: true as const, ...cleanup };
       })(),
       (error) =>
         apiError({

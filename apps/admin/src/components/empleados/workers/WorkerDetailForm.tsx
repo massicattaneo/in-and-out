@@ -15,6 +15,7 @@ export interface WorkerDetailFormProps {
   saveMessage: string | null;
   photoError: string | null;
   onManageHolidays?: (workerIndex: number) => void;
+  onSendAppGuideToWorker: (workerId: string) => void;
   onRequestDelete: () => void;
   onFieldChange: <K extends keyof WorkerFormState>(key: K, value: WorkerFormState[K]) => void;
   onPhotoErrorChange: (error: string | null) => void;
@@ -43,9 +44,7 @@ export function WorkerDetailForm(props: WorkerDetailFormProps) {
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-4">
             <div>
               <h2 class="text-base font-semibold text-stone-900">
-                {props.form.id === null
-                  ? "Nuevo empleado"
-                  : `${props.form.label} (${props.form.fullName})`}
+                {props.form.id === null ? "Nuevo empleado" : props.form.label}
               </h2>
               <Show when={props.form.id !== null}>
                 <p class="mt-0.5 text-[11px] text-stone-500">
@@ -54,6 +53,17 @@ export function WorkerDetailForm(props: WorkerDetailFormProps) {
               </Show>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <Show when={props.form.id !== null && !props.form.deleted}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (props.form.id) props.onSendAppGuideToWorker(props.form.id);
+                  }}
+                  class="cursor-pointer rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                >
+                  Enviar guía app ✉
+                </button>
+              </Show>
               <Show when={props.form.index !== null && props.onManageHolidays}>
                 <button
                   type="button"

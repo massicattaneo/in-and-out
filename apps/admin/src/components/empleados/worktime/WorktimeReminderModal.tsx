@@ -1,7 +1,12 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
-import type { AdminWorktimeWorkerContribution } from "@in-and-out/domain";
+import {
+  CANONICAL_PUBLIC_WEB_ORIGIN,
+  type AdminWorktimeWorkerContribution,
+} from "@in-and-out/domain";
 import { createEffect, createSignal, Show } from "solid-js";
 import { formatIsoToEs } from "./worktimeReport";
+
+const WORKER_APP_URL = `${CANONICAL_PUBLIC_WEB_ORIGIN}/worker/`;
 
 export interface WorktimeReminderModalProps {
   worker: AdminWorktimeWorkerContribution | null;
@@ -37,10 +42,11 @@ function buildDefaultWorktimeReminder(
     "",
     `Te recordamos que todavía tienes ${daysLabel} de marcar/confirmar tus horas trabajadas en el periodo ${rangeLabel}.`,
     datesBlock.trimEnd(),
-    "Por favor, entra en la app de empleadas y confirma o registra tus horas lo antes posible para poder cerrar correctamente el registro de jornada.",
+    "Por favor, entra en la app de empleadas y confirma o registra tus horas lo antes posible para poder cerrar correctamente el registro de jornada:",
+    WORKER_APP_URL,
     "",
-    "Muchas gracias,",
-    "Administración — In&Out Belleza",
+    "Un saludo,",
+    "In&Out Belleza",
   ]
     .filter((part, idx, arr) => !(part === "" && arr[idx - 1] === ""))
     .join("\n");

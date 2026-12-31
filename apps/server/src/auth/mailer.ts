@@ -29,6 +29,7 @@ export {
   buildNewsletterWelcomeEmailMessage,
 } from "./mailer/newsletterEmails.js";
 export {
+  buildWorkerAppGuideEmailMessage,
   buildWorkerDocumentEmailMessage,
   buildWorkerHolidayRequestEmailMessage,
   buildWorkerHolidayStatusEmailMessage,

@@ -132,7 +132,7 @@ export function buildMissingInvoiceRequestCopy(params: {
     `Dirección: ${COMPANY_FISCAL_INFO.address}`,
     "",
     "Muchas gracias de antemano,",
-    `Administración — ${COMPANY_FISCAL_INFO.brandName}`,
+    COMPANY_FISCAL_INFO.brandName,
   ].join("\n");
 
   return { subject, bodyText };

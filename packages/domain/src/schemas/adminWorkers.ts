@@ -13,6 +13,7 @@ export const adminWorkerDetailSchema = z.object({
   accessBlocked: z.boolean(),
   isWaitingList: z.boolean(),
   deleted: z.boolean(),
+  hasCalendarShifts: z.boolean().optional(),
   treatments: z.array(workerTreatmentCapabilitySchema),
 });
 export type AdminWorkerDetail = z.infer<typeof adminWorkerDetailSchema>;

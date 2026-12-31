@@ -1,4 +1,4 @@
-import { getPinoLogger } from "@in-and-out/domain";
+import { getAdminMadridParts, getMadridDateStartEndMs, getPinoLogger } from "@in-and-out/domain";
 import type { Db } from "mongodb";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
@@ -296,9 +296,11 @@ describe("adminRouter (/trpc-admin)", () => {
     });
 
     let sentCode = "";
+    const sentEmails: Array<{ to: string; text: string; html: string }> = [];
     const mailer: AuthMailer = {
       isConfigured: true,
       sendEmail: vi.fn(async (payload) => {
+        sentEmails.push({ to: payload.to, text: payload.text, html: payload.html });
         const match = payload.text.match(/\b(\d{6})\b/);
         if (match?.[1]) sentCode = match[1];
       }),
@@ -313,6 +315,7 @@ describe("adminRouter (/trpc-admin)", () => {
     const sessionPayload = tokenService.verifyToken(verifyRes.token);
 
     const authedCaller = createAdminCaller(db, {
+      mailer,
       authSecret: secret,
       desktopSessionTokens: tokenService,
       desktopSession: sessionPayload,
@@ -356,14 +359,16 @@ describe("adminRouter (/trpc-admin)", () => {
     );
   });
 
-  it("manages workers (list, create, update, soft-delete clearing email) for authenticated admins", async () => {
+  it("manages workers (list, create, update, soft-delete blocking access while keeping email) for authenticated admins", async () => {
     const { db } = createInMemoryAdminDb();
     const secret = "test-admin-secret-32-characters!!";
     const tokenService = createDesktopSessionTokenService(secret);
     let sentCode = "";
+    const sentEmails: Array<{ to: string; text: string; html: string }> = [];
     const mailer: AuthMailer = {
       isConfigured: true,
       sendEmail: vi.fn(async (payload) => {
+        sentEmails.push({ to: payload.to, text: payload.text, html: payload.html });
         const match = payload.text.match(/\b(\d{6})\b/);
         if (match?.[1]) sentCode = match[1];
       }),
@@ -378,6 +383,7 @@ describe("adminRouter (/trpc-admin)", () => {
     const sessionPayload = tokenService.verifyToken(verifyRes.token);
 
     const authedCaller = createAdminCaller(db, {
+      mailer,
       authSecret: secret,
       desktopSessionTokens: tokenService,
       desktopSession: sessionPayload,
@@ -386,6 +392,50 @@ describe("adminRouter (/trpc-admin)", () => {
     const initial = await authedCaller.workers.list({});
     expect(initial.workers).toHaveLength(1);
     expect(initial.workers[0]?.label).toBe("Elena");
+
+    await db.collection("calendars").insertOne({
+      _id: "cal-old-overridden",
+      from: Date.UTC(2025, 0, 1),
+      to: Date.UTC(2028, 11, 31),
+      weeks: [
+        {
+          created: 1,
+          days: [
+            [
+              { centerIndex: 0, workerIndex: 1, from: 10, to: 18, created: 1 },
+              { centerIndex: 0, workerIndex: 2, from: 10, to: 18, created: 1 },
+            ],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+          ],
+        },
+      ],
+      exceptions: [],
+    } as never);
+    await db.collection("calendars").insertOne({
+      _id: "cal-active",
+      from: Date.UTC(2026, 0, 1),
+      to: Date.UTC(2027, 11, 31),
+      weeks: [
+        {
+          created: 1,
+          days: [
+            [{ centerIndex: 0, workerIndex: 1, from: 10, to: 18, created: 1 }],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+          ],
+        },
+      ],
+      exceptions: [{ centerIndex: 0, workerIndex: 2, timestamp: Date.now(), from: 9.5, to: 17.5 }],
+    } as never);
 
     const created = await authedCaller.workers.create({
       fullName: "Laura Gómez",
@@ -397,6 +447,9 @@ describe("adminRouter (/trpc-admin)", () => {
       isWaitingList: false,
       treatments: [{ id: "TRT-1", duration: 45 }],
     });
+    const afterCreate = await authedCaller.workers.list({});
+    expect(afterCreate.workers.find((w) => w.index === 1)?.hasCalendarShifts).toBe(true);
+    expect(afterCreate.workers.find((w) => w.id === created.id)?.hasCalendarShifts).toBe(false);
     expect(created.index).toBe(2);
     expect(created.id).toBe("2");
     expect(created.treatments).toEqual([{ id: "TRT-1", duration: 45 }]);
@@ -415,6 +468,18 @@ describe("adminRouter (/trpc-admin)", () => {
     expect(updated.fullName).toBe("Laura Gómez Ruiz");
     expect(updated.breakTimeDuration).toBe(0.75);
     expect(updated.treatments[0]?.duration).toBe(60);
+
+    const guideRes = await authedCaller.workers.sendAppGuide({
+      workerIds: [created.id],
+      appUrl: "https://www.inandoutbelleza.es/worker/",
+      subject: "Guía de uso · App de Empleadas",
+      bodyText: "Hola {nombre},\n\n1. Cómo entrar\n2. Cómo marcar tus horas trabajadas",
+    });
+    expect(guideRes.sentCount).toBe(1);
+    expect(guideRes.failedCount).toBe(0);
+    expect(sentEmails.at(-1)?.to).toBe("laura@inandoutbelleza.es");
+    expect(sentEmails.at(-1)?.text).toContain("Hola Laura G.");
+    expect(sentEmails.at(-1)?.html).toContain("https://www.inandoutbelleza.es/worker/");
 
     await db.collection("worktime").insertOne({
       _id: "wt-del-1",
@@ -441,12 +506,66 @@ describe("adminRouter (/trpc-admin)", () => {
       status: "pending",
     } as never);
 
+    const todayStr = getAdminMadridParts(Date.now()).dateStr;
+    const { startMs: todayStartMs, endMs: todayEndMs } = getMadridDateStartEndMs(todayStr);
+    const dayMs = 24 * 60 * 60 * 1000;
+    await db.collection("closures").insertOne({
+      _id: "baja-open-worker-2",
+      type: "exception",
+      description: "BAJA Laura",
+      status: "accepted",
+      workerIndex: created.index,
+      from: todayStartMs - 10 * dayMs,
+      to: todayEndMs + 300 * dayMs,
+      created: 1700000000000,
+    } as never);
+    await db.collection("closures").insertOne({
+      _id: "baja-future-worker-2",
+      type: "exception",
+      description: "BAJA Laura futura",
+      status: "accepted",
+      workerIndex: created.index,
+      from: todayEndMs + dayMs,
+      to: todayEndMs + 100 * dayMs,
+      created: 1700000000001,
+    } as never);
+    await db.collection("closures").insertOne({
+      _id: "baja-past-worker-2",
+      type: "exception",
+      description: "BAJA Laura pasada",
+      status: "accepted",
+      workerIndex: created.index,
+      from: todayStartMs - 60 * dayMs,
+      to: todayStartMs - 50 * dayMs,
+      created: 1700000000002,
+    } as never);
+    await db.collection("closures").insertOne({
+      _id: "baja-open-worker-1",
+      type: "exception",
+      description: "BAJA Elena",
+      status: "accepted",
+      workerIndex: 1,
+      from: todayStartMs - 5 * dayMs,
+      to: todayEndMs + 30 * dayMs,
+      created: 1700000000003,
+    } as never);
+
     const deleted = await authedCaller.workers.delete({ id: created.id });
     expect(deleted).toEqual({
       id: created.id,
       deleted: true,
       confirmedPendingWorktimes: 2,
+      closedOpenBajas: 2,
     });
+
+    const openBajaAfter = await db.collection("closures").findOne({ _id: "baja-open-worker-2" } as never);
+    expect(openBajaAfter?.to).toBe(todayEndMs);
+    const futureBajaAfter = await db.collection("closures").findOne({ _id: "baja-future-worker-2" } as never);
+    expect(futureBajaAfter).toBeNull();
+    const pastBajaAfter = await db.collection("closures").findOne({ _id: "baja-past-worker-2" } as never);
+    expect(pastBajaAfter?.to).toBe(todayStartMs - 50 * dayMs);
+    const otherBajaAfter = await db.collection("closures").findOne({ _id: "baja-open-worker-1" } as never);
+    expect(otherBajaAfter?.to).toBe(todayEndMs + 30 * dayMs);
 
     const deletedWorkerWorktimes = await db
       .collection("worktime")
@@ -463,7 +582,8 @@ describe("adminRouter (/trpc-admin)", () => {
     expect(withDeleted.workers).toHaveLength(2);
     const deletedDoc = withDeleted.workers.find((w) => w.id === created.id);
     expect(deletedDoc?.deleted).toBe(true);
-    expect(deletedDoc?.email).toBe("");
+    expect(deletedDoc?.accessBlocked).toBe(true);
+    expect(deletedDoc?.email).toBe("laura@inandoutbelleza.es");
   });
 
   it("manages workerHolidays ledger, legacy import, year init with carryover, absences, and approval email", async () => {

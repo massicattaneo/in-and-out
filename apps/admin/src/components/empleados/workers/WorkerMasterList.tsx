@@ -10,6 +10,7 @@ export interface WorkerMasterListProps {
   loadError: string | null;
   onIncludeDeletedChange: (includeDeleted: boolean) => void;
   onStartNewWorker: () => void;
+  onOpenAppGuide: () => void;
   onSelectWorker: (worker: AdminWorkerDetail) => void;
 }
 
@@ -19,15 +20,25 @@ export function WorkerMasterList(props: WorkerMasterListProps) {
 
   return (
     <aside class="flex min-h-0 flex-col gap-3 rounded-2xl border border-stone-200/90 bg-white p-4 shadow-xs lg:col-span-4 lg:h-full">
-      <div class="flex items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-sm font-semibold text-stone-900">Equipo ({filteredWorkers().length})</h2>
-        <button
-          type="button"
-          onClick={() => props.onStartNewWorker()}
-          class="cursor-pointer rounded-xl bg-[#56ab29] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#499322]"
-        >
-          + Nuevo empleado
-        </button>
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => props.onOpenAppGuide()}
+            title="Enviar instrucciones y enlace de la App de Empleadas por correo"
+            class="cursor-pointer rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-50"
+          >
+            Guía app ✉
+          </button>
+          <button
+            type="button"
+            onClick={() => props.onStartNewWorker()}
+            class="cursor-pointer rounded-xl bg-[#56ab29] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#499322]"
+          >
+            + Nuevo empleado
+          </button>
+        </div>
       </div>
 
       <input
@@ -99,6 +110,20 @@ export function WorkerMasterList(props: WorkerMasterListProps) {
                         <Show when={worker.deleted}>
                           <span class="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-medium text-rose-700">
                             Baja
+                          </span>
+                        </Show>
+                        <Show
+                          when={
+                            !worker.deleted &&
+                            !worker.isWaitingList &&
+                            worker.hasCalendarShifts === false
+                          }
+                        >
+                          <span
+                            title="Sin turnos asignados en el calendario actual"
+                            class="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-medium text-stone-600 ring-1 ring-stone-200/80"
+                          >
+                            Sin turnos
                           </span>
                         </Show>
                       </div>

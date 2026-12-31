@@ -1,6 +1,7 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
 import type { AdminWorkerDetail, AdminWorkerTreatmentOption } from "@in-and-out/domain";
 import { createEffect, createSignal } from "solid-js";
+import { WorkerAppGuideModal } from "./workers/WorkerAppGuideModal";
 import { WorkerDeleteDialog } from "./workers/WorkerDeleteDialog";
 import { WorkerDetailForm } from "./workers/WorkerDetailForm";
 import { WorkerMasterList } from "./workers/WorkerMasterList";
@@ -35,6 +36,7 @@ export function WorkersTab(props: WorkersTabProps) {
   const [photoError, setPhotoError] = createSignal<string | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = createSignal(false);
   const [deleting, setDeleting] = createSignal(false);
+  const [guideInitialIds, setGuideInitialIds] = createSignal<string[] | null>(null);
 
   const loadWorkers = async (selectWorkerId?: string) => {
     setLoading(true);
@@ -128,6 +130,7 @@ export function WorkersTab(props: WorkersTabProps) {
         loadError={loadError()}
         onIncludeDeletedChange={setIncludeDeleted}
         onStartNewWorker={() => applySelection("new", createEmptyWorkerForm())}
+        onOpenAppGuide={() => setGuideInitialIds([])}
         onSelectWorker={(worker) => applySelection(worker.id, workerToForm(worker))}
       />
       <WorkerDetailForm
@@ -140,6 +143,7 @@ export function WorkersTab(props: WorkersTabProps) {
         saveMessage={saveMessage()}
         photoError={photoError()}
         onManageHolidays={props.onManageHolidays}
+        onSendAppGuideToWorker={(workerId) => setGuideInitialIds([workerId])}
         onRequestDelete={() => setConfirmDeleteOpen(true)}
         onFieldChange={updateField}
         onPhotoErrorChange={setPhotoError}
@@ -158,6 +162,17 @@ export function WorkersTab(props: WorkersTabProps) {
         deleting={deleting()}
         onCancel={() => setConfirmDeleteOpen(false)}
         onConfirm={() => void handleConfirmDelete()}
+      />
+      <WorkerAppGuideModal
+        open={guideInitialIds() !== null}
+        workers={workers()}
+        initialWorkerIds={guideInitialIds() ?? []}
+        adminClient={props.adminClient}
+        onClose={() => setGuideInitialIds(null)}
+        onSent={(summary) => {
+          setGuideInitialIds(null);
+          setSaveMessage(summary);
+        }}
       />
     </div>
   );

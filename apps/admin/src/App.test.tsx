@@ -1246,9 +1246,29 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
       },
       delete: {
         mutate: vi.fn(async ({ id }: { id: string }) => {
-          workers = workers.map((w) => (w.id === id ? { ...w, deleted: true, email: "" } : w));
-          return { id, deleted: true as const };
+          workers = workers.map((w) =>
+            w.id === id ? { ...w, deleted: true, accessBlocked: true } : w,
+          );
+          return {
+            id,
+            deleted: true as const,
+            confirmedPendingWorktimes: 0,
+            closedOpenBajas: 0,
+          };
         }),
+      },
+      sendAppGuide: {
+        mutate: vi.fn(async (input: { workerIds: string[] }) => ({
+          sentCount: input.workerIds.length,
+          failedCount: 0,
+          results: input.workerIds.map((workerId) => ({
+            workerId,
+            workerLabel: workers.find((w) => w.id === workerId)?.label ?? workerId,
+            email: workers.find((w) => w.id === workerId)?.email ?? null,
+            ok: true,
+            error: null,
+          })),
+        })),
       },
     },
   } as unknown as AdminApiClient;
@@ -1338,6 +1358,25 @@ describe("AdminApp", () => {
 
     await expect.element(screen.getByRole("region", { name: "Empleados" })).toBeVisible();
     await expect.element(screen.getByLabelText("Nombre completo")).toHaveValue("Elena Ruiz");
+
+    // Open worker app guide modal and send instructions with link
+    await screen.getByRole("button", { name: "Enviar guía app ✉" }).click();
+    await expect
+      .element(screen.getByRole("dialog", { name: "Enviar guía de la App de Empleadas" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByLabelText("Enlace de la App de Empleadas"))
+      .toHaveValue("https://www.inandoutbelleza.es/worker/");
+    await screen.getByRole("button", { name: "Enviar guía (1)" }).click();
+    expect(adminClient.workers.sendAppGuide.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workerIds: ["1"],
+        appUrl: "https://www.inandoutbelleza.es/worker/",
+      }),
+    );
+    await expect
+      .element(screen.getByText("Guía de la App enviada correctamente a 1 empleada."))
+      .toBeVisible();
 
     // Add treatment and adjust duration +15'
     await screen.getByRole("button", { name: /\+ Manicura Spa/ }).click();
@@ -1452,6 +1491,7 @@ describe("AdminApp", () => {
       expect.objectContaining({
         workerId: "1",
         recipientEmail: "elena@inandoutbelleza.es",
+        bodyText: expect.stringContaining("https://www.inandoutbelleza.es/worker/"),
       }),
     );
     await expect

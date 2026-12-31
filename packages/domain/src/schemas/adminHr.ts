@@ -130,6 +130,29 @@ export const adminSendWorktimeReminderOutputSchema = z.object({
 });
 export type AdminSendWorktimeReminderOutput = z.infer<typeof adminSendWorktimeReminderOutputSchema>;
 
+export const adminSendWorkerAppGuideInputSchema = z.object({
+  workerIds: z.array(z.string().min(1)).min(1, "Selecciona al menos una empleada").max(100),
+  appUrl: z.string().trim().url("Introduce un enlace válido").max(300).optional(),
+  subject: z.string().trim().min(3, "Introduce un asunto válido").max(200),
+  bodyText: z.string().trim().min(10, "El mensaje es demasiado corto").max(6000),
+});
+export type AdminSendWorkerAppGuideInput = z.infer<typeof adminSendWorkerAppGuideInputSchema>;
+
+export const adminSendWorkerAppGuideOutputSchema = z.object({
+  sentCount: z.number().int().nonnegative(),
+  failedCount: z.number().int().nonnegative(),
+  results: z.array(
+    z.object({
+      workerId: z.string(),
+      workerLabel: z.string(),
+      email: z.string().nullable(),
+      ok: z.boolean(),
+      error: z.string().nullable().default(null),
+    }),
+  ),
+});
+export type AdminSendWorkerAppGuideOutput = z.infer<typeof adminSendWorkerAppGuideOutputSchema>;
+
 export const adminWorktimeCenterPerformanceSchema = z.object({
   centerId: z.string(),
   centerIndex: z.number().int(),

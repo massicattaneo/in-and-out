@@ -1,5 +1,8 @@
+import { CANONICAL_PUBLIC_WEB_ORIGIN } from "@in-and-out/domain";
 import type { SendEmailPayload } from "./contracts.js";
 import { escapeHtml, formatIsoDateDdMmYyyy, wrapEmailLayout } from "./emailLayout.js";
+
+const WORKER_APP_URL = `${CANONICAL_PUBLIC_WEB_ORIGIN}/worker/`;
 
 function formatHolidayDateRange(fromDate: string, toDate: string): string {
   const fromFormatted = formatIsoDateDdMmYyyy(fromDate);
@@ -130,7 +133,10 @@ export function buildWorkerWorktimeReminderEmailMessage(params: {
   subject: string;
   bodyText: string;
   replyTo?: string;
+  appUrl?: string;
 }): SendEmailPayload {
+  const appUrl = params.appUrl?.trim() || WORKER_APP_URL;
+  const safeUrl = escapeHtml(appUrl);
   const paragraphs = params.bodyText
     .split(/\n{2,}/)
     .map((block) => block.trim())
@@ -140,14 +146,78 @@ export function buildWorkerWorktimeReminderEmailMessage(params: {
         `<p style="margin:0 0 14px;font-size:14px;color:#222222;line-height:1.6;">${escapeHtml(block).replace(/\n/g, "<br />")}</p>`,
     )
     .join("");
+  const ctaHtml = `
+    <div style="margin:18px 0 6px;text-align:center;">
+      <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 24px;border-radius:12px;background:#56ab29;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">
+        Abrir App de Empleadas →
+      </a>
+      <div style="margin-top:8px;font-size:12px;color:#666666;">
+        Enlace directo: <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="color:#36671b;text-decoration:underline;">${safeUrl}</a>
+      </div>
+    </div>
+  `;
 
-  const html = wrapEmailLayout("Recordatorio de registro de horas", paragraphs);
+  const html = wrapEmailLayout("Recordatorio de registro de horas", `${paragraphs}${ctaHtml}`);
+  const text = params.bodyText.includes(appUrl)
+    ? params.bodyText
+    : `${params.bodyText}\n\nEnlace a la app de empleadas: ${appUrl}`;
 
   return {
     to: params.email,
     ...(params.replyTo ? { replyTo: params.replyTo } : {}),
     subject: params.subject,
-    text: params.bodyText,
+    text,
+    html,
+  };
+}
+
+function formatParagraphBlocksHtml(bodyText: string): string {
+  return bodyText
+    .split(/\n{2,}/)
+    .map((block) => block.trim())
+    .filter(Boolean)
+    .map((block) => {
+      const isHeading = /^[1-4][.)]\s/.test(block);
+      const safe = escapeHtml(block).replace(/\n/g, "<br />");
+      return isHeading
+        ? `<div style="margin:0 0 12px;padding:12px 14px;border-radius:12px;background:#f7faf5;border:1px solid #dcecd2;font-size:14px;color:#1f2937;line-height:1.6;">${safe}</div>`
+        : `<p style="margin:0 0 14px;font-size:14px;color:#222222;line-height:1.6;">${safe}</p>`;
+    })
+    .join("");
+}
+
+/** Builds a guide email explaining how to access and use the In&Out Worker App. */
+export function buildWorkerAppGuideEmailMessage(params: {
+  email: string;
+  workerName: string;
+  subject: string;
+  bodyText: string;
+  appUrl: string;
+  replyTo?: string;
+}): SendEmailPayload {
+  const personalizedText = params.bodyText.replace(/\{nombre\}/gi, params.workerName);
+  const safeUrl = escapeHtml(params.appUrl);
+  const ctaHtml = `
+    <div style="margin:18px 0 22px;text-align:center;">
+      <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 24px;border-radius:12px;background:#56ab29;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">
+        Abrir App de Empleadas →
+      </a>
+      <div style="margin-top:8px;font-size:12px;color:#666666;">
+        Enlace directo: <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="color:#36671b;text-decoration:underline;">${safeUrl}</a>
+      </div>
+    </div>
+  `;
+  const html = wrapEmailLayout(
+    "Guía de uso · App de Empleadas",
+    `${ctaHtml}${formatParagraphBlocksHtml(personalizedText)}`,
+  );
+  const text = `${personalizedText}\n\nEnlace a la app: ${params.appUrl}`;
+
+  return {
+    to: params.email,
+    ...(params.replyTo ? { replyTo: params.replyTo } : {}),
+    subject: params.subject,
+    text,
     html,
   };
 }

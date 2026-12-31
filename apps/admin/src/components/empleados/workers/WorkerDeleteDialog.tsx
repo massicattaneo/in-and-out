@@ -21,9 +21,9 @@ export function WorkerDeleteDialog(props: WorkerDeleteDialogProps) {
           <h2 class="text-sm font-semibold text-stone-900">Dar de baja al empleado</h2>
           <p class="mt-2 text-xs text-stone-600">
             ¿Seguro que deseas marcar como baja a{" "}
-            <strong class="text-stone-900">{props.workerName}</strong>? Se eliminará su correo para
-            revocar el acceso OTP y se confirmarán automáticamente todas sus horas pendientes,
-            conservando su historial.
+            <strong class="text-stone-900">{props.workerName}</strong>? Se bloqueará su acceso
+            conservando su correo, se confirmarán sus horas pendientes y se cerrarán sus bajas
+            abiertas con fecha de hoy, manteniendo su historial.
           </p>
           <div class="mt-5 flex justify-end gap-2">
             <button

@@ -1,6 +1,7 @@
 import {
   adminHolidaySummaryInputSchema,
   adminHourBookInputSchema,
+  adminSendWorkerAppGuideInputSchema,
   adminSendWorktimeReminderInputSchema,
   adminSendWorktimeReminderOutputSchema,
   adminWorktimeSummaryInputSchema,
@@ -22,6 +23,7 @@ import {
 import {
   createAdminWorker,
   listAdminWorkers,
+  sendWorkerAppGuideEmails,
   softDeleteAdminWorker,
   updateAdminWorker,
 } from "../../repositories/adminWorkers.js";
@@ -74,6 +76,23 @@ export const adminWorkersRouter = router({
         .map(({ deletedWorker }) => deletedWorker),
     );
   }),
+  sendAppGuide: desktopAdminProcedure
+    .input(adminSendWorkerAppGuideInputSchema)
+    .mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "guideResult",
+            execute: ({ mongodb }) =>
+              sendWorkerAppGuideEmails(mongodb, input, {
+                mailer: ctx.invoiceRequestMailer ?? ctx.mailer,
+                replyTo: ctx.emailInvoices?.info?.user?.trim() || COMPANY_FISCAL_INFO.defaultReplyTo,
+              }),
+          })
+          .run()
+          .map(({ guideResult }) => guideResult),
+      );
+    }),
 });
 
 export const adminHrRouter = router({

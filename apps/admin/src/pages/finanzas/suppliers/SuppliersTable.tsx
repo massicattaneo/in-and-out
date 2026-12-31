@@ -123,7 +123,7 @@ function SupplierRow(props: {
         </Show>
       </td>
 
-      <td class="px-3 py-2.5 text-right text-xs tabular-nums">
+      <td class="whitespace-nowrap px-3 py-2.5 text-right text-xs tabular-nums">
         <Show
           when={props.supplier.pendingBbvaCount > 0}
           fallback={<span class="text-[11px] text-emerald-700">Al día ✓</span>}
@@ -146,13 +146,13 @@ function SupplierRow(props: {
         </Show>
       </td>
 
-      <td class="px-3.5 py-2.5 text-right">
-        <div class="flex flex-wrap justify-end gap-1.5">
+      <td class="w-px whitespace-nowrap px-3.5 py-2.5 text-right">
+        <div class="flex flex-nowrap items-center justify-end gap-1.5">
           <button
             type="button"
             disabled={props.busyEnriching}
             onClick={() => props.onEnrichFromInvoices()}
-            class="cursor-pointer rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50"
+            class="cursor-pointer whitespace-nowrap rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50"
           >
             {props.enriching ? "Buscando..." : "De facturas"}
           </button>
@@ -160,7 +160,7 @@ function SupplierRow(props: {
             <button
               type="button"
               onClick={() => props.onRequestInvoices()}
-              class="cursor-pointer rounded-lg bg-[#56ab29] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#499322]"
+              class="cursor-pointer whitespace-nowrap rounded-lg bg-[#56ab29] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#499322]"
             >
               {props.supplier.requestCount > 0 ? "Recordatorio" : "Pedir"}
             </button>
@@ -168,7 +168,7 @@ function SupplierRow(props: {
           <button
             type="button"
             onClick={() => props.onEdit()}
-            class="cursor-pointer rounded-lg border border-stone-200 bg-white px-2 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100"
+            class="cursor-pointer whitespace-nowrap rounded-lg border border-stone-200 bg-white px-2 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100"
           >
             Editar
           </button>
@@ -203,8 +203,8 @@ export function SuppliersTable(props: SuppliersTableProps) {
                 <th class="px-3.5 py-2.5">Proveedor</th>
                 <th class="px-3 py-2.5">Email / Web</th>
                 <th class="px-3 py-2.5">Teléfono / WhatsApp</th>
-                <th class="px-3 py-2.5 text-right">Pendientes</th>
-                <th class="px-3.5 py-2.5 text-right">Acciones</th>
+                <th class="whitespace-nowrap px-3 py-2.5 text-right">Pendientes</th>
+                <th class="w-px whitespace-nowrap px-3.5 py-2.5 text-right">Acciones</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-stone-100">
