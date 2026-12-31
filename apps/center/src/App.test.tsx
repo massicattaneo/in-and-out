@@ -2565,8 +2565,10 @@ describe("DesktopApp", () => {
 
     const screen = render(() => <DesktopApp desktopClient={desktopClient} initialUrl="/" />);
 
-    // Greeting
-    await expect.element(screen.getByRole("heading", { name: "Hola, Salitre" })).toBeVisible();
+    // Greeting banner is omitted
+    await expect
+      .element(screen.getByRole("heading", { name: "Hola, Salitre" }))
+      .not.toBeInTheDocument();
 
     // Centers directory section (positioned above at-risk clients)
     const directory = screen.getByRole("region", { name: "Directorio de centros" });
@@ -2648,7 +2650,9 @@ describe("DesktopApp", () => {
 
     const screen = render(() => <DesktopApp desktopClient={desktopClient} initialUrl="/" />);
 
-    await expect.element(screen.getByRole("heading", { name: "Hola, Elena Ruiz" })).toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Hola, Elena Ruiz" }))
+      .not.toBeInTheDocument();
     await expect
       .element(screen.getByRole("region", { name: "Directorio de centros" }))
       .toBeVisible();
