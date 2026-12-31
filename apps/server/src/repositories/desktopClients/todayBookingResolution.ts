@@ -4,7 +4,7 @@ import { asCleanString, asIdString } from "./clientRecordParsing.js";
 
 const IGNORED_CLIENT_BOOKING_PROCESS_IDS = new Set([96, 99, 100, 101, 102]);
 const FALLBACK_BOOKING_PROCESS_ID = 98;
-const RECENTLY_FINISHED_WINDOW_MS = 15 * 60 * 1000;
+const RECENTLY_FINISHED_WINDOW_MS = 60 * 60 * 1000;
 
 export interface RawWorkerRow {
   id?: unknown;

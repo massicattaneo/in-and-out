@@ -54,7 +54,7 @@ async function fetchCumulativeCashUpTo(
     .toArray();
 
   const total = typeof rows[0]?.total === "number" ? rows[0].total : 0;
-  return Math.min(MAX_DRAWER_CASH_EUR, roundCurrency(total + adjustment));
+  return roundCurrency(total + adjustment);
 }
 
 function extractCashAdjustments(settingsDoc: unknown): Record<string, unknown> {
@@ -103,12 +103,17 @@ function mapAndSortCashEntries(
 function buildPhysicalCenterSummary(
   center: PhysicalCenterMeta,
   entries: readonly DesktopCashEntry[],
-  cumulativeEndOfDay: number,
+  rawCumulativeEndOfDay: number,
 ): DesktopCashCenterSummary {
   const centerEntries = entries.filter((entry) => entry.user === center.id);
   const cash = roundCurrency(
     centerEntries
       .filter((entry) => entry.amount > 0 && entry.type === "efectivo")
+      .reduce((sum, entry) => sum + entry.amount, 0),
+  );
+  const netCashToday = roundCurrency(
+    centerEntries
+      .filter((entry) => entry.type === "efectivo")
       .reduce((sum, entry) => sum + entry.amount, 0),
   );
   const card = roundCurrency(
@@ -126,8 +131,11 @@ function buildPhysicalCenterSummary(
       .filter((entry) => entry.amount < 0 && entry.description === BANK_DEPOSIT_DESCRIPTION)
       .reduce((sum, entry) => sum - entry.amount, 0),
   );
-  const actualCashBeforeToday = roundCurrency(cumulativeEndOfDay - cash);
-  const totalDrawerCash = roundCurrency(cash + actualCashBeforeToday);
+  const actualCashBeforeToday = Math.min(
+    MAX_DRAWER_CASH_EUR,
+    roundCurrency(rawCumulativeEndOfDay - netCashToday),
+  );
+  const totalDrawerCash = Math.min(MAX_DRAWER_CASH_EUR, roundCurrency(rawCumulativeEndOfDay));
 
   return desktopCashCenterSummarySchema.parse({
     centerId: normalizeCashUser(center.id),

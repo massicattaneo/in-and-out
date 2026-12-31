@@ -1233,6 +1233,60 @@ describe("desktopRouter", () => {
       "cash",
     );
 
+    // Fallback: a free-text booking (no treatments) matches an unconsumed manual cash entry by clientId
+    const { applyPaidFlagsToBookings } = await import(
+      "../repositories/desktopBookings/paidMatching.js"
+    );
+    const manualBookings: Array<{
+      id: string;
+      start: number;
+      clientId: string;
+      treatments: string[];
+      isPaid?: boolean;
+      paidVia?: "cash" | "bonus" | "clientCash" | null;
+      paidHint?: string | null;
+    }> = [
+      {
+        id: "b-free",
+        start: madridLocalToUtcMs(todayStr, 12),
+        clientId: "cli-manual",
+        treatments: [],
+      },
+      {
+        id: "b-trt",
+        start: madridLocalToUtcMs(todayStr, 13),
+        clientId: "cli-manual",
+        treatments: ["TRT-101"],
+      },
+    ];
+    applyPaidFlagsToBookings(manualBookings, {
+      cashRows: [
+        {
+          clientId: "cli-manual",
+          amount: 55,
+          description: "Lpg Corporal",
+          user: "salitre",
+          cart: ["TRT-101"],
+        },
+        {
+          clientId: "cli-manual",
+          amount: 22,
+          description: "Manicura",
+          user: "salitre",
+          cart: [],
+        },
+      ],
+      bonusRows: [],
+      dayStartMs: madridLocalToUtcMs(todayStr, 0),
+      dayEndMs: madridLocalToUtcMs(todayStr, 23),
+    });
+    expect(manualBookings[1]).toMatchObject({ isPaid: true, paidVia: "cash", paidHint: null });
+    expect(manualBookings[0]).toMatchObject({
+      isPaid: true,
+      paidVia: "clientCash",
+      paidHint: "22,00 € · Manicura",
+    });
+
     // Logout revokes the session token server-side
     await expect(staffCaller.auth.logout()).resolves.toEqual({ loggedOut: true });
     await expect(staffCaller.auth.me()).resolves.toEqual({
@@ -1462,7 +1516,7 @@ describe("desktopRouter", () => {
       debit: 0,
       deposit: 200,
       cash: 50,
-      actualCashBeforeToday: 3950,
+      actualCashBeforeToday: 4000,
       totalDrawerCash: 4000,
     });
     expect(adminDay.summaries[1]).toMatchObject({
@@ -1476,6 +1530,29 @@ describe("desktopRouter", () => {
       sabadell: 80,
     });
     expect(adminDay.totalEntradas).toBe(185); // 55 card + 50 cash + 80 sabadell
+
+    // Today's deposit in buenaventura reduces totalDrawerCash without making actualCashBeforeToday negative
+    await adminCaller.cash.create({
+      amount: 304,
+      clientId: "",
+      date: Date.UTC(2026, 11, 7, 15, 0),
+      description: "Servicios efectivo",
+      type: "efectivo",
+      user: "buenaventura",
+    });
+    await adminCaller.cash.createDeposit({
+      amount: 300,
+      date: Date.UTC(2026, 11, 7, 15, 5),
+      user: "buenaventura",
+    });
+    const afterBuenaDeposit = await adminCaller.cash.day({ date: "2026-12-07" });
+    expect(afterBuenaDeposit.summaries[1]).toMatchObject({
+      centerId: "buenaventura",
+      cash: 304,
+      deposit: 300,
+      actualCashBeforeToday: 500,
+      totalDrawerCash: 504,
+    });
   });
 
   it("loads client workspace tabs (bonuses, orders, cash, bookings) and runs bonus/order mutations", async () => {

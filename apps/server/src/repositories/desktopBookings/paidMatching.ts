@@ -7,6 +7,7 @@ export interface RawDayCashRow {
   cart?: unknown;
   user?: unknown;
   amount?: unknown;
+  description?: unknown;
   deleted?: unknown;
 }
 
@@ -23,18 +24,28 @@ export interface DayPaymentRows {
   dayEndMs: number;
 }
 
+export type BookingPaidVia = "cash" | "bonus" | "clientCash";
+
 export interface PaidCheckableBooking {
   id: string;
   start?: number;
   clientId?: string | null;
   treatments?: readonly string[];
   isPaid?: boolean;
-  paidVia?: "cash" | "bonus" | null;
+  paidVia?: BookingPaidVia | null;
+  paidHint?: string | null;
+}
+
+interface TrackedClientCashRow {
+  amount: number;
+  description: string;
+  remainingCart: Map<string, number>;
+  consumed: boolean;
 }
 
 interface DayPaymentPools {
   paidBookingIds: Set<string>;
-  cashPoolByClient: Map<string, Map<string, number>>;
+  clientCashRows: Map<string, TrackedClientCashRow[]>;
   bonusTreatmentPoolByClient: Map<string, Map<string, number>>;
   bonusCreditCountByClient: Map<string, number>;
 }
@@ -45,15 +56,15 @@ function isValidInCenterCashRow(row: RawDayCashRow): boolean {
   return asCleanString(row.user).toLowerCase() !== "online";
 }
 
-function extractFallbackCashPayment(
-  row: RawDayCashRow,
-): { clientId: string; cart: string[] } | null {
-  const clientId = asIdString(row.clientId).trim();
-  if (!clientId || !Array.isArray(row.cart)) return null;
-  const cart = row.cart.filter(
-    (item): item is string => typeof item === "string" && item.trim().length > 0,
-  );
-  return cart.length > 0 ? { clientId, cart } : null;
+function buildCartCountMap(rawCart: unknown): Map<string, number> {
+  const counts = new Map<string, number>();
+  if (!Array.isArray(rawCart)) return counts;
+  for (const item of rawCart) {
+    if (typeof item !== "string") continue;
+    const clean = item.trim();
+    if (clean) counts.set(clean, (counts.get(clean) ?? 0) + 1);
+  }
+  return counts;
 }
 
 function addToClientTreatmentPool(
@@ -68,10 +79,11 @@ function addToClientTreatmentPool(
 
 function collectDayCashPayments(cashRows: readonly RawDayCashRow[]): {
   paidBookingIds: Set<string>;
-  poolByClient: Map<string, Map<string, number>>;
+  clientCashRows: Map<string, TrackedClientCashRow[]>;
 } {
   const paidBookingIds = new Set<string>();
-  const poolByClient = new Map<string, Map<string, number>>();
+  const clientCashRows = new Map<string, TrackedClientCashRow[]>();
+
   for (const row of cashRows) {
     if (!isValidInCenterCashRow(row)) continue;
     const bookingId = asIdString(row.bookingId).trim();
@@ -79,13 +91,18 @@ function collectDayCashPayments(cashRows: readonly RawDayCashRow[]): {
       paidBookingIds.add(bookingId);
       continue;
     }
-    const payment = extractFallbackCashPayment(row);
-    if (!payment) continue;
-    for (const item of payment.cart) {
-      addToClientTreatmentPool(poolByClient, payment.clientId, item);
-    }
+    const clientId = asIdString(row.clientId).trim();
+    if (!clientId) continue;
+    const list = clientCashRows.get(clientId) ?? [];
+    clientCashRows.set(clientId, list);
+    list.push({
+      amount: row.amount as number,
+      description: asCleanString(row.description),
+      remainingCart: buildCartCountMap(row.cart),
+      consumed: false,
+    });
   }
-  return { paidBookingIds, poolByClient };
+  return { paidBookingIds, clientCashRows };
 }
 
 function recordBonusTransactionInDay(params: {
@@ -142,15 +159,17 @@ function collectDayBonusRedemptions(
   return { treatmentPoolByClient, creditCountByClient };
 }
 
-function consumePaidTreatments(
-  counts: Map<string, number> | undefined,
-  treatmentIds: readonly string[],
-): boolean {
-  if (!counts) return false;
+function buildNeededCounts(treatmentIds: readonly string[]): Map<string, number> {
   const needed = new Map<string, number>();
   for (const id of treatmentIds) {
     needed.set(id, (needed.get(id) ?? 0) + 1);
   }
+  return needed;
+}
+
+function consumeFromMap(counts: Map<string, number> | undefined, treatmentIds: readonly string[]) {
+  if (!counts) return false;
+  const needed = buildNeededCounts(treatmentIds);
   for (const [id, qty] of needed) {
     if ((counts.get(id) ?? 0) < qty) return false;
   }
@@ -158,6 +177,38 @@ function consumePaidTreatments(
     counts.set(id, (counts.get(id) ?? 0) - qty);
   }
   return true;
+}
+
+function consumeTreatmentsFromClientCashRows(
+  rows: TrackedClientCashRow[] | undefined,
+  treatmentIds: readonly string[],
+): boolean {
+  if (!rows || rows.length === 0) return false;
+  const needed = buildNeededCounts(treatmentIds);
+
+  for (const [id, qty] of needed) {
+    const available = rows.reduce((sum, r) => sum + (r.remainingCart.get(id) ?? 0), 0);
+    if (available < qty) return false;
+  }
+
+  for (const [id, qty] of needed) {
+    let remaining = qty;
+    for (const row of rows) {
+      const has = row.remainingCart.get(id) ?? 0;
+      if (has <= 0) continue;
+      const take = Math.min(has, remaining);
+      row.remainingCart.set(id, has - take);
+      row.consumed = true;
+      remaining -= take;
+      if (remaining === 0) break;
+    }
+  }
+  return true;
+}
+
+function formatCashHint(row: TrackedClientCashRow): string {
+  const eur = `${row.amount.toFixed(2).replace(".", ",")} €`;
+  return row.description ? `${eur} · ${row.description}` : eur;
 }
 
 export async function fetchDayPaymentRows(
@@ -170,7 +221,17 @@ export async function fetchDayPaymentRows(
       .collection("cash")
       .find(
         { date: { $gte: dayStartMs, $lte: dayEndMs } },
-        { projection: { bookingId: 1, clientId: 1, cart: 1, user: 1, amount: 1, deleted: 1 } },
+        {
+          projection: {
+            bookingId: 1,
+            clientId: 1,
+            cart: 1,
+            user: 1,
+            amount: 1,
+            description: 1,
+            deleted: 1,
+          },
+        },
       )
       .toArray(),
     db
@@ -192,7 +253,7 @@ export async function fetchDayPaymentRows(
   };
 }
 
-function resolveBookingPaidSource(
+function matchExactPaidSource(
   booking: PaidCheckableBooking,
   pools: DayPaymentPools,
 ): "cash" | "bonus" | null {
@@ -201,15 +262,32 @@ function resolveBookingPaidSource(
   const clientId = booking.clientId ?? "";
   if (!clientId || treatmentIds.length === 0) return null;
 
-  if (consumePaidTreatments(pools.cashPoolByClient.get(clientId), treatmentIds)) return "cash";
-  if (consumePaidTreatments(pools.bonusTreatmentPoolByClient.get(clientId), treatmentIds)) {
+  if (consumeTreatmentsFromClientCashRows(pools.clientCashRows.get(clientId), treatmentIds)) {
+    return "cash";
+  }
+  if (consumeFromMap(pools.bonusTreatmentPoolByClient.get(clientId), treatmentIds)) {
     return "bonus";
   }
+  return null;
+}
+
+function matchClientFallbackSource(
+  booking: PaidCheckableBooking,
+  pools: DayPaymentPools,
+): { via: "clientCash" | "bonus"; hint: string | null } | null {
+  const clientId = booking.clientId ?? "";
+  if (!clientId) return null;
 
   const remainingCredits = pools.bonusCreditCountByClient.get(clientId) ?? 0;
   if (remainingCredits > 0) {
     pools.bonusCreditCountByClient.set(clientId, remainingCredits - 1);
-    return "bonus";
+    return { via: "bonus", hint: null };
+  }
+
+  const unconsumedCash = pools.clientCashRows.get(clientId)?.find((r) => !r.consumed);
+  if (unconsumedCash) {
+    unconsumedCash.consumed = true;
+    return { via: "clientCash", hint: formatCashHint(unconsumedCash) };
   }
   return null;
 }
@@ -226,15 +304,29 @@ export function applyPaidFlagsToBookings<T extends PaidCheckableBooking>(
   );
   const pools: DayPaymentPools = {
     paidBookingIds: cash.paidBookingIds,
-    cashPoolByClient: cash.poolByClient,
+    clientCashRows: cash.clientCashRows,
     bonusTreatmentPoolByClient: bonus.treatmentPoolByClient,
     bonusCreditCountByClient: bonus.creditCountByClient,
   };
 
   const ordered = [...bookings].sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
+  const unmatched: T[] = [];
+
   for (const booking of ordered) {
-    const source = resolveBookingPaidSource(booking, pools);
-    booking.isPaid = source !== null;
-    booking.paidVia = source;
+    const exact = matchExactPaidSource(booking, pools);
+    if (exact) {
+      booking.isPaid = true;
+      booking.paidVia = exact;
+      booking.paidHint = null;
+    } else {
+      unmatched.push(booking);
+    }
+  }
+
+  for (const booking of unmatched) {
+    const fallback = matchClientFallbackSource(booking, pools);
+    booking.isPaid = fallback !== null;
+    booking.paidVia = fallback?.via ?? null;
+    booking.paidHint = fallback?.hint ?? null;
   }
 }

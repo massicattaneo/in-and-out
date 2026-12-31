@@ -214,6 +214,7 @@ export async function fetchDesktopTodayBookings(
   }
   resultBookings.sort(compareTodayBookings);
   applyPaidFlagsToBookings(resultBookings, snapshots.payments);
+  const visibleBookings = resultBookings.filter((b) => !(b.end < nowMs && b.isPaid));
 
   return desktopTodayBookingsResponseSchema.parse({
     centers: visibleCenters.map((c) => ({
@@ -223,6 +224,6 @@ export async function fetchDesktopTodayBookings(
       color: c.color,
       totalRooms: c.rooms.length,
     })),
-    bookings: resultBookings,
+    bookings: visibleBookings,
   });
 }

@@ -34,16 +34,19 @@ export function buildCashModalLaunchState(
   ev: DesktopBookingEvent,
   schedule: DesktopBookingsDayResponse,
 ): CashModalLaunchState {
+  const hasTreatments = ev.treatments.length > 0;
   const trtTitles = ev.treatments
     .map((id) => schedule.treatments.find((t) => t.id === id)?.title ?? "")
     .filter(Boolean)
     .join(", ");
-  const total = calculateDesktopTreatmentsTotal({
-    treatmentIds: ev.treatments,
-    treatments: schedule.treatments,
-    promotions: schedule.promotions,
-    bonusCards: schedule.bonusCards,
-  }).real;
+  const total = hasTreatments
+    ? calculateDesktopTreatmentsTotal({
+        treatmentIds: ev.treatments,
+        treatments: schedule.treatments,
+        promotions: schedule.promotions,
+        bonusCards: schedule.bonusCards,
+      }).real
+    : undefined;
 
   const worker = schedule.workers.find((w) => w.id === ev.workerId);
   const shift = worker ? schedule.dayShifts.find((s) => s.workerIndex === worker.index) : undefined;
@@ -68,7 +71,7 @@ export function buildCashModalLaunchState(
     bookingId: ev.id,
     client: clientSummary,
     amount: total,
-    description: trtTitles,
+    description: trtTitles || ev.summary.trim(),
     cart: [...ev.treatments],
     centerId: defaultCenterId,
   };

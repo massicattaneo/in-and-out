@@ -21,7 +21,7 @@ export interface CashModalLaunchState {
   open: boolean;
   bookingId?: string;
   client: DesktopClientSummary | null;
-  amount: number;
+  amount: number | undefined;
   description: string;
   cart: string[];
   centerId: LegacyCenterId;

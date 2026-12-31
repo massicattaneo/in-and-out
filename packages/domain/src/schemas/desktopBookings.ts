@@ -119,7 +119,8 @@ export const desktopBookingEventSchema = z.object({
   created: z.number(),
   source: z.enum(["client", "admin"]),
   isPaid: z.boolean().optional(),
-  paidVia: z.enum(["cash", "bonus"]).nullable().optional(),
+  paidVia: z.enum(["cash", "bonus", "clientCash"]).nullable().optional(),
+  paidHint: z.string().nullable().optional(),
 });
 export type DesktopBookingEvent = z.infer<typeof desktopBookingEventSchema>;
 

@@ -8,7 +8,7 @@ import {
 
 export type { TodayBookingsStatusFilter, TodayCenterBadge };
 
-const RECENTLY_FINISHED_WINDOW_MS = 15 * 60 * 1000;
+const RECENTLY_FINISHED_WINDOW_MS = 60 * 60 * 1000;
 
 export interface TodayBookingsPanelProps {
   centerTitles: string;
@@ -42,7 +42,7 @@ function classifyBookingBucket(
   nowMs: number,
 ): "expired" | "recent" | "now" | "upcoming" {
   if (booking.end < nowMs - RECENTLY_FINISHED_WINDOW_MS) return "expired";
-  if (booking.end < nowMs) return "recent";
+  if (booking.end < nowMs) return booking.isPaid ? "expired" : "recent";
   if (nowMs >= booking.start) return "now";
   return "upcoming";
 }
@@ -316,7 +316,7 @@ export function TodayBookingsPanel(props: TodayBookingsPanelProps) {
           >
             <div class="space-y-4">
               <BookingSectionGroup
-                title="Finalizadas hace poco (últimos 15 min)"
+                title="Finalizadas sin pagar (última hora)"
                 count={recentBookings().length}
                 bookings={recentBookings()}
                 showCenterTag={showCenterTag()}

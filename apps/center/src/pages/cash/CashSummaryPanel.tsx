@@ -57,7 +57,7 @@ function CashCenterSummaryCard(props: CashCenterSummaryCardProps) {
             <thead>
               <tr class="text-[10px] font-medium text-stone-500 uppercase">
                 <th>HOY</th>
-                <th>EN CAJA</th>
+                <th>ANTERIOR</th>
                 <th>TOTAL</th>
               </tr>
             </thead>

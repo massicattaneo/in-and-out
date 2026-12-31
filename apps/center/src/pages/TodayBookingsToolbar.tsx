@@ -41,9 +41,12 @@ export function TodayBookingsToolbar(props: TodayBookingsToolbarProps) {
             type="button"
             aria-pressed={props.statusFilter === "recent"}
             onClick={() => props.onStatusChange("recent")}
-            class={pillClass(props.statusFilter === "recent")}
+            class={`inline-flex items-center gap-1.5 ${pillClass(props.statusFilter === "recent")}`}
           >
-            Recientes ({props.recentCount})
+            <Show when={props.recentCount > 0}>
+              <span class="h-1.5 w-1.5 rounded-full bg-amber-500" />
+            </Show>
+            Sin pagar ({props.recentCount})
           </button>
         </Show>
         <button

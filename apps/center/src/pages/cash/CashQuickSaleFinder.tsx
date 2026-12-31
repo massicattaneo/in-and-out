@@ -16,20 +16,8 @@ function foldAccents(value: string): string {
     .replace(/[\u0300-\u036f]/g, "");
 }
 
-function getCatalogBadgeClass(type: DesktopCatalogFinderItem["type"]): string {
-  if (type === "treatments") return "bg-[#56ab29] text-white";
-  if (type === "bonusCards") return "bg-amber-500 text-white";
-  return "border border-stone-300 bg-white text-stone-700";
-}
-
-function getCatalogBadgeLetter(type: DesktopCatalogFinderItem["type"]): string {
-  if (type === "treatments") return "T";
-  if (type === "bonusCards") return "B";
-  return "P";
-}
-
 function isQuickSaleCatalogItem(item: DesktopCatalogFinderItem): boolean {
-  return item.type === "treatments" || item.type === "products" || item.type === "bonusCards";
+  return item.type === "treatments";
 }
 
 export function CashQuickSaleFinder(props: CashQuickSaleFinderProps) {
@@ -72,8 +60,8 @@ export function CashQuickSaleFinder(props: CashQuickSaleFinderProps) {
       >
         <input
           type="text"
-          aria-label="Busca tratamientos, bonos, productos"
-          placeholder="Busca tratamientos, bonos, productos"
+          aria-label="Busca tratamientos"
+          placeholder="Busca tratamientos"
           value={quickFinderQuery()}
           onFocus={(e) => e.currentTarget.select()}
           onInput={(e) => setQuickFinderQuery(e.currentTarget.value)}
@@ -87,11 +75,7 @@ export function CashQuickSaleFinder(props: CashQuickSaleFinderProps) {
           >
             <Show
               when={filteredQuickSaleItems().length > 0}
-              fallback={
-                <p class="px-2 py-2 text-xs text-stone-500">
-                  No se encontraron tratamientos, bonos o productos.
-                </p>
-              }
+              fallback={<p class="px-2 py-2 text-xs text-stone-500">No se encontraron tratamientos.</p>}
             >
               <For each={filteredQuickSaleItems()}>
                 {(item) => {
@@ -104,10 +88,10 @@ export function CashQuickSaleFinder(props: CashQuickSaleFinderProps) {
                       class="flex w-full cursor-pointer items-center gap-2 rounded-lg bg-stone-100 px-2 py-1.5 text-left transition hover:bg-stone-200/75 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <span
-                        class={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-bold uppercase ${getCatalogBadgeClass(item.type)}`}
+                        class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#56ab29] text-[10px] font-bold text-white uppercase"
                         aria-hidden="true"
                       >
-                        {getCatalogBadgeLetter(item.type)}
+                        T
                       </span>
                       <span class="min-w-0 flex-1 truncate text-xs font-medium text-stone-900">
                         {item.label}

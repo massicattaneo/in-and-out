@@ -2454,40 +2454,41 @@ describe("DesktopApp", () => {
     const quickFinder = screen.getByRole("region", { name: "Venta rápida" });
     await expect.element(quickFinder).toBeVisible();
 
-    // Treatments, bonuses, and products appear (promos are filtered out)
+    // Only treatments appear (bonuses, products, and promos are filtered out)
     await expect.element(quickFinder.getByText("Lpg Corporal Corporales")).toBeVisible();
-    await expect.element(quickFinder.getByText("Tarjeta Regalo")).toBeVisible();
-    await expect.element(quickFinder.getByText("Crema Hidratante")).toBeVisible();
+    await expect.element(quickFinder.getByText("Tarjeta Regalo")).not.toBeInTheDocument();
+    await expect.element(quickFinder.getByText("Crema Hidratante")).not.toBeInTheDocument();
     await expect.element(quickFinder.getByText("Promo Verano Lpg")).not.toBeInTheDocument();
 
-    // Filter by product name and click item
-    await quickFinder.getByLabelText("Busca tratamientos, bonos, productos").fill("crema");
-    await expect.element(quickFinder.getByText("Lpg Corporal Corporales")).not.toBeInTheDocument();
-    await quickFinder.getByRole("button", { name: /Crema Hidratante/i }).click();
+    // Filter by treatment name and click item
+    await quickFinder.getByLabelText("Busca tratamientos").fill("lpg");
+    await quickFinder.getByRole("button", { name: /Lpg Corporal Corporales/i }).click();
 
     // CashEntryModal opens pre-filled for anonymous walk-in sale
     const dialog = screen.getByRole("dialog");
     await expect.element(dialog).toBeVisible();
     await expect.element(dialog.getByLabelText("Cliente")).toHaveValue("SIN CONTACTO");
-    await expect.element(dialog.getByLabelText("Valor (€) *")).toHaveValue(25);
-    await expect.element(dialog.getByLabelText("Descripción *")).toHaveValue("Crema Hidratante");
+    await expect.element(dialog.getByLabelText("Valor (€) *")).toHaveValue(50);
+    await expect
+      .element(dialog.getByLabelText("Descripción *"))
+      .toHaveValue("Lpg Corporal Corporales");
 
     await dialog.getByLabelText("Efectivo").click();
     await dialog.getByRole("button", { name: "Guardar" }).click();
 
     expect(desktopClient.cash.create.mutate).toHaveBeenCalledWith(
       expect.objectContaining({
-        amount: 25,
+        amount: 50,
         clientId: "",
-        description: "Crema Hidratante",
+        description: "Lpg Corporal Corporales",
         type: "efectivo",
         user: "salitre",
-        cart: ["PRD-1"],
+        cart: ["TRT-101"],
       }),
     );
 
     const movements = screen.getByRole("region", { name: "Movimientos de caja" });
-    await expect.element(movements.getByText("Crema Hidratante")).toBeVisible();
+    await expect.element(movements.getByText("Lpg Corporal Corporales")).toBeVisible();
   });
 
   it("opens QrScannerModal from header, shows error on unknown code, and navigates on gift and client codes", async () => {

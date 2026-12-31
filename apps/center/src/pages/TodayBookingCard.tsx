@@ -96,6 +96,69 @@ function BookingClientCell(props: {
   );
 }
 
+function BookingPaymentAction(props: {
+  booking: TodayBookingItem;
+  payingBookingId?: string | null;
+  onPayBooking?: (booking: TodayBookingItem) => void;
+}) {
+  const isClientCash = () => props.booking.isPaid && props.booking.paidVia === "clientCash";
+  const isConfirmedPaid = () =>
+    Boolean(props.booking.isPaid && props.booking.paidVia !== "clientCash");
+  const clientCashTooltip = () =>
+    props.booking.paidHint
+      ? `Caja hoy: ${props.booking.paidHint} · Haz clic para registrar otro cobro`
+      : "Movimiento en caja hoy · Haz clic para registrar otro cobro";
+
+  return (
+    <Show
+      when={!isConfirmedPaid()}
+      fallback={
+        <button
+          type="button"
+          disabled
+          title={props.booking.paidVia === "bonus" ? "Pagada con bono" : "Cita pagada"}
+          aria-label={`${props.booking.paidVia === "bonus" ? "Pagada con bono" : "Cita pagada"} ${props.booking.clientName}`.trim()}
+          class={`inline-flex cursor-default items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold whitespace-nowrap xl:px-2.5 ${
+            props.booking.paidVia === "bonus"
+              ? "border-amber-200 bg-amber-50 text-amber-800"
+              : "border-emerald-200 bg-emerald-50 text-emerald-700"
+          }`}
+        >
+          <span aria-hidden="true">✓</span>
+          <span>{props.booking.paidVia === "bonus" ? "Bono" : "Pagada"}</span>
+        </button>
+      }
+    >
+      <Show
+        when={isClientCash()}
+        fallback={
+          <button
+            type="button"
+            disabled={Boolean(props.payingBookingId)}
+            aria-label={`Pagar cita ${props.booking.clientName}`.trim()}
+            onClick={() => props.onPayBooking?.(props.booking)}
+            class="cursor-pointer rounded-lg bg-[#56ab29] px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-white transition hover:bg-[#499322] disabled:cursor-not-allowed disabled:opacity-50 xl:px-2.5"
+          >
+            {props.payingBookingId === props.booking.id ? "..." : "Pagar"}
+          </button>
+        }
+      >
+        <button
+          type="button"
+          disabled={Boolean(props.payingBookingId)}
+          title={clientCashTooltip()}
+          aria-label={`Caja hoy ${props.booking.clientName}`.trim()}
+          onClick={() => props.onPayBooking?.(props.booking)}
+          class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-sky-700 transition hover:border-sky-300 hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-50 xl:px-2.5"
+        >
+          <span aria-hidden="true">✓</span>
+          <span>{props.payingBookingId === props.booking.id ? "..." : "Caja"}</span>
+        </button>
+      </Show>
+    </Show>
+  );
+}
+
 export interface TodayBookingCardProps {
   booking: TodayBookingItem;
   showCenterTag: boolean;
@@ -191,42 +254,12 @@ export function TodayBookingCard(props: TodayBookingCardProps) {
 
       {/* Quick reception actions */}
       <div class="ml-auto flex shrink-0 items-center gap-1 xl:gap-1.5">
-        <Show
-          when={
-            !props.isWorker &&
-            (props.booking.treatments?.length ?? 0) > 0 &&
-            Boolean(props.onPayBooking)
-          }
-        >
-          <Show
-            when={!props.booking.isPaid}
-            fallback={
-              <button
-                type="button"
-                disabled
-                title={props.booking.paidVia === "bonus" ? "Pagada con bono" : "Cita pagada"}
-                aria-label={`${props.booking.paidVia === "bonus" ? "Pagada con bono" : "Cita pagada"} ${props.booking.clientName}`.trim()}
-                class={`inline-flex cursor-default items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold whitespace-nowrap xl:px-2.5 ${
-                  props.booking.paidVia === "bonus"
-                    ? "border-amber-200 bg-amber-50 text-amber-800"
-                    : "border-emerald-200 bg-emerald-50 text-emerald-700"
-                }`}
-              >
-                <span aria-hidden="true">✓</span>
-                <span>{props.booking.paidVia === "bonus" ? "Bono" : "Pagada"}</span>
-              </button>
-            }
-          >
-            <button
-              type="button"
-              disabled={Boolean(props.payingBookingId)}
-              aria-label={`Pagar cita ${props.booking.clientName}`.trim()}
-              onClick={() => props.onPayBooking?.(props.booking)}
-              class="cursor-pointer rounded-lg bg-[#56ab29] px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-white transition hover:bg-[#499322] disabled:cursor-not-allowed disabled:opacity-50 xl:px-2.5"
-            >
-              {props.payingBookingId === props.booking.id ? "..." : "Pagar"}
-            </button>
-          </Show>
+        <Show when={!props.isWorker && Boolean(props.onPayBooking)}>
+          <BookingPaymentAction
+            booking={props.booking}
+            payingBookingId={props.payingBookingId}
+            onPayBooking={props.onPayBooking}
+          />
         </Show>
         <Show when={props.booking.clientId}>
           {(clientId) => (
