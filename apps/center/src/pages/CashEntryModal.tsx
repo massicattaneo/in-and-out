@@ -28,6 +28,7 @@ export interface CashEntryModalProps {
   initialDescription?: string;
   initialCart?: readonly string[];
   initialCenterId?: LegacyCenterId;
+  bookingId?: string;
   editableCenters: readonly DesktopCashEditableCenter[];
   desktopClient: DesktopApiClient;
   onClose: () => void;
@@ -140,6 +141,7 @@ async function persistCashEntry(
     return;
   }
 
+  const cleanBookingId = entryContext.bookingId?.trim() ?? "";
   await entryContext.desktopClient.cash.create.mutate({
     amount: validated.amount,
     clientId: entryContext.client?.id ?? "",
@@ -150,6 +152,7 @@ async function persistCashEntry(
     ...(entryContext.initialCart && entryContext.initialCart.length > 0
       ? { cart: [...entryContext.initialCart] }
       : {}),
+    ...(cleanBookingId ? { bookingId: cleanBookingId } : {}),
   });
 }
 

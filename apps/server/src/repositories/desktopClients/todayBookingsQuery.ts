@@ -10,7 +10,7 @@ import {
 import { ObjectId, type Db } from "mongodb";
 import { getMadridDateParts, getMadridDayRange, resolveDayCalendarSlots } from "../booking.js";
 import { fetchActivePhysicalCenters } from "../centers.js";
-import { asCleanString, normalizeClientDoc } from "./clientRecordParsing.js";
+import { asCleanString, asIdString, normalizeClientDoc } from "./clientRecordParsing.js";
 import {
   buildDesktopTodayBooking,
   compareTodayBookings,
@@ -28,7 +28,7 @@ function buildClientLookupOrFilters(
   const emails = new Set<string>();
 
   for (const booking of bookings) {
-    const clientId = asCleanString(booking.clientId);
+    const clientId = asIdString(booking.clientId).trim();
     if (clientId) {
       stringIds.add(clientId);
       if (ObjectId.isValid(clientId)) {
@@ -127,32 +127,136 @@ function resolveVisibleCenters(
   };
 }
 
+interface RawTodayCashRow {
+  bookingId?: unknown;
+  clientId?: unknown;
+  cart?: unknown;
+  user?: unknown;
+  amount?: unknown;
+  deleted?: unknown;
+}
+
+function isValidInCenterCashRow(row: RawTodayCashRow): boolean {
+  if (row.deleted === true) return false;
+  if (typeof row.amount !== "number" || row.amount <= 0) return false;
+  return asCleanString(row.user).toLowerCase() !== "online";
+}
+
+function extractFallbackCashPayment(
+  row: RawTodayCashRow,
+): { clientId: string; cart: string[] } | null {
+  const clientId = asIdString(row.clientId).trim();
+  if (!clientId || !Array.isArray(row.cart)) return null;
+  const cart = row.cart.filter(
+    (item): item is string => typeof item === "string" && item.trim().length > 0,
+  );
+  return cart.length > 0 ? { clientId, cart } : null;
+}
+
+function collectTodayCashPayments(cashRows: readonly RawTodayCashRow[]): {
+  paidBookingIds: Set<string>;
+  poolByClient: Map<string, Map<string, number>>;
+} {
+  const paidBookingIds = new Set<string>();
+  const poolByClient = new Map<string, Map<string, number>>();
+  for (const row of cashRows) {
+    if (!isValidInCenterCashRow(row)) continue;
+    const bookingId = asIdString(row.bookingId).trim();
+    if (bookingId) {
+      paidBookingIds.add(bookingId);
+      continue;
+    }
+    const payment = extractFallbackCashPayment(row);
+    if (!payment) continue;
+    const counts = poolByClient.get(payment.clientId) ?? new Map<string, number>();
+    poolByClient.set(payment.clientId, counts);
+    for (const item of payment.cart) {
+      counts.set(item, (counts.get(item) ?? 0) + 1);
+    }
+  }
+  return { paidBookingIds, poolByClient };
+}
+
+function consumePaidTreatments(
+  counts: Map<string, number>,
+  treatmentIds: readonly string[],
+): boolean {
+  const needed = new Map<string, number>();
+  for (const id of treatmentIds) {
+    needed.set(id, (needed.get(id) ?? 0) + 1);
+  }
+  for (const [id, qty] of needed) {
+    if ((counts.get(id) ?? 0) < qty) return false;
+  }
+  for (const [id, qty] of needed) {
+    counts.set(id, (counts.get(id) ?? 0) - qty);
+  }
+  return true;
+}
+
+function applyPaidFlagsToTodayBookings(
+  bookings: DesktopTodayBooking[],
+  cashRows: readonly RawTodayCashRow[],
+): void {
+  const { paidBookingIds, poolByClient } = collectTodayCashPayments(cashRows);
+  for (const booking of bookings) {
+    if (paidBookingIds.has(booking.id)) {
+      booking.isPaid = true;
+      continue;
+    }
+    const treatmentIds = booking.treatments ?? [];
+    if (!booking.clientId || treatmentIds.length === 0) {
+      booking.isPaid = false;
+      continue;
+    }
+    const clientPool = poolByClient.get(booking.clientId);
+    booking.isPaid = clientPool ? consumePaidTreatments(clientPool, treatmentIds) : false;
+  }
+}
+
 async function fetchTodayBookingsSnapshots(db: Db, dayStartMs: number, dayEndMs: number) {
-  const [allCenters, rawWorkers, rawTreatments, rawCategories, rawCalendars, rawBookings] =
-    await Promise.all([
-      fetchActivePhysicalCenters(db),
-      db
-        .collection("workers")
-        .find({ deleted: { $ne: true } })
-        .sort({ index: 1 })
-        .toArray(),
-      db
-        .collection("treatments")
-        .find({ deleted: { $ne: true } }, { projection: { id: 1, title: 1, equipments: 1 } })
-        .toArray(),
-      db
-        .collection("processes")
-        .find({ deleted: { $ne: true } }, { projection: { processId: 1, treatments: 1 } })
-        .toArray(),
-      db.collection("calendars").find({}).sort({ from: -1 }).toArray(),
-      db
-        .collection("bookings")
-        .find({
-          start: { $lt: dayEndMs + 1 },
-          end: { $gt: dayStartMs },
-        })
-        .toArray(),
-    ]);
+  const [
+    allCenters,
+    rawWorkers,
+    rawTreatments,
+    rawCategories,
+    rawCalendars,
+    rawBookings,
+    rawCash,
+  ] = await Promise.all([
+    fetchActivePhysicalCenters(db),
+    db
+      .collection("workers")
+      .find({ deleted: { $ne: true } })
+      .sort({ index: 1 })
+      .toArray(),
+    db
+      .collection("treatments")
+      .find(
+        { deleted: { $ne: true } },
+        { projection: { id: 1, title: 1, equipments: 1, needRoom: 1 } },
+      )
+      .toArray(),
+    db
+      .collection("processes")
+      .find({ deleted: { $ne: true } }, { projection: { processId: 1, treatments: 1 } })
+      .toArray(),
+    db.collection("calendars").find({}).sort({ from: -1 }).toArray(),
+    db
+      .collection("bookings")
+      .find({
+        start: { $lt: dayEndMs + 1 },
+        end: { $gt: dayStartMs },
+      })
+      .toArray(),
+    db
+      .collection("cash")
+      .find(
+        { date: { $gte: dayStartMs, $lte: dayEndMs } },
+        { projection: { bookingId: 1, clientId: 1, cart: 1, user: 1, amount: 1, deleted: 1 } },
+      )
+      .toArray(),
+  ]);
 
   return {
     allCenters,
@@ -161,6 +265,7 @@ async function fetchTodayBookingsSnapshots(db: Db, dayStartMs: number, dayEndMs:
     categories: rawCategories as RawBookingCategoryRow[],
     rawCalendars,
     bookings: rawBookings as RawBookingRow[],
+    cash: rawCash as RawTodayCashRow[],
   };
 }
 
@@ -200,6 +305,7 @@ export async function fetchDesktopTodayBookings(
     if (mapped) resultBookings.push(mapped);
   }
   resultBookings.sort(compareTodayBookings);
+  applyPaidFlagsToTodayBookings(resultBookings, snapshots.cash);
 
   return desktopTodayBookingsResponseSchema.parse({
     centers: visibleCenters.map((c) => ({
@@ -207,6 +313,7 @@ export async function fetchDesktopTodayBookings(
       index: c.index,
       label: c.label,
       color: c.color,
+      totalRooms: c.rooms.length,
     })),
     bookings: resultBookings,
   });

@@ -4,6 +4,7 @@ import { asCleanString, asIdString } from "./clientRecordParsing.js";
 
 const IGNORED_CLIENT_BOOKING_PROCESS_IDS = new Set([96, 99, 100, 101, 102]);
 const FALLBACK_BOOKING_PROCESS_ID = 98;
+const RECENTLY_FINISHED_WINDOW_MS = 15 * 60 * 1000;
 
 export interface RawWorkerRow {
   id?: unknown;
@@ -15,6 +16,7 @@ export interface RawTreatmentRow {
   id?: unknown;
   title?: unknown;
   equipments?: unknown;
+  needRoom?: unknown;
 }
 
 export interface RawBookingCategoryRow {
@@ -160,7 +162,7 @@ function parseActiveBookingTiming(
     typeof raw.processId === "number" ? raw.processId : FALLBACK_BOOKING_PROCESS_ID;
 
   if (!id || !Number.isFinite(start) || !Number.isFinite(end)) return null;
-  if (end < nowMs) return null;
+  if (end < nowMs - RECENTLY_FINISHED_WINDOW_MS) return null;
   if (IGNORED_CLIENT_BOOKING_PROCESS_IDS.has(rawProcessId)) return null;
 
   return { id, start, end, rawProcessId };
@@ -187,13 +189,27 @@ function resolveBookingClient(
   clientById: ReadonlyMap<string, DesktopClientSummary>,
   clientByEmail: ReadonlyMap<string, DesktopClientSummary>,
 ): DesktopClientSummary | null {
-  const clientIdStr = asCleanString(raw.clientId);
+  const clientIdStr = asIdString(raw.clientId).trim();
   if (clientIdStr) {
     const byId = clientById.get(clientIdStr);
     if (byId) return byId;
   }
   const emailStr = asCleanString(raw.email).toLowerCase();
   return emailStr ? (clientByEmail.get(emailStr) ?? null) : null;
+}
+
+function resolveBookingUsesRoom(params: {
+  treatmentIds: readonly string[];
+  rawProcessId: number;
+  treatments: readonly RawTreatmentRow[];
+  categories: readonly RawBookingCategoryRow[];
+}): boolean {
+  const candidateIds = resolveCandidateTreatmentIds(
+    params.treatmentIds,
+    params.rawProcessId,
+    params.categories,
+  );
+  return candidateIds.some((id) => params.treatments.find((t) => t.id === id)?.needRoom === true);
 }
 
 export function buildDesktopTodayBooking(
@@ -208,6 +224,12 @@ export function buildDesktopTodayBooking(
 
   const treatmentIds = extractStringList(raw.treatments);
   const client = resolveBookingClient(raw, context.clientById, context.clientByEmail);
+  const usesRoom = resolveBookingUsesRoom({
+    treatmentIds,
+    rawProcessId: timing.rawProcessId,
+    treatments: context.treatments,
+    categories: context.categories,
+  });
 
   return {
     id: timing.id,
@@ -241,6 +263,8 @@ export function buildDesktopTodayBooking(
       context.categories,
     ),
     hasBlockedWith: Boolean(raw.blockedWith),
+    usesRoom,
+    treatments: treatmentIds,
   };
 }
 

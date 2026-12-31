@@ -41,6 +41,32 @@ export interface AppointmentsPageModalsProps {
   onNotice: (message: string) => void;
 }
 
+function AppointmentCashEntryModal(props: {
+  cashModalState: CashModalLaunchState | null;
+  selectedDate: string;
+  schedule: DesktopBookingsDayResponse | null;
+  desktopClient: DesktopApiClient;
+  onCloseCash: () => void;
+}) {
+  return (
+    <CashEntryModal
+      open={Boolean(props.cashModalState?.open)}
+      mode="create"
+      selectedDate={props.selectedDate}
+      client={props.cashModalState?.client ?? null}
+      initialAmount={props.cashModalState?.amount}
+      initialDescription={props.cashModalState?.description}
+      initialCart={props.cashModalState?.cart}
+      initialCenterId={props.cashModalState?.centerId}
+      bookingId={props.cashModalState?.bookingId}
+      editableCenters={props.schedule?.editableCenters ?? []}
+      desktopClient={props.desktopClient}
+      onClose={() => props.onCloseCash()}
+      onSaved={() => props.onCloseCash()}
+    />
+  );
+}
+
 export function AppointmentsPageModals(props: AppointmentsPageModalsProps) {
   return (
     <>
@@ -92,19 +118,12 @@ export function AppointmentsPageModals(props: AppointmentsPageModalsProps) {
         onError={(msg) => props.onNotice(msg)}
       />
 
-      <CashEntryModal
-        open={Boolean(props.cashModalState?.open)}
-        mode="create"
+      <AppointmentCashEntryModal
+        cashModalState={props.cashModalState}
         selectedDate={props.selectedDate}
-        client={props.cashModalState?.client ?? null}
-        initialAmount={props.cashModalState?.amount}
-        initialDescription={props.cashModalState?.description}
-        initialCart={props.cashModalState?.cart}
-        initialCenterId={props.cashModalState?.centerId}
-        editableCenters={props.schedule?.editableCenters ?? []}
+        schedule={props.schedule}
         desktopClient={props.desktopClient}
-        onClose={() => props.onCloseCash()}
-        onSaved={() => props.onCloseCash()}
+        onCloseCash={props.onCloseCash}
       />
     </>
   );

@@ -19,6 +19,7 @@ export interface ExceptionModalTarget {
 
 export interface CashModalLaunchState {
   open: boolean;
+  bookingId?: string;
   client: DesktopClientSummary | null;
   amount: number;
   description: string;

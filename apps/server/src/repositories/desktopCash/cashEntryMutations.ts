@@ -232,6 +232,7 @@ export function createDesktopCashEntry(
     return assertEditableCenter(editableIds, input.user).andThen(() => {
       const { cleanClientId, storedClientId } = buildStoredClientId(input.clientId);
       const cleanCart = (input.cart ?? []).map((item) => item.trim()).filter(Boolean);
+      const cleanBookingId = input.bookingId?.trim() ?? "";
       const newDoc: Record<string, unknown> = {
         _id: new ObjectId(),
         amount: roundCurrency(input.amount),
@@ -241,6 +242,7 @@ export function createDesktopCashEntry(
         type: input.type,
         user: input.user,
         cart: cleanCart,
+        ...(cleanBookingId ? { bookingId: cleanBookingId } : {}),
       };
       return fromMongoPromise(
         insertAndNormalizeCashEntry(db, newDoc, cleanClientId),

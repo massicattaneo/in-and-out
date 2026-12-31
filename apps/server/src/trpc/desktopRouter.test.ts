@@ -1,5 +1,5 @@
 import { getPinoLogger } from "@in-and-out/domain";
-import type { Db } from "mongodb";
+import { ObjectId, type Db } from "mongodb";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
 import { createDesktopSessionTokenService } from "../auth/desktopSessionToken.js";
@@ -246,6 +246,7 @@ function createDesktopFakeDb(): Db {
             type: "Corporales",
             active: true,
             canBookOnline: true,
+            needRoom: true,
             equipments: ["EQUI-2"],
           },
         ];
@@ -647,6 +648,7 @@ function createDesktopFakeDb(): Db {
           find: (filter: Record<string, unknown>) => {
             const matched = cashDocs.filter((c) => matchesCashQuery(c, filter));
             return {
+              toArray: async () => [...matched],
               sort: () => ({
                 toArray: async () => [...matched].sort((a, b) => Number(b.date) - Number(a.date)),
               }),
@@ -1144,14 +1146,69 @@ describe("desktopRouter", () => {
         description: "Lpg Corporal",
         timeLabel: "22:00",
         endTimeLabel: "23:00",
+        usesRoom: true,
+        treatments: ["TRT-101"],
+        isPaid: false,
       }),
     ]);
+
+    // Online payments must NOT mark an in-center booking as paid
+    await db.collection("cash").insertOne({
+      _id: new ObjectId(),
+      amount: 55,
+      clientId: "cli-2",
+      date: madridLocalToUtcMs(todayStr, 10),
+      description: "Compra online",
+      type: "sabadell",
+      user: "online",
+      cart: ["TRT-101"],
+    });
+    const afterOnline = await fetchDesktopTodayBookings(db, {
+      nowMs: madridLocalToUtcMs(todayStr, 9),
+      allowedCenters: resolveDesktopAllowedCenters(verified.user),
+    });
+    expect(afterOnline.bookings[0]?.isPaid).toBe(false);
+
+    // In-center payment today covering the booking's treatment marks it as paid
+    await db.collection("cash").insertOne({
+      _id: new ObjectId(),
+      amount: 55,
+      clientId: "cli-2",
+      date: madridLocalToUtcMs(todayStr, 11),
+      description: "Lpg Corporal",
+      type: "tarjeta",
+      user: "salitre",
+      cart: ["TRT-101"],
+    });
+    const afterInCenterPay = await fetchDesktopTodayBookings(db, {
+      nowMs: madridLocalToUtcMs(todayStr, 9),
+      allowedCenters: resolveDesktopAllowedCenters(verified.user),
+    });
+    expect(afterInCenterPay.bookings[0]?.isPaid).toBe(true);
 
     const adminToday = await fetchDesktopTodayBookings(db, {
       nowMs: madridLocalToUtcMs(todayStr, 9),
     });
     expect(adminToday.centers.map((c) => c.id)).toEqual(["salitre", "buenaventura"]);
     expect(adminToday.bookings.map((b) => b.centerId)).toEqual(["salitre", "buenaventura"]);
+    expect(adminToday.bookings.find((b) => b.id === "book-2")?.isPaid).toBe(false);
+
+    // Paying via bookingId marks the exact booking as paid even without a clientId (walk-in)
+    await db.collection("cash").insertOne({
+      _id: new ObjectId(),
+      bookingId: "book-2",
+      amount: 55,
+      clientId: "",
+      date: madridLocalToUtcMs(todayStr, 12),
+      description: "Lpg Corporal",
+      type: "efectivo",
+      user: "buenaventura",
+      cart: ["TRT-101"],
+    });
+    const adminTodayAfterBookingIdPay = await fetchDesktopTodayBookings(db, {
+      nowMs: madridLocalToUtcMs(todayStr, 9),
+    });
+    expect(adminTodayAfterBookingIdPay.bookings.find((b) => b.id === "book-2")?.isPaid).toBe(true);
 
     // Logout revokes the session token server-side
     await expect(staffCaller.auth.logout()).resolves.toEqual({ loggedOut: true });

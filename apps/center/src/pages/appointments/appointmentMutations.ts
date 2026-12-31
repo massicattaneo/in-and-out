@@ -65,6 +65,7 @@ export function buildCashModalLaunchState(
 
   return {
     open: true,
+    bookingId: ev.id,
     client: clientSummary,
     amount: total,
     description: trtTitles,

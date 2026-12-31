@@ -1,3 +1,4 @@
+import { A } from "@solidjs/router";
 import { createSignal, For, onCleanup, onMount } from "solid-js";
 
 interface MadridClockParts {
@@ -136,10 +137,11 @@ function CalendarDayBadge(props: {
   fullDateLabel: string;
 }) {
   return (
-    <div
-      title={props.fullDateLabel}
+    <A
+      href="/clientes"
+      title={`${props.fullDateLabel} — Ver citas de hoy`}
       aria-label={`Hoy: ${props.fullDateLabel}`}
-      class="hidden h-9 items-center gap-2 rounded-lg border border-white/12 bg-white/[0.04] pr-3 pl-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] lg:inline-flex"
+      class="hidden h-9 cursor-pointer items-center gap-2 rounded-lg border border-white/12 bg-white/[0.04] pr-3 pl-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition hover:border-[#56ab29]/50 hover:bg-white/[0.08] lg:inline-flex"
     >
       <svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true" class="shrink-0">
         <rect
@@ -196,7 +198,7 @@ function CalendarDayBadge(props: {
           {props.monthLabel}
         </span>
       </span>
-    </div>
+    </A>
   );
 }
 

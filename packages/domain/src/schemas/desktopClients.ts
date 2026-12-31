@@ -156,6 +156,7 @@ export const desktopTodayCenterBadgeSchema = z.object({
   index: z.number(),
   label: z.string().min(1),
   color: z.string(),
+  totalRooms: z.number().int().nonnegative().optional(),
 });
 export type DesktopTodayCenterBadge = z.infer<typeof desktopTodayCenterBadgeSchema>;
 
@@ -177,6 +178,9 @@ export const desktopTodayBookingSchema = z.object({
   clientTel: z.string(),
   description: z.string(),
   hasBlockedWith: z.boolean(),
+  usesRoom: z.boolean().optional(),
+  treatments: z.array(z.string()).optional(),
+  isPaid: z.boolean().optional(),
 });
 export type DesktopTodayBooking = z.infer<typeof desktopTodayBookingSchema>;
 

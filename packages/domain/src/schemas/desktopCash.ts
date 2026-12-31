@@ -67,6 +67,7 @@ export const desktopCashCreateInputSchema = z.object({
   type: z.enum(["tarjeta", "efectivo"]),
   user: legacyCenterIdSchema,
   cart: z.array(z.string()).optional(),
+  bookingId: z.string().trim().min(1).optional(),
 });
 export type DesktopCashCreateInput = z.infer<typeof desktopCashCreateInputSchema>;
 

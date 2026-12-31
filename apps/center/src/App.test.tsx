@@ -1384,6 +1384,16 @@ describe("DesktopApp", () => {
     await expect.element(screen.getByText("625 380 633")).toBeVisible();
     await expect.element(screen.getByText("Lpg Corporal")).toBeVisible();
 
+    // Status and center filter selections reflect in router URL params and survive round-tripping
+    await screen.getByRole("button", { name: /^Próximas/ }).click();
+    await screen.getByRole("button", { name: /^Salitre/ }).click();
+    await expect
+      .element(screen.getByRole("button", { name: /^Próximas/ }))
+      .toHaveAttribute("aria-pressed", "true");
+    await expect
+      .element(screen.getByRole("button", { name: /^Salitre/ }))
+      .toHaveAttribute("aria-pressed", "true");
+
     // Selecting a client opens /clientes/:id with basic info
     await screen.getByRole("button", { name: /lucía gómez/i }).click();
 
@@ -1394,7 +1404,7 @@ describe("DesktopApp", () => {
     await expect.element(screen.getByText("Prefiere cita por la tarde")).toBeVisible();
     await expect.element(screen.getByText("Newsletter: Sí")).toBeVisible();
 
-    // Returning restores today's appointments
+    // Returning restores today's appointments and preserves URL filter selections
     await screen.getByRole("button", { name: /Citas de hoy/ }).click();
     await expect
       .element(
@@ -1403,6 +1413,12 @@ describe("DesktopApp", () => {
         }),
       )
       .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: /^Próximas/ }))
+      .toHaveAttribute("aria-pressed", "true");
+    await expect
+      .element(screen.getByRole("button", { name: /^Salitre/ }))
+      .toHaveAttribute("aria-pressed", "true");
 
     // Logout returns to OTP login screen
     await screen.getByRole("button", { name: "Logout" }).click();
