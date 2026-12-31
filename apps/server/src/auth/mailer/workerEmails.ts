@@ -123,3 +123,31 @@ export function buildWorkerDocumentEmailMessage(params: {
     ],
   };
 }
+
+/** Builds a reminder email asking a worker to mark/confirm their pending worked hours. */
+export function buildWorkerWorktimeReminderEmailMessage(params: {
+  email: string;
+  subject: string;
+  bodyText: string;
+  replyTo?: string;
+}): SendEmailPayload {
+  const paragraphs = params.bodyText
+    .split(/\n{2,}/)
+    .map((block) => block.trim())
+    .filter(Boolean)
+    .map(
+      (block) =>
+        `<p style="margin:0 0 14px;font-size:14px;color:#222222;line-height:1.6;">${escapeHtml(block).replace(/\n/g, "<br />")}</p>`,
+    )
+    .join("");
+
+  const html = wrapEmailLayout("Recordatorio de registro de horas", paragraphs);
+
+  return {
+    to: params.email,
+    ...(params.replyTo ? { replyTo: params.replyTo } : {}),
+    subject: params.subject,
+    text: params.bodyText,
+    html,
+  };
+}

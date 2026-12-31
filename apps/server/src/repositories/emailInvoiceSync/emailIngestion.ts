@@ -15,6 +15,7 @@ export interface MailboxSyncCounters {
   scannedCount: number;
   importedCount: number;
   skippedDuplicateCount: number;
+  skippedAlreadySyncedCount: number;
   discardedNoiseCount: number;
   missingAttachmentCount: number;
 }
@@ -45,6 +46,7 @@ export function createEmptySyncCounters(): MailboxSyncCounters {
     scannedCount: 0,
     importedCount: 0,
     skippedDuplicateCount: 0,
+    skippedAlreadySyncedCount: 0,
     discardedNoiseCount: 0,
     missingAttachmentCount: 0,
   };

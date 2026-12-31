@@ -32,6 +32,7 @@ export {
   buildWorkerDocumentEmailMessage,
   buildWorkerHolidayRequestEmailMessage,
   buildWorkerHolidayStatusEmailMessage,
+  buildWorkerWorktimeReminderEmailMessage,
 } from "./mailer/workerEmails.js";
 
 /** Redirects an outgoing email to a single dev inbox outside production while preserving the original recipient in the subject and header. */

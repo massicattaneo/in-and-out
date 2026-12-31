@@ -13,6 +13,12 @@ import {
   type NormalizedEmailAttachment,
   type ParsedSyncEmail,
 } from "./emailInvoiceSync.js";
+import { bodyStructureHasCandidateAttachment } from "./emailInvoiceSync/imapClient.js";
+import {
+  computeUnsyncedDateRanges,
+  isUidInRanges,
+  mergeUidIntoRanges,
+} from "./emailInvoiceSync/syncWatermark.js";
 
 // Minimal valid 1x1 PNG buffer
 const TINY_PNG = Buffer.from(
@@ -335,5 +341,113 @@ describe("emailInvoiceSync", () => {
       expect(doc.totalEur).toBeNull();
       expect(doc.supplierName).toBeNull();
     }
+  });
+
+  it("persists synced date-range watermarks, skips already-synced quarters on multi-quarter sync, and pre-filters bodyStructure", async () => {
+    const uidRanges = mergeUidIntoRanges([[10, 12]], [13, 14, 20, 15, 21]);
+    expect(uidRanges).toEqual([
+      [10, 15],
+      [20, 21],
+    ]);
+    expect(isUidInRanges(14, uidRanges)).toBe(true);
+    expect(isUidInRanges(17, uidRanges)).toBe(false);
+
+    const q4From = Date.UTC(2026, 9, 1);
+    const q4To = Date.UTC(2026, 11, 15);
+    const yearUnsynced = computeUnsyncedDateRanges(
+      [{ fromMs: Date.UTC(2026, 0, 1), toMs: Date.UTC(2026, 11, 15) }],
+      [{ fromMs: q4From, toMs: q4To }],
+    );
+    expect(yearUnsynced).toHaveLength(1);
+    expect(yearUnsynced[0]!.fromMs).toBe(Date.UTC(2026, 0, 1));
+    expect(yearUnsynced[0]!.toMs).toBe(q4From + 24 * 60 * 60 * 1000);
+
+    expect(
+      bodyStructureHasCandidateAttachment({
+        type: "multipart/alternative",
+        childNodes: [{ type: "text/plain" }, { type: "text/html" }],
+      }),
+    ).toBe(false);
+    expect(
+      bodyStructureHasCandidateAttachment({
+        type: "multipart/mixed",
+        childNodes: [
+          { type: "text/plain" },
+          { type: "application/pdf", disposition: "attachment" },
+        ],
+      }),
+    ).toBe(true);
+    expect(bodyStructureHasCandidateAttachment(undefined)).toBe(true);
+
+    const watermarks = new Map<string, Record<string, unknown>>();
+    const fetchedWindows: Array<{ sinceMs: number; beforeMs: number }> = [];
+
+    const fakeDb = {
+      collection(name: string) {
+        if (name === "email_sync_watermarks") {
+          return {
+            findOne: async (filter: { mailbox: string }) => watermarks.get(filter.mailbox) ?? null,
+            updateOne: async (
+              filter: { mailbox: string },
+              update: { $set: Record<string, unknown> },
+            ) => {
+              watermarks.set(filter.mailbox, { ...update.$set });
+              return { modifiedCount: 1 };
+            },
+          };
+        }
+        if (name === "email_sync_runs") {
+          return {
+            insertOne: async () => ({ insertedId: new ObjectId() }),
+          };
+        }
+        if (name === "supplier_invoices") {
+          return {
+            find: () => ({ toArray: async () => [] }),
+            findOne: async () => null,
+            insertOne: async () => ({ insertedId: new ObjectId() }),
+          };
+        }
+        throw new Error(`Unexpected collection: ${name}`);
+      },
+    } as unknown as Db;
+
+    const envCfg = {
+      facturas: { host: "imap.test", port: 993, secure: true, user: "f@test.es", pass: "x" },
+      geminiModel: "gemini-3.5-flash-lite",
+    };
+    const nowMs = Date.UTC(2026, 11, 20, 12, 0, 0);
+
+    const q4Res = await syncEmailInvoices(
+      fakeDb,
+      { fromMs: Date.UTC(2026, 9, 1), toMs: Date.UTC(2026, 11, 31), mailboxes: ["facturas"] },
+      envCfg,
+      {
+        nowMs,
+        imapFetcher: async (_cfg, w) => {
+          fetchedWindows.push({ sinceMs: w.sinceDate.getTime(), beforeMs: w.beforeDate.getTime() });
+          return [];
+        },
+      },
+    );
+    expect(q4Res.isOk()).toBe(true);
+    expect(watermarks.get("facturas")?.syncedRanges).toBeTruthy();
+
+    fetchedWindows.length = 0;
+    const yearRes = await syncEmailInvoices(
+      fakeDb,
+      { fromMs: Date.UTC(2026, 0, 1), toMs: Date.UTC(2026, 11, 31), mailboxes: ["facturas"] },
+      envCfg,
+      {
+        nowMs,
+        imapFetcher: async (_cfg, w) => {
+          fetchedWindows.push({ sinceMs: w.sinceDate.getTime(), beforeMs: w.beforeDate.getTime() });
+          return [];
+        },
+      },
+    );
+    expect(yearRes.isOk()).toBe(true);
+    expect(fetchedWindows[0]?.sinceMs).toBeLessThan(Date.UTC(2026, 0, 1));
+    expect(fetchedWindows[0]?.beforeMs).toBeLessThan(Date.UTC(2026, 9, 1));
   });
 });

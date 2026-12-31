@@ -28,6 +28,7 @@ export function normalizeEmailSyncRun(doc: Record<string, unknown>): EmailSyncRu
     scannedCount: doc.scannedCount ?? 0,
     importedCount: doc.importedCount ?? 0,
     skippedDuplicateCount: doc.skippedDuplicateCount ?? 0,
+    skippedAlreadySyncedCount: doc.skippedAlreadySyncedCount ?? 0,
     discardedNoiseCount: doc.discardedNoiseCount ?? 0,
     missingAttachmentCount: doc.missingAttachmentCount ?? 0,
     error: readOptionalString(doc.error),

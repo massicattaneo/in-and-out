@@ -95,6 +95,7 @@ export const emailSyncRunSchema = z.object({
   scannedCount: z.number().int().nonnegative(),
   importedCount: z.number().int().nonnegative(),
   skippedDuplicateCount: z.number().int().nonnegative(),
+  skippedAlreadySyncedCount: z.number().int().nonnegative().default(0),
   discardedNoiseCount: z.number().int().nonnegative(),
   missingAttachmentCount: z.number().int().nonnegative(),
   error: z.string().nullable().default(null),
@@ -106,6 +107,7 @@ export const emailMailboxStatusSchema = z.object({
   configured: z.boolean(),
   userEmail: z.string().nullable(),
   lastRun: emailSyncRunSchema.nullable(),
+  syncedThroughMs: z.number().nullable().default(null),
 });
 export type EmailMailboxStatus = z.infer<typeof emailMailboxStatusSchema>;
 
@@ -121,6 +123,7 @@ export const adminSyncEmailInvoicesInputSchema = z
     fromMs: z.number().int(),
     toMs: z.number().int(),
     mailboxes: z.array(imapMailboxNameSchema).min(1).optional(),
+    forceFullRescan: z.boolean().optional(),
   })
   .refine((val) => val.fromMs <= val.toMs, {
     message: "fromMs must be less than or equal to toMs",
@@ -132,6 +135,7 @@ export const adminSyncEmailInvoicesResponseSchema = z.object({
   totalScanned: z.number().int().nonnegative(),
   totalImported: z.number().int().nonnegative(),
   totalSkippedDuplicate: z.number().int().nonnegative(),
+  totalSkippedAlreadySynced: z.number().int().nonnegative().default(0),
   totalDiscardedNoise: z.number().int().nonnegative(),
   totalMissingAttachment: z.number().int().nonnegative(),
   importedInvoiceIds: z.array(z.string()).default([]),

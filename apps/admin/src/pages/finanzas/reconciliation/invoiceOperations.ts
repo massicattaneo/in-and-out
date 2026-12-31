@@ -67,6 +67,7 @@ function createEmailSyncAction(params: {
       importedInvoiceIds: string[];
       totalImported: number;
       totalScanned: number;
+      totalSkippedAlreadySynced?: number;
     } | null = null;
     try {
       const { fromMs, toMs } = params.periodState.period();
@@ -80,9 +81,13 @@ function createEmailSyncAction(params: {
 
     if (!summary) return;
     const importedIds = summary.importedInvoiceIds ?? [];
+    const skippedSync = summary.totalSkippedAlreadySynced ?? 0;
+    const skippedSuffix = skippedSync > 0 ? ` · ${skippedSync} ya sincronizados omitidos` : "";
     if (importedIds.length === 0) {
       params.feedback.setNotice(
-        `Emails sincronizados: 0 facturas nuevas (${summary.totalScanned} correos revisados).`,
+        summary.totalScanned === 0 && skippedSync === 0
+          ? "Emails al día: periodo ya sincronizado, sin correos nuevos."
+          : `Emails sincronizados: 0 facturas nuevas (${summary.totalScanned} nuevos revisados${skippedSuffix}).`,
       );
       return;
     }
@@ -90,7 +95,7 @@ function createEmailSyncAction(params: {
     const aiResult = await params.runAiForInvoiceIds(importedIds);
     params.feedback.setNotice(
       formatTwoPhaseNotice({
-        prefix: `Emails sincronizados (${summary.totalScanned} correos): `,
+        prefix: `Emails sincronizados (${summary.totalScanned} nuevos${skippedSuffix}): `,
         savedCount: summary.totalImported,
         aiResult,
       }),

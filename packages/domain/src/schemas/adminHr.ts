@@ -97,6 +97,7 @@ export const adminWorktimeWorkerContributionSchema = z.object({
   workerIndex: z.number().int(),
   workerLabel: z.string(),
   workerFullName: z.string(),
+  workerEmail: z.string().nullable().optional(),
   deleted: z.boolean(),
   hours: z.number(),
   plannedHours: z.number(),
@@ -110,9 +111,24 @@ export const adminWorktimeWorkerContributionSchema = z.object({
   overtimeDays: z.number().int(),
   overtimeHours: z.number(),
   pendingDays: z.number().int(),
+  pendingDateList: z.array(isoDateSchema).optional(),
   sickLeaveDays: z.number().int(),
 });
 export type AdminWorktimeWorkerContribution = z.infer<typeof adminWorktimeWorkerContributionSchema>;
+
+export const adminSendWorktimeReminderInputSchema = z.object({
+  workerId: z.string().min(1),
+  recipientEmail: z.string().trim().email("Introduce un email válido"),
+  subject: z.string().trim().min(3, "Introduce un asunto válido").max(200),
+  bodyText: z.string().trim().min(10, "El mensaje es demasiado corto").max(4000),
+});
+export type AdminSendWorktimeReminderInput = z.infer<typeof adminSendWorktimeReminderInputSchema>;
+
+export const adminSendWorktimeReminderOutputSchema = z.object({
+  sentTo: z.string().email(),
+  sentAt: z.number(),
+});
+export type AdminSendWorktimeReminderOutput = z.infer<typeof adminSendWorktimeReminderOutputSchema>;
 
 export const adminWorktimeCenterPerformanceSchema = z.object({
   centerId: z.string(),

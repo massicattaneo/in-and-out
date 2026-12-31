@@ -23,12 +23,14 @@ export interface WorkerPerformanceTableProps {
   isValidRange: boolean;
   onToggleSort: (key: WorkerSortKey) => void;
   onDownloadWorkerPdf: (workerIndex: number) => void;
+  onOpenReminderModal: (worker: AdminWorktimeWorkerContribution) => void;
 }
 
 function WorkerPerformanceRow(props: {
   worker: AdminWorktimeWorkerContribution;
   downloadDisabled: boolean;
   onDownloadPdf: (workerIndex: number) => void;
+  onOpenReminderModal: (worker: AdminWorktimeWorkerContribution) => void;
 }) {
   return (
     <tr class="hover:bg-stone-50/70">
@@ -93,9 +95,15 @@ function WorkerPerformanceRow(props: {
       </td>
       <td class="px-3 py-3 text-right">
         <Show when={props.worker.pendingDays > 0} fallback={<span class="text-stone-400">0</span>}>
-          <span class="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-900">
-            {props.worker.pendingDays}
-          </span>
+          <button
+            type="button"
+            onClick={() => props.onOpenReminderModal(props.worker)}
+            title={`Enviar recordatorio a ${props.worker.workerLabel} para marcar horas pendientes`}
+            class="inline-flex cursor-pointer items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-900 transition hover:bg-amber-200 hover:underline"
+          >
+            <span>{props.worker.pendingDays}</span>
+            <span aria-hidden="true">↗</span>
+          </button>
         </Show>
       </td>
       <td class="px-3 py-3 text-right">
@@ -246,6 +254,7 @@ export function WorkerPerformanceTable(props: WorkerPerformanceTableProps) {
                     worker={worker}
                     downloadDisabled={props.downloadingPdf || !props.isValidRange}
                     onDownloadPdf={props.onDownloadWorkerPdf}
+                    onOpenReminderModal={props.onOpenReminderModal}
                   />
                 )}
               </For>

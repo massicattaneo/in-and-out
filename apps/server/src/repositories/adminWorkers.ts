@@ -11,7 +11,7 @@ import {
   type UpdateAdminWorkerInput,
 } from "@in-and-out/domain";
 import { ObjectId, type Db } from "mongodb";
-import { errAsync, okAsync, ResultAsync } from "neverthrow";
+import { errAsync, ResultAsync } from "neverthrow";
 import { revokeDesktopSessionsBulk } from "./desktopAuth.js";
 
 function toAdminWorkerDetail(raw: ReturnType<typeof workerDocSchema.parse>): AdminWorkerDetail {
@@ -207,18 +207,16 @@ export function updateAdminWorker(
 export function softDeleteAdminWorker(
   db: Db,
   workerId: string,
-): ResultAsync<{ id: string; deleted: true }, ApiError> {
-  return ResultAsync.fromPromise(
-    db.collection("workers").updateOne({ id: workerId }, { $set: { deleted: true, email: "" } }),
-    (error) =>
-      apiError({
-        code: "INTERNAL_SERVER_ERROR",
-        message: "Failed to delete worker",
-        service: "admin-workers",
-        originalError: error,
-      }),
-  ).andThen((result) => {
-    if (result.matchedCount === 0) {
+): ResultAsync<{ id: string; deleted: true; confirmedPendingWorktimes: number }, ApiError> {
+  return ResultAsync.fromPromise(db.collection("workers").findOne({ id: workerId }), (error) =>
+    apiError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Failed to find worker",
+      service: "admin-workers",
+      originalError: error,
+    }),
+  ).andThen((existing) => {
+    if (!existing) {
       return errAsync(
         apiError({
           code: "NOT_FOUND",
@@ -227,6 +225,32 @@ export function softDeleteAdminWorker(
         }),
       );
     }
-    return okAsync({ id: workerId, deleted: true as const });
+
+    const rawIndex = (existing as { index?: unknown }).index;
+    const workerIndex =
+      typeof rawIndex === "number" && Number.isFinite(rawIndex) ? rawIndex : null;
+
+    return ResultAsync.fromPromise(
+      (async () => {
+        await db
+          .collection("workers")
+          .updateOne({ id: workerId }, { $set: { deleted: true, email: "" } });
+        let confirmedPendingWorktimes = 0;
+        if (workerIndex !== null) {
+          const wtRes = await db
+            .collection("worktime")
+            .updateMany({ workerIndex, status: "pending" }, { $set: { status: "worked" } });
+          confirmedPendingWorktimes = wtRes.modifiedCount;
+        }
+        return { id: workerId, deleted: true as const, confirmedPendingWorktimes };
+      })(),
+      (error) =>
+        apiError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Failed to delete worker",
+          service: "admin-workers",
+          originalError: error,
+        }),
+    );
   });
 }

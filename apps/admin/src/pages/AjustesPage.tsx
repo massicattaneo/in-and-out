@@ -80,7 +80,9 @@ export function AjustesPage(props: AjustesPageProps) {
                 <CashAdjustmentsSection
                   physicalCenters={current().physicalCenters}
                   cashAdjustments={state.draft.cashAdjustments()}
+                  cashDrawerRawTotals={current().cashDrawerRawTotals}
                   onCashChange={state.draft.updateCashForCenter}
+                  onResetCashToZero={state.resetCashDrawerToZero}
                 />
 
                 <EmployeeHolidaySection

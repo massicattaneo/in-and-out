@@ -138,41 +138,34 @@ export function FinanceShell(props: FinanceShellProps) {
           : "h-full overflow-y-auto bg-[#f5f5f4]"
       }
     >
-      <div class="shrink-0 border-b border-stone-200/90 bg-white px-5 py-3 shadow-2xs">
-        <div class="mx-auto max-w-7xl space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-3">
-              <div>
-                <h1 class="text-lg font-bold tracking-tight text-stone-950">{props.title}</h1>
-                <Show when={props.subtitle}>
-                  {(text) => <p class="text-xs text-stone-500">{text()}</p>}
-                </Show>
-              </div>
-              <nav
-                class="flex items-center gap-1 rounded-xl border border-stone-200 bg-stone-100/70 p-0.5"
-                aria-label="Secciones de finanzas"
-              >
-                <For each={FINANCE_SUB_NAV_LINKS}>
-                  {(link) => {
-                    const active = () =>
-                      location.pathname === link.href || location.pathname.endsWith(link.href);
-                    return (
-                      <A
-                        href={props.periodState.buildFinanceHref(link.href)}
-                        aria-current={active() ? "page" : undefined}
-                        class={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
-                          active()
-                            ? "bg-[#56ab29] text-white shadow-2xs"
-                            : "text-stone-600 hover:bg-white/80 hover:text-stone-900"
-                        }`}
-                      >
-                        {link.label}
-                      </A>
-                    );
-                  }}
-                </For>
-              </nav>
-            </div>
+      <div class="shrink-0 border-b border-stone-200/90 bg-white px-5 py-2.5 shadow-2xs">
+        <div class="mx-auto max-w-7xl space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <h1 class="sr-only">{props.title}</h1>
+            <nav
+              class="flex items-center gap-1 rounded-xl border border-stone-200 bg-stone-100/70 p-0.5"
+              aria-label="Secciones de finanzas"
+            >
+              <For each={FINANCE_SUB_NAV_LINKS}>
+                {(link) => {
+                  const active = () =>
+                    location.pathname === link.href || location.pathname.endsWith(link.href);
+                  return (
+                    <A
+                      href={props.periodState.buildFinanceHref(link.href)}
+                      aria-current={active() ? "page" : undefined}
+                      class={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                        active()
+                          ? "bg-[#56ab29] text-white shadow-2xs"
+                          : "text-stone-600 hover:bg-white/80 hover:text-stone-900"
+                      }`}
+                    >
+                      {link.label}
+                    </A>
+                  );
+                }}
+              </For>
+            </nav>
 
             <div class="flex flex-wrap items-center gap-2">{props.headerActions}</div>
           </div>

@@ -126,6 +126,18 @@ function createInMemoryAdminDb() {
           }
           return { matchedCount: 1, modifiedCount: 1 };
         },
+        async updateMany(
+          filter: Record<string, unknown>,
+          update: { $set?: Record<string, unknown> },
+        ) {
+          let modifiedCount = 0;
+          for (const doc of getDocs(name)) {
+            if (!matchesFilter(doc, filter)) continue;
+            if (update.$set) Object.assign(doc, update.$set);
+            modifiedCount += 1;
+          }
+          return { matchedCount: modifiedCount, modifiedCount };
+        },
         async deleteOne(filter: Record<string, unknown> = {}) {
           const docs = getDocs(name);
           const idx = docs.findIndex((doc) => matchesFilter(doc, filter));
@@ -404,8 +416,45 @@ describe("adminRouter (/trpc-admin)", () => {
     expect(updated.breakTimeDuration).toBe(0.75);
     expect(updated.treatments[0]?.duration).toBe(60);
 
+    await db.collection("worktime").insertOne({
+      _id: "wt-del-1",
+      workerIndex: created.index,
+      centerIndex: 0,
+      from: Date.UTC(2026, 4, 10, 8, 0),
+      to: Date.UTC(2026, 4, 10, 16, 0),
+      status: "pending",
+    } as never);
+    await db.collection("worktime").insertOne({
+      _id: "wt-del-2",
+      workerIndex: created.index,
+      centerIndex: 0,
+      from: Date.UTC(2026, 4, 11, 8, 0),
+      to: Date.UTC(2026, 4, 11, 16, 0),
+      status: "pending",
+    } as never);
+    await db.collection("worktime").insertOne({
+      _id: "wt-keep-1",
+      workerIndex: 1,
+      centerIndex: 0,
+      from: Date.UTC(2026, 4, 11, 8, 0),
+      to: Date.UTC(2026, 4, 11, 16, 0),
+      status: "pending",
+    } as never);
+
     const deleted = await authedCaller.workers.delete({ id: created.id });
-    expect(deleted).toEqual({ id: created.id, deleted: true });
+    expect(deleted).toEqual({
+      id: created.id,
+      deleted: true,
+      confirmedPendingWorktimes: 2,
+    });
+
+    const deletedWorkerWorktimes = await db
+      .collection("worktime")
+      .find({ workerIndex: created.index })
+      .toArray();
+    expect(deletedWorkerWorktimes.every((wt) => wt.status === "worked")).toBe(true);
+    const otherWorkerWorktimes = await db.collection("worktime").find({ workerIndex: 1 }).toArray();
+    expect(otherWorkerWorktimes[0]?.status).toBe("pending");
 
     const activeOnly = await authedCaller.workers.list({});
     expect(activeOnly.workers).toHaveLength(1);

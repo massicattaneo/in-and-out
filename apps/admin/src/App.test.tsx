@@ -140,6 +140,7 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
     bookingOnlineEnabled: true,
     aiModeEnabled: true,
     cashAdjustments: { salitre: 100, buenaventura: 50 },
+    cashDrawerRawTotals: { salitre: 250.75, buenaventura: -50 },
     minDaysHolidayRequest: 15,
     sendingCharge: 4.95,
     freeChargeLimit: 50,
@@ -717,6 +718,7 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
               workerIndex: 1,
               workerLabel: "Elena",
               workerFullName: "Elena Ruiz",
+              workerEmail: "elena@inandoutbelleza.es",
               deleted: false,
               hours: 160,
               plannedHours: 162,
@@ -730,6 +732,7 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
               overtimeDays: 2,
               overtimeHours: 1.5,
               pendingDays: 1,
+              pendingDateList: ["2026-05-12"],
               sickLeaveDays: 0,
             },
           ],
@@ -748,6 +751,12 @@ function createMockAdminClient(initialMe: DesktopAuthMeResponse): AdminApiClient
               appointmentsCount: 190,
             },
           ],
+        })),
+      },
+      sendWorktimeReminder: {
+        mutate: vi.fn(async (input: { recipientEmail: string }) => ({
+          sentTo: input.recipientEmail,
+          sentAt: Date.now(),
         })),
       },
       hourBook: {
@@ -1430,6 +1439,25 @@ describe("AdminApp", () => {
       .toBeVisible();
     await expect.element(screen.getByRole("button", { name: "PDF", exact: true })).toBeVisible();
 
+    // Clicking the pending count opens the reminder modal and sends an email
+    await screen.getByTitle("Enviar recordatorio a Elena para marcar horas pendientes").click();
+    await expect
+      .element(screen.getByRole("dialog", { name: "Recordatorio de horas pendientes" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByLabelText("Email de la empleada"))
+      .toHaveValue("elena@inandoutbelleza.es");
+    await screen.getByRole("button", { name: "Enviar recordatorio" }).click();
+    expect(adminClient.hr.sendWorktimeReminder.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workerId: "1",
+        recipientEmail: "elena@inandoutbelleza.es",
+      }),
+    );
+    await expect
+      .element(screen.getByText("Recordatorio de fichaje enviado a Elena (elena@inandoutbelleza.es)."))
+      .toBeVisible();
+
     // Switching center and preset preserves selection and triggers filtered queries
     const centerSelect = screen.getByLabelText("Filtrar por centro");
     await centerSelect.selectOptions("0");
@@ -1491,11 +1519,17 @@ describe("AdminApp", () => {
 
     await screen.getByLabelText("Habilitado").click();
     await expect.element(screen.getByLabelText("Deshabilitado")).toBeVisible();
+    await expect.element(screen.getByText("350,75 €")).toBeVisible();
+    await screen.getByRole("button", { name: "Poner a 0" }).first().click();
     await screen.getByLabelText("Días de antelación para pedir vacaciones").fill("20");
     await screen.getByRole("button", { name: "Guardar cambios" }).click();
 
     expect(adminClient.settings.update.mutate).toHaveBeenCalledWith(
-      expect.objectContaining({ aiModeEnabled: false, minDaysHolidayRequest: 20 }),
+      expect.objectContaining({
+        aiModeEnabled: false,
+        minDaysHolidayRequest: 20,
+        cashAdjustments: { salitre: -250.75, buenaventura: 50 },
+      }),
     );
     await expect.element(screen.getByText("Ajustes guardados correctamente.")).toBeVisible();
   });

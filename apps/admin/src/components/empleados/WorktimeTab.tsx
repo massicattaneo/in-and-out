@@ -8,6 +8,7 @@ import { CenterPerformanceGrid } from "./worktime/CenterPerformanceGrid";
 import { WorkerPerformanceTable } from "./worktime/WorkerPerformanceTable";
 import { WorktimeFilterBar } from "./worktime/WorktimeFilterBar";
 import { WorktimeKpiGrid, WorktimeKpiSkeleton } from "./worktime/WorktimeKpiGrid";
+import { WorktimeReminderModal } from "./worktime/WorktimeReminderModal";
 import {
   computePresetRange,
   downloadHourBookPdf,
@@ -23,6 +24,33 @@ export interface WorktimeTabProps {
   apiBaseUrl: string;
 }
 
+function WorktimeStatusBanners(props: { error: string | null; notice: string | null }) {
+  return (
+    <>
+      <Show when={props.error}>
+        {(err) => (
+          <div
+            role="alert"
+            class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700"
+          >
+            {err()}
+          </div>
+        )}
+      </Show>
+      <Show when={props.notice}>
+        {(msg) => (
+          <div
+            role="status"
+            class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800"
+          >
+            {msg()}
+          </div>
+        )}
+      </Show>
+    </>
+  );
+}
+
 export function WorktimeTab(props: WorktimeTabProps) {
   const initialRange = computePresetRange("this_month");
   const [preset, setPreset] = createSignal<DatePreset>("this_month");
@@ -33,6 +61,9 @@ export function WorktimeTab(props: WorktimeTabProps) {
   const [sortDir, setSortDir] = createSignal<SortDirection>("desc");
   const [downloadingPdf, setDownloadingPdf] = createSignal(false);
   const [pdfError, setPdfError] = createSignal<string | null>(null);
+  const [reminderWorker, setReminderWorker] =
+    createSignal<AdminWorktimeWorkerContribution | null>(null);
+  const [reminderNotice, setReminderNotice] = createSignal<string | null>(null);
   const [cachedCenters, setCachedCenters] = createSignal<AdminWorktimeCenterOption[]>([]);
 
   const isValidRange = createMemo(() => isValidIsoDateRange(fromDate(), toDate()));
@@ -136,16 +167,7 @@ export function WorktimeTab(props: WorktimeTabProps) {
         onDownloadPdf={() => void handleDownloadPdf()}
       />
 
-      <Show when={pdfError()}>
-        {(err) => (
-          <div
-            role="alert"
-            class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700"
-          >
-            {err()}
-          </div>
-        )}
-      </Show>
+      <WorktimeStatusBanners error={pdfError()} notice={reminderNotice()} />
 
       <Show when={displaySummary()} fallback={<WorktimeKpiSkeleton />}>
         {(summary) => (
@@ -164,12 +186,28 @@ export function WorktimeTab(props: WorktimeTabProps) {
               isValidRange={isValidRange()}
               onToggleSort={toggleSort}
               onDownloadWorkerPdf={(workerIndex) => void handleDownloadPdf(workerIndex)}
+              onOpenReminderModal={(worker) => {
+                setReminderNotice(null);
+                setReminderWorker(worker);
+              }}
             />
 
             <CenterPerformanceGrid centers={summary().centers} />
           </div>
         )}
       </Show>
+
+      <WorktimeReminderModal
+        worker={reminderWorker()}
+        fromDate={fromDate()}
+        toDate={toDate()}
+        adminClient={props.adminClient}
+        onClose={() => setReminderWorker(null)}
+        onSent={(workerLabel, sentTo) => {
+          setReminderWorker(null);
+          setReminderNotice(`Recordatorio de fichaje enviado a ${workerLabel} (${sentTo}).`);
+        }}
+      />
     </div>
   );
 }

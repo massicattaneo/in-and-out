@@ -1,6 +1,7 @@
 import type { AdminApiClient } from "@in-and-out/api-client";
 import {
   DEFAULT_SEASONAL_ANIMATIONS,
+  roundCurrency,
   SEASONAL_ANIMATION_IDS,
   type AdminSettingsOutput,
   type SeasonalAnimationId,
@@ -91,6 +92,8 @@ function createSettingsDraft() {
     applyFromSettings,
     updateCashForCenter: (centerId: string, rawValue: string) =>
       setCashAdjustments((prev) => ({ ...prev, [centerId]: parseNumericInput(rawValue) })),
+    setCashAdjustmentExact: (centerId: string, value: number) =>
+      setCashAdjustments((prev) => ({ ...prev, [centerId]: Object.is(value, -0) ? 0 : value })),
     toggleSeasonalAnimation: (id: SeasonalAnimationId, enabled: boolean) =>
       setSeasonalAnimations((prev) => ({ ...prev, [id]: enabled })),
   };
@@ -178,6 +181,12 @@ export function createAjustesState(getAdminClient: () => AdminApiClient) {
     persistence.clearSaveFeedback();
   };
 
+  const resetCashDrawerToZero = (centerId: string) => {
+    const rawTotal = settings()?.cashDrawerRawTotals?.[centerId];
+    if (typeof rawTotal !== "number" || !Number.isFinite(rawTotal)) return;
+    draft.setCashAdjustmentExact(centerId, roundCurrency(-rawTotal));
+  };
+
   return {
     loading: persistence.loading,
     saving: persistence.saving,
@@ -190,5 +199,6 @@ export function createAjustesState(getAdminClient: () => AdminApiClient) {
     loadSettings: persistence.loadSettings,
     handleSave: persistence.handleSave,
     resetChanges,
+    resetCashDrawerToZero,
   };
 }

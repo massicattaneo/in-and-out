@@ -32,6 +32,7 @@ export const adminSettingsOutputSchema = z.object({
   bookingOnlineEnabled: z.boolean(),
   aiModeEnabled: z.boolean(),
   cashAdjustments: z.record(z.string(), z.number()),
+  cashDrawerRawTotals: z.record(z.string(), z.number()).optional(),
   minDaysHolidayRequest: z.number().int().min(0),
   sendingCharge: z.number().min(0),
   freeChargeLimit: z.number().min(0),

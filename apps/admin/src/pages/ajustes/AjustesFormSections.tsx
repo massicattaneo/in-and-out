@@ -1,4 +1,4 @@
-import type { AdminSettingsOutput } from "@in-and-out/domain";
+import { formatEur, roundCurrency, type AdminSettingsOutput } from "@in-and-out/domain";
 import { For, Show } from "solid-js";
 
 function parseNumberOrZero(rawValue: string): number {
@@ -73,7 +73,9 @@ export function AiModeSection(props: AiModeSectionProps) {
 export interface CashAdjustmentsSectionProps {
   physicalCenters: AdminSettingsOutput["physicalCenters"];
   cashAdjustments: Record<string, number>;
+  cashDrawerRawTotals?: Record<string, number>;
   onCashChange: (centerId: string, rawValue: string) => void;
+  onResetCashToZero: (centerId: string) => void;
 }
 
 export function CashAdjustmentsSection(props: CashAdjustmentsSectionProps) {
@@ -90,33 +92,68 @@ export function CashAdjustmentsSection(props: CashAdjustmentsSectionProps) {
           fallback={<p class="text-xs text-stone-400">No hay centros físicos activos.</p>}
         >
           <For each={props.physicalCenters}>
-            {(center) => (
-              <div class="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
-                <label
-                  for={`cash-adjustment-${center.id}`}
-                  class="flex items-center gap-2 text-sm font-medium text-stone-800"
-                >
-                  <span
-                    class="h-2.5 w-2.5 rounded-full"
-                    style={{ "background-color": center.color || "#56ab29" }}
-                  />
-                  <span>{center.label}</span>
-                </label>
-                <div class="relative w-full sm:w-48">
-                  <input
-                    id={`cash-adjustment-${center.id}`}
-                    type="number"
-                    step="0.01"
-                    value={props.cashAdjustments[center.id] ?? 0}
-                    onInput={(e) => props.onCashChange(center.id, e.currentTarget.value)}
-                    class="w-full rounded-xl border border-stone-300 bg-stone-50/50 py-2 pr-8 pl-3 text-right text-sm text-stone-900 focus:border-[#56ab29] focus:bg-white focus:ring-2 focus:ring-[#56ab29]/20 focus:outline-none"
-                  />
-                  <span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-stone-400">
-                    €
-                  </span>
+            {(center) => {
+              const rawTotal = () => props.cashDrawerRawTotals?.[center.id] ?? 0;
+              const adjustment = () => props.cashAdjustments[center.id] ?? 0;
+              const currentCash = () => roundCurrency(rawTotal() + adjustment());
+              const isAlreadyZero = () => Math.abs(currentCash()) < 0.005;
+
+              return (
+                <div class="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <label
+                      for={`cash-adjustment-${center.id}`}
+                      class="flex items-center gap-2 text-sm font-medium text-stone-800"
+                    >
+                      <span
+                        class="h-2.5 w-2.5 rounded-full"
+                        style={{ "background-color": center.color || "#56ab29" }}
+                      />
+                      <span>{center.label}</span>
+                    </label>
+                    <Show when={props.cashDrawerRawTotals !== undefined}>
+                      <p class="mt-0.5 pl-4.5 text-[11px] text-stone-500 tabular-nums">
+                        Caja actual:{" "}
+                        <span
+                          class={
+                            isAlreadyZero()
+                              ? "font-semibold text-emerald-700"
+                              : "font-semibold text-stone-800"
+                          }
+                        >
+                          {formatEur(currentCash(), { decimals: 2 })}
+                        </span>
+                      </p>
+                    </Show>
+                  </div>
+
+                  <div class="flex items-center gap-2">
+                    <div class="relative w-full sm:w-44">
+                      <input
+                        id={`cash-adjustment-${center.id}`}
+                        type="number"
+                        step="0.01"
+                        value={adjustment()}
+                        onInput={(e) => props.onCashChange(center.id, e.currentTarget.value)}
+                        class="w-full rounded-xl border border-stone-300 bg-stone-50/50 py-2 pr-8 pl-3 text-right text-sm text-stone-900 tabular-nums focus:border-[#56ab29] focus:bg-white focus:ring-2 focus:ring-[#56ab29]/20 focus:outline-none"
+                      />
+                      <span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-stone-400">
+                        €
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={props.cashDrawerRawTotals === undefined || isAlreadyZero()}
+                      onClick={() => props.onResetCashToZero(center.id)}
+                      title={`Ajustar a ${formatEur(roundCurrency(-rawTotal()) || 0, { decimals: 2 })} para dejar la caja en 0,00 €`}
+                      class="shrink-0 cursor-pointer rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs font-semibold text-stone-700 transition hover:border-[#56ab29] hover:bg-emerald-50 hover:text-emerald-800 disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      Poner a 0
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            }}
           </For>
         </Show>
       </div>

@@ -1,13 +1,19 @@
 import {
   adminHolidaySummaryInputSchema,
   adminHourBookInputSchema,
+  adminSendWorktimeReminderInputSchema,
+  adminSendWorktimeReminderOutputSchema,
   adminWorktimeSummaryInputSchema,
+  apiError,
+  COMPANY_FISCAL_INFO,
   createAdminWorkerInputSchema,
   deleteAdminWorkerInputSchema,
   listAdminWorkersInputSchema,
   unwrapOrThrowTRPC,
   updateAdminWorkerInputSchema,
 } from "@in-and-out/domain";
+import { errAsync, ResultAsync } from "neverthrow";
+import { buildWorkerWorktimeReminderEmailMessage } from "../../auth/mailer.js";
 import {
   getAdminHolidaySummary,
   getAdminHourBook,
@@ -117,4 +123,51 @@ export const adminHrRouter = router({
         .map(({ hourBook }) => hourBook),
     );
   }),
+  sendWorktimeReminder: desktopAdminProcedure
+    .input(adminSendWorktimeReminderInputSchema)
+    .mutation(({ ctx, input }) => {
+      return unwrapOrThrowTRPC(
+        ctx.orchestrator
+          .step({
+            name: "reminderResult",
+            execute: () => {
+              const mailer = ctx.invoiceRequestMailer ?? ctx.mailer;
+              if (!mailer) {
+                return errAsync(
+                  apiError({
+                    code: "INTERNAL_SERVER_ERROR",
+                    service: "admin-hr",
+                    message: "El servicio de correo no está disponible.",
+                  }),
+                );
+              }
+              const replyTo =
+                ctx.emailInvoices?.info?.user?.trim() || COMPANY_FISCAL_INFO.defaultReplyTo;
+              const payload = buildWorkerWorktimeReminderEmailMessage({
+                email: input.recipientEmail,
+                subject: input.subject,
+                bodyText: input.bodyText,
+                replyTo,
+              });
+              return ResultAsync.fromPromise(
+                mailer.sendEmail(payload).then(() =>
+                  adminSendWorktimeReminderOutputSchema.parse({
+                    sentTo: input.recipientEmail,
+                    sentAt: Date.now(),
+                  }),
+                ),
+                (error) =>
+                  apiError({
+                    code: "INTERNAL_SERVER_ERROR",
+                    service: "admin-hr",
+                    message: "No se pudo enviar el correo recordatorio.",
+                    originalError: error,
+                  }),
+              );
+            },
+          })
+          .run()
+          .map(({ reminderResult }) => reminderResult),
+      );
+    }),
 });

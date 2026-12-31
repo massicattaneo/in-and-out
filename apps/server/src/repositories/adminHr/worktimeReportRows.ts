@@ -92,11 +92,13 @@ function buildSingleWorkerRow(
 
   // Occupancy denominator uses actual shift hours (worked + pending), falling back to planned hours.
   const shiftHours = worked + pendingH > 0 ? worked + pendingH : planned;
+  const pendingDateList = Array.from(params.worktimes.workerPendingDates.get(idx) ?? []).sort();
   return {
     workerId: worker.id,
     workerIndex: idx,
     workerLabel: worker.label,
     workerFullName: worker.fullName,
+    workerEmail: worker.email?.trim() || null,
     deleted: Boolean(worker.deleted),
     hours: round2(worked),
     plannedHours: round2(planned),
@@ -110,6 +112,7 @@ function buildSingleWorkerRow(
     overtimeDays: readNumber(params.overtime.workerOvertimeDays, idx),
     overtimeHours: round2(readNumber(params.overtime.workerOvertimeHours, idx)),
     pendingDays: pending,
+    pendingDateList,
     sickLeaveDays: readSetSize(params.closures.workerSickDays, idx),
   };
 }

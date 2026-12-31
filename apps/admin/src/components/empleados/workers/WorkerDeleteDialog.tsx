@@ -22,7 +22,8 @@ export function WorkerDeleteDialog(props: WorkerDeleteDialogProps) {
           <p class="mt-2 text-xs text-stone-600">
             ¿Seguro que deseas marcar como baja a{" "}
             <strong class="text-stone-900">{props.workerName}</strong>? Se eliminará su correo para
-            revocar el acceso OTP, conservando su historial.
+            revocar el acceso OTP y se confirmarán automáticamente todas sus horas pendientes,
+            conservando su historial.
           </p>
           <div class="mt-5 flex justify-end gap-2">
             <button

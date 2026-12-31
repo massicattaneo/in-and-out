@@ -4,6 +4,7 @@ import {
   DEFAULT_SEASONAL_ANIMATIONS,
   normalizeSeasonalAnimations,
   resolveScheduledSeasonalAnimation,
+  roundCurrency,
   settingsDocSchema,
   type AdminSettingsCenterSummary,
   type AdminSettingsOutput,
@@ -13,6 +14,8 @@ import {
 } from "@in-and-out/domain";
 import { ObjectId, type Db } from "mongodb";
 import { ResultAsync } from "neverthrow";
+import { CASH_STARTING_DATE_MS } from "./adminDashboard/periodBounds.js";
+import { getMadridDateParts, getMadridDayRange } from "./booking.js";
 
 const DEFAULT_SETTINGS = {
   bookingOnlineEnabled: true,
@@ -88,6 +91,44 @@ function buildCenterCashAdjustments(
   return cashAdjustments;
 }
 
+async function fetchCashDrawerRawTotals(
+  db: Db,
+  physicalCenters: readonly AdminSettingsCenterSummary[],
+): Promise<Record<string, number>> {
+  const totals: Record<string, number> = {};
+  for (const center of physicalCenters) totals[center.id] = 0;
+  if (physicalCenters.length === 0) return totals;
+
+  const { dateStr } = getMadridDateParts(Date.now());
+  const { dayEndMs } = getMadridDayRange(dateStr);
+  const cashCol = db.collection("cash");
+  if (typeof cashCol.aggregate !== "function") return totals;
+
+  const rows = await cashCol
+    .aggregate<{ _id?: unknown; total?: unknown }>([
+      {
+        $match: {
+          type: "efectivo",
+          date: { $gte: CASH_STARTING_DATE_MS, $lte: dayEndMs },
+        },
+      },
+      { $group: { _id: "$user", total: { $sum: "$amount" } } },
+    ])
+    .toArray();
+
+  for (const row of rows) {
+    if (
+      typeof row._id === "string" &&
+      row._id in totals &&
+      typeof row.total === "number" &&
+      Number.isFinite(row.total)
+    ) {
+      totals[row._id] = roundCurrency(row.total);
+    }
+  }
+  return totals;
+}
+
 export async function getAdminSettings(db: Db): Promise<AdminSettingsOutput> {
   const [rawSettings, rawCenters] = await Promise.all([
     db.collection("settings").findOne({}),
@@ -98,11 +139,13 @@ export async function getAdminSettings(db: Db): Promise<AdminSettingsOutput> {
   const base = parsedSettings?.success ? parsedSettings.data : DEFAULT_SETTINGS;
   const physicalCenters = extractOpenPhysicalCenters(rawCenters);
   const cashAdjustments = buildCenterCashAdjustments(base.cashAdjustments, physicalCenters);
+  const cashDrawerRawTotals = await fetchCashDrawerRawTotals(db, physicalCenters);
 
   return {
     bookingOnlineEnabled: Boolean(base.bookingOnlineEnabled),
     aiModeEnabled: base.aiModeEnabled ?? DEFAULT_SETTINGS.aiModeEnabled,
     cashAdjustments,
+    cashDrawerRawTotals,
     minDaysHolidayRequest: Math.max(0, Math.round(base.minDaysHolidayRequest ?? 0)),
     sendingCharge: Number.isFinite(base.sendingCharge) ? base.sendingCharge : 0,
     freeChargeLimit: Number.isFinite(base.freeChargeLimit) ? base.freeChargeLimit : 0,
