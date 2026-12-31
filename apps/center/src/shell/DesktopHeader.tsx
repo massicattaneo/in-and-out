@@ -3,6 +3,7 @@ import { InOutLogo } from "@in-and-out/ui";
 import { A, useNavigate } from "@solidjs/router";
 import { createSignal, Show } from "solid-js";
 import { QrScannerModal } from "../pages/QrScannerModal";
+import { HeaderClock } from "./HeaderClock";
 
 const NAV_ACTIVE_CLASS = "bg-white/15 text-white";
 const NAV_INACTIVE_CLASS = "text-stone-400 hover:bg-white/[0.06] hover:text-stone-200";
@@ -138,31 +139,36 @@ export function DesktopHeader(props: DesktopHeaderProps) {
   return (
     <header class="flex h-14 shrink-0 items-center justify-between border-b border-white/10 bg-[#111111] px-4 text-white">
       <Show when={props.authenticated} fallback={<InOutLogo tone="light" size="sm" />}>
-        <div class="flex items-center gap-2.5">
-          <button
-            type="button"
-            aria-label="Volver atrás"
-            title="Volver atrás"
-            onClick={() => navigate(-1)}
-            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/[0.06] text-stone-200 transition hover:bg-white/15 hover:text-white"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              class="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
+        <div class="flex items-center">
+          <div class="flex items-center gap-2.5 md:w-[260px] md:shrink-0">
+            <button
+              type="button"
+              aria-label="Volver atrás"
+              title="Volver atrás"
+              onClick={() => navigate(-1)}
+              class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/[0.06] text-stone-200 transition hover:bg-white/15 hover:text-white"
             >
-              <path d="M19 12H5" />
-              <path d="M12 19l-7-7 7-7" />
-            </svg>
-          </button>
-          <A href="/" aria-label="Inicio" class="inline-flex items-center">
-            <InOutLogo tone="light" size="sm" />
-          </A>
+              <svg
+                viewBox="0 0 24 24"
+                class="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M19 12H5" />
+                <path d="M12 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <A href="/" aria-label="Inicio" class="inline-flex items-center">
+              <InOutLogo tone="light" size="sm" />
+            </A>
+          </div>
+          <div class="ml-3 md:ml-0 md:pl-2.5">
+            <HeaderClock />
+          </div>
         </div>
       </Show>
 

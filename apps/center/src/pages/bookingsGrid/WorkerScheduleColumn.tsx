@@ -231,7 +231,7 @@ export function WorkerScheduleColumn(props: WorkerScheduleColumnProps) {
   return (
     <div
       data-worker-column={props.worker.id}
-      class="relative min-w-[118px] flex-1 border-r border-stone-300 last:border-r-0"
+      class="relative min-w-0 flex-1 border-r border-stone-300 last:border-r-0"
     >
       {/* Day notes top cell */}
       <button

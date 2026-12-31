@@ -1788,6 +1788,13 @@ describe("DesktopApp", () => {
     await expect.element(screen.getByRole("button", { name: "Sofia" })).toBeVisible();
     await expect.element(screen.getByText("Lucía Gómez")).toBeVisible();
 
+    // Centers filter section starts collapsed by default; expanding persists in localStorage
+    const centrosToggle = screen.getByRole("button", { name: /Centros/i });
+    await expect.element(centrosToggle).toHaveAttribute("aria-expanded", "false");
+    await centrosToggle.click();
+    await expect.element(centrosToggle).toHaveAttribute("aria-expanded", "true");
+    expect(window.localStorage.getItem("inout.center.citas.centersExpanded")).toBe("true");
+
     // Unchecking Buenaventura hides Sofia's column
     await screen.getByRole("checkbox", { name: /Buenaventura/i }).click();
     await expect.element(screen.getByRole("button", { name: "Sofia" })).not.toBeInTheDocument();

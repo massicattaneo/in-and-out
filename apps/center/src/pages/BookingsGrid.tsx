@@ -125,7 +125,7 @@ export function BookingsGrid(props: BookingsGridProps) {
       }}
       class="isolate flex h-full min-h-0 w-full flex-1 overflow-auto rounded-xl border border-stone-200/80 bg-white shadow-xs select-none"
     >
-      <div class="relative flex min-w-full text-xs">
+      <div class="relative flex w-full min-w-0 text-xs">
         <GridTimeAxis
           slotHeight={slotHeight()}
           currentSelectionRange={selection.currentSelectionRange()}
