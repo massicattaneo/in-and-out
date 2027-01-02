@@ -3,17 +3,19 @@ import type { AdminPromotionDetail, AdminPromotionTargetOption } from "@in-and-o
 import { createMemo, createSignal, onMount, type Accessor, type Setter } from "solid-js";
 import { createDirtyTracker } from "../../components/shared/AdminSaveBar";
 import {
-  calculateEstimatedTotal,
+  calculateEstimatedDiscount,
   createPromotionDraft,
   filterTargetOptions,
   formatErrorMessage,
   matchesPromotionFilter,
   sortPromotionsByStartDesc,
+  type EstimatedPromotionDiscount,
   type PromotionDraft,
   type PromotionStatusFilter,
 } from "./promotionDraft";
 
 export type {
+  EstimatedPromotionDiscount,
   PromotionDiscountRule,
   PromotionOperator,
   PromotionStatusFilter,
@@ -187,8 +189,8 @@ function createPromotionCatalogView(
   const filteredTargetOptions = createMemo(() =>
     filterTargetOptions(targets(), draft.discount.discounts(), draft.discount.targetSearch()),
   );
-  const estimatedTotal = createMemo(() =>
-    calculateEstimatedTotal(targets(), draft.discount.discounts()),
+  const estimatedDiscount = createMemo<EstimatedPromotionDiscount>(() =>
+    calculateEstimatedDiscount(targets(), draft.discount.discounts()),
   );
 
   return {
@@ -203,7 +205,7 @@ function createPromotionCatalogView(
     hasSelection,
     filteredPromotions,
     filteredTargetOptions,
-    estimatedTotal,
+    estimatedDiscount,
   };
 }
 

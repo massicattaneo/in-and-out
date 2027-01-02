@@ -73,9 +73,10 @@ export function PromocionesPage(props: PromocionesPageProps) {
           filteredTargetOptions={state.filteredTargetOptions()}
           targets={state.targets()}
           discounts={state.draft.discount.discounts()}
-          estimatedTotal={state.estimatedTotal()}
+          estimatedDiscount={state.estimatedDiscount()}
           onAddTarget={state.draft.discount.addDiscountTarget}
           onUpdateMultiplier={state.draft.discount.updateDiscountMultiplier}
+          onUpdatePrice={state.draft.discount.updateDiscountPrice}
           onUpdateQty={state.draft.discount.updateDiscountQty}
           onRemoveDiscount={state.draft.discount.removeDiscount}
         />

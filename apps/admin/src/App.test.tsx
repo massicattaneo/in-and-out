@@ -1495,7 +1495,9 @@ describe("AdminApp", () => {
       }),
     );
     await expect
-      .element(screen.getByText("Recordatorio de fichaje enviado a Elena (elena@inandoutbelleza.es)."))
+      .element(
+        screen.getByText("Recordatorio de fichaje enviado a Elena (elena@inandoutbelleza.es)."),
+      )
       .toBeVisible();
 
     // Switching center and preset preserves selection and triggers filtered queries
@@ -1780,13 +1782,51 @@ describe("AdminApp", () => {
     const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/promociones" />);
 
     await expect.element(screen.getByRole("heading", { name: "Promo Verano" })).toBeVisible();
-    await screen.getByLabelText("Operador:").selectOptions("or");
+    await screen.getByLabelText("Tipo de promo:").selectOptions("or");
     await screen.getByRole("button", { name: "Guardar cambios" }).click();
 
     expect(adminClient.promotions.update.mutate).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "PROM-1",
         discounts: [expect.objectContaining({ id: "TRT-1", operator: "or" })],
+      }),
+    );
+    await expect.element(screen.getByText("Promoción actualizada correctamente.")).toBeVisible();
+  });
+
+  it("edits promotion discount using discounted unit price instead of percentage in /promociones", async () => {
+    const adminClient = createMockAdminClient({
+      authenticated: true,
+      user: MOCK_ACCOUNTS[1]!,
+    });
+    const screen = render(() => <AdminApp adminClient={adminClient} initialUrl="/promociones" />);
+
+    await expect.element(screen.getByRole("heading", { name: "Promo Verano" })).toBeVisible();
+    const priceInput = screen.getByLabelText("Precio promocional (€) para Facial: Indiba Facial");
+    await expect.element(priceInput).toHaveValue(52);
+    await expect.element(priceInput).toHaveAttribute("step", "1");
+    await expect.element(screen.getByText(/−20%/)).toBeVisible();
+    await expect.element(screen.getByText("13,00 € (20%)")).toBeVisible();
+
+    const inputElement = priceInput.element();
+    await priceInput.click();
+    await priceInput.fill("4");
+    expect(document.activeElement).toBe(inputElement);
+    await priceInput.fill("45");
+    expect(document.activeElement).toBe(inputElement);
+    await expect.element(screen.getByText(/−31%/)).toBeVisible();
+    await expect.element(screen.getByText("20,00 € (31%)")).toBeVisible();
+
+    await screen.getByRole("button", { name: "Guardar cambios" }).click();
+    expect(adminClient.promotions.update.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "PROM-1",
+        discounts: [
+          expect.objectContaining({
+            id: "TRT-1",
+            multiplier: expect.closeTo(45 / 65, 6),
+          }),
+        ],
       }),
     );
     await expect.element(screen.getByText("Promoción actualizada correctamente.")).toBeVisible();

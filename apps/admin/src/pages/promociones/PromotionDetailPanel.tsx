@@ -4,7 +4,11 @@ import { LocaleTabs, type AdminEditorLocale } from "../../components/shared/Loca
 import { MediaImageUploader } from "../../components/shared/MediaImageUploader";
 import { RichTextEditor } from "../../components/shared/RichTextEditor";
 import { PromotionDiscountsSection } from "./PromotionDiscountsSection";
-import type { PromotionDiscountRule, PromotionOperator } from "./createPromocionesState";
+import type {
+  EstimatedPromotionDiscount,
+  PromotionDiscountRule,
+  PromotionOperator,
+} from "./createPromocionesState";
 
 export interface PromotionDetailPanelProps {
   apiBaseUrl: string;
@@ -40,9 +44,10 @@ export interface PromotionDetailPanelProps {
   filteredTargetOptions: AdminPromotionTargetOption[];
   targets: AdminPromotionTargetOption[];
   discounts: PromotionDiscountRule[];
-  estimatedTotal: number;
+  estimatedDiscount: EstimatedPromotionDiscount;
   onAddTarget: (id: string) => void;
   onUpdateMultiplier: (id: string, percentValue: number) => void;
+  onUpdatePrice: (id: string, discountedPrice: number, basePrice: number) => void;
   onUpdateQty: (id: string, delta: number) => void;
   onRemoveDiscount: (id: string) => void;
 }
@@ -255,9 +260,10 @@ export function PromotionDetailPanel(props: PromotionDetailPanelProps) {
             filteredTargetOptions={props.filteredTargetOptions}
             targets={props.targets}
             discounts={props.discounts}
-            estimatedTotal={props.estimatedTotal}
+            estimatedDiscount={props.estimatedDiscount}
             onAddTarget={props.onAddTarget}
             onUpdateMultiplier={props.onUpdateMultiplier}
+            onUpdatePrice={props.onUpdatePrice}
             onUpdateQty={props.onUpdateQty}
             onRemoveDiscount={props.onRemoveDiscount}
           />

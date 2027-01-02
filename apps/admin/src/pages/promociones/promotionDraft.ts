@@ -95,6 +95,29 @@ export function filterTargetOptions(
     .slice(0, 30);
 }
 
+export function computeDiscountedUnitPrice(basePrice: number, multiplier: number): number {
+  return roundCurrency(basePrice * multiplier);
+}
+
+export function computeMultiplierFromDiscountedPrice(
+  basePrice: number,
+  discountedPrice: number,
+): number {
+  if (!Number.isFinite(basePrice) || basePrice <= 0) return 1;
+  if (!Number.isFinite(discountedPrice)) return 1;
+  return Math.min(10, Math.max(0, discountedPrice / basePrice));
+}
+
+export function computeDiscountPercent(multiplier: number): number {
+  if (!Number.isFinite(multiplier) || multiplier < 0 || multiplier >= 1) return 0;
+  return Math.round((1 - multiplier) * 100);
+}
+
+export interface EstimatedPromotionDiscount {
+  amountEur: number;
+  percent: number;
+}
+
 export function calculateEstimatedTotal(
   targets: AdminPromotionTargetOption[],
   discounts: PromotionDiscountRule[],
@@ -106,6 +129,28 @@ export function calculateEstimatedTotal(
       return roundCurrency(target.price * rule.quantity * rule.multiplier);
     }),
   );
+}
+
+export function calculateEstimatedDiscount(
+  targets: AdminPromotionTargetOption[],
+  discounts: PromotionDiscountRule[],
+): EstimatedPromotionDiscount {
+  const originalTotal = sumCurrency(
+    discounts.map((rule) => {
+      const target = targets.find((candidate) => candidate.id === rule.id);
+      if (!target) return 0;
+      return roundCurrency(target.price * rule.quantity);
+    }),
+  );
+  const promoTotal = calculateEstimatedTotal(targets, discounts);
+  if (originalTotal <= 0 || promoTotal >= originalTotal) {
+    return { amountEur: 0, percent: 0 };
+  }
+  const amountEur = roundCurrency(originalTotal - promoTotal);
+  return {
+    amountEur,
+    percent: Math.round((amountEur / originalTotal) * 100),
+  };
 }
 
 export function buildPromotionPayload(values: PromotionDraftValues, hasEnglishContent: boolean) {
@@ -200,9 +245,16 @@ function createPromotionDiscountFields() {
   };
 
   const updateDiscountMultiplier = (id: string, percentValue: number) => {
-    const safe = Number.isFinite(percentValue) ? Math.max(0, percentValue) / 100 : 1;
+    const safe = Number.isFinite(percentValue) ? Math.min(10, Math.max(0, percentValue) / 100) : 1;
     setDiscounts((prev) =>
       prev.map((discount) => (discount.id === id ? { ...discount, multiplier: safe } : discount)),
+    );
+  };
+
+  const updateDiscountPrice = (id: string, discountedPrice: number, basePrice: number) => {
+    const multiplier = computeMultiplierFromDiscountedPrice(basePrice, discountedPrice);
+    setDiscounts((prev) =>
+      prev.map((discount) => (discount.id === id ? { ...discount, multiplier } : discount)),
     );
   };
 
@@ -234,6 +286,7 @@ function createPromotionDiscountFields() {
     handleOperatorChange,
     addDiscountTarget,
     updateDiscountMultiplier,
+    updateDiscountPrice,
     updateDiscountQty,
     removeDiscount,
     applyValues,
