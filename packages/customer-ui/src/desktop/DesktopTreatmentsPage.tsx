@@ -2,6 +2,7 @@ import type { PublicTreatment } from "@in-and-out/domain";
 import { createMemo, Show, Suspense } from "solid-js";
 import { useCustomerPlatform } from "../CustomerHomePage";
 import { COPY, useLocale } from "./i18n";
+import { buildBreadcrumbListJsonLd } from "./localSeoJsonLd";
 import { PageHeroBanner } from "./PageHeroBanner";
 import { SeoHead } from "./seo";
 import { getLocaleBasePath, getTreatmentTypeTabs, getTreatmentsBasePath } from "./treatmentHelpers";
@@ -90,6 +91,19 @@ function DesktopTreatmentsPageContent(props: DesktopTreatmentsPageProps) {
         canonicalPath={getTreatmentsBasePath(locale())}
         alternates={{ es: "/es/tratamientos", en: "/en/treatments" }}
         image="/assets/images/treatment-facial.jpg"
+        jsonLd={{
+          "@context": "https://schema.org",
+          ...buildBreadcrumbListJsonLd([
+            {
+              name: locale() === "en" ? "Home" : "Inicio",
+              path: getLocaleBasePath(locale()),
+            },
+            {
+              name: locale() === "en" ? "Treatments" : "Tratamientos",
+              path: getTreatmentsBasePath(locale()),
+            },
+          ]),
+        }}
       />
       <TreatmentsCatalogBanner treatmentsCount={treatments().length} />
 

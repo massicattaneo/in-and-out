@@ -1,12 +1,13 @@
 import { InOutLogo } from "@in-and-out/ui";
 import { createSignal, For, Show, Suspense } from "solid-js";
 import { useCustomerPlatform } from "../CustomerHomePage";
-import { getCenterDisplayName, getCenterSectionHref, getCenterTodayHours } from "./centerHelpers";
+import { getCenterDisplayName, getCenterTodayHours } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
 import { getBeautyPartiesBasePath } from "./beautyPartyHelpers";
 import {
   getCareersBasePath,
+  getCenterDetailHref,
   getCommentsBasePath,
   getLocaleBasePath,
   getNewsletterBasePath,
@@ -85,8 +86,8 @@ function DesktopFooterCentersColumn() {
               return (
                 <li class="text-stone-300">
                   <a
-                    href={getCenterSectionHref(center.id, locale())}
-                    onClick={() => selectCenter(center.id, { syncUrl: true })}
+                    href={getCenterDetailHref(center.id, locale())}
+                    onClick={() => selectCenter(center.id)}
                     class="font-medium text-white hover:text-[#56ab29]"
                   >
                     {getCenterDisplayName(center)}

@@ -3,6 +3,7 @@ import type { Locale } from "../i18n";
 
 const ENGLISH_ROUTE_PREFIXES: readonly string[] = [
   "/en",
+  "/studios",
   "/treatments",
   "/products",
   "/packs",
@@ -40,6 +41,23 @@ export function detectLocaleFromPath(pathname: string): Locale {
 /** Returns the localized home base path (`/es` or `/en`). */
 export function getLocaleBasePath(locale: Locale): string {
   return `/${locale}`;
+}
+
+/** Normalizes a center ID into a clean public URL slug (`portanueva` -> `puertanueva`). */
+export function getCenterSlug(centerId: string): string {
+  const normalized = centerId.trim().toLowerCase();
+  if (normalized === "portanueva") return "puertanueva";
+  return normalized;
+}
+
+/** Returns the localized studios base path (`/es/centros` or `/en/studios`). */
+export function getCentersBasePath(locale: Locale): string {
+  return locale === "en" ? "/en/studios" : "/es/centros";
+}
+
+/** Returns the localized dedicated studio page URL (e.g. `/es/centros/salitre`, `/en/studios/salitre`). */
+export function getCenterDetailHref(centerId: string, locale: Locale = "es"): string {
+  return `${getCentersBasePath(locale)}/${encodeURIComponent(getCenterSlug(centerId))}`;
 }
 
 /** Returns the localized careers ("Trabaja con nosotros") path. */

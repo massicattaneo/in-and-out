@@ -31,6 +31,10 @@ describe("renderSitemapXml & buildDynamicSitemapRoutes", () => {
     expect(xml).toContain('<?xml version="1.0" encoding="UTF-8"?>');
     expect(xml).toContain("<loc>https://www.inandoutbelleza.es/es</loc>");
     expect(xml).toContain("<loc>https://www.inandoutbelleza.es/en</loc>");
+    expect(xml).toContain("<loc>https://www.inandoutbelleza.es/es/centros/salitre</loc>");
+    expect(xml).toContain("<loc>https://www.inandoutbelleza.es/en/studios/salitre</loc>");
+    expect(xml).toContain("<loc>https://www.inandoutbelleza.es/es/centros/buenaventura</loc>");
+    expect(xml).toContain("<loc>https://www.inandoutbelleza.es/es/centros/puertanueva</loc>");
     expect(xml).toContain(
       '<xhtml:link rel="alternate" hreflang="es" href="https://www.inandoutbelleza.es/es/tratamientos" />',
     );

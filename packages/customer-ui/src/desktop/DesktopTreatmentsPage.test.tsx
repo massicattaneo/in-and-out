@@ -177,7 +177,25 @@ describe("DesktopTreatmentsPage + DesktopTreatmentCategoryPage", () => {
     // Navigate to the "Faciales" category subpage
     await screen.getByRole("link", { name: /Faciales\s+2 tratamientos/i }).click();
 
-    await expect.element(screen.getByRole("heading", { level: 1, name: "Faciales" })).toBeVisible();
+    await expect
+      .element(
+        screen.getByRole("heading", {
+          level: 1,
+          name: "Tratamientos Faciales y Limpieza Facial en Málaga",
+        }),
+      )
+      .toBeVisible();
+    expect(document.title).toContain("Málaga");
+    expect(document.title).toContain("Desde 55 €");
+    const categoryJsonLd =
+      document.head.querySelector('script#seo-jsonld[type="application/ld+json"]')?.textContent ??
+      "";
+    expect(categoryJsonLd).toContain('"ItemList"');
+    expect(categoryJsonLd).toContain('"BreadcrumbList"');
+    expect(categoryJsonLd).toContain('"FAQPage"');
+    await expect
+      .element(screen.getByRole("heading", { level: 2, name: /Preguntas frecuentes/i }))
+      .toBeVisible();
     await expect
       .element(screen.getByRole("heading", { level: 3, name: "Higiene Facial Profunda" }))
       .toBeVisible();
@@ -208,7 +226,8 @@ describe("DesktopTreatmentsPage + DesktopTreatmentCategoryPage", () => {
       .element(screen.getByRole("heading", { level: 2, name: /Tratamientos relacionados/i }))
       .toBeVisible();
 
-    expect(document.title).toContain("Vitamin C Glow Facial");
+    expect(document.title).toContain("Vitamin C Glow Facial en Málaga");
+    expect(document.title).toContain("65 €");
     expect(
       document.head.querySelector('meta[name="description"]')?.getAttribute("content"),
     ).toContain("Aporte antioxidante intensivo.");
@@ -218,9 +237,14 @@ describe("DesktopTreatmentsPage + DesktopTreatmentCategoryPage", () => {
     expect(
       document.head.querySelector('link[rel="alternate"][hreflang="en"]')?.getAttribute("href"),
     ).toContain("/en/treatments/facials/vitamin-c-glow-facial-en");
-    expect(
-      document.head.querySelector('script#seo-jsonld[type="application/ld+json"]')?.textContent,
-    ).toContain('"Service"');
+    const detailJsonLd =
+      document.head.querySelector('script#seo-jsonld[type="application/ld+json"]')?.textContent ??
+      "";
+    expect(detailJsonLd).toContain('"Service"');
+    expect(detailJsonLd).toContain('"BreadcrumbList"');
+    await expect
+      .element(screen.getByRole("link", { name: "Salitre", exact: true }).first())
+      .toHaveAttribute("href", "/es/centros/salitre");
 
     // Switch language to English -> navigates to /en/treatments/... and renders stored EN translation
     await screen.getByRole("button", { name: "EN", exact: true }).click();

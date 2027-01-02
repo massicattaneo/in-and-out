@@ -13,6 +13,14 @@ import {
   getTreatmentsBasePath,
   type TreatmentTypeTab,
 } from "./treatmentHelpers";
+import {
+  buildCategoryHeading,
+  buildCategoryJsonLd,
+  buildCategorySeoDescription,
+  buildCategorySeoTitle,
+  findMinCategoryPrice,
+} from "./treatments/treatmentCategorySeo";
+import { TreatmentCategorySeoSection } from "./treatments/TreatmentCategorySeoSection";
 import { useTreatments } from "./treatmentsStore";
 
 export interface DesktopTreatmentCategoryPageProps {
@@ -58,7 +66,9 @@ function TreatmentCategoryHero(props: { activeCategory?: TreatmentTypeTab }) {
               <span>{t(COPY.categories.backToMenu)}</span>
             </a>
             <h1 class="font-display mt-3 text-3xl font-bold tracking-tight text-[#142010] uppercase md:text-5xl">
-              {props.activeCategory?.displayType ?? t(COPY.categories.menuTitle)}
+              {props.activeCategory
+                ? buildCategoryHeading(props.activeCategory, locale())
+                : t(COPY.categories.menuTitle)}
             </h1>
           </div>
 
@@ -142,19 +152,35 @@ function DesktopTreatmentCategoryPageContent(props: DesktopTreatmentCategoryPage
     return treatments().filter((tr) => tr.type === cat.type);
   });
 
+  const minPrice = createMemo(() => findMinCategoryPrice(categoryTreatments()));
+
   return (
     <>
       <Show when={activeCategory()}>
         {(cat) => (
           <SeoHead
-            title={`${cat().displayType} · ${t(COPY.categories.seoMenuTitle)}`}
-            description={`${cat().displayType}: ${cat().count} ${t(COPY.categories.treatmentsCount)} · ${t(COPY.categories.subtitle)}`}
+            title={buildCategorySeoTitle({
+              category: cat(),
+              minPrice: minPrice(),
+              locale: locale(),
+            })}
+            description={buildCategorySeoDescription({
+              category: cat(),
+              minPrice: minPrice(),
+              locale: locale(),
+            })}
             canonicalPath={getCategoryHref(cat(), locale())}
             alternates={{
               es: getCategoryHref(cat(), "es"),
               en: getCategoryHref(cat(), "en"),
             }}
             image={cat().image}
+            jsonLd={buildCategoryJsonLd({
+              category: cat(),
+              categoryTreatments: categoryTreatments(),
+              allTreatments: treatments(),
+              locale: locale(),
+            })}
           />
         )}
       </Show>
@@ -219,6 +245,10 @@ function DesktopTreatmentCategoryPageContent(props: DesktopTreatmentCategoryPage
                   )}
                 </For>
               </div>
+
+              <Show when={activeCategory()}>
+                {(cat) => <TreatmentCategorySeoSection category={cat()} />}
+              </Show>
             </Show>
           </Show>
         </Show>

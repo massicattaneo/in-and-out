@@ -1,8 +1,10 @@
 import type { PublicTreatment } from "@in-and-out/domain";
-import { Show } from "solid-js";
+import { For, Show } from "solid-js";
+import { getCenterDisplayName } from "../centerHelpers";
+import { useCenters } from "../centersStore";
 import { getLocalizedItemPromotionTitle } from "../highlightHelpers";
 import { COPY, useLocale } from "../i18n";
-import { formatEuroPrice, resolveTreatmentImage } from "../treatmentHelpers";
+import { formatEuroPrice, getCenterDetailHref, resolveTreatmentImage } from "../treatmentHelpers";
 
 export interface TreatmentDetailArticleProps {
   treatment: PublicTreatment;
@@ -16,8 +18,24 @@ export interface TreatmentDetailArticleProps {
   onAddToCart: () => void;
 }
 
+const DEFAULT_STUDIO_LINKS: ReadonlyArray<{ id: string; label: string }> = [
+  { id: "salitre", label: "Salitre" },
+  { id: "buenaventura", label: "Buenaventura" },
+  { id: "portanueva", label: "Puertanueva" },
+];
+
 function TreatmentDetailFactsList(props: { treatment: PublicTreatment }) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const centersStore = useCenters();
+
+  const studioLinks = () => {
+    const live = centersStore.centers();
+    if (live.length > 0) {
+      return live.map((center) => ({ id: center.id, label: getCenterDisplayName(center) }));
+    }
+    return DEFAULT_STUDIO_LINKS;
+  };
+
   return (
     <dl class="mt-8 grid grid-cols-1 gap-4 rounded-2xl border border-black/8 bg-[#f7f7f6] p-5 sm:grid-cols-3">
       <div>
@@ -42,8 +60,24 @@ function TreatmentDetailFactsList(props: { treatment: PublicTreatment }) {
         <dt class="text-[11px] font-semibold tracking-wider text-[#7d7d7d] uppercase">
           {t(COPY.categories.studiosLabel)}
         </dt>
-        <dd class="mt-1 text-sm font-bold text-[#111111]">
-          {t(COPY.categories.studiosAvailableList)}
+        <dd class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm font-bold text-[#111111]">
+          <For each={studioLinks()}>
+            {(studio, index) => (
+              <>
+                <Show when={index() > 0}>
+                  <span aria-hidden="true" class="text-[#7d7d7d]">
+                    ·
+                  </span>
+                </Show>
+                <a
+                  href={getCenterDetailHref(studio.id, locale())}
+                  class="underline decoration-black/20 underline-offset-2 transition-colors hover:text-[#36671b] hover:decoration-[#56ab29]"
+                >
+                  {studio.label}
+                </a>
+              </>
+            )}
+          </For>
         </dd>
       </div>
     </dl>
@@ -94,6 +128,12 @@ export function TreatmentDetailArticle(props: TreatmentDetailArticleProps) {
           <h1 class="font-display mt-3 text-3xl font-bold tracking-tight text-[#111111] uppercase md:text-5xl">
             {props.displayTitle}
           </h1>
+
+          <p class="mt-2 text-xs font-semibold tracking-wide text-[#36671b] uppercase">
+            {locale() === "en"
+              ? `${props.displayType} in Málaga · Salitre, Buenaventura & Puertanueva`
+              : `${props.displayType} en Málaga · Salitre, Buenaventura y Puertanueva`}
+          </p>
 
           <p class="mt-5 text-sm leading-relaxed text-[#555555] md:text-base">
             {props.cleanDescription || t(COPY.categories.defaultTreatmentDesc)}

@@ -45,6 +45,10 @@ describe("registerLocaleRedirects", () => {
       ["/newsletter/", "/es/newsletter"],
       ["/es/newsletter/", "/es/newsletter"],
       ["/en/newsletter/", "/en/newsletter"],
+      ["/centros/salitre", "/es/centros/salitre"],
+      ["/studios/salitre", "/en/studios/salitre"],
+      ["/es/centros/portanueva", "/es/centros/puertanueva"],
+      ["/en/studios/portanueva", "/en/studios/puertanueva"],
     ];
     for (const [from, to] of commentsAliases) {
       const res = await hono.request(`http://localhost:3000${from}`);

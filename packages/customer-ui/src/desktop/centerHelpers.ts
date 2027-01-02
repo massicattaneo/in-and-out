@@ -1,5 +1,6 @@
 import type { PublicCenter, PublicCenterClosure } from "@in-and-out/domain";
 import type { Locale, LocalizedText } from "./i18n";
+import { getCenterSlug } from "./treatments/customerSitePaths";
 
 const CENTER_IMAGES: Record<string, string> = {
   salitre: "/assets/images/center-salitre.jpg",
@@ -34,6 +35,18 @@ const DISPLAY_DAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 
 export function getCenterDisplayName(center: PublicCenter): string {
   return center.label.replace(/^In&Out\s+/i, "").trim();
+}
+
+/** Finds a Málaga studio matching either its canonical URL slug (`puertanueva`) or legacy ID (`portanueva`). */
+export function findCenterBySlug(
+  centers: readonly PublicCenter[],
+  slug: string,
+): PublicCenter | undefined {
+  const normalized = slug.trim().toLowerCase();
+  if (!normalized) return undefined;
+  return centers.find(
+    (center) => center.id.toLowerCase() === normalized || getCenterSlug(center.id) === normalized,
+  );
 }
 
 /** Returns the Home anchor URL that focuses the center switcher on a specific studio. */

@@ -2,6 +2,7 @@ import type { PublicTreatment } from "@in-and-out/domain";
 import { createMemo, type Accessor } from "solid-js";
 import { treatmentToCartItem } from "../cartHelpers";
 import { useCart } from "../cartStore";
+import { useCenters } from "../centersStore";
 import { COPY, useLocale, type Locale, type LocalizedText } from "../i18n";
 import {
   findCategoryBySlug,
@@ -15,7 +16,11 @@ import {
   type TreatmentTypeTab,
 } from "../treatmentHelpers";
 import { useTreatments } from "../treatmentsStore";
-import { buildTreatmentSeoDescription, buildTreatmentServiceJsonLd } from "./treatmentDetailSeo";
+import {
+  buildTreatmentSeoDescription,
+  buildTreatmentSeoTitle,
+  buildTreatmentServiceJsonLd,
+} from "./treatmentDetailSeo";
 
 export interface TreatmentDetailStateSourceProps {
   categorySlug?: string;
@@ -65,8 +70,19 @@ function createTreatmentSeoMemos(params: {
   cleanDescription: Accessor<string>;
   effectivePrice: Accessor<number>;
   locale: Accessor<Locale>;
+  centers: Accessor<import("@in-and-out/domain").PublicCenter[]>;
   t: (text: LocalizedText) => string;
 }) {
+  const seoTitle = () => {
+    const current = params.treatment();
+    if (!current) return params.t(COPY.categories.seoMenuTitle);
+    return buildTreatmentSeoTitle({
+      title: params.displayTitle(),
+      effectivePrice: params.effectivePrice(),
+      locale: params.locale(),
+    });
+  };
+
   const seoDescription = () => {
     const current = params.treatment();
     if (!current) return params.t(COPY.categories.menuSubtitle);
@@ -75,6 +91,7 @@ function createTreatmentSeoMemos(params: {
       cleanDescription: params.cleanDescription(),
       title: params.displayTitle(),
       type: params.displayType(),
+      effectivePrice: params.effectivePrice(),
       locale: params.locale(),
     });
   };
@@ -96,15 +113,19 @@ function createTreatmentSeoMemos(params: {
       serviceType: params.displayType(),
       description: seoDescription(),
       effectivePrice: params.effectivePrice(),
+      canonicalPath: canonicalPath(),
+      locale: params.locale(),
+      centers: params.centers(),
     });
   });
 
-  return { seoDescription, canonicalPath, jsonLd };
+  return { seoTitle, seoDescription, canonicalPath, jsonLd };
 }
 
 export function createTreatmentDetailState(props: TreatmentDetailStateSourceProps) {
   const { locale, t } = useLocale();
   const { addItem, items } = useCart();
+  const { centers } = useCenters();
   const treatmentsStore = useTreatments();
 
   const treatments = () => props.treatments ?? treatmentsStore.treatments();
@@ -134,6 +155,7 @@ export function createTreatmentDetailState(props: TreatmentDetailStateSourceProp
     treatmentSlug,
     ...copyState,
     locale,
+    centers,
     t,
   });
 

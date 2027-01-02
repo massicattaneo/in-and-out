@@ -41,6 +41,19 @@ export interface SitemapCatalogInput {
 
 export const STATIC_SITEMAP_ROUTES: readonly SitemapRoutePair[] = [
   { es: "/es", en: "/en", changefreq: "daily", priority: "1.0" },
+  { es: "/es/centros/salitre", en: "/en/studios/salitre", changefreq: "monthly", priority: "0.9" },
+  {
+    es: "/es/centros/buenaventura",
+    en: "/en/studios/buenaventura",
+    changefreq: "monthly",
+    priority: "0.9",
+  },
+  {
+    es: "/es/centros/puertanueva",
+    en: "/en/studios/puertanueva",
+    changefreq: "monthly",
+    priority: "0.9",
+  },
   { es: "/es/tratamientos", en: "/en/treatments", changefreq: "weekly", priority: "0.9" },
   { es: "/es/productos", en: "/en/products", changefreq: "weekly", priority: "0.9" },
   { es: "/es/bonos", en: "/en/packs", changefreq: "weekly", priority: "0.8" },

@@ -13,7 +13,7 @@ import {
 } from "./centerHelpers";
 import { useCenters } from "./centersStore";
 import { COPY, useLocale } from "./i18n";
-import { getBookingHref, navigateInternalUrl } from "./treatmentHelpers";
+import { getBookingHref, getCenterDetailHref, navigateInternalUrl } from "./treatmentHelpers";
 
 export interface DesktopCentersSectionProps {
   centers?: PublicCenter[];
@@ -130,7 +130,7 @@ function ActiveCenterBanner(props: { center: PublicCenter }) {
 }
 
 function ActiveCenterDetails(props: { center: PublicCenter; onBook: (centerId: string) => void }) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const scheduleRows = () => getCenterScheduleRows(props.center);
 
   return (
@@ -188,6 +188,12 @@ function ActiveCenterDetails(props: { center: PublicCenter; onBook: (centerId: s
         <Button variant="brand" onClick={() => props.onBook(props.center.id)}>
           {t(COPY.centers.bookHere)}
         </Button>
+        <a
+          href={getCenterDetailHref(props.center.id, locale())}
+          class="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#111111]/20 px-5 py-2.5 text-sm font-medium text-[#111111] transition-colors hover:bg-[#eeeeee]"
+        >
+          {locale() === "en" ? "Studio page →" : "Ver ficha del centro →"}
+        </a>
         <a
           href={getCenterMapsUrl(props.center)}
           target="_blank"

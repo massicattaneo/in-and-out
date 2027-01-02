@@ -24,6 +24,7 @@ import {
   getAccountBasePath,
   getBookingBasePath,
   getCareersBasePath,
+  getCenterDetailHref,
   getCheckoutBasePath,
   getCommentsBasePath,
   getGiftBasePath,
@@ -147,6 +148,14 @@ function resolveNewsAlternatePath(ctx: ResolvedAlternateLocaleContext): string {
   return newsSlug ? `${base}/${newsSlug}` : base;
 }
 
+function resolveCenterAlternatePath(ctx: ResolvedAlternateLocaleContext): string {
+  const centerSlug = ctx.segments[1];
+  if (!centerSlug) {
+    return `${getLocaleBasePath(ctx.targetLocale)}#centers`;
+  }
+  return getCenterDetailHref(centerSlug, ctx.targetLocale);
+}
+
 function resolveTreatmentAlternatePath(ctx: ResolvedAlternateLocaleContext): string {
   const categorySlug = ctx.segments[1];
   const treatmentSlug = ctx.segments[2];
@@ -215,6 +224,8 @@ const DYNAMIC_SECTION_PATH_RESOLVERS = new Map<
   ["my-gift-card", resolveGiftCardAlternatePath],
   ["novedades", resolveNewsAlternatePath],
   ["news", resolveNewsAlternatePath],
+  ["centros", resolveCenterAlternatePath],
+  ["studios", resolveCenterAlternatePath],
   ["tratamientos", resolveTreatmentAlternatePath],
   ["treatments", resolveTreatmentAlternatePath],
   ["productos", resolveProductAlternatePath],

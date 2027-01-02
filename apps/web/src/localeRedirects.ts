@@ -4,6 +4,12 @@ import { parsePreferredLocaleCookie } from "@in-and-out/domain/locale";
 const EXACT_LOCALE_REDIRECTS: ReadonlyArray<readonly [string, string]> = [
   ["/tratamientos", "/es/tratamientos"],
   ["/treatments", "/en/treatments"],
+  ["/centros", "/es#centers"],
+  ["/es/centros", "/es#centers"],
+  ["/studios", "/en#centers"],
+  ["/en/studios", "/en#centers"],
+  ["/es/centros/portanueva", "/es/centros/puertanueva"],
+  ["/en/studios/portanueva", "/en/studios/puertanueva"],
   ["/productos", "/es/productos"],
   ["/tienda", "/es/productos"],
   ["/products", "/en/products"],
@@ -93,6 +99,8 @@ const EXACT_LOCALE_REDIRECTS: ReadonlyArray<readonly [string, string]> = [
 const PREFIX_LOCALE_REDIRECTS: ReadonlyArray<readonly [string, "es" | "en"]> = [
   ["/tratamientos/*", "es"],
   ["/treatments/*", "en"],
+  ["/centros/*", "es"],
+  ["/studios/*", "en"],
   ["/productos/*", "es"],
   ["/products/*", "en"],
   ["/bonos/*", "es"],

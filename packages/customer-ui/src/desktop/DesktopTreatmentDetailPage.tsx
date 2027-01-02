@@ -49,7 +49,7 @@ function DesktopTreatmentDetailPageContent(props: DesktopTreatmentDetailPageProp
       <Show when={state.treatment()}>
         {(current) => (
           <SeoHead
-            title={`${state.displayTitle()} · ${state.displayType()} | In&Out Belleza Málaga`}
+            title={state.seoTitle()}
             description={state.seoDescription()}
             canonicalPath={state.canonicalPath()}
             alternates={{

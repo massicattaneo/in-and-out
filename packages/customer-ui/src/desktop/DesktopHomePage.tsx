@@ -10,6 +10,7 @@ import { DesktopHomeGiftSection } from "./home/DesktopHomeGiftSection";
 import { DesktopHomeHeroSection } from "./home/DesktopHomeHeroSection";
 import { DesktopHomeShopSection } from "./home/DesktopHomeShopSection";
 import { COPY, useLocale } from "./i18n";
+import { buildHomeLocalSeoJsonLd } from "./localSeoJsonLd";
 import { SeoHead } from "./seo";
 import { getBookingHref, getLocaleBasePath, navigateInternalUrl } from "./treatmentHelpers";
 
@@ -48,6 +49,7 @@ export function DesktopHomePage(props: DesktopHomePageProps) {
         canonicalPath={getLocaleBasePath(locale())}
         alternates={{ es: "/es", en: "/en" }}
         image="/assets/images/hero-beauty.jpg"
+        jsonLd={buildHomeLocalSeoJsonLd(centers(), locale())}
       />
 
       {/* 1. HERO FULL-SCREEN EDITORIAL WITH OVERLAY & MANZANA */}
