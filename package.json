@@ -14,6 +14,7 @@
     "start": "pnpm --filter @in-and-out/web start:unified",
     "deploy:evennode": "node scripts/deploy-evennode.mjs",
     "deploy:evennode:dry": "node scripts/deploy-evennode.mjs --dry-run",
+    "deploy:evennode:maintenance": "node scripts/deploy-evennode.mjs --maintenance",
     "perf:audit": "node scripts/perf-audit.mjs",
     "perf:audit:center": "node scripts/perf-audit.mjs --with-center",
     "perf:ramp": "node scripts/perf-audit.mjs --ramp",

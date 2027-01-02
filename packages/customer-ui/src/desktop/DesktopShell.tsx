@@ -30,7 +30,7 @@ import { SeoProvider, type SeoCollector } from "./seo";
 import { RouteTitleTransitionMain } from "./shell/RouteTitleTransitionMain";
 import { UpcomingBookingBanner } from "./shell/UpcomingBookingBanner";
 import { TreatmentsProvider } from "./treatmentsStore";
-import { hasAcceptedWelcomePrivacy, WelcomePrivacyModal } from "./WelcomePrivacyModal";
+import { shouldAutoOpenWelcomePrivacyModal, WelcomePrivacyModal } from "./WelcomePrivacyModal";
 
 export interface DesktopShellProps extends ParentProps {
   initialLocale?: Locale;
@@ -110,7 +110,7 @@ export function DesktopShell(props: DesktopShellProps) {
 
   onMount(() => {
     if (isServer || typeof window === "undefined") return;
-    if (props.showWelcomeModal !== false && !hasAcceptedWelcomePrivacy()) {
+    if (props.showWelcomeModal !== false && shouldAutoOpenWelcomePrivacyModal()) {
       setWelcomeOpen(true);
     }
   });

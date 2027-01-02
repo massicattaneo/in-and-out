@@ -7,6 +7,46 @@ import { useLocaleSwitch } from "./useLocaleSwitch";
 
 export const WELCOME_PRIVACY_STORAGE_KEY = "inandout.welcome_privacy_v1";
 
+const SEARCH_CRAWLER_UA_TOKENS: readonly string[] = [
+  "googlebot",
+  "google-inspectiontool",
+  "googleother",
+  "storebot-google",
+  "adsbot-google",
+  "mediapartners-google",
+  "apis-google",
+  "feedfetcher-google",
+  "google-read-aloud",
+  "duplexweb-google",
+  "googleweblight",
+  "chrome-lighthouse",
+  "bingbot",
+  "msnbot",
+  "adidxbot",
+  "applebot",
+  "duckduckbot",
+  "yandexbot",
+  "baiduspider",
+  "slurp",
+  "facebookexternalhit",
+  "facebot",
+  "twitterbot",
+  "linkedinbot",
+  "whatsapp",
+  "telegrambot",
+  "pinterestbot",
+];
+
+/** Returns true when the browser user agent belongs to a known search, inspection, or link-preview crawler. */
+export function isSearchCrawlerUserAgent(userAgent?: string): boolean {
+  const ua =
+    userAgent ??
+    (typeof navigator !== "undefined" && navigator.userAgent ? navigator.userAgent : "");
+  if (!ua) return false;
+  const normalized = ua.toLowerCase();
+  return SEARCH_CRAWLER_UA_TOKENS.some((token) => normalized.includes(token));
+}
+
 export interface WelcomePrivacyModalProps {
   /** Controls whether the modal auto-opens on first visit (defaults to true). */
   enabled?: boolean;
@@ -48,6 +88,13 @@ export function hasAcceptedWelcomePrivacy(): boolean {
   } catch {
     return false;
   }
+}
+
+/** Returns true if the first-visit welcome modal should auto-open in the current browser session. */
+export function shouldAutoOpenWelcomePrivacyModal(userAgent?: string): boolean {
+  if (isServer || typeof window === "undefined") return false;
+  if (isSearchCrawlerUserAgent(userAgent)) return false;
+  return !hasAcceptedWelcomePrivacy();
 }
 
 /** Persists the user's welcome & privacy acceptance along with their chosen locale. */
@@ -203,7 +250,7 @@ export function WelcomePrivacyModal(props: WelcomePrivacyModalProps) {
   onMount(() => {
     if (isServer || typeof window === "undefined") return;
     if (props.enabled === false) return;
-    if (!hasAcceptedWelcomePrivacy()) {
+    if (shouldAutoOpenWelcomePrivacyModal()) {
       setOpen(true);
     }
   });

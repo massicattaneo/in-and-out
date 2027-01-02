@@ -5,6 +5,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { compress } from "hono/compress";
 import type { ViteDevServer } from "vite";
+import { registerLegacyServiceWorkerCleanupRoutes } from "./legacyServiceWorker.js";
 import { registerLocaleRedirects } from "./localeRedirects.js";
 import { renderRobotsTxt } from "./robots.js";
 import { registerWebWafMiddleware } from "./security/webWaf.js";
@@ -208,6 +209,7 @@ export async function createWebHonoApp(
     });
   }
 
+  registerLegacyServiceWorkerCleanupRoutes(hono);
   registerLocaleRedirects(hono);
 
   hono.get("/robots.txt", (c) => {

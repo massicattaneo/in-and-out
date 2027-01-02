@@ -11,7 +11,8 @@
  *
  * Usage:
  *   pnpm deploy:evennode [--dry-run] [--verify] [--skip-checks] [--skip-build]
- *                        [--remote <git@git.evennode.com:app>] [--branch <master>]
+ *                        [--maintenance] [--remote <git@git.evennode.com:app>]
+ *                        [--branch <master>]
  */
 
 import { execFileSync, spawnSync } from "node:child_process";
@@ -31,6 +32,7 @@ pushes it to EvenNode over Git SSH.
 Options:
   --dry-run             Build and assemble the staging directory without pushing
   --verify              Run \`npm install --omit=dev\` + ESM import smoke-checks in staging
+  --maintenance         Deploy a lightweight zero-DB 503 maintenance page instead of the app
   --skip-checks         Skip \`pnpm typecheck\` and \`pnpm test:unit\` before building
   --skip-build          Skip building packages/apps (reuse existing dist/ outputs)
   --remote <url>        EvenNode Git SSH URL (default: EVENNODE_GIT_URL env var)
@@ -55,6 +57,7 @@ function parseArgs(argv) {
   const opts = {
     dryRun: false,
     verify: false,
+    maintenance: false,
     skipChecks: false,
     skipBuild: false,
     remote: process.env.EVENNODE_GIT_URL ?? "",
@@ -72,6 +75,9 @@ function parseArgs(argv) {
         break;
       case "--verify":
         opts.verify = true;
+        break;
+      case "--maintenance":
+        opts.maintenance = true;
         break;
       case "--skip-checks":
         opts.skipChecks = true;
@@ -399,7 +405,76 @@ function verifyStage(stageDir) {
   run("node", ["--input-type=module", "-e", smokeCode], { cwd: stageDir });
 }
 
-function pushStageToEvenNode(stageDir, remote, branch, meta) {
+function assembleMaintenanceStage(stageDir) {
+  console.info(`\nAssembling standalone EvenNode MAINTENANCE page bundle in ${stageDir}...`);
+
+  const rootPkg = readJson(path.join(REPO_ROOT, "package.json"));
+  const maintenanceSrc = path.join(REPO_ROOT, "scripts/maintenance-server.mjs");
+  if (!fs.existsSync(maintenanceSrc)) {
+    throw new Error(`Missing maintenance server entrypoint: ${maintenanceSrc}`);
+  }
+
+  cleanStageWorkingTree(stageDir);
+
+  fs.copyFileSync(maintenanceSrc, path.join(stageDir, "maintenance-server.mjs"));
+
+  writeJson(path.join(stageDir, "package.json"), {
+    name: "in-and-out-evennode-maintenance",
+    version: rootPkg.version ?? "0.0.0",
+    private: true,
+    type: "module",
+    engines: {
+      node: rootPkg.engines?.node ?? ">=24.19.0",
+    },
+    scripts: {
+      start: "NODE_ENV=production node maintenance-server.mjs",
+    },
+    dependencies: {},
+  });
+
+  fs.writeFileSync(
+    path.join(stageDir, ".gitignore"),
+    ["node_modules/", "package-lock.json", ".env", ".env.*", "*.log", ""].join("\n"),
+    "utf-8",
+  );
+
+  const meta = getSourceGitMeta();
+  writeJson(path.join(stageDir, "DEPLOY_INFO.json"), {
+    ...meta,
+    mode: "maintenance",
+    builtAt: new Date().toISOString(),
+    nodeVersion: process.version,
+  });
+
+  return meta;
+}
+
+function verifyMaintenanceStage(stageDir) {
+  console.info("\nVerifying standalone maintenance server bundle...");
+  const smokeCode = `
+    import { createMaintenanceServer, resolveMaintenanceResponse } from "./maintenance-server.mjs";
+    if (typeof createMaintenanceServer !== "function") throw new Error("Missing createMaintenanceServer");
+    const health = resolveMaintenanceResponse("GET", "/health");
+    if (health.status !== 200) throw new Error(\`Expected 200 on /health, got \${health.status}\`);
+    const page = resolveMaintenanceResponse("GET", "/es");
+    if (page.status !== 503) throw new Error(\`Expected 503 on /es, got \${page.status}\`);
+    if (!page.body?.includes("Estamos actualizando nuestra web")) throw new Error("Missing maintenance HTML copy");
+    const api = resolveMaintenanceResponse("POST", "/api/sabadell/checkout");
+    if (api.status !== 503) throw new Error(\`Expected 503 on /api, got \${api.status}\`);
+    const head = resolveMaintenanceResponse("HEAD", "/es");
+    if (head.status !== 503 || head.body !== undefined) throw new Error("HEAD must return 503 without body");
+    for (const swPath of ["/sw.js", "/service-worker.js", "/admin/sw.js", "/admin/service-worker.js"]) {
+      const sw = resolveMaintenanceResponse("GET", swPath);
+      if (sw.status !== 200) throw new Error(\`Expected 200 on \${swPath}, got \${sw.status}\`);
+      if (!sw.headers["Content-Type"].includes("application/javascript")) throw new Error(\`Expected JS Content-Type on \${swPath}\`);
+      if (!sw.body?.includes("self.registration.unregister()")) throw new Error(\`Missing unregister cleanup on \${swPath}\`);
+    }
+    console.info("Maintenance server smoke-check passed!");
+  `;
+  run("node", ["--input-type=module", "-e", smokeCode], { cwd: stageDir });
+}
+
+function pushStageToEvenNode(stageDir, remote, branch, meta, isMaintenance = false) {
   if (!remote) {
     throw new Error(
       "Missing EvenNode Git SSH URL. Set EVENNODE_GIT_URL in .env.local / environment or pass --remote git@git.evennode.com:<app>.",
@@ -440,7 +515,8 @@ function pushStageToEvenNode(stageDir, remote, branch, meta) {
   const hasChanges = runCapture("git", ["status", "--porcelain"], { cwd: stageDir }).length > 0;
   if (hasChanges) {
     const suffix = meta.dirty ? " (dirty working tree)" : "";
-    const commitMsg = `deploy: ${meta.branch}@${meta.commit}${suffix} (${new Date().toISOString()})`;
+    const prefix = isMaintenance ? "maintenance" : "deploy";
+    const commitMsg = `${prefix}: ${meta.branch}@${meta.commit}${suffix} (${new Date().toISOString()})`;
     run("git", ["commit", "-m", commitMsg], { cwd: stageDir });
   } else {
     console.info("No bundle changes since last staged commit; pushing existing HEAD...");
@@ -459,6 +535,27 @@ function main() {
   }
 
   const startedAt = Date.now();
+
+  if (opts.maintenance) {
+    console.info("\n[1/2] Assembling EvenNode maintenance page bundle (zero DB connections)...");
+    const meta = assembleMaintenanceStage(opts.stageDir);
+
+    if (opts.verify) {
+      verifyMaintenanceStage(opts.stageDir);
+    }
+
+    if (opts.dryRun) {
+      console.info("\n[2/2] Dry run complete — skipped git push to EvenNode.");
+      console.info(`Maintenance staging directory ready at: ${opts.stageDir}`);
+    } else {
+      console.info("\n[2/2] Pushing maintenance page to EvenNode via Git SSH...");
+      pushStageToEvenNode(opts.stageDir, opts.remote, opts.branch, meta, true);
+    }
+
+    const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
+    console.info(`\nDone in ${elapsedSec}s.`);
+    return;
+  }
 
   if (!opts.skipChecks) {
     console.info("\n[1/4] Running pre-deploy checks (typecheck + unit tests)...");

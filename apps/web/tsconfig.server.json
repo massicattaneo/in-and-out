@@ -14,6 +14,7 @@
     "src/workerApp.ts",
     "src/adminApp.ts",
     "src/staticSpaApp.ts",
+    "src/legacyServiceWorker.ts",
     "src/sitemap.ts"
   ]
 }

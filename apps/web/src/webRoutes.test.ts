@@ -94,6 +94,14 @@ describe("createWebHonoApp sitemap serving", () => {
       const robotsText = await robotsRes.text();
       expect(robotsText).toContain("User-agent: *");
       expect(robotsText).toContain("Sitemap: https://www.inandoutbelleza.es/sitemap.xml");
+
+      for (const swPath of ["/sw.js", "/admin/sw.js"]) {
+        const swRes = await hono.request(`http://localhost:3000${swPath}`);
+        expect(swRes.status).toBe(200);
+        expect(swRes.headers.get("content-type")).toContain("application/javascript");
+        expect(swRes.headers.get("cache-control")).toContain("no-store");
+        await expect(swRes.text()).resolves.toContain("self.registration.unregister()");
+      }
     } finally {
       await fs.rm(tmpRoot, { recursive: true, force: true });
     }

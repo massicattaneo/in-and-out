@@ -1,3 +1,4 @@
+import { isSearchCrawlerUserAgent } from "@in-and-out/customer-ui";
 import { stripTrailingSlashes } from "@in-and-out/domain";
 import {
   isSeasonalThemeForced,
@@ -205,6 +206,10 @@ function scheduleAfterLoadAndIdle(runGeneration: number, task: () => void): void
  */
 export function syncSeasonalOverlay(options: SyncSeasonalOverlayOptions): void {
   if (typeof window === "undefined" || typeof document === "undefined") return;
+  if (isSearchCrawlerUserAgent()) {
+    teardownSeasonalOverlay();
+    return;
+  }
 
   const target = resolveOverlayTarget(options);
   if (!target) {

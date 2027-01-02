@@ -8,7 +8,7 @@ import {
   PREFERRED_LOCALE_STORAGE_KEY,
   readPreferredLocale,
 } from "./i18n";
-import { WELCOME_PRIVACY_STORAGE_KEY } from "./WelcomePrivacyModal";
+import { isSearchCrawlerUserAgent, WELCOME_PRIVACY_STORAGE_KEY } from "./WelcomePrivacyModal";
 
 describe("WelcomePrivacyModal", () => {
   beforeEach(() => {
@@ -168,5 +168,64 @@ describe("WelcomePrivacyModal", () => {
     await expect
       .element(screen.getByRole("dialog", { name: /¡Bienvenidos a In&Out Belleza!/i }))
       .not.toBeInTheDocument();
+  });
+
+  it("does not open the welcome modal for Googlebot or Google Search Console inspection crawlers", async () => {
+    expect(
+      isSearchCrawlerUserAgent(
+        "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 (compatible; Google-InspectionTool/1.0;)",
+      ),
+    ).toBe(true);
+    expect(
+      isSearchCrawlerUserAgent(
+        "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      ),
+    ).toBe(true);
+    expect(
+      isSearchCrawlerUserAgent(
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      ),
+    ).toBe(false);
+
+    const originalUserAgent = navigator.userAgent;
+    Object.defineProperty(navigator, "userAgent", {
+      value:
+        "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 (compatible; Google-InspectionTool/1.0;)",
+      configurable: true,
+    });
+
+    try {
+      const history = createMemoryHistory();
+      history.set({ value: "/es" });
+
+      const screen = render(() => (
+        <MemoryRouter
+          history={history}
+          root={(routeProps) => (
+            <DesktopShell
+              initialLocale="es"
+              initialCenters={[]}
+              initialTreatments={[]}
+              initialMostRequested={[]}
+              initialBonuses={[]}
+            >
+              {routeProps.children}
+            </DesktopShell>
+          )}
+        >
+          <Route path="/es" component={DesktopHomePage} />
+        </MemoryRouter>
+      ));
+
+      await expect.element(screen.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect
+        .element(screen.getByRole("dialog", { name: /¡Bienvenidos a In&Out Belleza!/i }))
+        .not.toBeInTheDocument();
+    } finally {
+      Object.defineProperty(navigator, "userAgent", {
+        value: originalUserAgent,
+        configurable: true,
+      });
+    }
   });
 });

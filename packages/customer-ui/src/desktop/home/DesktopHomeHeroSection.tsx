@@ -79,7 +79,7 @@ export function DesktopHomeHeroSection(props: DesktopHomeHeroSectionProps) {
   const { locale, t } = useLocale();
 
   return (
-    <section class="relative flex min-h-[calc(100dvh-4.5rem)] flex-col justify-between overflow-hidden bg-[#dcecd5] text-[#142010]">
+    <section class="relative flex min-h-[min(calc(100dvh-4.5rem),46rem)] flex-col justify-between overflow-hidden bg-[#dcecd5] text-[#142010] lg:min-h-[min(calc(100dvh-4.5rem),56rem)]">
       {/* Full-bleed background portrait — no overlay */}
       <picture>
         <source srcset="/assets/images/hero-beauty.webp" type="image/webp" />

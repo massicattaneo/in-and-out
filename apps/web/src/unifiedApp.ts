@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { ADMIN_BASE_PATH } from "./adminApp.js";
 import { CENTER_BASE_PATH } from "./centerApp.js";
+import { registerLegacyServiceWorkerCleanupRoutes } from "./legacyServiceWorker.js";
 import { WORKER_BASE_PATH } from "./workerApp.js";
 
 export interface UnifiedAppOptions {
@@ -27,6 +28,10 @@ export function createUnifiedApp({
   root.get("/health", (c) => {
     return c.json({ ok: true, service: "in-and-out-unified" });
   });
+
+  // Must run before SPA/SSR catch-alls so legacy `/sw.js` and `/admin/sw.js`
+  // always return JavaScript (never HTML) and force-evict old Workbox caches.
+  registerLegacyServiceWorkerCleanupRoutes(root);
 
   root.all("/trpc/*", (c) => apiApp.fetch(c.req.raw));
   root.all("/trpc-desktop/*", (c) => apiApp.fetch(c.req.raw));

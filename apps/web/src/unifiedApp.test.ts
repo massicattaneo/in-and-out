@@ -84,5 +84,21 @@ describe("createUnifiedApp", () => {
 
     const adminLookalike = await unified.request("http://localhost:3000/admins");
     await expect(adminLookalike.json()).resolves.toEqual({ target: "web", path: "/admins" });
+
+    for (const swPath of [
+      "/sw.js",
+      "/service-worker.js",
+      "/admin/sw.js",
+      "/admin/service-worker.js",
+    ]) {
+      const swRes = await unified.request(`http://localhost:3000${swPath}`);
+      expect(swRes.status).toBe(200);
+      expect(swRes.headers.get("content-type")).toContain("application/javascript");
+      expect(swRes.headers.get("cache-control")).toContain("no-store");
+      const swBody = await swRes.text();
+      expect(swBody).toContain("self.skipWaiting()");
+      expect(swBody).toContain("self.registration.unregister()");
+      expect(swBody).toContain("caches.delete");
+    }
   });
 });

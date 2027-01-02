@@ -1,6 +1,41 @@
 (function () {
   var KEY = "inandout.intro_seen_v1";
+  var CRAWLER_TOKENS = [
+    "googlebot",
+    "google-inspectiontool",
+    "googleother",
+    "storebot-google",
+    "adsbot-google",
+    "mediapartners-google",
+    "apis-google",
+    "feedfetcher-google",
+    "google-read-aloud",
+    "duplexweb-google",
+    "googleweblight",
+    "chrome-lighthouse",
+    "bingbot",
+    "msnbot",
+    "adidxbot",
+    "applebot",
+    "duckduckbot",
+    "yandexbot",
+    "baiduspider",
+    "slurp",
+    "facebookexternalhit",
+    "facebot",
+    "twitterbot",
+    "linkedinbot",
+    "whatsapp",
+    "telegrambot",
+    "pinterestbot",
+  ];
   try {
+    var ua = (
+      typeof navigator !== "undefined" && navigator.userAgent ? navigator.userAgent : ""
+    ).toLowerCase();
+    for (var i = 0; i < CRAWLER_TOKENS.length; i += 1) {
+      if (ua.indexOf(CRAWLER_TOKENS[i]) !== -1) return;
+    }
     var force = new URLSearchParams(window.location.search).get("intro") === "1";
     var reduced =
       window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;

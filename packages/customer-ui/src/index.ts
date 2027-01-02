@@ -189,6 +189,8 @@ export {
   WELCOME_PRIVACY_STORAGE_KEY,
   WelcomePrivacyModal,
   hasAcceptedWelcomePrivacy,
+  isSearchCrawlerUserAgent,
   persistWelcomePrivacyAcceptance,
+  shouldAutoOpenWelcomePrivacyModal,
   type WelcomePrivacyModalProps,
 } from "./desktop/WelcomePrivacyModal";
